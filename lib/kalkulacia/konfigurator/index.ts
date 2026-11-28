@@ -54,7 +54,12 @@ export {
   miestoKusu,
   obsadeneKusmi,
   prazdneMiestnosti,
+  navrhPodlaPlochy,
+  parameterPodlaPlochy,
+  plochaMiestnosti,
   rozdelenieNavrhu,
+  skupinyPodlaPlochy,
+  volbaPodlaPlochy,
   rozdelenieZvycajne,
   splnaMiesto,
   sucetKusov,
@@ -63,7 +68,7 @@ export {
   zvycajnyPocet,
   zvysokNavrhu,
 } from './kusy'
-export type { KusyVyskytu, MiestnostKusu } from './kusy'
+export type { KusyVyskytu, MiestnostKusu, NavrhPodlaPlochy, SkupinaPodlaPlochy } from './kusy'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
 
@@ -97,6 +102,7 @@ export {
   jeKartaVeci,
   konfigZRychlehoStartu,
   najdiDlazdicu,
+  nastavPodlaPlochy,
   navrhMnozstva,
   navrhPrepojenia,
   novyVyskyt,

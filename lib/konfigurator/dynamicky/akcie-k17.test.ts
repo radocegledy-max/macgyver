@@ -2,14 +2,29 @@
  * Akcie kola k17 (docs/KOLO-K17.md U1, U4, U5, U7, U10, U11) nad malou testovacou definíciou `lib/testy/jadro-k17.ts`.
  */
 import { describe, expect, it } from 'vitest'
-import { BEZ_VOLBY, navrhPrepojenia, pridajZoStartu, VYCHODZI_VYPOCET_MIESTNOSTI, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, RychlyStart, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import { BEZ_VOLBY, navrhPodlaPlochy, navrhPrepojenia, pridajZoStartu, volbaPodlaPlochy, VYCHODZI_VYPOCET_MIESTNOSTI, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfig04, vec04, definicia04 } from '@/lib/testy/elektroinstalacia'
 import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
 import { definiciaK17, konfigK17, vecK17 } from '@/lib/testy/jadro-k17'
 import type { KontextAkcie } from './akcie'
-import { nastavKusyVMiestnosti, odoberRiadok, odoberVyskyt, pridajKartu, pridajKus, pridajPodlaPrepojenia, pridajPodlaPrepojeniaKroku, uberKus } from './akcie'
+import {
+  nastavKusyVMiestnosti,
+  odoberRiadok,
+  odoberVyskyt,
+  pridajKartu,
+  pridajKus,
+  pridajKusy,
+  pridajPodlaPrepojenia,
+  pridajPodlaPrepojeniaKroku,
+  pridajVyskyt,
+  rozmiestniPodlaNavrhu,
+  uberKus,
+  vyplnZvycajne,
+  zapniDlazdicu,
+  zmenPodlaPlochy,
+} from './akcie'
 
 const dl = (d: DefiniciaKonfiguratora, id: string) => d.kroky.flatMap((k) => k.dlazdice).find((x) => x.id === id) as Dlazdica
 
@@ -178,5 +193,94 @@ describe('U4 – prepojenie pre veci', () => {
     expect(krok.konfig.dlazdice.vesiak?.vyskyty[0]?.rozmiestnenie).toEqual({ miestnosti: { m5: '1' }, inde: '0' })
     expect(pridajPodlaPrepojeniaKroku(k, krok.konfig, 'veci')).toEqual({ konfig: krok.konfig, pridane: [] })
     expect(pridajPodlaPrepojeniaKroku(k, konfigK17(), 'nic').pridane).toEqual([])
+  })
+})
+
+describe('U7 – voľba podľa plochy miestnosti', () => {
+  /** Obývačka 42 m² (5,0 kW), Spálňa 30 m² (3,5 kW), Detská izba 10,8 m² (2,5 kW), Kuchyňa bez rozmeru. */
+  const m = miestnostiVzoru().map((x) => (x.kod === 'm1' ? { ...x, dlzka: '6', sirka: '7' } : x.kod === 'm3' ? { ...x, dlzka: '5', sirka: '6' } : x.kod === 'm2' ? { ...x, dlzka: null } : x))
+  const k = (zmena: Partial<KontextAkcie> = {}) => kontext({ miestnosti: m, ...zmena })
+  const pravidlo = (dl(definiciaK17(), 'klima').parametre[0] as Extract<Dlazdica['parametre'][number], { typ: 'cena' }>).podlaPlochy!
+  const vykony = (konfig: KonfigModulu) => konfig.dlazdice.klima?.vyskyty.map((v) => [v.parametre.vykon, v.rozmiestnenie?.miestnosti])
+
+  it('pásmo podľa plochy podlahy (≤ hranica vrátane); bez rozmeru a „Inde“ null', () => {
+    const miestnost = (dlzka: string, sirka: string) => ({ ...m[0]!, dlzka, sirka })
+    expect(volbaPodlaPlochy(pravidlo, miestnost('5', '5'), VYCHODZI_VYPOCET_MIESTNOSTI)).toBe('k25')
+    expect(volbaPodlaPlochy(pravidlo, miestnost('5.01', '5'), VYCHODZI_VYPOCET_MIESTNOSTI)).toBe('k35')
+    expect(volbaPodlaPlochy(pravidlo, miestnost('5', '7'), VYCHODZI_VYPOCET_MIESTNOSTI)).toBe('k35')
+    expect(volbaPodlaPlochy(pravidlo, miestnost('6', '7'), VYCHODZI_VYPOCET_MIESTNOSTI)).toBe('k50')
+    expect(volbaPodlaPlochy(pravidlo, m[1], VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    expect(volbaPodlaPlochy(pravidlo, undefined, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+  })
+
+  it('ťuk na dlaždicu a „+ ďalšiu“: voľba podľa miestnosti prvého kusu', () => {
+    const z = zapniDlazdicu(k(), konfigK17(), 'klima')
+    expect(vykony(z.konfig)).toEqual([['k50', { m1: '1' }]])
+    expect(vykony(pridajVyskyt(k(), z.konfig, 'klima').konfig)).toEqual([
+      ['k50', { m1: '1' }],
+      ['k35', { m3: '1' }],
+    ])
+  })
+
+  it('pridajKusy: tri miestnosti z troch pásiem = tri výskyty (ďalšie v `dalsie`); zadaný výkon = bez rozdelenia; jedna zmena', () => {
+    const r = pridajKusy(k(), konfigK17(), 'klima', { miestnosti: ['m4', 'm1', 'm3'] })
+    expect(r.ok && vykony(r.konfig)).toEqual([
+      ['k50', { m1: '1' }],
+      ['k35', { m3: '1' }],
+      ['k25', { m4: '1' }],
+    ])
+    expect(r.ok && [r.vyskyt, r.dalsie?.map((x) => [x.vyskyt, x.novyVyskyt, x.pridane])]).toEqual(['n01', [['n02', true, [{ kod: 'm3', kusy: '1' }]], ['n03', true, [{ kod: 'm4', kusy: '1' }]]]])
+    const zadany = pridajKusy(k(), konfigK17(), 'klima', { miestnosti: ['m1', 'm3'], volby: { vykon: 'k35' } })
+    expect(zadany.ok && vykony(zadany.konfig)).toEqual([['k35', { m1: '1', m3: '1' }]])
+    expect(zadany.ok && zadany.dalsie).toBeUndefined()
+    // zhodný výskyt s doplnenou voľbou dostane kusy, miestnosť bez rozmeru ide s prvou skupinou
+    const druhy = pridajKusy(k(), (r as { konfig: KonfigModulu }).konfig, 'klima', { miestnosti: ['m3', 'm2'] })
+    expect(druhy.ok && vykony(druhy.konfig)).toEqual([
+      ['k50', { m1: '1' }],
+      ['k35', { m2: '1', m3: '2' }],
+      ['k25', { m4: '1' }],
+    ])
+    expect(pridajKusy(k(), konfigK17(), 'klima', { miestnosti: 'navrh' }).ok).toBe(true)
+  })
+
+  it('štart „Do každej izby“ sa rozpadne na výskyty podľa pásiem; návrh do výskytu dá iné pásma do ich výskytov', () => {
+    const d = definiciaK17({ rychleStarty: [{ id: 's', nazov: 'S', ikona: 'i', vyskyty: [{ dlazdica: 'klima', miestnosti: null, parametre: {}, mnozstvo: { druh: 'navrh' } }] }] })
+    const s = pridajZoStartu(d, d.rychleStarty[0]!, konfigK17(), m, VYCHODZI_VYPOCET_MIESTNOSTI, idVyskytov())
+    expect(vykony(s.konfig)).toEqual([
+      ['k50', { m1: '1' }],
+      ['k35', { m3: '1' }],
+      ['k25', { m4: '1' }],
+    ])
+    const jeden = konfigK17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { vykon: 'k50' }, sucasti: { rura: { zapnuta: false } } })] })
+    const navrh = rozmiestniPodlaNavrhu(k(), jeden, 'klima', 'k1')
+    expect(vykony(navrh)).toEqual([
+      ['k50', { m1: '1' }],
+      ['k35', { m3: '1' }],
+      ['k25', { m4: '1' }],
+    ])
+    expect(navrh.dlazdice.klima?.vyskyty[1]?.sucasti).toEqual({ rura: { zapnuta: false } })
+    // bez konštánt výpočtu v kontexte (starší volajúci) všetko do výskytu
+    expect(vykony(rozmiestniPodlaNavrhu({ definicia: definiciaK17(), miestnosti: m }, jeden, 'klima', 'k1'))).toEqual([['k50', { m1: '1', m3: '1', m4: '1' }]])
+  })
+
+  it('nový výskyt z počtu a zvyčajných počtov dostane voľbu miestnosti', () => {
+    expect(vykony(nastavKusyVMiestnosti(k(), konfigK17(), 'klima', null, 'm3', 2).konfig)).toEqual([['k35', { m3: '2' }]])
+    const d = definiciaK17()
+    dl(d, 'klima').zvycajne = { pravidla: [{ znacka: 'obyvacka', pocet: '1' }], inak: '0' }
+    expect(vykony(vyplnZvycajne(k({ definicia: d }), konfigK17(), 'veci').konfig)).toEqual([['k50', { m1: '1' }]])
+  })
+
+  it('veta „Zmeniť na …“ iba keď všetky miestnosti s kusom patria do jedného iného pásma', () => {
+    const dk = dl(definiciaK17(), 'klima')
+    const v = vecK17('k1', { m1: 1 }, 0, { parametre: { vykon: 'k35' } })
+    expect(navrhPodlaPlochy(dk, v, m, VYCHODZI_VYPOCET_MIESTNOSTI)).toEqual({ parameter: 'vykon', aktualna: 'k35', volba: 'k50', miestnosti: [{ kod: 'm1', nazov: 'Obývačka', plocha: '42' }] })
+    expect(navrhPodlaPlochy(dk, vecK17('k1', { m1: 1, m3: 1 }), m, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    expect(navrhPodlaPlochy(dk, vecK17('k1', { m3: 1 }), m, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    expect(navrhPodlaPlochy(dk, vecK17('k1', {}, 2), m, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    expect(navrhPodlaPlochy(dk, vecK17('k1', { m2: 1 }), m, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    expect(navrhPodlaPlochy(dl(definiciaK17(), 'umyvadlo'), v, m, VYCHODZI_VYPOCET_MIESTNOSTI)).toBeNull()
+    const konfig = konfigK17({ klima: [v] })
+    expect(zmenPodlaPlochy(k(), konfig, 'klima', 'k1').dlazdice.klima?.vyskyty[0]?.parametre.vykon).toBe('k50')
+    expect(zmenPodlaPlochy(k(), konfig, 'klima', 'nic')).toBe(konfig)
   })
 })
