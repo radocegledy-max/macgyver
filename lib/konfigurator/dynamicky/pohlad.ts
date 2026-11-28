@@ -705,7 +705,11 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
     const p = pridajZoStartu(z.definicia, s, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, idOdhadu(), z.zdroje, z.ine, z.obsah)
     const o = odhadVolieb({ definicia: z.definicia, konfig: p.konfig, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
-    const bezMiesta = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
+    // výskyt štartu podľa iného konfigurátora (kolo k17 – „Ako zdravotechnika“), ktorý tam vec nemá, nechýba miestnosť –
+    // nepíše sa „zákazka nemá vhodnú miestnosť“ (štart, ktorý by nepridal nič, má vetu z definície)
+    const podlaPrepojenia = new Set(s.vyskyty.filter((x) => x.podlaPrepojenia === true).map((x) => x.dlazdica))
+    const bezMiestaVsetky = p.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ id: x.dlazdica.id, nazov: x.dlazdica.nazov, miesto: TEXT_MIESTA_VECI[x.miesto] }] : []))
+    const bezMiesta = bezMiestaVsetky.filter((x) => !podlaPrepojenia.has(x.id) || p.pridane.length === 0)
     const miesta = [...new Set(bezMiesta.map((x) => x.miesto))]
     // štart, ktorý nemá kam (Kuchyňa bez kuchyne), má vetu z definície (`RychlyStart.bezMiesta`)
     const nedostupny = p.pridane.length === 0 && bezMiesta.length > 0 ? (s.bezMiesta ?? `Najprv pridajte ${zoznam(miesta)}.`) : null
@@ -2629,15 +2633,24 @@ export function cipyVynechania(z: Pick<ZakladPohladu, 'miestnosti'>, dl: Pick<Dl
     .map(({ m, zapnuta }) => ({ kod: m.kod, nazov: m.nazov, hodnota: m.chybaRozmer ? 'bez rozmeru' : `${fcislo(m.hodnota, 2, 2)}${NB}${j}`, zapnuta }))
 }
 
-/** Dlaždica s počtom miestností ako návrhom (`odvodene.pocetMiestnosti` – prechodové lišty): počítadlo nad vlastným množstvom. */
+/**
+ * Dlaždica s počtom ako návrhom (`odvodene.pocetMiestnosti` – prechodové lišty, kolo k17 aj `dvere` – lišta pri
+ * dverách 09): počítadlo nad vlastným množstvom.
+ */
 export function jePocetSNavrhom(dl: Pick<Dlazdica, 'mnozstvo'>): boolean {
-  return dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.velicina === 'pocetMiestnosti'
+  return dl.mnozstvo.druh === 'odvodene' && (dl.mnozstvo.velicina === 'pocetMiestnosti' || dl.mnozstvo.velicina === 'dvere')
 }
 
 /** Veta pri počítadle s návrhom: „Návrh: 2 – o jednu menej než …“ / veta pri jednej miestnosti / „upravené · návrh 4“. */
 export type VetaNavrhu = { upravene: boolean; text: string }
 
 export function vetaNavrhu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, v: VysledokVyskytu): VetaNavrhu | null {
+  // počet dverí (kolo k17 – 09): návrh je množstvo výskytu; pri zadanom počte jadro návrh neposiela – „upravené“ bez čísla
+  if (dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.velicina === 'dvere') {
+    if (v.vlastne) return { upravene: true, text: 'zadané ručne' }
+    if (v.miestnosti.length === 0) return { upravene: false, text: rozpisVyskytu(definicia, dl, v).prazdne ?? '' }
+    return { upravene: false, text: `Návrh: ${fcislo(v.mnozstvo, 0, 0)}${dl.mnozstvo.popis ? ` – ${dl.mnozstvo.popis}` : ''}` }
+  }
   if (dl.mnozstvo.druh !== 'odvodene' || v.navrh === undefined) return null
   const navrh = fcislo(v.navrh, 0, 0)
   if (v.vlastne) return { upravene: true, text: `návrh ${navrh}` }
@@ -2655,9 +2668,12 @@ function jeHlavnaSucast(definicia: DefiniciaKonfiguratora, dlazdica: Id, sucast:
   return najdiDlazdicu(definicia, dlazdica)?.sucasti.find((s) => s.id === sucast)?.hlavna === true
 }
 
-/** Dlaždica kreslí telo hneď (bez riadku výskytu): bez opakovania a s hlavnou súčasťou (podložka, lišty). */
-export function teloHned(dl: Pick<Dlazdica, 'opakovanie' | 'sucasti'>): boolean {
-  return dl.opakovanie === null && hlavnaSucast(dl) !== null
+/**
+ * Dlaždica kreslí telo hneď (bez riadku výskytu): bez opakovania a s hlavnou súčasťou (podložka, lišty). Vec s hlavnou
+ * súčasťou (kolo k17 U5 – vaňa 09) ostáva vecou ako 03 (hlavička „od … za kus“, „Kde a koľko“).
+ */
+export function teloHned(dl: Pick<Dlazdica, 'opakovanie' | 'sucasti' | 'mnozstvo'>): boolean {
+  return dl.opakovanie === null && hlavnaSucast(dl) !== null && !jeVec(dl)
 }
 
 /**
