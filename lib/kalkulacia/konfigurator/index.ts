@@ -54,7 +54,12 @@ export {
   miestoKusu,
   obsadeneKusmi,
   prazdneMiestnosti,
+  navrhPodlaPlochy,
+  parameterPodlaPlochy,
+  plochaMiestnosti,
   rozdelenieNavrhu,
+  skupinyPodlaPlochy,
+  volbaPodlaPlochy,
   rozdelenieZvycajne,
   splnaMiesto,
   sucetKusov,
@@ -63,9 +68,14 @@ export {
   zvycajnyPocet,
   zvysokNavrhu,
 } from './kusy'
-export type { KusyVyskytu, MiestnostKusu } from './kusy'
+export type { KusyVyskytu, MiestnostKusu, NavrhPodlaPlochy, SkupinaPodlaPlochy } from './kusy'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
+
+export { dlazdiceNaDoplnenie, modulyVazieb, normalizujSlovo, obsahDefinicie, obsahZakazky, platiVazba, startDoplnenia, zodpovedaZaciatku } from './zakazka'
+export type { DlazdicaNaDoplnenie } from './zakazka'
+
+export { rovnakaMjKonfiguratora, sucetMnozstiev, sucetRiadkovVMj } from './sucty'
 export type { KontextNazvu, MiestnostiNazvu } from './nazov'
 
 export {
@@ -81,6 +91,7 @@ export {
   maMiestnost,
   maVyskyt,
   nicNiePridane,
+  parameterNasobku,
   platiStav,
   POLIA_GENEROVANE,
   polozkaZRiadku,
@@ -89,14 +100,18 @@ export {
 export type { DlazdicaVKroku, VstupGenerovania } from './generuj'
 
 export {
+  BEZ_VOLBY,
   jedenKus,
+  jeKartaVeci,
   konfigZRychlehoStartu,
   najdiDlazdicu,
+  nastavPodlaPlochy,
   navrhMnozstva,
   navrhPrepojenia,
   novyVyskyt,
   obsadeneMiestnosti,
   parameterKariet,
+  plochyPreKartu,
   pridajZoStartu,
   rozmiestnenieStartu,
   startZOdporucania,
@@ -104,6 +119,7 @@ export {
   volbaKarty,
   vyberMiestnosti,
   vyskytySPrepojenia,
+  zdrojPlochVolieb,
 } from './volby'
 export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, SkupinaPrepojenia, VysledokPridaniaZoStartu } from './volby'
 
@@ -133,6 +149,7 @@ export {
   vyhovujucePrace,
   vypocetSpotreby,
   zdrojeDefinicie,
+  zdrojeMaterialu,
   zdrojeGenerovania,
 } from './praca'
 export type { KontextSpotreby, PraceZdrojov, ZdrojZPrace } from './praca'

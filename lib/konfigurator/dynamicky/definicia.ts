@@ -167,6 +167,8 @@ const parameterSchema = z.discriminatedUnion('typ', [
     cenaPriCipe: z.literal('kus').optional(),
     /** voľby sa dajú povedať agentovi (J-N3-6) */
     vPrikaze: z.literal(true).optional(),
+    /** nový výskyt bez zvolenej voľby – nič predoznačené (N5 §2.4) */
+    bezPredvolenej: z.literal(true).optional(),
   }),
   z.strictObject({
     ...zakladParametra,
@@ -384,7 +386,8 @@ const dlazdicaSchema = z.strictObject({
   mnozstvo: zdrojMnozstvaSchema,
   cena: cenaSchema,
   parametre: z.array(parameterSchema).max(20),
-  sucasti: z.array(sucastSchema).max(20),
+  /** do 40 – 17 Klimatizácie má veci s 29 a 31 súčasťami (docs/KONFIGURATOR-KLIMATIZACIE.md §2.2) */
+  sucasti: z.array(sucastSchema).max(40),
   nazovRiadku: sablonaSchema,
   opakovanie: z.strictObject({ pridatText: neprazdny(60) }).nullable(),
   skupinaMiestnosti: id.nullable(),
@@ -1269,6 +1272,7 @@ function overK17(def: DefiniciaKonfiguratora, moznosti: MoznostiOverenia, h: Pom
       }
       if (p.typ === 'cena' && p.cenaPriCipe === 'kus' && !p.ukazCenu) chyba(`${c}.cenaPriCipe`, 'Cena celého kusu pri čipe potrebuje „pri čipoch ukázať cenu“.')
       if (p.typ === 'cena' && p.vPrikaze === true && !jeVec(dl)) chyba(`${c}.vPrikaze`, 'Voľby v príkaze agenta patria iba k veci po miestnostiach.')
+      if (p.typ === 'cena' && p.bezPredvolenej === true && p.predvolena !== null) chyba(`${c}.bezPredvolenej`, 'Bez predvolenej voľby nemôže mať parameter predvolenú voľbu.')
       if (p.typ === 'text' && p.udaj) {
         for (const sid of p.udaj.sucasti ?? []) if (!dl.sucasti.some((s) => s.id === sid)) chyba(`${c}.udaj.sucasti`, `Údaj odkazuje na neznámu súčasť „${sid}“.`)
         const sucasti = p.udaj.sucasti ?? null
