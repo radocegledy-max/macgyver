@@ -594,3 +594,53 @@ obnovené položky.
 Kúpeľňa“ – odvodené z `kratkyPopis`); či `SkladanieDynamicke` zvládne dve dlaždice s kartami v jednom kroku bez úprav
 (kód mapuje pole, vzhľad nie); či k16 rieši „pridaj podlahu“ v 05 proti názvu konfigurátora (J-N1-7); správanie
 sprievodcu a e2e §6.2 po seede; veľkosti balení RAKO a ceny príkladov v obchodoch; spotreba škárovacej hmoty.
+
+---
+
+## § Odchýlky pri stavbe – D1
+
+Definičný balík D1 (kolo k17, vetva `k17-d1`): definícia `lib/data/jadro/definicie/sanita.ts`, naplnenie
+`lib/data/jadro/naplnenie/sanita.ts` (riadok registra A2), testovacie dáta `lib/testy/sanita.ts`, testy
+`lib/data/jadro/definicie/sanita.test.ts`, `lib/kalkulacia/konfigurator/sanita.test.ts`, `snimka-09.test.ts`,
+`lib/data/sprava/definicie-sanita.db.test.ts`.
+
+1. **Naplnenie nie je `naplnDefiniciu09` v `definicie-seed.ts` (§4), ale riadok registra spoločného pomocníka (K5, U25).**
+   Poradie zápisu určuje pomocník (nové položky → ceny → revízia → vlastné prirážky → MJ); výsledok je ten istý ako
+   §4: 11 nových položiek (4 s cenou firmy, zdroj `import`, popis „ROZPOCET_VZOR_opraveny.xlsx, hárok
+   Bateria_sanita_dlažba, riadok 8 / 9 / 23 / 52“; 7 s cenou „príklad“), 2 príklady položkám firmy bez ceny,
+   **36 vlastných prirážok** (32 položkám firmy + 4 obnoveným – presne §4.4), žiadna značka šablón.
+2. **Prepojenia vecí bez voľby** (sprchový kút, vaňa, WC, radiátor, vešiak, polička) majú tvar A1 U4: bez `parameter`
+   a `podla`, `volby: {}`, `inak: null`; WC dostane pevne `parametre: { typ: 'zavesne' }`, radiátor `{ tyc: true }`
+   (03 `rebrik`). Umývadlo `podla: 'bat', parameter: 'bat'`, mapovanie `stoj / podom / bez` na tie isté id (nie `bez:
+   null` z príkladu A1 – umývadlo bez batérie je stále umývadlo).
+3. **Dlažba: prepojenie `podla: 'format'` s prázdnym mapovaním** (všetky formáty 01 → `dlazba60`), obklad `{ moz:
+   'mozaika' }`, `inak: 'obklad120'` – ako §2.2. Tlačidlo pásu „{volby} na tie isté plochy“, vety „V Stavbe – práca sa
+   kladie dlažba“ / „… sa obkladá“, frázy „dlazba podla stavby“, „dlazba a obklad podla stavby“, „obklad podla stavby“.
+4. **Texty, ktoré návrh nemenoval** (rozhodol som najmenšou zmenou): nadpisy kariet „Pridaná dlažba“ / „Pridaný
+   obklad“; deliteľ škárovacej hmoty „jedno balenie vystačí na“; návrhy silikónu a lišty „jedna kartuša na každú
+   miestnosť s dlažbou alebo obkladom“ / „jedna na každé dvere miestností s dlažbou“; veta jolly „Kovový profil na
+   vonkajšie hrany obkladu (2,5 m).“ je tichá veta výskytu (`poznamky` bez `ak`) – dlaždica nemá pole popisu; mená
+   súčastí v „Z čoho sa to skladá“ (Umývadlo, Pileta, Polsifón, Batéria stojanková / podomietková, Modul do steny,
+   Kotviaca súprava …); `kratko` volieb; vety prepojení vecí („V Zdravotechnike sa montuje umývadlo“ …, tlačidlo „Pridať
+   to isté“); fráza prepojenia „predmety podla zdravotechniky“ pri umývadle (pás kroku 3).
+5. **Neutrálne voľby:** rezerva 10 % (predvolená) a jediné voľby typu vane („Akrylátová 130 × 70“) a radiátora
+   („Rebríkový 600 × 790“) – krátky popis výskytu ich vynechá.
+6. **Ikony** podľa `K17/ik/IKONY.md` (`skarovanie`, `revizne` nakreslené, ostatné existujúce) – test definície stráži,
+   že žiadna nespadne na záložný kľúč (vetva `k17-ik` zlúčená do `k17-d1`).
+7. **Plochy práce bez vynechania:** keby 01 v Správe nemala dlaždicu `dlazba` / `obklad` (alebo by bola závislá),
+   naplnenie 09 zlyhá s hláškou overenia a nasadenie zastaví (prepojenie pomocník vynechá sám, zdroj `plochyPrace`
+   nie) – 09 bez dlažby a obkladu nemá zmysel; generálka nad kópiou ostrej to overí.
+8. **Karty bez krátkeho názvu** (`kratko: null` pri Dlažba 60 × 60, Obklad 60 × 120, Mozaika 30 × 30): pás a oznam
+   povedia celé meno („Dlažba 60 × 60 na tie isté plochy“, §2.1); s `kratko` „60 × 60“ by tlačidlo bolo iba „60 × 60 na
+   tie isté plochy“.
+9. **Riadok z plochy 01 s vlastným množstvom** (bez miestností – kontrola Excelu X, stav E) má v názve „– bez miestnosti“
+   (`texty.bezMiestnosti` jadra), nie „– vlastné množstvo“ ako popis v `sumy.mjs` – 09 výskyt vlastné množstvo nemá,
+   má plochu. Sumy na cent bez zmeny.
+10. **Ďalší polcentový stav (K1):** vlastné umývadlo 150 € + pileta + polsifón = 176,275 € → engine 176,27 € (presne
+    176,2749999…) – ten istý dôvod ako umývadlo 179,27 a stav F 374,27; zlatá sada nesie číslo enginu.
+11. **Vlastné m² karty (bez plôch v 01)** sa podľa jadra (A1 U1, U2) rátajú presne, bez rezervy a balenia – §2.1 písal
+    „rezerva a balenia platia ďalej“. Zlatá sada vlastné m² karty nepoužíva (X a E majú vlastné množstvo v 01).
+12. **Zlatá sada nad jadrom vyšla na cent so `sumy.mjs` bez úpravy čísel:** A 3 561,03 / 23 · B 3 205,26 / 23 ·
+    C 1 700,29 / 15 · C2 2 373,64 / 18 · D 4 016,44 / 28 · E 4 234,95 / 26 · F 374,27 / 5 · X 5 633,89 / 35 (= 37 položiek
+    vzoru na cent, nákup 4 696,13) · X2 5 691,49 / 37; navyše presun plochy obkladu na Mozaiku 5 617,71 / 23 a štart
+    nad definíciou a cenníkom z DB 3 561,03 / 23.
