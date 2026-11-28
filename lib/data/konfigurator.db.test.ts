@@ -2,7 +2,7 @@
  * Dynamický konfigurátor nad testovacou DB: seed definície 01 a 02 (dvakrát), uloženie volieb a miestností, audit po
  * dlaždiciach, strážca, konflikt, kópia verzie, nemennosť revízie, miestnosti „v novej zákazke“.
  */
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { zalozTestovacieho } from '@/lib/auth/testy/pomocky'
 import { db } from '@/lib/db/klient'
@@ -327,11 +327,13 @@ describe('seed definície 01 (naplnSpravu)', () => {
         ['hrebeň prepojovací 1F', '1.2000000000'],
       ].sort(),
     )
-    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne; 05 Podlaha ju dostane svojím seedom – k16, test nižšie)
+    // ostatné moduly vlastnú prirážku nemajú (01 – 03 sa nedotkne; 05 Podlaha ju dostane svojím seedom – k16, test nižšie;
+    // konfigurátory 06 – 18 z registra naplnení svojím naplnením – k17)
+    const sVlastnou = ['elektroinstalacia', 'podlaha', ...REGISTER_NAPLNENI.map((n) => n.kod)]
     const [ine] = await db()
       .select({ n: sql<number>`count(*)::int` })
       .from(katalogPolozka)
-      .where(sql`${katalogPolozka.modulKod} not in ('elektroinstalacia', 'podlaha') and ${katalogPolozka.vlastnaPrirazka} is not null`)
+      .where(and(notInArray(katalogPolozka.modulKod, sVlastnou), sql`${katalogPolozka.vlastnaPrirazka} is not null`))
     expect(ine?.n).toBe(0)
     const [chodba] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'Chodba'))
     expect(chodba?.znacky).toEqual(['chodba'])
