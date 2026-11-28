@@ -17,6 +17,8 @@ import { miestoDlazdice, nahradDlazdicu, nahradParameter, novaDlazdicaZPrace, pr
 import { nacitajVerziu, type NacitanaVerzia } from '../jadro/riadky'
 import { ulozDavkuDb } from '../jadro/ukladanie'
 import { poslednaVerzia, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
+import { bezRegistra } from '@/lib/testy/naplnenie'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -76,7 +78,8 @@ describe('načítanie a uloženie definície 02', () => {
     expect(d.definicia?.kroky.map((k) => k.nazov)).toEqual(['Búranie', 'Murovanie a omietky', 'Podlahy', 'Obklady', 'Maľovanie', 'Ostatný materiál'])
     // zdroje = aktívne definície iných konfigurátorov, ktoré samy nepočítajú z iného (od kola k14 aj 03 Zdravotechnika,
     // od kola k15 aj 04 Elektroinštalácia, od k16 aj 05 Podlaha)
-    expect(d.zdroje.map((z) => [z.kod, z.nazov])).toEqual([
+    // (+ konfigurátory 06 – 18 z registra naplnení, k17 – tu sa rátajú iba 01 – 05)
+    expect(d.zdroje.filter((z) => bezRegistra([z.kod]).length > 0).map((z) => [z.kod, z.nazov])).toEqual([
       ['stavba-praca', 'Stavba – práca'],
       ['zdravotechnika', 'Zdravotechnika'],
       ['elektroinstalacia', 'Elektroinštalácia'],
@@ -85,8 +88,13 @@ describe('načítanie a uloženie definície 02', () => {
     expect(miestoDlazdice(d.zdroje[0]!.definicia, 'obklad')?.dlazdica.nazov).toBe('Obklad stien')
     expect(d.polozky[await idPolozky('Lepidlo S-line LFLEX20 flex')]).toMatchObject({ priklad: true })
     expect((await nacitaj('stavba-praca')).zdroje).toEqual([])
-    // konfigurátor bez dlaždíc by mohol počítať z 01 aj 03 (z nich nepočíta nikto)
-    expect((await nacitaj('okna')).zdroje.map((z) => z.kod)).toEqual(['stavba-praca', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    // konfigurátor bez dlaždíc by mohol počítať z 01 aj 03 (z nich nepočíta nikto); od k17 má Okná definíciu – test si ju zruší
+    const obnov = await bezDefinicie(db(), ['okna'])
+    try {
+      expect(bezRegistra((await nacitaj('okna')).zdroje.map((z) => z.kod))).toEqual(['stavba-praca', 'zdravotechnika', 'elektroinstalacia', 'podlaha'])
+    } finally {
+      await obnov()
+    }
   })
 
   it('zmenená spotreba flexibilného lepidla a balenie sa uložia (nepoužitá revízia na mieste, audit dlaždice)', async () => {

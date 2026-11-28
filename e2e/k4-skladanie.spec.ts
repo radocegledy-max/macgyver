@@ -39,6 +39,7 @@ import {
   zaskrtnutie,
 } from './priprava/k4-skladanie'
 import { rozpocetZakazky } from './priprava/plan'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Krok 3 Skladanie (Vzhľad B §4.4): záložky sekcií (počet, bodka nálezu, adresa `?krok=<n>`, klávesnica), tabuľka
@@ -66,6 +67,9 @@ const presne = (text: string) => new RegExp(`^${vyraz(text)}$`)
 const obsahuje = (text: string) => new RegExp(vyraz(text))
 
 const chyby: string[] = []
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([GENERICKY, SANITA, 'okna'])
 
 test.beforeEach(async ({ page }) => {
   chyby.length = 0

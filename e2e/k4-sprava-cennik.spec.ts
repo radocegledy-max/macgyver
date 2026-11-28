@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import type { Page } from '@playwright/test'
+import { norm } from '../lib/kalkulacia/format.ts'
 import { png } from '../lib/testy/obrazky.ts'
 import { otvorStranku } from './priprava/hydratacia'
 import { prihlasenyAko } from './priprava/k4'
@@ -74,17 +75,21 @@ test.describe('Admin', () => {
   test('filtre v jednom riadku a „Viac filtrov“ v adrese: Späť, priamy odkaz, stránkovanie, zrušenie filtrov', async ({ page }) => {
     iba1440()
     const chyby = sledujChyby(page)
+    // počty z dát (vzor + položky, ktoré pridalo naplnenie konfigurátora 07 – docs/KOLO-K17.md K4), nie napevno
+    const okna = await sDatabazou(async (db) => (await db.execute<{ nazov: string; sekcia: string }>(sql`select nazov, sekcia from katalog_polozka where modul_kod = 'okna' and aktivna`)).rows)
+    const plastove = okna.filter((p) => p.sekcia === 'Materiál a montáž' && norm(p.nazov).includes('plastove')).length
+    const polozky = (n: number) => new RegExp(`^${n}\\spoložk(a|y|iek)$`)
     await otvorSpravu(page, 'cennik')
     await expect(rozsah(page)).toHaveText(/^1–50 z \d+\spoložiek$/)
     const konfigurator = page.getByLabel('Konfigurátor', { exact: true })
-    await expect(konfigurator.locator('option', { hasText: /^07 Okná \(2\)$/ })).toHaveCount(1)
+    await expect(konfigurator.locator('option', { hasText: new RegExp(`^07 Okná \\(${okna.length}\\)$`) })).toHaveCount(1)
     // sekcia sa ukáže až po výbere konfigurátora; dodávateľ a zobrazenie sú za „Viac filtrov“
     await expect(page.getByLabel('Sekcia', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Dodávateľ', { exact: true })).toBeHidden()
 
     await konfigurator.selectOption('okna')
     await expect(page).toHaveURL(/\/sprava\/cennik\?modul=okna$/)
-    await expect(rozsah(page)).toHaveText(/^2\spoložky$/)
+    await expect(rozsah(page)).toHaveText(polozky(okna.length))
     await expect(tabulka(page).getByRole('rowheader', { name: /Okná/ })).toBeVisible()
     await page.getByLabel('Sekcia', { exact: true }).selectOption('Materiál a montáž')
     await expect(page).toHaveURL(/modul=okna&sekcia=Materi%C3%A1l\+a\+mont%C3%A1%C5%BE$/)
@@ -92,8 +97,8 @@ test.describe('Admin', () => {
     // hľadanie bez diakritiky; zobrazenie „Bez ceny“ pod „Viac filtrov“; Späť vráti predchádzajúci stav
     await hladat(page).fill('plastove')
     await expect(page).toHaveURL(/hladat=plastove/)
-    await expect(rozsah(page)).toHaveText(/^1\spoložka$/)
-    await expect(riadok(page, 'Plastové okno')).toHaveCount(1)
+    await expect(rozsah(page)).toHaveText(polozky(plastove))
+    await expect(riadok(page, 'Plastové okno')).toHaveCount(plastove)
     await viacFiltrov(page)
     await page.getByRole('group', { name: 'Zobraziť' }).getByRole('button', { name: /^Bez ceny/ }).click()
     await expect(page).toHaveURL(/zobrazit=bez-ceny/)

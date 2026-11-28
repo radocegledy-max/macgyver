@@ -16,6 +16,7 @@ import { zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
 import { cookiesAplikacie, prihlasenyAko } from '@/lib/data/testy/poziadavka'
 import { ulozDavku } from '@/lib/data/ukladanie'
 import { db, zatvorDb } from '@/lib/db/klient'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { praceNavrhu } from '@/lib/konfigurator/dynamicky/prace'
 import { dotknuteEntity, type Operacia } from '@/lib/operacie'
@@ -142,15 +143,21 @@ describe('práce z voľného textu (mock AI)', () => {
   })
 
   it('iný konfigurátor bez dlaždíc: zoznam nástrojov a systém sa nemenia (cache ostatných modulov)', async () => {
-    const p = await kontext()
-    const m = vytvorMock([{ ucel: 'poradca', kroky: [{ text: 'Nič nemením.' }] }])
-    nastavTransport(m)
-    const v = await vykonajPrikaz(p.k, 'dvere', 'ako to vyzerá?', await podkladyPracDb(p.k.db, p.aktivny, ['dvere']))
-    expect(v).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
-    const prva = m.volania[0]!.params
-    expect(prva.tools?.map((x) => (x as { name: string }).name)).toEqual(NASTROJE.map((n) => n.nazov))
-    expect(prva.system).toHaveLength(2)
-    expect(JSON.stringify(prva.messages[0])).not.toContain('<miestnosti_zakazky>')
+    // od k17 má definíciu každý modul – test si ju na Dverách zruší
+    const obnov = await bezDefinicie(db(), ['dvere'])
+    try {
+      const p = await kontext()
+      const m = vytvorMock([{ ucel: 'poradca', kroky: [{ text: 'Nič nemením.' }] }])
+      nastavTransport(m)
+      const v = await vykonajPrikaz(p.k, 'dvere', 'ako to vyzerá?', await podkladyPracDb(p.k.db, p.aktivny, ['dvere']))
+      expect(v).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
+      const prva = m.volania[0]!.params
+      expect(prva.tools?.map((x) => (x as { name: string }).name)).toEqual(NASTROJE.map((n) => n.nazov))
+      expect(prva.system).toHaveLength(2)
+      expect(JSON.stringify(prva.messages[0])).not.toContain('<miestnosti_zakazky>')
+    } finally {
+      await obnov()
+    }
   })
 
   it('agent vo Výmerach: nová miestnosť s rozmermi (značky zo šablóny) a práca v nej v jednom návrhu', async () => {

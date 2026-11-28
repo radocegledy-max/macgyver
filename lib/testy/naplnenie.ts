@@ -14,6 +14,17 @@
  */
 import type { Cena, DefiniciaKonfiguratora, Dlazdica, Krok, Odporucanie, Prepojenie, RychlyStart } from '@/lib/kalkulacia/konfigurator/typy'
 import type { NaplnenieModulu, OdkazyNaplnenia } from '@/lib/data/jadro/naplnenie/typy'
+import { REGISTER_NAPLNENI } from '@/lib/data/jadro/naplnenie/register'
+import { MODULY } from '@/lib/moduly'
+
+/**
+ * Konfigurátory 06 – 18, ktoré už majú naplnenie v registri (pribúdajú s definičnými balíkmi) – testy 01 – 05, ktoré
+ * vymenúvajú konfigurátory s definíciou, nimi nerátajú napevno: `bezRegistra(kody)` = iba 01 – 05,
+ * `registraVPoradi(okrem)` = kódy registra v poradí `lib/moduly`.
+ */
+export const KODY_REGISTRA: ReadonlySet<string> = new Set(REGISTER_NAPLNENI.map((n) => n.kod))
+export const bezRegistra = (kody: readonly string[]): string[] => kody.filter((k) => !KODY_REGISTRA.has(k))
+export const registraVPoradi = (okrem?: string): string[] => MODULY.filter((m) => KODY_REGISTRA.has(m.kod) && m.kod !== okrem).map((m) => m.kod)
 
 export const NAZVY_TESTU = {
   zabradlie: 'Testovacie zábradlie A2',
@@ -125,8 +136,8 @@ export const NAPLNENIE_TEST_17: NaplnenieModulu = {
           [
             dlazdica('jednotka', 'Jednotka', cenaKat(k.kat(NAZVY_TESTU.jednotka))),
             dlazdica('montaz', 'Montáž', cenaKat(k.kat(NAZVY_TESTU.montaz)), { sekcia: k.sekcia(NAZVY_TESTU.montaz) }),
-            dlazdica('konzola', 'Konzola', { druh: 'ziadna' }, { parametre: [typ], prepojenie: prepojenie('kovovyroba', 'haciky', { x: 'a' }) }),
-            dlazdica('podlahovka', 'Podlahovka', { druh: 'ziadna' }, { parametre: [typ], prepojenie: prepojenie('stavba-praca', 'plavajuca', { lam: 'a' }) }),
+            dlazdica('konzola', 'Konzola', { druh: 'ziadna' }, { mnozstvo: { druh: 'miestnosti', cleny: [{ id: 'plocha', velicina: 'podlaha', parameter: null, podmienka: null }], predvoleneMiestnosti: { druh: 'ziadne' }, odhadPriVlastnom: null }, parametre: [typ], prepojenie: prepojenie('kovovyroba', 'haciky', { x: 'a' }) }),
+            dlazdica('podlahovka', 'Podlahovka', { druh: 'ziadna' }, { mnozstvo: { druh: 'miestnosti', cleny: [{ id: 'plocha', velicina: 'podlaha', parameter: null, podmienka: null }], predvoleneMiestnosti: { druh: 'ziadne' }, odhadPriVlastnom: null }, parametre: [typ], prepojenie: prepojenie('stavba-praca', 'plavajuca', { lam: 'a' }) }),
           ],
           [{ podmienka: { nie: { dlazdica: 'jednotka' } }, text: 'Test A2: ku háčikom sa hodí klimatizácia', dlazdica: 'jednotka', zKonfiguratora: { modul: 'kovovyroba', podmienka: { dlazdica: 'haciky' } } }],
         ),
