@@ -34,6 +34,11 @@ export type VstupNepridania = {
   obsah?: ObsahZakazky
   /** aktívne šablóny miestností (názov a značky); bez nich sa označenie miestností neporovnáva */
   sablony?: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]
+  /**
+   * kódy iných konfigurátorov zákazky, ktoré majú pôvodné položky (riadky bez `konfigKluc`): dôvod „v konfigurátore …
+   * zatiaľ nie je nič“ by o nich nebol pravdivý (fáza C k19 – staršia zákazka firmy)
+   */
+  povodneIne?: ReadonlySet<string>
 }
 
 /** Prečo dlaždica štartu nepribudne. */
@@ -45,10 +50,10 @@ export type DovodNepridania =
   /** miestnosti zákazky nemajú označenie týchto šablón (názvy šablón v poradí) */
   | { druh: 'oznacenie'; sablony: string[] }
   /**
-   * iný konfigurátor (`modul`) je vypnutý, nemá tie veci (`veci` = ich názvy tam; prázdne = nemá voľby) alebo z nich
-   * nič nevyjde (`bezNavrhu`)
+   * iný konfigurátor (`modul`) je vypnutý, nemá tie veci (`veci` = ich názvy tam; prázdne = nemá voľby), z nich
+   * nič nevyjde (`bezNavrhu`), alebo nemá nič zvolené a má pôvodné položky, z ktorých sa nenavrhuje (`povodne`, fáza C k19)
    */
-  | { druh: 'zdroj'; modul: string; stav: 'vypnuty' | 'bezVeci' | 'bezNavrhu'; veci: string[] }
+  | { druh: 'zdroj'; modul: string; stav: 'vypnuty' | 'bezVeci' | 'bezNavrhu' | 'povodne'; veci: string[] }
 
 /** Jedna časť toho, čo štart nepridá. */
 export type CastNepridania =
@@ -69,6 +74,11 @@ export type NepridaneZoStartu = {
    * preskočené nedáva – zlučuje ich do kariet
    */
   uz: Dlazdica[]
+  /**
+   * štart „ako v inom konfigurátore“, ktorý nepridá nič: zapnuté zdrojové konfigurátory s pôvodnými položkami – veta
+   * definície („V Zdravotechnike zatiaľ nie je nič …“) by o nich nebola pravdivá (fáza C k19)
+   */
+  povodneZdroja?: string[]
 }
 
 /** Deterministické id pre opakovanie štartu (výskyty sa neukladajú). */
@@ -145,13 +155,15 @@ function pridajDlazdicu(casti: CastNepridania[], dl: Dlazdica, dovod: DovodNepri
 }
 
 /** Stav iného konfigurátora pre výskyt „podľa prepojenia“, z ktorého nič nevyšlo. */
-function dovodZdroja(dl: Dlazdica, ine: Readonly<Record<string, ZdrojPrac>> | undefined): Extract<DovodNepridania, { druh: 'zdroj' }> {
+function dovodZdroja(dl: Dlazdica, ine: Readonly<Record<string, ZdrojPrac>> | undefined, povodneIne?: ReadonlySet<string>): Extract<DovodNepridania, { druh: 'zdroj' }> {
   const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
   const z = ine?.[p.modul]
   if (!z?.zapnuty) return { druh: 'zdroj', modul: p.modul, stav: 'vypnuty', veci: [] }
-  if (z.definicia === null || z.konfig === null) return { druh: 'zdroj', modul: p.modul, stav: 'bezVeci', veci: [] }
+  // zdroj bez tej veci, ale s pôvodnými položkami: „zatiaľ nie je nič“ by nebola pravda – návrh sa z nich iba nerobí
+  const bezVeci = (veci: string[]): Extract<DovodNepridania, { druh: 'zdroj' }> => ({ druh: 'zdroj', modul: p.modul, stav: povodneIne?.has(p.modul) ? 'povodne' : 'bezVeci', veci: povodneIne?.has(p.modul) ? [] : veci })
+  if (z.definicia === null || z.konfig === null) return bezVeci([])
   const tam = najdiDlazdicu(z.definicia, p.dlazdica)
-  if (!tam || !aktivneDlazdice(z.definicia, z.konfig).has(tam.id)) return { druh: 'zdroj', modul: p.modul, stav: 'bezVeci', veci: tam ? [tam.nazov] : [] }
+  if (!tam || !aktivneDlazdice(z.definicia, z.konfig).has(tam.id)) return bezVeci(tam ? [tam.nazov] : [])
   return { druh: 'zdroj', modul: p.modul, stav: 'bezNavrhu', veci: [] }
 }
 
@@ -211,7 +223,7 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
         vysvetlene.add(dl.id)
         continue
       }
-      const dovod = dovodZdroja(dl, z.ine)
+      const dovod = dovodZdroja(dl, z.ine, z.povodneIne)
       // jeden dôvod za konfigurátor: veci tam sa zlúčia
       const ten = casti.find((c): c is Extract<CastNepridania, { druh: 'dlazdice' }> => c.druh === 'dlazdice' && c.dovod.druh === 'zdroj' && c.dovod.modul === dovod.modul && c.dovod.stav === dovod.stav)
       if (ten && ten.dovod.druh === 'zdroj') {
@@ -245,7 +257,17 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     if (nulove.length > 0) casti.push({ druh: 'nulove', dlazdice: nulove })
   }
 
-  return { nic: vysledok.pridane.length === 0, casti, uz }
+  // štart iba „ako v inom konfigurátore“, ktorý nepridá nič: zapnuté zdroje bez tej veci, ale s pôvodnými položkami
+  // (veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala)
+  const povodneZdroja: string[] = []
+  if (vysledok.pridane.length === 0 && z.povodneIne && z.povodneIne.size > 0) {
+    for (const vs of start.vyskyty) {
+      const p = vs.podlaPrepojenia === true ? najdiDlazdicu(z.definicia, vs.dlazdica)?.prepojenie : undefined
+      if (!p || povodneZdroja.includes(p.modul) || !z.povodneIne.has(p.modul) || z.ine?.[p.modul]?.zapnuty !== true) continue
+      if (dovodZdroja(najdiDlazdicu(z.definicia, vs.dlazdica) as Dlazdica, z.ine, z.povodneIne).stav === 'povodne') povodneZdroja.push(p.modul)
+    }
+  }
+  return { nic: vysledok.pridane.length === 0, casti, uz, ...(povodneZdroja.length > 0 ? { povodneZdroja } : {}) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -268,6 +290,12 @@ function kratkyZoznam(nazvy: readonly string[]): string {
   return nazvy.length <= 3 ? zoznam(nazvy) : `${nazvy.slice(0, 3).join(', ')} a ďalšie ${nazvy.length - 3}`
 }
 
+/**
+ * Iný konfigurátor bez zvolených vecí, ale s pôvodnými položkami (fáza C k19): „v konfigurátore „Stavba – práca“ nie je
+ * zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú“ (rovnaké slová ako 02 pri materiáli – A4).
+ */
+const vetaPovodnehoZdroja = (nazov: string) => `v konfigurátore ${nazov} nie je zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú`
+
 const oznacena = (sablony: readonly string[]) => `v zákazke nie je miestnosť označená ako ${zoznam(sablony.map(malym), 'ani')}`
 
 /** Dôvod za pomlčkou: „zákazka nemá miestnosť s oknom“, „v zákazke nie je miestnosť označená ako spálňa“. */
@@ -283,6 +311,7 @@ export function textDovodu(dovod: DovodNepridania): string {
       const nazov = `„${modulPodlaKodu(dovod.modul)?.nazov ?? dovod.modul}“`
       if (dovod.stav === 'vypnuty') return `konfigurátor ${nazov} je v tejto zákazke vypnutý`
       if (dovod.stav === 'bezNavrhu') return `v konfigurátore ${nazov} zatiaľ nie je nič, podľa čoho by sa to dalo navrhnúť`
+      if (dovod.stav === 'povodne') return vetaPovodnehoZdroja(nazov)
       return `v konfigurátore ${nazov} zatiaľ nie je ${dovod.veci.length > 0 ? zoznam(dovod.veci.map(malym), 'ani') : 'nič'}`
     }
   }
@@ -298,11 +327,13 @@ export function textDovodu(dovod: DovodNepridania): string {
  * nie je miestnosť označená ako kuchyňa.“ (veta definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv
  * pridajte …“. Bez ničoho null / null.
  */
-export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti'>, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
+export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'povodneZdroja'>, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
   if (n.casti.length === 0) return { nepridane: null, nedostupny: null }
   if (n.nic) {
     const oznacenie = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'oznacenie' ? c.dovod.sablony : [])))]
     if (oznacenie.length > 0) return { nepridane: null, nedostupny: `${velkym(oznacena(oznacenie))}.` }
+    // zdroj s pôvodnými položkami (staršia zákazka): veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala
+    if (n.povodneZdroja && n.povodneZdroja.length > 0) return { nepridane: null, nedostupny: `${velkym(vetaPovodnehoZdroja(zoznam(n.povodneZdroja.map((m) => `„${modulPodlaKodu(m)?.nazov ?? m}“`))))}.` }
     if (start.bezMiesta !== undefined) return { nepridane: null, nedostupny: start.bezMiesta }
     // štart, ktorý nepridá nič, má iba časti „dlaždice“ s dôvodom miesta (označenie vybavila prvá veta)
     const miesta = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'miesto' ? [TEXT_MIESTA_VECI[c.dovod.miesto]] : ['miestnosti'])))]

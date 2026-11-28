@@ -1044,7 +1044,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         drz.v = x
         // čo štart nepridá a prečo – tie isté slová ako karta štartu a oznam po ťuku (kolo k18 R3); pás doplnenia nie
         if (r !== null) {
-          const np = nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony }, start, x)
+          // iné konfigurátory s pôvodnými položkami – tá istá veta ako karta (fáza C k19)
+          const povodneIne = new Set(obchod.stav().rozpocet.moduly.filter((m) => m.kod !== o.kod && m.polozky.some((p) => p.konfigKluc === null)).map((m) => m.kod))
+          const np = nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony, povodneIne }, start, x)
           const n = vetyNepridania(np, start)
           drz.nepridane = n.nepridane !== null ? `${n.nepridane}.` : n.nedostupny
           // zapnuté karty prepojenia, ktorým štart nič nepridal (Dlažba, Obklad po „kúpeľňa s vaňou“) – „Už sú

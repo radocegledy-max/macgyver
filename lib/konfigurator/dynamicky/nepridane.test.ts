@@ -177,6 +177,23 @@ describe('výskyt podľa iného konfigurátora (iba v štarte, ktorý pridáva a
     expect(vety(z(s01, kupelna))[2]).toEqual(['zdravotechnika', null, null])
     expect(vety(z(s01))[2]).toEqual(['zdravotechnika', null, 'V Zdravotechnike zatiaľ nie je nič, k čomu by patril predmet.'])
   })
+
+  it('fáza C k19 – staršia zákazka: zdroj bez tej veci, ale s pôvodnými položkami – nie „zatiaľ nie je nič“', () => {
+    const povodneIne = new Set(['stavba-praca', 'zdravotechnika'])
+    const s01 = { zapnuty: true, definicia: null, konfig: null }
+    const s03 = { zapnuty: true, definicia: null, konfig: null }
+    const v = vety({ ...z(s01, s03), povodneIne })
+    const veta = (m: string) => `v konfigurátore „${m}“ nie je zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú`
+    expect(v[0]).toEqual(['sprcha', `Nepridané: Dlažba a Obklad – ${veta('Stavba – práca')}`, null])
+    expect(v[2]).toEqual(['zdravotechnika', null, `V${veta('Zdravotechnika').slice(1)}.`])
+    // zdroj s voľbami, ale bez dlažby a obkladu – tiež (pôvodné položky ich môžu mať)
+    expect(vety({ ...z(zdroj(d01, prazdnyKonfig(), 'malpod', SO_SABLONAMI)), povodneIne })[0]).toEqual(['sprcha', `Nepridané: Dlažba a Obklad – ${veta('Stavba – práca')}`, null])
+    // zdroj s dlažbou a obkladom: nič; vypnutý zdroj: veta k18
+    expect(vety({ ...z(zdroj(d01, prazdnyKonfig(), 'kupelna', SO_SABLONAMI)), povodneIne })[0]).toEqual(['sprcha', null, null])
+    expect(vety({ ...z({ zapnuty: false, definicia: null, konfig: null }), povodneIne })[0]).toEqual(['sprcha', 'Nepridané: Dlažba a Obklad – konfigurátor „Stavba – práca“ je v tejto zákazke vypnutý', null])
+    // Zdravotechnika s vecami (zrkadlí ju): veta definície ani pôvodné nie sú treba
+    expect(vety({ ...z(s01, zdroj(d03, prazdnyKonfig03(), 'kupelna', SO_SABLONAMI)), povodneIne })[2]).toEqual(['zdravotechnika', null, null])
+  })
 })
 
 describe('vety', () => {

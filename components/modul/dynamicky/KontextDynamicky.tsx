@@ -201,9 +201,13 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const pocetPovodnych = povodneTeraz?.pocet ?? 0
   const sumaPovodnych = povodneTeraz?.suma ?? ''
   const povodne = useMemo<PovodnePolozkyModulu | null>(() => (pocetPovodnych === 0 ? null : { pocet: pocetPovodnych, suma: sumaPovodnych }), [pocetPovodnych, sumaPovodnych])
+  // iné konfigurátory s pôvodnými položkami (fáza C k19): karta štartu o nich nepovie „zatiaľ nie je nič“; reťazec kódov,
+  // aby sa pohľad neprepočítal pri každej zmene iného modulu
+  const povodneInychKody = useMemo(() => (moduly === null || odporucaniaZInych.length === 0 ? '' : moduly.filter((m) => odporucaniaZInych.includes(m.kod) && m.polozky.some((p) => p.konfigKluc === null)).map((m) => m.kod).join(' ')), [moduly, odporucaniaZInych])
+  const povodneIne = useMemo(() => (povodneInychKody === '' ? undefined : new Set(povodneInychKody.split(' '))), [povodneInychKody])
   const z = useMemo<ZakladPohladu>(
-    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, sablony, povodne, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }),
-    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, sablony, povodne, zdroje, zavisla, ine, obsah],
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, sablony, povodne, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}), ...(povodneIne ? { povodneIne } : {}) }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, sablony, povodne, zdroje, zavisla, ine, obsah, povodneIne],
   )
   // stav iných konfigurátorov aj do akcií (05: štart „ako pokládka“, pás návrhu – `pridajPodlaPrepojenia`); iba na čítanie
   const akcia = useMemo<KontextAkcie>(

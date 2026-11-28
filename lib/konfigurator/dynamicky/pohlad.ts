@@ -156,6 +156,11 @@ export type ZakladPohladu = {
    * že sa pridajú k nim (kolo k19 A1, A2)
    */
   povodne?: PovodnePolozkyModulu | null
+  /**
+   * kódy iných konfigurátorov (z `ine`), ktoré majú pôvodné položky – karta štartu o nich nepovie „zatiaľ nie je nič“
+   * (`VstupNepridania.povodneIne`, fáza C k19)
+   */
+  povodneIne?: ReadonlySet<string>
 }
 
 /** Pôvodné položky modulu: počet (aj bez množstva – ako „Pôvodné položky (N)“ v rozpočte naživo) a suma („9 133,58 €“). */
