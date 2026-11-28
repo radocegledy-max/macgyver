@@ -534,7 +534,7 @@ describe('N5 S-7 – „+ Výrobok z cenníka“', () => {
 describe('odkazy iných konfigurátorov na dlaždicu', () => {
   it('výrobok na plochy, návrh a odkaz zhody počtov bránia odstrániť dlaždicu zdroja', () => {
     const z = [ZDROJ_09, { kod: 'okna', nazov: 'Okná', definicia: { ...definicia01(), modulKod: 'okna', zhodyPoctov: [{ id: 'z', nazov: 'Parapety', dlazdice: [], modul: 'stavba-praca', polozky: [], dlazdicaTam: 'parapety' }] } }]
-    expect(odkazyZInych(z, 'stavba-praca', 'dlazba')).toEqual(['Sanita – výrobok Dlažba', 'Sanita – návrh pri Dlažba'])
+    expect(odkazyZInych(z, 'stavba-praca', 'dlazba')).toEqual(['Sanita – výrobok Dlažba', 'Sanita – porovnanie Osadenie dverí'])
     expect(odkazyZInych(z, 'stavba-praca', 'vesiak')).toEqual(['Sanita – návrh pri Vešiak'])
     expect(odkazyZInych(z, 'stavba-praca', 'parapety')).toEqual(['Okná – porovnanie Parapety'])
     expect(odkazyZInych(z, 'stavba-praca', 'nic')).toEqual([])
