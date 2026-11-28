@@ -140,6 +140,8 @@ test('A3: „kúpeľňa s vaňou“ po štarte Kúpeľňa so sprchou – Dlažba
   await expect(res(page)).toContainText('Pridané: Vaňa', SERVER)
   await expect(res(page)).not.toContainText('Dlažba a Obklad –')
   await expect(res(page)).not.toContainText('nie je nič, podľa čoho')
+  // fáza C: zapnuté karty prepojenia patria do „Už sú v zákazke“ ako na karte (AgentKontext – NepridaneZoStartu.uz)
+  await expect(res(page)).toContainText(/Už sú v zákazke: .*Dlažba a Obklad\./)
   await cakajNaUlozenie(page)
   expect((await stavModulu(id, KOD_09)).dlazdice).toEqual(expect.arrayContaining(['vana', 'dlazba', 'obklad']))
 })
