@@ -122,9 +122,19 @@ describe('rozpoznanie „odober …“ s pôvodnými položkami', () => {
     }
     expect(rozpoznajPrikaz('odober všetky pôvodné položky', { ...sk('klimatizacie', definicia17(), prazdnyKonfig17(), P17, M), obrazovka: 'konfiguratory' }).druh).not.toBe('odobratPovodne')
   })
-  it('„odober klimatizáciu“ v prázdnej 17 ostáva vypnutie konfigurátora (k18 – otvorený konfigurátor bez dlaždice v rozpočte)', () => {
-    expect(t.rozpoznaj('odober klimatizáciu', prazdnyKonfig17())).toMatchObject({ druh: 'konfiguratory', vypnut: ['klimatizacie'] })
-    expect(t.rozpoznaj('vypni klimatizácie', prazdnyKonfig17())).toMatchObject({ druh: 'konfiguratory', vypnut: ['klimatizacie'] })
+  it('„odober klimatizáciu“ v 17 bez klimatizácie v rozpočte ide cestou dlaždice (fáza C k19); konfigurátor vypne iba „vypni …“', () => {
+    for (const x of ['odober klimatizáciu', 'zruš klimatizáciu', 'odstráň klimatizáciu', 'daj klimatizáciu preč', 'daj preč klimatizáciu']) {
+      expect(t.rozpoznaj(x, prazdnyKonfig17()), x).toMatchObject({ druh: 'odobrat', mimo: ['klima'], povodne: [{ ids: ['k5'] }] })
+    }
+    // bez pôvodných položiek tá istá cesta – veta „V konfigurátore nie je: Klimatizácia.“
+    expect(konfigurator(definicia17(), 'klimatizacie', []).rozpoznaj('odober klimatizáciu', prazdnyKonfig17())).toMatchObject({ druh: 'odobrat', mimo: ['klima'] })
+    for (const x of ['vypni klimatizácie', 'vypni klimatizáciu', 'odober konfigurátor klimatizácie', 'vypni konfigurátor klimatizácie']) {
+      expect(t.rozpoznaj(x, prazdnyKonfig17()), x).toMatchObject({ druh: 'konfiguratory', vypnut: ['klimatizacie'] })
+    }
+    // vykonanie: jediná pôvodná položka so slovom (riadok vzoru) sa odoberie ako ✕ v zozname, veta ju menuje celú
+    const v = t.vykonaj('odober klimatizáciu', prazdnyKonfig17())
+    expect(v.povodne).toEqual(['k5'])
+    expect(v.vety).toEqual(['Odobraté z pôvodných položiek: Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu.'])
   })
 })
 

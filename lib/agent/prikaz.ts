@@ -936,6 +936,8 @@ function zvycajnePocty(t: string, n: string, k: KontextPrikazu): Rozpoznanie | n
 /** Príkaz výslovne povedal, čo myslí: „zapni konfigurátor podlahy“, „pridaj prácu dlažba“. */
 const RE_VYSLOVNE_KONFIGURATOR = /^\S+\s+(?:aj\s+)?(?:konfiguratory|konfigurator)\s/
 const RE_VYSLOVNE_PRACA = /^\S+\s+(?:aj\s+)?(?:pracu|prace|dlazdicu|dlazdice)\s/
+/** „vypni …“ – v otvorenom konfigurátore bez dlaždice v rozpočte vypne konfigurátor (kolo k19, fáza C) */
+const RE_VYPNI = /^(?:vypni|vypnut|vypnite)\s/
 
 type Konfiguratory = Extract<Rozpoznanie, { druh: 'konfiguratory' }>
 
@@ -1353,14 +1355,20 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
  * Odobratie sedí na dlaždicu aj na konfigurátor (kolo k18): doterajšia prednosť – otvorený konfigurátor nesúperí so
  * svojimi dlaždicami (k17), slovo „prácu“ / „konfigurátor“ rozhodne, inak vyhrá to, čo vysvetlí celý príkaz, obe =
  * otázka čipmi. Dlaždica, ktorá v rozpočte nie je, nesúperí – ostáva konfigurátor („vypni dlažbu“ ako doteraz).
+ * Kolo k19 (fáza C): keď slovo sedí iba na otvorený konfigurátor a na jeho dlaždicu mimo rozpočtu (alebo na pôvodnú
+ * položku), „odober / zruš / odstráň / daj preč …“ ide cestou dlaždice; „vypni …“ vypne konfigurátor ako v k18.
  */
 function odobratieAleboKonfigurator(t: string, n: string, k: KontextPrikazu, konf: Konfiguratory, odob: Extract<Rozpoznanie, { druh: 'odobrat' }>): Rozpoznanie {
   if (RE_VYSLOVNE_KONFIGURATOR.test(n)) return konf
   if (RE_VYSLOVNE_PRACA.test(n)) return odob
   const bez = k.otvoreny ? konfiguratory(n, { ...k, konfiguratory: k.konfiguratory.filter((x) => x.kod !== k.otvoreny) }) : konf
-  // otvorený konfigurátor nesúperí so svojimi dlaždicami (k17) – iba keď dlaždica v rozpočte je („vypni klimatizácie“
-  // v 17 s klimatizáciou = dlaždica, bez nej ostáva vypnutie konfigurátora)
-  if (bez?.druh !== 'konfiguratory') return odob.casti.length + odob.nejasne.length > 0 ? odob : konf
+  // otvorený konfigurátor nesúperí so svojimi dlaždicami (k17) – keď dlaždica v rozpočte je („vypni klimatizácie“
+  // v 17 s klimatizáciou = dlaždica); bez nej (kolo k19, fáza C) „odober / zruš / odstráň / daj preč“ ide cestou
+  // dlaždice („V konfigurátore nie je: …“, pôvodné položky – S2) a celý konfigurátor vypne iba „vypni …“
+  if (bez?.druh !== 'konfiguratory') {
+    if (odob.casti.length + odob.nejasne.length > 0) return odob
+    return !RE_VYPNI.test(n) && odob.mimo.length + (odob.povodne?.length ?? 0) > 0 ? odob : konf
+  }
   // jedna vec: presnejšia zhoda rozhodne („odober radiátor“ v 03 = Radiátor, nie „… / radiátory“; „odober práčku“ =
   // Práčka, nie „Stavba – práca“); rovnako presná ostáva doterajšia prednosť
   const jedna = odob.casti.length + odob.mimo.length === 1 && odob.nejasne.length + odob.nenajdene.length === 0 && bez.zapnut.length + bez.vypnut.length === 1 && bez.nejasne.length + bez.nenajdene.length === 0
