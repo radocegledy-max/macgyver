@@ -36,6 +36,7 @@ import { odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych,
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
+import { povodnePolozky as povodneModuluPohladu, vetaPovodnychOznamu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
 import type { Rola } from '@/lib/auth/role'
 import { porovnajVerzie } from '@/lib/data/verzie'
@@ -1093,7 +1094,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         s.podlaZakazky === true,
       )
       const ulozene = vysledokUpravy === 'ulozene'
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vv, vratit: ulozene ? obchod.poslednyKrok() : null })
+      // modul s pôvodnými položkami: ten istý dovetok ako oznam po kliku na štart (kolo k19 A1, fáza C)
+      const stavPo = obchod.stav()
+      const modulPo = stavPo.rozpocet.moduly.find((m) => m.kod === o.kod)
+      const vmPo = stavPo.vysledok.moduly[o.kod]
+      const povodne = modulPo && vmPo && pridane.length > 0 ? povodneModuluPohladu(modulPo.polozky, vmPo) : null
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, uloha],
