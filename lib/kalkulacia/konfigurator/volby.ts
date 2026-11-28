@@ -24,6 +24,7 @@ import { miestoKusu, obsadeneKusmi, parameterPodlaPlochy, rozdelenieNavrhu, rozd
 import { najcastejsiaVyska } from './miestnosti'
 import { hodnotaParametra, hodnotyVyskytu, predvolenaHodnota, zvolenaVolba } from './podmienky'
 import type { PraceZdrojov } from './praca'
+import { platiVazba } from './zakazka'
 import { odporucanyVariant, pracaExistuje, praceZdrojov, praceZPrace, vyhovujucePrace } from './praca'
 import type {
   DefiniciaKonfiguratora,
@@ -32,6 +33,7 @@ import type {
   Id,
   KonfigModulu,
   NavrhMnozstva,
+  ObsahZakazky,
   Odporucanie,
   ParameterSVolbami,
   Rozmiestnenie,
@@ -41,6 +43,7 @@ import type {
   Vyskyt,
   VyskytPrace,
   VyskytStartu,
+  VysledokVazby,
   ZdrojPrac,
 } from './typy'
 
@@ -411,6 +414,7 @@ export function konfigZRychlehoStartu(
   noveId: () => string,
   zdroje?: Readonly<Record<string, ZdrojPrac>>,
   ine?: Readonly<Record<string, ZdrojPrac>>,
+  obsah?: ObsahZakazky,
 ): KonfigModulu {
   const novy: KonfigModulu = { ...konfig, dlazdice: {} }
   const podlaKodu = new Map(miestnosti.map((m) => [m.kod, m]))
@@ -480,6 +484,16 @@ export function konfigZRychlehoStartu(
       continue
     }
     novy.dlazdice[dl.id] = { zapnuta: true, vyskyty: [...stav.vyskyty, ...vyskyty] }
+  }
+  // „Podľa zákazky“ (J-N6-2): každá dlaždica s platnou väzbou na obsah zákazky (poradie krokov, nie skrytá, nie už
+  // vložená) s predvoleným výskytom; bez obsahu nič
+  if (start.podlaZakazky && obsah !== undefined) {
+    for (const krok of definicia.kroky) {
+      for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
+        if (!dl.kZakazke || dl.skryta || novy.dlazdice[dl.id] || !platiVazba(dl.kZakazke, obsah).plati) continue
+        novy.dlazdice[dl.id] = { zapnuta: true, vyskyty: [novyVyskyt(definicia, dl, novy, miestnosti, vypocet, { id: noveId(), prvy: true })] }
+      }
+    }
   }
   if (start.vsetkyZPrace && prace !== null) {
     const znacka = start.vsetkyZPrace.znacka
@@ -599,6 +613,8 @@ export type VysledokPridaniaZoStartu = {
   pridane: { dlazdica: Id; vyskyty: number }[]
   /** dlaždice štartu, ktoré sa nepridali, v poradí (môžu sa opakovať) */
   preskocene: PreskocenieStartu[]
+  /** iba štart „Podľa zákazky“ (J-N6-2): obsahy zákazky, podľa ktorých sa niečo pridalo (riadok „Podľa: …“ na karte) */
+  zdroje?: VysledokVazby['zdroje']
 }
 
 /**
@@ -628,6 +644,7 @@ export function pridajZoStartu(
   noveId: () => string,
   zdroje?: Readonly<Record<string, ZdrojPrac>>,
   ine?: Readonly<Record<string, ZdrojPrac>>,
+  obsah?: ObsahZakazky,
 ): VysledokPridaniaZoStartu {
   const prace: PraceZdrojov | null = zdroje ? praceZdrojov(definicia, zdroje, miestnosti, vypocet).prace : null
   const zapnutaSVyskytom = (k: Pick<KonfigModulu, 'dlazdice'>, id: Id) => jePridana(definicia, k, id)
@@ -651,8 +668,10 @@ export function pridajZoStartu(
     volne.push(vs)
   }
   const karty = doKariet.length > 0 ? pridajDoKariet(definicia, { ...start, vyskyty: doKariet }, konfig, miestnosti, vypocet, noveId, zdroje, ine) : []
-  if (volne.length === 0 && karty.length === 0 && !(start.vsetkyZPrace && prace !== null)) return { konfig, pridane: [], preskocene }
-  const zoStartu: Pick<KonfigModulu, 'dlazdice'> = volne.length === 0 && !(start.vsetkyZPrace && prace !== null) ? { dlazdice: {} } : konfigZRychlehoStartu(definicia, { ...start, vyskyty: volne }, konfig, miestnosti, vypocet, noveId, zdroje, ine)
+  // štart bez vlastných výskytov, ktorý pridáva sám: „ku všetkým prácam“ (so zdrojmi), „Podľa zákazky“ (s obsahom)
+  const sam = (start.vsetkyZPrace !== undefined && prace !== null) || (start.podlaZakazky === true && obsah !== undefined)
+  if (volne.length === 0 && karty.length === 0 && !sam) return { konfig, pridane: [], preskocene }
+  const zoStartu: Pick<KonfigModulu, 'dlazdice'> = volne.length === 0 && !sam ? { dlazdice: {} } : konfigZRychlehoStartu(definicia, { ...start, vyskyty: volne }, konfig, miestnosti, vypocet, noveId, zdroje, ine, obsah)
   // vec, ktorú štart nemal kam dať (návrh bez miestnosti s oknom, vybrané miestnosti, ktoré zákazka nemá), a výskyt
   // z miestností štartu s vetou „nemá kam“ bez miestnosti (05) – povie sa prečo
   for (const vs of volne) {
@@ -668,15 +687,27 @@ export function pridajZoStartu(
       nove.push([id, stav])
       continue
     }
-    // „Materiál ku všetkým prácam“ – skupina, ktorú zákazka už má, ostane, ako je
+    // „Materiál ku všetkým prácam“, „Podľa zákazky“ – dlaždica, ktorú zákazka už má, ostane, ako je
     preskocene.push({ dlazdica: najdiDlazdicu(definicia, id) as Dlazdica, dovod: 'zapnuta' })
   }
   if (nove.length === 0) return { konfig, pridane: [], preskocene }
-  return {
+  const out: VysledokPridaniaZoStartu = {
     konfig: { ...konfig, dlazdice: { ...konfig.dlazdice, ...Object.fromEntries(nove) } },
     pridane: nove.map(([dlazdica, stav]) => ({ dlazdica, vyskyty: stav.vyskyty.length })),
     preskocene,
   }
+  if (start.podlaZakazky === true && obsah !== undefined) out.zdroje = zdrojePridanych(definicia, nove.map(([id]) => id), obsah)
+  return out
+}
+
+/** Obsahy zákazky, podľa ktorých štart „Podľa zákazky“ pridal dlaždice (bez duplicít, v poradí pridania). */
+function zdrojePridanych(definicia: DefiniciaKonfiguratora, ids: readonly Id[], obsah: ObsahZakazky): VysledokVazby['zdroje'] {
+  const out: VysledokVazby['zdroje'] = []
+  for (const id of ids) {
+    const v = najdiDlazdicu(definicia, id)?.kZakazke
+    for (const z of v ? platiVazba(v, obsah).zdroje : []) if (!out.some((x) => x.modul === z.modul && x.co === z.co)) out.push(z)
+  }
+  return out
 }
 
 /**

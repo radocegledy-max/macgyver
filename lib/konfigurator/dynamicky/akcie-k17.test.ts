@@ -3,13 +3,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import { BEZ_VOLBY, navrhPodlaPlochy, navrhPrepojenia, pridajZoStartu, volbaPodlaPlochy, VYCHODZI_VYPOCET_MIESTNOSTI, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, ObsahZakazky, RychlyStart, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfig04, vec04, definicia04 } from '@/lib/testy/elektroinstalacia'
 import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
 import { definiciaK17, konfigK17, vecK17 } from '@/lib/testy/jadro-k17'
 import type { KontextAkcie } from './akcie'
 import {
+  doplnPodlaZakazky,
   nastavKusyVMiestnosti,
   odoberRiadok,
   odoberVyskyt,
@@ -20,6 +21,7 @@ import {
   pridajPodlaPrepojeniaKroku,
   pridajVyskyt,
   rozmiestniPodlaNavrhu,
+  rychlyStart,
   uberKus,
   vyplnZvycajne,
   zapniDlazdicu,
@@ -282,5 +284,23 @@ describe('U7 – voľba podľa plochy miestnosti', () => {
     const konfig = konfigK17({ klima: [v] })
     expect(zmenPodlaPlochy(k(), konfig, 'klima', 'k1').dlazdice.klima?.vyskyty[0]?.parametre.vykon).toBe('k50')
     expect(zmenPodlaPlochy(k(), konfig, 'klima', 'nic')).toBe(konfig)
+  })
+})
+
+describe('U11 – väzba na obsah zákazky v akciách', () => {
+  const obsah: ObsahZakazky = { okna: { nazov: 'Okná', polozky: [{ predmet: 'Okno', sekcia: 'Okná' }] } }
+
+  it('rýchly štart „Podľa zákazky“ s obsahom v kontexte; bez obsahu nič', () => {
+    expect(Object.keys(rychlyStart(kontext({ obsah }), konfigK17(), 'zakazka').dlazdice)).toEqual(['dohlad', 'koordinacia'])
+    expect(rychlyStart(kontext(), konfigK17(), 'zakazka').dlazdice).toEqual({})
+  })
+
+  it('doplnenie pridá iba chýbajúce dlaždice s platnou väzbou jednou zmenou; bez obsahu alebo bez čoho doplniť nič', () => {
+    const uz = konfigK17({ koordinacia: [vecK17('r1', {})] })
+    const r = doplnPodlaZakazky(kontext({ obsah }), uz)
+    expect(r.pridane).toEqual(['dohlad'])
+    expect(r.konfig.dlazdice.koordinacia).toBe(uz.dlazdice.koordinacia)
+    expect(doplnPodlaZakazky(kontext({ obsah }), r.konfig)).toEqual({ konfig: r.konfig, pridane: [] })
+    expect(doplnPodlaZakazky(kontext(), uz)).toEqual({ konfig: uz, pridane: [] })
   })
 })

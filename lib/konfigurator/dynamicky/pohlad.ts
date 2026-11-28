@@ -63,6 +63,7 @@ import {
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
+  ObsahZakazky,
   CastRiadku,
   CenaVyskytu,
   CisloPravidla,
@@ -119,6 +120,11 @@ export type ZakladPohladu = {
    * `zdrojeGenerovania(r, definicie, def, modulyOdporucani(def))`); iba na čítanie, riadky od nich nezávisia
    */
   ine?: Readonly<Record<string, ZdrojPrac>>
+  /**
+   * obsah ostatných konfigurátorov zákazky pre väzby dlaždíc (`obsahDefinicie(r, definicia)` – kolo k17 U11); iba na
+   * čítanie (štart „Podľa zákazky“, pás doplnenia)
+   */
+  obsah?: ObsahZakazky
 }
 
 // ---------------------------------------------------------------------------------------------------------------

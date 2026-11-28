@@ -35,6 +35,7 @@ import {
   novyVyskyt,
   parameterPodlaPlochy,
   skupinyPodlaPlochy,
+  startDoplnenia,
   obsadeneMiestnosti,
   parameterKariet,
   praceZdrojov,
@@ -60,6 +61,7 @@ import type {
   HodnotaParametra,
   Id,
   KonfigModulu,
+  ObsahZakazky,
   ParameterSVolbami,
   PrepisCeny,
   PrepisSpotreby,
@@ -96,6 +98,11 @@ export type KontextAkcie = {
    * vynechané = prepojenie nič nenavrhne
    */
   ine?: Readonly<Record<string, ZdrojPrac>>
+  /**
+   * obsah ostatných konfigurátorov zákazky (`obsahDefinicie(r, definicia)` – docs/KONFIGURATOR-REZIA.md J-N6-1): štart
+   * „Podľa zákazky“, doplnenie (`doplnPodlaZakazky`); vynechané = väzby na zákazku nič nepridajú
+   */
+  obsah?: ObsahZakazky
 }
 
 /** Práce skupiny materiálu (`praceZPrace`) zo zdrojov kontextu; dlaždica, ktorá nie je skupina, alebo bez zdrojov undefined. */
@@ -701,7 +708,19 @@ export function zvolRezervu(konfig: KonfigModulu, id: Id, vyskyt: string, parame
  */
 export function rychlyStart(k: KontextAkcie, konfig: KonfigModulu, start: Id): KonfigModulu {
   const s = k.definicia.rychleStarty.find((x) => x.id === start)
-  return s ? pridajZoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine).konfig : konfig
+  return s ? pridajZoStartu(k.definicia, s, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine, k.obsah).konfig : konfig
+}
+
+/**
+ * Doplnenie podľa zákazky (pás doplnenia, agent „doplň réžiu“ – J-N6-3): predvolený výskyt každej dlaždice, ktorú
+ * zákazka podľa obsahu potrebuje a modul ju ešte nemá (`dlazdiceNaDoplnenie`), jednou zmenou volieb; iba pridáva. Bez
+ * obsahu v kontexte alebo bez čoho doplniť = tie isté voľby a `pridane: []`.
+ */
+export function doplnPodlaZakazky(k: KontextAkcie, konfig: KonfigModulu): { konfig: KonfigModulu; pridane: Id[] } {
+  const start = k.obsah === undefined ? null : startDoplnenia(k.definicia, konfig, k.obsah)
+  if (start === null) return { konfig, pridane: [] }
+  const r = pridajZoStartu(k.definicia, start, konfig, k.miestnosti, k.vypocet, k.noveId, k.zdroje, k.ine, k.obsah)
+  return { konfig: r.konfig, pridane: r.pridane.map((x) => x.dlazdica) }
 }
 
 /** Začať odznova: bez dlaždíc, vlastných volieb, vlastných prác a prepisov (miestnosti ostávajú, revízia tiež). */
