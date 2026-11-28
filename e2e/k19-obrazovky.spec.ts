@@ -240,8 +240,11 @@ test('C4 + C5: kontext Skladania a „Ďalej“ (na mobile skrátené, celé pre
   expect(skrytych).toBeGreaterThan(4)
   await expect(dalsie).toHaveText(obsahuje(`a ďalších ${skrytych}`))
   await expect(dalsie).toHaveAttribute('aria-hidden', 'true')
+  // na konci zoznamu text zmizne (riadok ostáva prázdny – výška zoznamu sa pri posune nemení)
+  const vyska = (await zoznam.boundingBox())?.height
   await zoznam.evaluate((z) => z.scrollTo({ top: z.scrollHeight }))
-  await expect(dalsie).toHaveCount(0)
+  await expect(dalsie).toHaveText('')
+  expect((await zoznam.boundingBox())?.height).toBe(vyska)
 })
 
 // ---------------------------------------------------------------------------------------------------------------

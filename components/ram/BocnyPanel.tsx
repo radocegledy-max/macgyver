@@ -252,7 +252,8 @@ export function KruhKroku({ cislo, stav, className }: { cislo: CisloKroku; stav:
  * v `title` a v prístupnom názve), vpravo predaj bez DPH (12 px, tabulárne číslice) alebo „—“ (bez položiek); aktuálny
  * zvýraznený a po otvorení posunutý do výhľadu. Dlhý zoznam sa posúva vo vlastnom boxe (panel ostáva celý viditeľný),
  * kým nie je na konci, spodok boxu jemne prechádza do farby panela a pod boxom je tichý text „a ďalších 11“ (koľko
- * konfigurátorov pod viditeľnou časťou nevidno celých – kolo k19 C5; čítačka má celý zoznam, text je iba vizuálny).
+ * konfigurátorov pod viditeľnou časťou nevidno celých – kolo k19 C5; na konci zoznamu prázdny riadok, aby sa výška
+ * boxu pri posune nemenila; čítačka má celý zoznam, text je iba vizuálny).
  */
 function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
@@ -264,12 +265,15 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   // pod zoznamom ešte niečo je (prechod do farby panela) a koľko konfigurátorov pod viditeľnou časťou nevidno celých –
   // po posune, zmene veľkosti a zmene zoznamu
   const [dalsie, setDalsie] = useState(false)
+  // zoznam sa posúva – miesto pre „a ďalších N“ je pod ním stále (aj prázdne na konci), aby posun nemenil výšku zoznamu
+  const [pretece, setPretece] = useState(false)
   const [skrytych, setSkrytych] = useState(0)
   useEffect(() => {
     const z = zoznam.current
     if (!z) return
     const over = () => {
       setDalsie(z.scrollTop + z.clientHeight < z.scrollHeight - 2)
+      setPretece(z.scrollHeight > z.clientHeight + 1)
       const spodok = z.scrollTop + z.clientHeight + 1
       // položky sú v `relative` zozname – offsetTop je od jeho vrchu
       setSkrytych(Array.from(z.children).filter((li) => li instanceof HTMLElement && li.offsetTop + li.offsetHeight > spodok).length)
@@ -341,8 +345,8 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
           )
         })}
       </ul>
-      {skrytych > 0 && (
-        <p aria-hidden="true" data-rz="dalsie-konfiguratory" className="mb-1.5 ml-5 shrink-0 text-xs font-medium text-panel-ink-2">
+      {pretece && (
+        <p aria-hidden="true" data-rz="dalsie-konfiguratory" className="mb-1.5 ml-5 h-5 shrink-0 text-xs font-medium leading-5 text-panel-ink-2">
           {textDalsichKonfiguratorov(skrytych)}
         </p>
       )}
