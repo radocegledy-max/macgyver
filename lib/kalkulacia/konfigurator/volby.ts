@@ -244,6 +244,14 @@ export function volbaKarty(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dl: Pick<
   return typeof raw === 'string' ? raw : null
 }
 
+/**
+ * Karta veci (docs/KONFIGURATOR-SVIETIDLA-KUCHYNA.md J-N4-3): dlaždica s kartami volieb a kusmi po miestnostiach – karta
+ * = voľba s kusmi; výskyt karty pri 0 kusoch ostáva (karta „pridaná · zatiaľ nikde“), zruší ho iba ✕.
+ */
+export function jeKartaVeci(dl: Pick<Dlazdica, 'kartyVolieb' | 'mnozstvo'>): boolean {
+  return dl.kartyVolieb !== undefined && dl.mnozstvo.druh === 'kusyVMiestnostiach'
+}
+
 /** Parameter kariet dlaždice (cenový parameter z `kartyVolieb`), inak null. */
 export function parameterKariet(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>): ParameterSVolbami | null {
   const p = dl.kartyVolieb ? dl.parametre.find((x) => x.id === (dl.kartyVolieb as { parameter: Id }).parameter) : undefined
@@ -377,6 +385,7 @@ type VyskytStartuSKodmi = VyskytStartu & { kody?: string[] }
  * to isté pole.
  */
 function pridajKartuStartu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, konfig: Pick<KonfigModulu, 'dlazdice' | 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
+  if (jeKartaVeci(dl)) return pridajKartuVeciStartu(dl, konfig, vyskyty, novy)
   const sTymito = { ...konfig, dlazdice: { ...konfig.dlazdice, [dl.id]: { zapnuta: true, vyskyty: [...vyskyty] } } }
   const obsadene = dl.skupinaMiestnosti === null ? new Set<string>() : obsadeneMiestnosti(definicia, sTymito, dl.skupinaMiestnosti)
   const volne = novy.miestnosti.filter((kod) => !obsadene.has(kod))
@@ -387,6 +396,31 @@ function pridajKartuStartu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, konf
   const pridat = volne.filter((kod) => !ten.miestnosti.includes(kod))
   if (pridat.length === 0) return vyskyty
   return vyskyty.map((v) => (v === ten ? { ...v, vlastne: null, miestnosti: [...v.miestnosti, ...pridat] } : v))
+}
+
+/**
+ * Výskyt štartu do karty veci (J-N4-3, iba pridáva): tá istá voľba dostane kusy iba do miestností, kde ešte kus nemá
+ * (a „Inde“, keď tam nič nemá) – nič sa nezdvojí; nová voľba = nový výskyt; výskyt štartu bez kusu nič nepridá. Bez
+ * zmeny vráti to isté pole.
+ */
+function pridajKartuVeciStartu(dl: Dlazdica, konfig: Pick<KonfigModulu, 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
+  const r = novy.rozmiestnenie ?? { miestnosti: {}, inde: '0' }
+  const maKus = (x: Rozmiestnenie) => Object.values(x.miestnosti).some((n) => d(n).gt(0)) || d(x.inde).gt(0)
+  if (!maKus(r)) return vyskyty
+  const volba = volbaKarty(konfig, dl, novy)
+  const ten = vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
+  if (!ten) return [...vyskyty, novy]
+  const pred = ten.rozmiestnenie ?? { miestnosti: {}, inde: '0' }
+  const miestnosti = { ...pred.miestnosti }
+  let zmena = false
+  for (const [kod, n] of Object.entries(r.miestnosti)) {
+    if (d(miestnosti[kod] ?? '0').gt(0) || !d(n).gt(0)) continue
+    miestnosti[kod] = n
+    zmena = true
+  }
+  const inde = d(pred.inde).gt(0) || !d(r.inde).gt(0) ? pred.inde : r.inde
+  if (!zmena && inde === pred.inde) return vyskyty
+  return vyskyty.map((v) => (v === ten ? { ...v, rozmiestnenie: { miestnosti, inde } } : v))
 }
 
 /** Akú miestnosť vec potrebuje, keď ju štart nemal kam dať: podľa návrhu s oknom / s dverami, inak vhodnú. */
@@ -519,8 +553,8 @@ function pridajDoKariet(
     let vyskyty: readonly Vyskyt[] = pred.vyskyty
     for (const v of stav.vyskyty) {
       const dalsie = pridajKartuStartu(definicia, dl, konfig, vyskyty, v)
-      // nový výskyt bez voľnej miestnosti nič nepridá
-      vyskyty = dalsie.length > vyskyty.length && (dalsie.at(-1) as Vyskyt).miestnosti.length === 0 ? vyskyty : dalsie
+      // nový výskyt bez voľnej miestnosti nič nepridá (karta veci to rozhodne sama – výskyt bez kusu sa nepridá)
+      vyskyty = dalsie.length > vyskyty.length && (dalsie.at(-1) as Vyskyt).miestnosti.length === 0 && !jeKartaVeci(dl) ? vyskyty : dalsie
     }
     if (vyskyty === pred.vyskyty) continue
     out.push([id, { ...pred, vyskyty: [...vyskyty] }])

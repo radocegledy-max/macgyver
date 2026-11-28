@@ -23,6 +23,7 @@ import type { Cislo, Miestnost, Modul, VypocetMiestnosti } from '@/lib/kalkulaci
 import {
   BEZ_KUSOV,
   dlazdicaVlastnejPrace,
+  jeKartaVeci,
   jeVecVMriezke,
   kusyVyskytu,
   miestoKusu,
@@ -522,6 +523,8 @@ export function pridajKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id, volba
   const zapnuta = stav !== undefined && jeZapnuta(konfig, id)
   const v = novyVyskyt(k.definicia, dl, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: !zapnuta })
   const vysledny: Vyskyt = { ...v, parametre: { ...v.parametre, [par.id]: volba } }
+  // karta veci bez miesta prvého kusu (J-N4-3): karta je pridaná bez kusu – kusy pridá „+“ pri miestnosti
+  if (jeKartaVeci(dl) && dl.mnozstvo.druh === 'kusyVMiestnostiach' && dl.mnozstvo.predvolene.length === 0) vysledny.rozmiestnenie = bezKusov()
   return { konfig: sDlazdicou(konfig, id, { zapnuta: true, vyskyty: zapnuta ? [...stav.vyskyty, vysledny] : [vysledny] }), vyskyt: vysledny.id, novy: true }
 }
 
@@ -770,6 +773,12 @@ function jeVec(k: Pick<KontextAkcie, 'definicia'>, id: Id): boolean {
   return najdiDlazdicu(k.definicia, id)?.mnozstvo.druh === 'kusyVMiestnostiach'
 }
 
+/** Výskyt veci smie ostať bez kusu: vec v mriežke (prázdny stĺpec, 04) alebo karta veci (J-N4-3). */
+function ostavaBezKusu(definicia: DefiniciaKonfiguratora, id: Id): boolean {
+  const dl = najdiDlazdicu(definicia, id)
+  return jeVecVMriezke(definicia, id) || (dl !== null && jeKartaVeci(dl))
+}
+
 /** Pripočíta kusy na miesto (null = „Inde“) – celé, najviac `NAJVIAC_KUSOV`; počet ≤ 0 v miestnosti miesto zruší. */
 function pripocitajKusy(r: Rozmiestnenie, kod: string | null, n: number): Rozmiestnenie {
   const nove = (x: Cislo) => Math.min(Math.max(d(x).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() + n, 0), NAJVIAC_KUSOV)
@@ -817,8 +826,8 @@ export function uberKus(k: KontextKusov, konfig: KonfigModulu, id: Id, vyskyt: s
   const z = sRozmiestnenim(v, k.miestnosti)
   const tu = kod === null ? z.rozmiestnenie.inde : (z.rozmiestnenie.miestnosti[kod] ?? '0')
   if (!d(tu).gt(0)) return { konfig, odobrate: null }
-  // v mriežke posledný kus výskyt nezruší – stĺpec ostane prázdny (§4.3)
-  if (d(kusyVyskytu(z, k.miestnosti).spolu).lte(1) && !jeVecVMriezke(k.definicia, id)) {
+  // v mriežke posledný kus výskyt nezruší – stĺpec ostane prázdny (§4.3); karta veci ostane „zatiaľ nikde“ (J-N4-3)
+  if (d(kusyVyskytu(z, k.miestnosti).spolu).lte(1) && !ostavaBezKusu(k.definicia, id)) {
     if (stav.vyskyty.length > 1) return { konfig: odoberVyskyt(konfig, id, vyskyt), odobrate: 'vyskyt' }
     return { konfig: sDlazdicou(konfig, id, { zapnuta: false, vyskyty: [z] }), odobrate: 'dlazdica' }
   }
@@ -962,7 +971,7 @@ export function nastavKusyVMiestnosti(k: KontextAkcie, konfig: KonfigModulu, id:
   }
   const z = sRozmiestnenim(existujuci, k.miestnosti)
   const vysledny: Vyskyt = { ...z, rozmiestnenie: nastavMiesto(z.rozmiestnenie, kod, pocet) }
-  if (d(sucetKusov(vysledny)).isZero() && !jeVecVMriezke(k.definicia, id)) {
+  if (d(sucetKusov(vysledny)).isZero() && !ostavaBezKusu(k.definicia, id)) {
     // mimo mriežky ako „−“ pri poslednom kuse: výskyt sa odoberie, posledný dlaždicu vypne (pamätá si kusy)
     if ((stav as KonfigModulu['dlazdice'][string]).vyskyty.length > 1) return { konfig: odoberVyskyt(konfig, id, existujuci.id), vyskyt: null, odobrate: 'vyskyt' }
     return { konfig: sDlazdicou(konfig, id, { zapnuta: false, vyskyty: [z] }), vyskyt: existujuci.id, odobrate: 'dlazdica' }

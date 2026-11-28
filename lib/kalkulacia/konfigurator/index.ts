@@ -66,6 +66,8 @@ export {
 export type { KusyVyskytu, MiestnostKusu } from './kusy'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
+
+export { modulyVazieb, normalizujSlovo, obsahZakazky, platiVazba, zodpovedaZaciatku } from './zakazka'
 export type { KontextNazvu, MiestnostiNazvu } from './nazov'
 
 export {
@@ -81,6 +83,7 @@ export {
   maMiestnost,
   maVyskyt,
   nicNiePridane,
+  parameterNasobku,
   platiStav,
   POLIA_GENEROVANE,
   polozkaZRiadku,
@@ -90,6 +93,7 @@ export type { DlazdicaVKroku, VstupGenerovania } from './generuj'
 
 export {
   jedenKus,
+  jeKartaVeci,
   konfigZRychlehoStartu,
   najdiDlazdicu,
   navrhMnozstva,
