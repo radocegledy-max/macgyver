@@ -46,6 +46,20 @@ export function zhodaSlova(prikaz: string, nazov: string): boolean {
   return spolocne >= Math.max(4, Math.min(prikaz.length, nazov.length) - 2)
 }
 
+/**
+ * To isté slovo v inom tvare (kolo k19 – názov štartu, pôvodné položky): rovnaké slovo alebo iná koncovka (`zhodaSlova`,
+ * pri krátkych slovách iná posledná hláska ako pri miestnostiach – „izby“ / „izba“), nikdy iba začiatok slova: dĺžka sa
+ * smie líšiť najviac o 2 znaky (slová do 4 znakov o 1). „spálňu“ = „spálňa“, „pás“ = „pásy“, „klimatizáciu“ =
+ * „klimatizácia“; „obýv“ ≠ „obývačka“, „pás“ ≠ „pásky“.
+ */
+export function rovnakyTvar(a: string, b: string): boolean {
+  if (a === b) return true
+  const n = Math.min(a.length, b.length)
+  if (Math.abs(a.length - b.length) > (n <= 4 ? 1 : 2)) return false
+  if (zhodaSlova(a, b) || zhodaSlova(b, a)) return true
+  return n >= 3 && a.slice(0, n - 1) === b.slice(0, n - 1)
+}
+
 /** Každé slovo `hladane` sedí s niektorým slovom `v` (poradie nerozhoduje). */
 export function vsetkySlova(hladane: readonly string[], v: readonly string[]): boolean {
   return hladane.length > 0 && hladane.every((h) => v.some((s) => zhodaSlova(h, s)))
