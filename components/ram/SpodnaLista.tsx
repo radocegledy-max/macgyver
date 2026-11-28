@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { cloneElement, isValidElement, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
@@ -65,6 +65,27 @@ const UZKA = {
   hlavne: 'md:max-lg:group-data-[agent=otvoreny]/ram:flex-1',
 }
 
+const DALEJ = 'Ďalej'
+
+/**
+ * „Ďalej: Murovanie a omietky“ → pod 768 px viditeľné iba „Ďalej“, názov toho, čo nasleduje, ostáva pre čítačku (kolo
+ * k19 C4 – na mobile sa inak skracoval bodkami); od 768 px bez zmeny. Text alebo prvok s textom (obal so skrátením
+ * z lišty Skladania) – iný obsah ostáva, ako je.
+ */
+function skratDalej(n: ReactNode): ReactNode {
+  if (typeof n === 'string') {
+    if (!n.startsWith(`${DALEJ}: `)) return n
+    return (
+      <>
+        {DALEJ}
+        <span className="max-md:sr-only">{n.slice(DALEJ.length)}</span>
+      </>
+    )
+  }
+  if (isValidElement<{ children?: ReactNode }>(n) && typeof n.props.children === 'string') return cloneElement(n, undefined, skratDalej(n.props.children))
+  return n
+}
+
 function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; children: ReactNode }) {
   const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg', className: cx('max-md:flex-1', UZKA.hlavne) }) : SPAT
   if (cin.href !== undefined && !cin.disabled)
@@ -83,7 +104,8 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
 /**
  * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; vľavo stav
  * („V tomto konfigurátore **2 položky** · **479,02 €**“), vpravo tiché **Späť** a hlavné tlačidlo s názvom toho, čo
- * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo.
+ * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo
+ * iba „Ďalej“ (názov toho, čo nasleduje, ostáva pre čítačku – `skratDalej`).
  *
  * Použitie: obrazovka ju vloží ako **posledný prvok za svoj obsah, mimo obalu `Stranka`** (lišta má plnú šírku
  * stĺpca obsahu a vnútri ten istý obal ako `Stranka`) – napr. `<><Stranka>…</Stranka><SpodnaLista …/></>`. Lepí sa
@@ -129,7 +151,7 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
           )}
           {dalej && (
             <Cin cin={dalej} hlavny>
-              {dalej.text ?? 'Ďalej'}
+              {skratDalej(dalej.text ?? DALEJ)}
               <Icon name="sipkaVpravo" size={16} strokeWidth={2.4} />
             </Cin>
           )}
