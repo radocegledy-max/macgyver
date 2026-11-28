@@ -83,3 +83,39 @@ s testom, a napíšu to do správy. Konflikt pri zlúčení rieši koordinátor.
 ## 3. Odchýlky pri stavbe
 
 Každý balík pripíše na koniec „§ Odchýlky pri stavbe – A“ / „– B“: čo sa urobilo inak než tu a prečo.
+
+### § Odchýlky pri stavbe – A
+
+Balík A (R1, R2), vetva `k18-a`. Rozpoznanie `lib/agent/prikaz.ts` (druhy `odobrat`, `zmenit`), vykonanie
+`lib/agent/upravy.ts` (`odoberZPrikazu`, `zmenZPrikazu`, `zmenyPrikazu`), panel `components/agent/AgentKontext.tsx`
+(`vykonajUpravu`), jadro `presunDoVyskytu` v `lib/konfigurator/dynamicky/akcie.ts`, R2 `suvislostiSpatne`
+v `lib/konfigurator/dynamicky/suvislosti.ts` a jedno zapojenie v `components/asistent/AsistentKontext.tsx`.
+
+1. **Odobratie proti konfigurátoru – presnejšia zhoda jednej veci rozhodne.** Doterajšia prednosť (otvorený
+   konfigurátor nesúperí, slovo „prácu“ / „konfigurátor“, celý príkaz, inak otázka čipmi) platí, ale keď príkaz menuje
+   jednu vec a jeden konfigurátor, vyhrá presnejšia zhoda slov (rovnaké slovo > začiatok slova > iná koncovka –
+   `presnostZhody`). Bez toho by „odober radiátor“ v 03 bol otázka „práca, alebo konfigurátor Batérie / … / radiátory?“
+   a „odober práčku“ by vypol Stavbu – práca („práčku“ ~ „práca“ – rovnaký jav je dnes pri „pridaj …“, ten sa nemení).
+   Rovnako presná zhoda ostáva ako doteraz („odober dlažbu“ v 01 s dlažbou = otázka, ako k11 „pridaj dlažbu“).
+2. **Dlaždica mimo rozpočtu nesúperí.** „vypni dlažbu“ v 01 bez dlažby ostáva vypnutie konfigurátora 09 (existujúci
+   test); otvorený konfigurátor s dlaždicou rovnakého mena v rozpočte – „vypni klimatizácie“ v 17 – odoberie dlaždicu
+   (k17 J-N1-7 „otvorený konfigurátor nesúperí“), modul vypne „vypni konfigurátor klimatizácie“. Bez klimatizácie
+   v rozpočte vypne modul ako doteraz.
+3. **„odober nivelizáciu“ (práca mimo rozpočtu) už nie je `nic`, ale veta „Nivelizácia v rozpočte nie je.“** – zámer R1;
+   existujúce očakávanie v `lib/agent/prikaz.test.ts` upravené (mimo Skladania ostáva `nic`).
+4. **Zmena v časti miestností výskytu = presun do výskytu s novou voľbou** (`presunDoVyskytu` – rovnaký výskyt už je →
+   doň, inak kópia so súčasťami). Obrazovka to robí dvoma klikmi; dlaždica bez opakovania sa po miestnostiach rozdeliť
+   nedá – veta „… je jeden pre … – voľbu zmeníte pre všetky naraz: „zmeň … všade na …““. Karta (05, 09, 10): presun do
+   karty s tou voľbou, ak je; celá karta bez inej karty tej voľby = zmena voľby karty.
+5. **Veta R2 bez zhody v čísle:** „V konfigurátore Podlaha ešte chýba: podlaha – podľa toho, čo je tu (Plávajúca
+   podlaha).“ (príklad v R1 „Pokládka podlahy je v rozpočte, …“ by pri názvoch v množnom čísle – „Parapety“, „Interiérové
+   dvere“ – nesedel). Rodina = `Dlazdica.prepojenie` **aj** `Odporucanie.zKonfiguratora` (zoznam v R2 má aj 03 → 12 / 14,
+   01 → 07 / 11, 13 → 06 / 12 – to sú odporúčania z iného konfigurátora); veta sa ukáže, keď by pás návrhu alebo
+   odporúčanie v cieli naozaj niečo pridali a dlaždica tam nie je zapnutá. Veta je aj v počte na tlačidle Agent (ako
+   ostatné súvislosti panela).
+6. **Čip miestnosti s počtom kusov** („Spálňa · 2 ks“, ako „Kuchyňa · vinyl“ pri kartách); „Inde“ čip nemá – pokrýva ho
+   „Všade“.
+7. **Čo zámerne nie:** odoberanie a zmena cez AI (odložené), súčasti (prepínače „Špárovanie“, „S elektrickou tyčou“),
+   prepisy cien, „m na kus“, dĺžky líšt, presun kusu medzi miestnosťami, počet pri viacerých výskytoch v tej istej
+   miestnosti (veta – zmení sa v konfigurátore), plocha práce spoločná pre viac miestností (09 – veta), zmena vlastnej
+   práce zákazky (iba ju odoberie).
