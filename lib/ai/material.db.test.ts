@@ -23,6 +23,8 @@ import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 import { operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { dotknuteEntity, type Operacia } from '@/lib/operacie'
 import { citajSubor } from '@/lib/testy/data'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
+import { KODY_REGISTRA } from '@/lib/testy/naplnenie'
 
 import { vykonajPrikazAgenta } from './agent'
 import { podkladyPracDb } from './data'
@@ -88,12 +90,20 @@ describe('AI a 02 Stavba – materiál (mock AI)', () => {
     const p = await kontext()
     const podklady = await podkladyPracDb(p.k.db, p.aktivny, ['stavba-praca', 'stavba-material'])
     expect(Object.keys(podklady.dynamicke)).toEqual(['stavba-praca'])
-    // definície ostávajú všetky (zosúladenie 02 pri zmene 01; od kola k15 aj 04, od k16 aj 05 Podlaha)
-    expect(Object.values(podklady.definicie).map((d) => d.modulKod).sort()).toEqual(['elektroinstalacia', 'podlaha', 'stavba-material', 'stavba-praca', 'zdravotechnika'])
+    // definície ostávajú všetky (zosúladenie 02 pri zmene 01; od kola k15 aj 04, od k16 aj 05 Podlaha, od k17 aj 06 – 18
+    // z registra naplnení)
+    expect(Object.values(podklady.definicie).map((d) => d.modulKod).sort()).toEqual(['elektroinstalacia', 'podlaha', 'stavba-material', 'stavba-praca', 'zdravotechnika', ...KODY_REGISTRA].sort())
     const m = vytvorMock([{ ucel: 'poradca', kroky: [{ text: 'Nič nemením.' }] }])
     nastavTransport(m)
     expect(await vykonajPrikaz(p.k, 'stavba-material', 'ako to vyzerá?', await podkladyPracDb(p.k.db, p.aktivny, ['stavba-material']))).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
-    expect(await vykonajPrikaz(p.k, 'dvere', 'ako to vyzerá?', await podkladyPracDb(p.k.db, p.aktivny, ['dvere']))).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
+    // klasický modul = konfigurátor bez definície (od k17 má definíciu každý modul – test si ju na Dverách zruší)
+    const obnov = await bezDefinicie(db(), ['dvere'])
+    try {
+      const bezDveri = await kontext()
+      expect(await vykonajPrikaz(bezDveri.k, 'dvere', 'ako to vyzerá?', await podkladyPracDb(bezDveri.k.db, bezDveri.aktivny, ['dvere']))).toEqual({ stav: 'odpoved', text: 'Nič nemením.' })
+    } finally {
+      await obnov()
+    }
     const [v02, vDvere] = m.volania.map((x) => x.params)
     expect(v02!.tools?.map((x) => (x as { name: string }).name)).toEqual(NASTROJE.map((n) => n.nazov))
     // cachovaná predpona (nástroje a systémové bloky) bajtovo rovnaká ako v inom klasickom module

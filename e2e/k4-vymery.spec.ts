@@ -8,6 +8,7 @@ import { bezPretecenia, dialogVymery, idPolozky, krok2, polozkaCennikaSVazbou, p
 import { boxMiestnosti, kodyMiestnosti } from './priprava/k7-miestnosti'
 import { boxVymer, docasnaPolozkaCennika } from './priprava/k8'
 import { GENERICKY } from './priprava/k4-skladanie'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3): box Miestnosti nad výmerami (miestnosti zákazky – podrobne
@@ -19,6 +20,9 @@ import { GENERICKY } from './priprava/k4-skladanie'
  */
 
 const ZAKLAD = 'K4 výmery'
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([GENERICKY])
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 

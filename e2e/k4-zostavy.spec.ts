@@ -17,6 +17,7 @@ import {
   zalozZostavu,
 } from './priprava/k4-skladanie'
 import { rozpocetZakazky } from './priprava/plan'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Zostavy v skladaní (Vzhľad B §4.4): box „Hotová zostava · …“ s „Pridať zostavu“ iba v sekcii, kde má zostava položku
@@ -31,6 +32,9 @@ const NB = '[\\s\\u00A0\\u202F]'
 const obsahuje = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0\u202f]/g, NB))
 
 const chyby: string[] = []
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([SANITA, 'calunenie'])
 
 test.beforeEach(async ({ page }) => {
   chyby.length = 0

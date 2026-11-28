@@ -1,8 +1,12 @@
 import type { Page } from '@playwright/test'
+import { sql } from 'drizzle-orm'
+import { eur } from '../lib/kalkulacia/format.ts'
 import { expect, test } from './priprava/test'
 import { cakajNaUlozenie, hornaLista, nazovZakazky, otvorZakazku, spodnaLista, upracZakazky, zalozZakazku } from './priprava/k4'
 import { aktivnaZalozka, konfigurator, otvorSkladanie, riadokPolozky, SANITA, upracCennik, zalozka, zalozPolozkuCennika } from './priprava/k4-skladanie'
 import { otvorTabulku, riadokTabulky, zalozSVolbami } from './priprava/k7-integracie'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
+import { sDatabazou } from './priprava/k4-sprava'
 
 /**
  * Agent v skladaní (Vzhľad B §3, §4.4, docs/AGENT.md): tlačidlo „Agent“ v prvom riadku obsahu s počtom otvorí panel (mäkký tieň,
@@ -26,6 +30,9 @@ const obsahuje = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g
 const mobil = (page: Page) => (page.viewportSize()?.width ?? 0) < 768
 
 const chyby: string[] = []
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([SANITA, 'svietidla'])
 
 test.beforeEach(async ({ page }) => {
   chyby.length = 0
@@ -166,7 +173,17 @@ test.describe('s mockom AI', () => {
     await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}\\?krok=\\d+$`))
     await expect(aktivnaZalozka(page)).toHaveText(/^Radiátor \/ Ventilátor/)
     const duch = riadok.locator('[data-ghost]')
-    await expect(duch).toContainText(obsahuje('35,00 €/ks'))
+    // návrh z katalógu: od k17 má „Revízne dvierka“ cenníka cenu „príklad“ z naplnenia 09 (docs/KOLO-K17.md K4) – vtedy
+    // je zdrojom ona, inak K1 (35 €)
+    const priklad = await sDatabazou(async (db) =>
+      (
+        await db.execute<{ nakup: string | null }>(sql`
+          select c.nakup_mj as nakup from katalog_cena c join katalog_polozka k on k.id = c.katalog_polozka_id
+          where k.modul_kod = ${SANITA} and k.nazov = 'Revízne dvierka' and k.aktivna and c.nakup_mj is not null
+          order by c.platnost_od desc, c.vytvorene desc limit 1`)
+      ).rows[0]?.nakup ?? null,
+    )
+    await expect(duch).toContainText(obsahuje(`${eur(priklad ?? '35')}/ks`))
     await duch.getByRole('button', { name: 'Prijať' }).click()
     await expect(duch).toHaveCount(0)
     await expect(spodnaLista(page).lista.getByRole('button', { name: obsahuje('1 bez ceny') })).toBeVisible()

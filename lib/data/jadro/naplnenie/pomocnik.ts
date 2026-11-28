@@ -113,7 +113,7 @@ export function vynechajOdkazy(def: DefiniciaKonfiguratora, cesty: readonly stri
 /** Chyby overenia do hlášky („kroky.0.dlazdice.1: …; …“). */
 const textChyb = (chyby: readonly ChybaDefinicie[]) => chyby.map((c) => `${c.cesta}: ${c.sprava}`).join('; ')
 
-type PolozkaIndexu = { id: Uuid; sekcia: string; mj: string; nova: boolean }
+type PolozkaIndexu = { id: Uuid; sekcia: string; mj: string }
 
 /** Plán naplnenia jedného modulu (1. a 2. prechod, bez zápisu). */
 type Plan = {
@@ -153,7 +153,7 @@ export async function naplnModuly(
   const index = new Map<string, PolozkaIndexu>()
   for (const p of [...cennik].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const k = klucPolozky(p.modulKod ?? '', p.nazov)
-    if (!index.has(k)) index.set(k, { id: p.id, sekcia: p.sekcia, mj: p.mj, nova: false })
+    if (!index.has(k)) index.set(k, { id: p.id, sekcia: p.sekcia, mj: p.mj })
   }
 
   // aktívne definície ostatných modulov z databázy (01 – 05 a moduly registra naplnené skôr)
@@ -175,7 +175,7 @@ export async function naplnModuly(
         continue
       }
       const id = crypto.randomUUID()
-      index.set(k, { id, sekcia: p.sekcia, mj: p.mj, nova: true })
+      index.set(k, { id, sekcia: p.sekcia, mj: p.mj })
       zoznam.push({ p: { ...p, nazov: p.nazov.trim() }, id, zalozit: true })
     }
     nove.set(n.kod, zoznam)
