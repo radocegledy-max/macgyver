@@ -261,7 +261,7 @@ export function definiciaK17(zmena: Partial<DefiniciaKonfiguratora> = {}): Defin
   }
 }
 
-export const DEFINICIA_K17_ID = '17171717-1717-4717-8717-171717171717'
+export const DEFINICIA_K17_ID = 'a1a1a1a1-1717-4717-8717-a1a1a1a1a1a1'
 
 /** Nákup položiek testovacej definície (predaj = nákup × 1,2 – prirážka modulu). */
 export const NAKUP_K17: Readonly<Record<keyof typeof KATALOG_K17, string>> = {
