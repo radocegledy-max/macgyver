@@ -57,7 +57,7 @@ function posunNaBlok(vyskyt: string): void {
  * blok iba otvorí (neodoberie – UKS 4). „+ Iná …“ (čiarkovaná karta) otvorí formulár názvu a ceny. Pod kartami „Pridané
  * podlahy“ – bloky výskytov (`BlokKarty`). Od 640 px šírky boxu dve karty vedľa seba. Čitateľ vidí iba pridané karty.
  */
-export function KartyVolieb({ dl }: { dl: Dlazdica }) {
+export function KartyVolieb({ dl, nadpis = false }: { dl: Dlazdica; nadpis?: boolean }) {
   const { z, konfig, zmen, akcia, upravy, gen, suhrny, otvoreny, otvor, data } = useDynamicky()
   const id = useId()
   const polozky = data.konfigurator.polozkyDefinicie
@@ -85,6 +85,12 @@ export function KartyVolieb({ dl }: { dl: Dlazdica }) {
 
   return (
     <div className="flex flex-col gap-3.5" data-rz="karty-volieb" data-dlazdica={dl.id}>
+      {/* viac dlaždíc s kartami v jednom kroku (kolo k17 – 09 dlažba a obklad): nadpis každej mriežky */}
+      {nadpis && (
+        <h3 className="text-[15px] font-bold" data-rz="nadpis-kariet">
+          {dl.nazov}
+        </h3>
+      )}
       {karty.length > 0 || (upravy && vlastna) ? (
         <div className="@container">
           <div role="group" aria-label={`${dl.nazov} – výber`} className={MRIEZKA_KARIET} data-rz="mriezka-kariet">
@@ -119,7 +125,12 @@ export function Karta({ dl, k, otvorena, upravy, onKlik }: { dl: Dlazdica; k: Ka
       <Vzorka obrazok={k.obrazok} vlastna={k.vlastna} ikona={dl.ikona} className="h-full min-h-[86px] w-full" />
       <span className="flex min-w-0 flex-col gap-0.5 pr-1">
         <span className="text-[15px] font-bold leading-tight text-ink">{k.nazov}</span>
-        {k.popis && <span className="text-[12.5px] leading-snug text-ink-2 num">{k.popis}</span>}
+        {/* dlhý popis výrobku (kolo k17 – svietidlá) najviac na 2 riadky, celý v bublinke */}
+        {k.popis && (
+          <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-2 num" title={k.popis} data-rz="popis-karty">
+            {k.popis}
+          </span>
+        )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pr-9 text-[13.5px] font-extrabold text-ink num">
           <span title={k.presne ?? undefined} data-rz="cena-karty">
             {k.cena}

@@ -30,7 +30,7 @@ export type RozpocetNazivoProps = {
  * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
  */
 export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
-  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne, prace } = useDynamicky()
+  const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne, material } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const id = useId()
   const sadzba = useVysledok((v) => v.sadzbaDph)
@@ -95,12 +95,17 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
             <>
               {platitelDph ? (
                 <>
-                  {meta.polozky} · {meta.dph}
+                  {meta.polozky}
+                  {/* súčet v MJ (kolo k17 U12 – „52 hod“) */}
+                  {zoznam.mnozstvo && <> · {zoznam.mnozstvo}</>} · {meta.dph}
                   <br />
                   spolu s DPH <b className="font-bold text-ink">{meta.sDph}</b>
                 </>
               ) : (
-                meta.polozky
+                <>
+                  {meta.polozky}
+                  {zoznam.mnozstvo && <> · {zoznam.mnozstvo}</>}
+                </>
               )}
               {interne && (
                 <>
@@ -127,7 +132,7 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
             <p className="text-[13.5px] leading-normal">
               <b className="font-bold text-ink">Zatiaľ nič.</b>
               <br />
-              {textPrazdnehoRozpoctu(definicia, prace !== null)}
+              {textPrazdnehoRozpoctu(definicia, material)}
             </p>
           </div>
         ) : (
@@ -169,7 +174,10 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
               <section key={k.krok} aria-labelledby={`${id}-${k.krok}`} className="mt-2.5" data-rz="krok-rozpoctu">
                 <h3 id={`${id}-${k.krok}`} className="flex justify-between gap-2.5 pb-1 pl-2 pr-[52px] pt-1.5 stitok-stlpca text-ink-2 num">
                   <span>{k.nazov}</span>
-                  <span>{k.suma}</span>
+                  <span>
+                    {k.mnozstvo && <>{k.mnozstvo} · </>}
+                    {k.suma}
+                  </span>
                 </h3>
                 <ul className="flex flex-col">
                   {k.riadky.map((r) => (

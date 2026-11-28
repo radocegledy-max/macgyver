@@ -66,6 +66,12 @@ export function RychleStarty() {
               <span className="min-w-0">
                 <span className="block font-bold leading-tight text-ink">{s.nazov}</span>
                 <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
+                {/* štart „Podľa zákazky“ (kolo k17 U11): podľa ktorých konfigurátorov pridá */}
+                {s.podla !== undefined && (
+                  <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-podla">
+                    {s.podla}
+                  </span>
+                )}
                 {s.nepridane !== null && (
                   <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-nepridane">
                     {s.nepridane}

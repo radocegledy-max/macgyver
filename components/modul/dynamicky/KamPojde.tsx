@@ -19,7 +19,7 @@ const zoznam = (casti: readonly string[]) => (casti.length <= 1 ? (casti[0] ?? '
  * Pod čipmi „Naraz:“ – tiché čipy návrhov s počtom („Izby · 3“) – `pridajMiestnosti` (iba pridáva, presunie z iných
  * podláh). Komponent nič nepočíta – plochy a návrhy sú z pohľadu.
  */
-export function KamPojde({ dl, vyskyt, nazovVolby }: { dl: Dlazdica; vyskyt: Vyskyt; nazovVolby: string }) {
+export function KamPojde({ dl, vyskyt, nazovVolby, popis = 'Kam pôjde', veta }: { dl: Dlazdica; vyskyt: Vyskyt; nazovVolby: string; popis?: string; veta?: string }) {
   const { z, definicia, konfig, zmen, upravy } = useDynamicky()
   const id = useId()
   const cipy = cipyKamPojde(z, dl, vyskyt)
@@ -34,7 +34,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby }: { dl: Dlazdica; vyskyt: Vys
 
   if (z.miestnosti.length === 0)
     return (
-      <RiadokEditora popis="Kam pôjde" rz="kam-pojde">
+      <RiadokEditora popis={popis} rz="kam-pojde">
         <p className="text-[13px] text-ink-2 md:pt-2.5" data-rz="kam-pojde-veta">
           Zákazka zatiaľ nemá miestnosti – pridajte ich cez „Upraviť miestnosti“.
         </p>
@@ -42,7 +42,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby }: { dl: Dlazdica; vyskyt: Vys
     )
 
   return (
-    <RiadokEditora popis="Kam pôjde" skupina rz="kam-pojde">
+    <RiadokEditora popis={popis} skupina rz="kam-pojde">
       {cipy.map((c) => (
         <CipPrepinaca
           key={c.kod}
@@ -63,7 +63,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby }: { dl: Dlazdica; vyskyt: Vys
       ))}
       {bezMiestnosti && (
         <p className="basis-full text-[13px] text-ink-2" data-rz="kam-pojde-veta">
-          Ťuknite na miestnosti, kam {malym(dl.nazov)} pôjde.
+          {veta ?? `Ťuknite na miestnosti, kam ${malym(dl.nazov)} pôjde.`}
         </p>
       )}
       {navrhy.length > 0 && upravy && (

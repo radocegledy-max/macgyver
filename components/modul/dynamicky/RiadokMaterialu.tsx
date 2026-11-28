@@ -32,6 +32,7 @@ import { CipPridat } from './ParameterVolby'
 import { ODKAZ_POLA, PoleCeny } from './PoleCeny'
 import { PoleCisla } from './PoleCisla'
 import { NaKus, StavPravidla, VetaDelitela } from './PoleNaKus'
+import { VetaHlavneho } from './TeloDoplnku'
 import { VlastnaVolba } from './VlastnaVolba'
 import { VypocetSlovami } from './VypocetSlovami'
 
@@ -279,13 +280,17 @@ export function RiadokMaterialu({
   // pole „na kus“ (kábel veci, RCD) – detail pod názvom cez celú šírku; veta deliteľa a stav čísla – ďalší riadok
   const sirokyDetail = montaz && naKus !== null
   const pravidlo = naKus?.upravene ? { povodne: naKus.textPovodne } : delitel?.upravene ? { povodne: delitel.povodne } : null
-  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null)
+  // veta hlavného pri veci (kolo k17 – žľab, tapety) ide tiež pod riadok cez celú šírku
+  const hlavne = r.zapnuta ? (r.hlavne ?? null) : null
+  const vetaPod = montaz && !sirokyDetail && (delitel !== null || pravidlo !== null || hlavne !== null)
   const ulozeniePravidla =
     pravidlo && ulozitDoSpravy
       ? ulozitDoSpravy({ druh: 'pravidlo', modul: kod, verziaId: data.verziaId, dlazdica: dl.id, sucast: r.id, krat: naKus?.hodnota ?? null, delitel: naKus ? null : (delitel?.delitel ?? null) })
       : null
-  const vetaPravidla = (delitel || pravidlo) && (
+  const vetaPravidla = (delitel || pravidlo || hlavne) && (
     <>
+      {/* pravidlo `hlavne` s rezervou alebo deliteľom pri veci (kolo k17 U6, N5 O-1 / O-6) */}
+      {hlavne && <VetaHlavneho dl={dl} vyskyt={vyskyt} sucast={r.id} hlavne={hlavne} kluc={`mh:${vyskyt.id}:${r.id}`} nazov={r.nazov} />}
       {delitel && <VetaDelitela dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} v={delitel} />}
       {pravidlo && <StavPravidla povodne={pravidlo.povodne} nazov={r.nazov} onPovodne={() => zmen(nastavCisloSucasti(akcia, konfig, dl.id, vyskyt.id, r.id, null))} ulozenie={ulozeniePravidla} />}
     </>
@@ -317,7 +322,19 @@ export function RiadokMaterialu({
       <HlavaRiadku
         id={id}
         nazov={r.nazov}
-        popis={r.polozka}
+        popis={
+          r.naTrase ? (
+            <>
+              {r.polozka}
+              {/* násobok číselným parametrom (kolo k17 U6): „2 ks × 5 m (dĺžka trasy)“ */}
+              <span className="mt-px block num" data-rz="veta-na-trase">
+                {r.naTrase}
+              </span>
+            </>
+          ) : (
+            r.polozka
+          )
+        }
         zapnuta={r.zapnuta}
         suma={r.suma}
         sumaRef={sumaRef}
@@ -337,18 +354,48 @@ export function RiadokMaterialu({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num" data-rz="cena-riadku">
               {naKus ? (
                 <NaKus dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} n={naKus} />
-              ) : r.upravitelna && upravy && !delitel ? (
+              ) : r.upravitelna && upravy && !delitel && !r.hlavne && (r.naTrase !== undefined || !d(r.mnozstvo).isInteger()) ? (
+                // desatinné množstvo (kolo k17 – „Horné skrinky 3,4 bm“ z dĺžky linky): pole s číslom, nie počítadlo kusov
+                <>
+                  <PoleCisla
+                    hodnota={doPolaMnozstva(r.mnozstvo)}
+                    onPotvrd={(t) => {
+                      const q = parseNum(t)
+                      if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(d(r.mnozstvo))) zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))
+                    }}
+                    jednotka={r.mj}
+                    nazov={`Množstvo (${r.mj}) – ${r.nazov}`}
+                    sirka="w-[64px]"
+                    kluc={`mnozstvo:${vyskyt.id}:${r.id}`}
+                    upravene={r.rucne}
+                    rz="mnozstvo-riadku-pole"
+                  />
+                  {r.rucne && (
+                    <button type="button" className={ODKAZ_POLA} onClick={() => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, null))} data-rz="prepocitat">
+                      prepočítať<span className="sr-only"> – {r.nazov}</span>
+                    </button>
+                  )}
+                  <span aria-hidden="true">×</span>
+                </>
+              ) : r.upravitelna && upravy && !delitel && !r.hlavne ? (
                 <>
                   <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
                   <span aria-hidden="true">×</span>
                 </>
-              ) : (
+              ) : r.bezVolby ? null : (
                 <span className={montaz ? 'whitespace-nowrap' : undefined} data-rz="mnozstvo-riadku">
                   {/* montáž: „2 ×“ – jednotka je pri cene („€ / ks“) */}
                   {montaz ? fcislo(r.mnozstvo, 0, 2) : r.mnozstvoText} <span aria-hidden="true">×</span>
                 </span>
               )}
-              <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} vRiadku={montaz} />
+              {r.bezVolby ? (
+                // cenu nesie voľba, ktorá ešte nie je zvolená (N5 O-5) – pole ceny by zapísalo cenu súčasti, nie výrobku
+                <span className="text-[13px] font-semibold text-warn-ink" data-rz="veta-bez-volby">
+                  {r.bezVolby}
+                </span>
+              ) : (
+                <CenaRiadku cena={r.cena} nazov={r.nazov} kluc={`cena:${vyskyt.id}:${r.id}`} vlastny={upravy ? vlastnyVariantRiadku(konfig, dl, vyskyt, r) : null} vRiadku={montaz} />
+              )}
               {r.ako && (
                 <button
                   type="button"

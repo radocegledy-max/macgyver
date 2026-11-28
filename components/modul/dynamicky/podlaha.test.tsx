@@ -63,6 +63,7 @@ function hodnota(konfig: KonfigModulu, x: Partial<HodnotaDynamicka> = {}): Hodno
     interne: false,
     akcia: { definicia: DEF, miestnosti: M, vypocet: { ...V }, noveId: idVyskytov('n'), ine: ine01() },
     prace: null,
+    material: false,
     viditelne: [0, 1],
     zmen: () => true,
     vykonajSOznamom: () => true,

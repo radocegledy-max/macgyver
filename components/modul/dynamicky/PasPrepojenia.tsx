@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import type { Krok } from '@/lib/kalkulacia/konfigurator/typy'
-import { pridajPodlaPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
+import { pridajPodlaPrepojeniaKroku } from '@/lib/konfigurator/dynamicky/akcie'
 import { nazovVolbyKarty, pasPrepojenia } from '@/lib/konfigurator/dynamicky/pohlad'
 import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import { useDynamicky } from './KontextDynamicky'
@@ -29,18 +29,32 @@ export function PasPrepojenia({ krok }: { krok: Krok }) {
   const vetaRef = useZvyraznenie<HTMLSpanElement>(`pp:${krok.id}`, pas?.veta ?? '')
   if (!pas) return null
   const pridaj = () => {
-    const r = pridajPodlaPrepojenia(akcia, konfig, pas.dlazdica)
+    // pás za krok (kolo k17 U4): všetky dlaždice kroku s návrhom jednou zmenou (jedno Vrátiť)
+    const r = pridajPodlaPrepojeniaKroku(akcia, konfig, krok.id)
     if (r.pridane.length === 0) return
-    const dl = najdiDlazdicu(definicia, pas.dlazdica)
     const mena = new Map(akcia.miestnosti.map((m) => [m.kod, m.nazov]))
+    const inde = definicia.texty.inde ?? 'Inde'
     const oznam = r.pridane
-      .map((p) => {
-        const v = r.konfig.dlazdice[pas.dlazdica]?.vyskyty.find((x) => x.id === p.vyskyt)
-        const nazov = dl && v ? nazovVolbyKarty(r.konfig, dl, v) : p.volba
-        return `${nazov}: ${zoznam(p.kody.map((k) => mena.get(k) ?? k))}`
+      .flatMap((x) => {
+        const dl = najdiDlazdicu(definicia, x.dlazdica)
+        return x.pridane.map((p) => {
+          const v = r.konfig.dlazdice[x.dlazdica]?.vyskyty.find((y) => y.id === p.vyskyt)
+          const nazov = dl && v ? (dl.kartyVolieb ? nazovVolbyKarty(r.konfig, dl, v) : dl.nazov) : p.volba
+          // vec: kusy po miestnostiach („Obývačka 2×, WC“), „Inde“ s počtom
+          const kde = p.rozmiestnenie
+            ? [
+                ...p.kody.map((k) => {
+                  const n = Number(p.rozmiestnenie?.miestnosti[k] ?? '1')
+                  return `${mena.get(k) ?? k}${n > 1 ? `\u00a0${n}×` : ''}`
+                }),
+                ...(Number(p.rozmiestnenie.inde) > 0 ? [`${inde}${Number(p.rozmiestnenie.inde) > 1 ? `\u00a0${p.rozmiestnenie.inde}×` : ''}`] : []),
+              ]
+            : p.kody.map((k) => mena.get(k) ?? k)
+          return kde.length > 0 ? `${nazov}: ${zoznam(kde)}` : nazov
+        })
       })
       .join('; ')
-    const posledny = r.pridane.at(-1)?.vyskyt ?? null
+    const posledny = r.pridane.at(-1)?.pridane.at(-1)?.vyskyt ?? null
     flushSync(() => {
       if (zmen(r.konfig, { oznam, fokus: '[data-rz="nadpis-kroku"]' })) otvor(posledny)
     })
