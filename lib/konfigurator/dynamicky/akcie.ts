@@ -548,24 +548,104 @@ export function pridajVlastnuKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id
   return { ok: true, konfig: pridajVlastnuVolbu(sVyskytom, id, par.id, v.id, r.volba, r.cena, zaklad), vyskyt: v.id }
 }
 
-/** Čo pás návrhu pridal: voľba karty, výskyt a miestnosti (oznam „Laminát: Obývačka, Spálňa, Detská izba a Chodba“). */
-export type PridaneZPrepojenia = { volba: Id; vyskyt: string; kody: string[] }
+/**
+ * Čo pás návrhu pridal: voľba karty, výskyt a miestnosti (oznam „Laminát: Obývačka, Spálňa, Detská izba a Chodba“);
+ * pri veci aj pridané kusy po miestnostiach (`rozmiestnenie`), pri plochách práce pridané plochy (`plochy`).
+ */
+export type PridaneZPrepojenia = { volba: Id; vyskyt: string; kody: string[]; rozmiestnenie?: Rozmiestnenie; plochy?: string[] }
+
+/** Pripočíta kusy skupiny (miestnosti a „Inde“) do rozmiestnenia. */
+function sKusmi(r: Rozmiestnenie, pridat: Rozmiestnenie): Rozmiestnenie {
+  let out = r
+  for (const [kod, n] of Object.entries(pridat.miestnosti)) out = pripocitajKusy(out, kod, Number(n))
+  return d(pridat.inde).gt(0) ? pripocitajKusy(out, null, Number(pridat.inde)) : out
+}
 
 /**
- * Pás návrhu z iného konfigurátora (`Dlazdica.prepojenie`): za každú mapovanú voľbu výskyt karty (`pridajKartu`) a jeho
- * miestnosti z prepojenia, ktoré ešte nemajú výskyt skupiny (`navrhPrepojenia` – nič sa nepresúva), jednou zmenou volieb.
- * `ine` = stav iného konfigurátora (vynechané = z kontextu). Nič na pridanie = tie isté voľby a `pridane: []`.
+ * Pás návrhu z iného konfigurátora (`Dlazdica.prepojenie`): za každú skupinu návrhu (`navrhPrepojenia` – iba čo zákazka
+ * tu ešte nemá, nič sa nepresúva) jednou zmenou volieb. Karty z miestností (05): výskyt karty (`pridajKartu`) s
+ * miestnosťami skupiny. Vec (U4): karta veci alebo výskyt s tou voľbou a pevnými parametrami prepojenia dostane kusy
+ * skupiny, inak nový výskyt (vec bez opakovania s inou voľbou skupinu preskočí). Plochy práce (U1): karta s plochami
+ * skupiny. `ine` = stav iného konfigurátora (vynechané = z kontextu). Nič na pridanie = tie isté voľby a `pridane: []`.
  */
 export function pridajPodlaPrepojenia(k: KontextAkcie, konfig: KonfigModulu, id: Id, ine?: Readonly<Record<string, ZdrojPrac>>): { konfig: KonfigModulu; pridane: PridaneZPrepojenia[] } {
   const dl = najdiDlazdicu(k.definicia, id)
-  if (!dl) return { konfig, pridane: [] }
+  if (!dl?.prepojenie) return { konfig, pridane: [] }
+  const pr = dl.prepojenie
   let novy = konfig
   const pridane: PridaneZPrepojenia[] = []
   for (const g of navrhPrepojenia(k.definicia, konfig, dl, ine ?? k.ine, k.miestnosti)) {
+    const parametre: Record<Id, HodnotaParametra> = { ...(pr.parametre ?? {}), ...(pr.parameter === undefined ? {} : { [pr.parameter]: g.volba }) }
+    if (g.rozmiestnenie && !dl.kartyVolieb) {
+      const r = vecPodlaPrepojenia(k, novy, dl, parametre, g.rozmiestnenie)
+      if (r === null) continue
+      novy = r.konfig
+      pridane.push({ volba: g.volba, vyskyt: r.vyskyt, kody: g.kody, rozmiestnenie: g.rozmiestnenie })
+      continue
+    }
     const r = pridajKartu(k, novy, id, g.volba)
     if (r.vyskyt === null) continue
-    novy = pridajMiestnosti(k.definicia, r.konfig, id, r.vyskyt, g.kody).konfig
-    pridane.push({ volba: g.volba, vyskyt: r.vyskyt, kody: g.kody })
+    const vyskyt = r.vyskyt
+    const pevne = r.novy ? pr.parametre ?? {} : {}
+    if (g.rozmiestnenie) {
+      const roz = g.rozmiestnenie
+      novy = zmenVyskyt(r.konfig, id, vyskyt, (v) => {
+        const z = sRozmiestnenim(v, k.miestnosti)
+        return { ...z, parametre: { ...z.parametre, ...pevne }, rozmiestnenie: sKusmi(r.novy ? bezKusov() : z.rozmiestnenie, roz) }
+      })
+      pridane.push({ volba: g.volba, vyskyt, kody: g.kody, rozmiestnenie: roz })
+    } else if (g.plochy) {
+      const plochy = g.plochy
+      novy = zmenVyskyt(r.konfig, id, vyskyt, (v) => ({ ...v, parametre: { ...v.parametre, ...pevne }, vlastne: null, plochy: [...new Set([...(v.plochy ?? []), ...plochy])].sort() }))
+      pridane.push({ volba: g.volba, vyskyt, kody: g.kody, plochy })
+    } else {
+      novy = pridajMiestnosti(k.definicia, r.konfig, id, vyskyt, g.kody).konfig
+      pridane.push({ volba: g.volba, vyskyt, kody: g.kody })
+    }
+  }
+  return { konfig: novy, pridane }
+}
+
+/**
+ * Kusy skupiny prepojenia do veci bez kariet: výskyt, ktorého voľby sa zhodujú s `parametre` (voľba z mapovania a pevné
+ * parametre), dostane kusy; inak nový výskyt s nimi (zapnutá vec bez opakovania s inými voľbami = null – nepridá sa).
+ */
+function vecPodlaPrepojenia(k: KontextAkcie, konfig: KonfigModulu, dl: Dlazdica, parametre: Readonly<Record<Id, HodnotaParametra>>, kusy: Rozmiestnenie): { konfig: KonfigModulu; vyskyt: string } | null {
+  const stav = konfig.dlazdice[dl.id]
+  const zapnuta = stav !== undefined && jeZapnuta(konfig, dl.id)
+  const hodnota = (v: Vyskyt, pid: Id) => {
+    const p = dl.parametre.find((x) => x.id === pid)
+    return Object.hasOwn(v.parametre, pid) ? v.parametre[pid] : p ? predvolenaHodnota(p) : undefined
+  }
+  const zhodny = zapnuta ? stav.vyskyty.find((v) => Object.entries(parametre).every(([pid, h]) => hodnota(v, pid) === h)) : undefined
+  if (zhodny) {
+    const z = sRozmiestnenim(zhodny, k.miestnosti)
+    return { konfig: zmenVyskyt(konfig, dl.id, zhodny.id, () => ({ ...z, rozmiestnenie: sKusmi(z.rozmiestnenie, kusy) })), vyskyt: zhodny.id }
+  }
+  if (zapnuta && dl.opakovanie === null) return null
+  const v = novyVyskyt(k.definicia, dl, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: !zapnuta })
+  const vysledny: Vyskyt = { ...v, parametre: { ...v.parametre, ...parametre }, rozmiestnenie: sKusmi(bezKusov(), kusy) }
+  return { konfig: sDlazdicou(konfig, dl.id, { zapnuta: true, vyskyty: zapnuta ? [...stav.vyskyty, vysledny] : [vysledny] }), vyskyt: vysledny.id }
+}
+
+/** Čo pás kroku pridal: za každú dlaždicu kroku s prepojením jej pridané skupiny (iba dlaždice, ktorým niečo pribudlo). */
+export type PridaneZPrepojeniaKroku = { dlazdica: Id; pridane: PridaneZPrepojenia[] }[]
+
+/**
+ * Pás prepojenia za krok (U4, J-N1-4 – „Pridať predmety ako v Zdravotechnike“): `pridajPodlaPrepojenia` pre každú
+ * dlaždicu kroku (aj v detailoch) s prepojením v poradí definície, jedna zmena volieb (jedno Vrátiť). Nič na pridanie
+ * = tie isté voľby a `pridane: []`.
+ */
+export function pridajPodlaPrepojeniaKroku(k: KontextAkcie, konfig: KonfigModulu, krok: Id, ine?: Readonly<Record<string, ZdrojPrac>>): { konfig: KonfigModulu; pridane: PridaneZPrepojeniaKroku } {
+  const kr = k.definicia.kroky.find((x) => x.id === krok)
+  let novy = konfig
+  const pridane: PridaneZPrepojeniaKroku = []
+  for (const dl of kr ? [...kr.dlazdice, ...(kr.detaily?.dlazdice ?? [])] : []) {
+    if (!dl.prepojenie) continue
+    const r = pridajPodlaPrepojenia(k, novy, dl.id, ine)
+    if (r.pridane.length === 0) continue
+    novy = r.konfig
+    pridane.push({ dlazdica: dl.id, pridane: r.pridane })
   }
   return { konfig: novy, pridane }
 }

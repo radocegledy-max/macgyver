@@ -92,6 +92,7 @@ export {
 export type { DlazdicaVKroku, VstupGenerovania } from './generuj'
 
 export {
+  BEZ_VOLBY,
   jedenKus,
   jeKartaVeci,
   konfigZRychlehoStartu,
