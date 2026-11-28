@@ -20,6 +20,7 @@ import {
   vypocetMiestnosti,
   zalohujSablonuAVypocet,
 } from './priprava/k7-miestnosti'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Miestnosti zákazky v kroku 2 (docs/KONFIGURATOR-DYNAMICKY.md §6.4) a šablóna miestností s výpočtom plôch v Správe
@@ -31,6 +32,9 @@ import {
 
 const ZAKLAD = 'K7 miestnosti'
 const VSETKY_KODY = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([GENERICKY])
 
 test.afterAll(() => upracZakazky(ZAKLAD))
 

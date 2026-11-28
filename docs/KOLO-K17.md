@@ -134,3 +134,28 @@ Spoločné súbory a ich jediní vlastníci: `lib/kalkulacia/konfigurator/typy.t
 (A1); `lib/data/jadro/definicie-seed.ts` a register naplnení (A2 – D pridajú iba svoj riadok); `components/ui/Icon.tsx`
 (B-ik); `lib/konfigurator/dynamicky/pohlad.ts`, `components/modul/dynamicky/**` (B-obr); `components/sprava/**`,
 `lib/sprava/**` (B-spr); `lib/agent/**`, `lib/ai/**`, `lib/konfigurator/dynamicky/suvislosti.ts` (B-ag).
+
+## 5. Odchýlky pri stavbe – A2
+
+- **Dvojprechod, nie zoradenie podľa závislostí (K5).** Pomocník (`lib/data/jadro/naplnenie/pomocnik.ts`) najprv zloží
+  definície všetkých plnených modulov (nové položky dostanú id vopred), potom každú overí so `zdroje` = aktívne
+  definície z DB + definície ostatných modulov toho istého behu. Cyklus (12 ↔ 13) nevadí, poradie riadkov registra
+  nerozhoduje („13 pred 06 / 12“ z N4 a N5 odpadá) a pomocník nemusí poznať polia krížových odkazov, ktoré pridáva A1.
+  Funkcia „závislosti z definície“ preto nie je – rozhoduje `overDefiniciu`.
+- **Chyba definície = chyba naplnenia** (ako 01 – 05: `throw`, transakcia sa vráti, nasadenie zastaví). Vynechá sa iba
+  krížový odkaz, ktorý neprejde so zdrojmi (odporúčanie `zKonfiguratora`, prepojenie dlaždice; ostatné cez `vynechaj`
+  riadku). N6 §6.2 počítal aj s „definíciou, ktorú seed nezaložil“ – taká cesta nie je.
+- **Vlastné prirážky iba pri `predajZCennika: true`** (K5 uvádza `doplnVlastnePrirazky` bez podmienky): inde ich
+  generátor neberie (docs/PRAVIDLA-VYVOJA.md), zápis by bol iba šum v cenníku. Volá sa raz – po nových položkách a cenách.
+- **Výsledok 06 – 18 je `VysledokNaplnenia.moduly[kod]`** (iba moduly, ktorým sa v behu založila revízia), nie nový kľúč
+  `VysledokDefinicii.<modul>` (N3, N6 §4 bod 5) – definičné balíky tak nemenia `definicie-seed.ts` ani
+  `naplnenie.db.test.ts` (ten je riadený registrom).
+- **Register má riadky pre všetkých 13 modulov vopred** (`register.ts` + `naplnenie/<modul>.ts` s `null`); definičný
+  balík mení iba svoj súbor – v registri nevznikne konflikt zlúčenia.
+- **MJ nových položiek** idú do číselníka v tom istom naplnení (druhé `naplnMerneJednotky` po moduloch) – inak by druhé
+  naplnenie nebolo „žiadna zmena“.
+- **`bezDefinicie` v E2E pre celý súbor** (`modulyBezDefinicie([...])` – `test.beforeAll` / `afterAll`), nie v jednotlivých
+  testoch (N6 §6.3 pri `k4-cesta`, `k12-suvislosti-prace` …): tieto súbory vznikli nad tabuľkovými modulmi, celý súbor
+  tak beží v stave, pre ktorý bol napísaný. DB testy rušia definíciu iba okolo jedného očakávania.
+- **Testy, ktoré rátajú položky cenníka alebo definície, odrátajú prírastky registra** (`polozkyZNaplnenia`,
+  `KODY_REGISTRA`, `bezRegistra`) – čísla 01 – 05 ostávajú napevno, 06 – 18 z dát.

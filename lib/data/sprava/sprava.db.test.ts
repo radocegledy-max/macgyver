@@ -3,7 +3,7 @@
  * cez server actions nad testovacou databázou – vrátane oprávnení (Admin / Rozpočtár / Čitateľ). Texty ponuky sú od
  * kola k9 pri firmách (lib/data/firmy.db.test.ts).
  */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
 import { auditLog, katalogPolozka } from '@/lib/db/schema'
@@ -34,6 +34,7 @@ import {
   zoznamSablonSekcii,
 } from '@/lib/sprava/akcie'
 import { sablonaNovejZakazkyDb } from '../jadro/zakazky'
+import { polozkyZNaplnenia } from '@/lib/db/testy/bez-definicie'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -126,7 +127,11 @@ describe('číselníky', () => {
 
   it('šablóny sekcií: zoznam s počtom položiek, založenie, premenovanie premenuje aj sekciu položiek cenníka, poradie, deaktivácia', async () => {
     const dvere = ok(await zoznamSablonSekcii('dvere')).sablony
-    expect(dvere.map((s) => [s.nazov, s.pocetPoloziek])).toEqual([
+    // bez položiek, ktoré pridalo naplnenie konfigurátora 11 (k17)
+    const nove = [...(await polozkyZNaplnenia(db(), 'dvere'))]
+    const noveSekcie = nove.length === 0 ? [] : (await db().select({ sekcia: katalogPolozka.sekcia }).from(katalogPolozka).where(inArray(katalogPolozka.id, nove))).map((x) => x.sekcia)
+    const noveVSekcii = (nazov: string) => noveSekcie.filter((x) => x === nazov).length
+    expect(dvere.map((s) => [s.nazov, s.pocetPoloziek - noveVSekcii(s.nazov)])).toEqual([
       ['Vstupné dvere bezpečnostné', 5],
       ['Bezobložkové stavebné púzdro', 1],
       ['Interiérové dvere', 2],
