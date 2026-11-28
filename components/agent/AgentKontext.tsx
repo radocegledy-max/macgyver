@@ -14,7 +14,24 @@ import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
-import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyPrepojeniaVeci, vetyStartu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
+import {
+  jeNavrhovyNastroj,
+  otazkaKarty,
+  otazkaMiesta,
+  vetaBezMiesta,
+  vetaKartyBezMiesta,
+  vetyKariet,
+  vetyOdporucania,
+  vetyOdpovedeAi,
+  vetyPoctu,
+  vetyPrepojenia,
+  vetyPrepojeniaVeci,
+  vetyStartu,
+  vetyVeci,
+  vetyZvycajnych,
+  zoznam,
+  type VetyVysledku,
+} from '@/lib/agent/texty'
 import { odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
@@ -507,13 +524,48 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     () => (dlazdiceObrazovky ? (p: string) => rozpoznajPrikaz(p, kontextPrikazu(stav)).druh === 'pracaCiKonfigurator' : undefined),
     [dlazdiceObrazovky, kontextPrikazu, stav],
   )
+  // „zapni …“ pri už zapnutom konfigurátore by nič nespravilo (kolo k19 C2) – príklady sledujú zapnuté konfigurátory
+  const zapnuteKluc = useSyncExternalStore(
+    obchod ? obchod.prihlas : bezOdberu,
+    () => obchod?.stav().rozpocet.moduly.flatMap((m) => (m.zapnuty ? [m.kod] : [])).join(',') ?? '',
+    () => '',
+  )
+  const prikazPrikladov = useMemo(
+    () => (vZakazke ? kontextPrikazu(stav) : undefined),
+    // zapnuteKluc: kontext číta stav obchodu – nový pri zapnutí / vypnutí konfigurátora
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vZakazke, kontextPrikazu, stav, zapnuteKluc],
+  )
   const priklady = useMemo(
-    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
-    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny],
+    () =>
+      prikladyObrazovky(obrazovka, {
+        rola,
+        vZakazke,
+        ukazkaKonfiguratora,
+        cisloZakazky,
+        detailZakazky,
+        lenCitanie,
+        bezTextovPonuky: true,
+        pracaKonfiguratora,
+        ...(nejednoznacny ? { nejednoznacny } : {}),
+        ...(prikazPrikladov ? { prikaz: prikazPrikladov } : {}),
+      }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny, prikazPrikladov],
   )
   // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
   const zastupny = zastupnyText(
-    prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+    prikladyObrazovky(obrazovka, {
+      rola,
+      vZakazke,
+      ukazkaKonfiguratora,
+      cisloZakazky,
+      detailZakazky,
+      lenCitanie,
+      skripty,
+      pracaKonfiguratora,
+      ...(nejednoznacny ? { nejednoznacny } : {}),
+      ...(prikazPrikladov ? { prikaz: prikazPrikladov } : {}),
+    }),
   )
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
@@ -666,8 +718,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       ovladac.current = o
       const kod = obsluha?.kod ?? null
       setVysledok({ druh: 'ai', ai: !ciel, prikaz: text, stav: prikazReducer({ druh: 'nic' }, { typ: 'spusti' }), kod })
+      // model počas behu navrhoval zmenu (navrhovací nástroj) – odpoveď bez návrhu potom povie, že sa nič nezmenilo (kolo k19 B8)
+      let navrhoval = false
       const priebeh = (u: UdalostPrikazu) => {
         if (o.signal.aborted || odpojeny.current) return
+        if (u.typ === 'nastroj' && jeNavrhovyNastroj(u.nazov)) navrhoval = true
         setVysledok((s) => (s.druh === 'ai' ? { ...s, stav: prikazReducer(s.stav, { typ: 'udalost', udalost: u }) } : s))
       }
       let v: VysledokPrikazu | ChybaPrikazuAi | null
@@ -706,7 +761,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       if (v.stav === 'odpoved') {
-        setVysledok({ druh: 'vety', ai: true, ton: 'tichy', vety: vety(v.text), vratit: null })
+        setVysledok({ druh: 'vety', ai: true, ton: 'tichy', vety: vetyOdpovedeAi(v.text, navrhoval), vratit: null })
         void uloha({ druh: 'ai', vysledok: 'hotovo', text })
         return
       }

@@ -234,6 +234,11 @@ export type Rozpoznanie =
       moznosti: CielZmeny[]
       mimo: string | null
       bezMiestnosti?: string
+      /**
+       * kolo k19 (C7): `cast` sedí iba na voľbu alebo parameter vecí, ktoré v rozpočte nie sú („čerpadielko“, „výkon“) –
+       * názvy tých vecí (veta povie, že ide o ich voľbu, nie o samostatnú vec)
+       */
+      volbaVeci?: string[]
     }
   /**
    * „vyplň zvyčajné počty“ (kolo k15) – iba Skladanie definície so zvyčajnými počtami: `miestnosti` = menované
@@ -1320,8 +1325,14 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
   const zaklad = { druh: 'zmenit' as const, cast, na: naText, miestnosti, ...(bezMiestnosti ? { bezMiestnosti } : {}) }
   const zapnute = veci.filter((v) => k.dlazdice?.find((d) => d.id === v.id)?.zapnuta)
   if (zapnute.length === 0) {
-    const jedna = veci.length === 1 ? k.dlazdice.find((d) => d.id === (veci[0] as VecZmeny).id) : undefined
-    return { ...zaklad, dlazdice: [], zdroj: null, ciel: null, moznosti: [], mimo: jedna?.nazov ?? `„${cast}“` }
+    // vec mimo rozpočtu: najsilnejšia zhoda názvu („klimatizáciu“ = Klimatizácia, nie aj Kazetová klimatizácia – kolo k19)
+    const maxMimo = Math.max(...veci.map((v) => v.skore))
+    const najsilnejsie = maxMimo > 0 ? veci.filter((v) => v.skore === maxMimo) : veci
+    const jedna = najsilnejsie.length === 1 ? k.dlazdice.find((d) => d.id === (najsilnejsie[0] as VecZmeny).id) : undefined
+    // vec povedaná iba voľbou alebo parametrom („zmeň čerpadielko na …“, „zmeň výkon na 5 kW“) – veta povie, čia je to
+    // voľba (kolo k19 C7); vec menovaná názvom ostáva „V konfigurátore nie je: …“
+    const volbaVeci = veci.every((v) => v.skore === 0) ? veci.flatMap((v) => k.dlazdice?.find((d) => d.id === v.id)?.nazov ?? []) : []
+    return { ...zaklad, dlazdice: [], zdroj: null, ciel: null, moznosti: [], mimo: jedna?.nazov ?? `„${cast}“`, ...(volbaVeci.length > 0 ? { volbaVeci } : {}) }
   }
   // dlaždica menovaná názvom má prednosť pred dlaždicou iba s takým parametrom („výkon klimatizácie“)
   const max = Math.max(...zapnute.map((v) => v.skore))

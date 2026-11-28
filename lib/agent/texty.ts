@@ -472,3 +472,19 @@ export function vetyPrepojeniaVeci(
   if (casti.length > 0) return vety(`Pridané: ${casti.join('; ')}.`)
   return vety(dovod === 'vsetkyMaju' ? 'Čo je v druhom konfigurátore, tu už všetko je.' : t.bezPrepojenia)
 }
+
+/** Nástroj AI, ktorý navrhuje zmenu rozpočtu (`navrhni_prace`, `navrhni_polozky`, `navrhni_moduly` …). */
+export const jeNavrhovyNastroj = (nazov: string) => nazov.startsWith('navrhni_')
+
+/** Veta, keď AI navrhovala zmenu, ale návrh nič nezmenil (kolo k19 B8). */
+export const VETA_BEZ_ZMENY = 'V rozpočte sa nič nezmenilo.'
+
+/**
+ * Odpoveď AI bez návrhu (kolo k19 B8): keď model počas behu volal navrhovací nástroj a výsledok nemá žiadnu operáciu
+ * (všetko z návrhu už v rozpočte je alebo sa nedalo pridať), panel povie najprv, že sa nič nezmenilo, a vetu modelu
+ * (prečo) pod ňou; bez navrhovacieho nástroja ostáva iba veta modelu (otázka, vysvetlenie). AI sa nemení – iba
+ * zobrazenie výsledku.
+ */
+export function vetyOdpovedeAi(text: string, navrhoval: boolean): VetyVysledku {
+  return navrhoval ? { hlavna: VETA_BEZ_ZMENY, dalsie: text.trim() ? [text] : [], preskocene: [] } : { hlavna: text, dalsie: [], preskocene: [] }
+}

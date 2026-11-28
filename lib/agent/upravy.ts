@@ -195,12 +195,20 @@ function vetaBezMiestnosti(k: KontextAkcie, text: string): string {
 const nieJe = (nazov: string) => `V konfigurátore nie je: ${nazov}.`
 
 /**
+ * „zmeň …“ s voľbou alebo parametrom veci, ktorá v rozpočte nie je (kolo k19 C7 – „zmeň čerpadielko na iné“, „zmeň výkon
+ * na 5 kW“ v 17 bez klimatizácie): „Voľba „výkon“ patrí k veciam, ktoré v konfigurátore nie sú: Klimatizácia a Kazetová
+ * klimatizácia.“ – bez zhody slovesa s názvom (názov za dvojbodkou ako „V konfigurátore nie je: …“).
+ */
+export const vetaVolbyMimo = (cast: string, nazvy: readonly string[]) =>
+  nazvy.length === 1 ? `Voľba „${cast}“ patrí k veci, ktorá v konfigurátore nie je: ${nazvy[0]}.` : `Voľba „${cast}“ patrí k veciam, ktoré v konfigurátore nie sú: ${zoznam(nazvy)}.`
+
+/**
  * Pôvodné položky (bez kľúča konfigurátora – zákazka spred dynamického konfigurátora, položky z AI) agent nemení. Keď
  * vec medzi položkami konfigurátora nenašiel („… nie je: …“) a modul pôvodné položky má, povie, kde ich rozpočtár
  * upraví – inak by „nie je“ odporovalo rozpočtu, v ktorom tú vec vidí (generálka k18 nad kópiou dát firmy).
  */
 export function vetyPovodnych(vety: readonly string[], povodnych: number): string[] {
-  if (povodnych <= 0 || !vety.some((x) => x.includes(' nie je: '))) return [...vety]
+  if (povodnych <= 0 || !vety.some((x) => / nie (?:je|sú): /.test(x))) return [...vety]
   return [...vety, `Pôvodné položky (${povodnych}) agent nemení – upravíte ich v zozname Pôvodné položky.`]
 }
 
@@ -567,7 +575,7 @@ function textCiela(konfig: KonfigModulu, dl: Dlazdica, c: CielZmeny): string {
 export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'zmenit' }>): VysledokUpravy {
   const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
   if (r.bezMiestnosti !== undefined) return { ...out, vety: [vetaBezMiestnosti(k, r.bezMiestnosti)] }
-  if (r.mimo !== null) return { ...out, vety: [nieJe(r.mimo)] }
+  if (r.mimo !== null) return { ...out, vety: [r.volbaVeci && r.volbaVeci.length > 0 ? vetaVolbyMimo(r.cast, r.volbaVeci) : nieJe(r.mimo)] }
   const dlazdica = (id: Id) => dlazdicaKonfigu(k.definicia, konfig, id)?.dlazdica ?? null
   /** dlaždica má niečo v miestnostiach príkazu (bez miestností = je zapnutá) */
   const maTam = (id: Id) => {
