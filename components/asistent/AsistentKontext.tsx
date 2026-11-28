@@ -262,15 +262,22 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const pasDoplnenia = upravy && pohlad !== 'tabulka'
   // kolo k18 (R2): spätná súvislosť prepojenia – iný konfigurátor má z tohto čo navrhnúť a nič z toho ešte nemá; iba
   // v paneli (Kontrola pred odoslaním ju nemá)
+  const spatne = useMemo(() => (modul ? suvislostiSpatne(rozpocet, konfiguratoryZakazky, kod) : []), [modul, rozpocet, konfiguratoryZakazky, kod])
   const prepojenia = useMemo(
-    () => (modul ? [...suvislostiModulu(rozpocet, definicieZakazky, kod).filter((x) => !(pasDoplnenia && x.cin.druh === 'doplnit')), ...suvislostiSpatne(rozpocet, konfiguratoryZakazky, kod)] : []),
-    [modul, rozpocet, definicieZakazky, konfiguratoryZakazky, kod, pasDoplnenia],
+    () => (modul ? [...suvislostiModulu(rozpocet, definicieZakazky, kod).filter((x) => !(pasDoplnenia && x.cin.druh === 'doplnit')), ...spatne] : []),
+    [modul, rozpocet, definicieZakazky, kod, pasDoplnenia, spatne],
   )
   const upozornenia = useMemo(
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
   )
-  const pocet = useMemo(() => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }) + prepojenia.length, [upozornenia, kontrolySuvislosti, navrhy, prepojenia.length])
+  // spätné súvislosti (R2) sú pripomienky na neskôr – cieľ má vlastný pás návrhu; v zákazke so všetkými 18 by po prvom
+  // štarte 01 svietilo „Agent 5“, kým rozpočtár neprejde ďalšie konfigurátory (fáza C kola k18) – v paneli ostávajú,
+  // na tlačidle nie
+  const pocet = useMemo(
+    () => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }) + prepojenia.length - spatne.length,
+    [upozornenia, kontrolySuvislosti, navrhy, prepojenia.length, spatne.length],
+  )
 
   // ukážkový príkaz zo súčtu otvoreného modulu (R56) – iba pri otvorenom paneli (pole je v ňom)
   const ukazka = useMemo(
