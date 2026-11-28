@@ -14,8 +14,26 @@ import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
 import { rozpoznajPrikaz, type DlazdicaPrikazu, type KontextPrikazu, type ObrazovkaAgenta, type Rozpoznanie, type TypTextu } from '@/lib/agent/prikaz'
-import { otazkaKarty, otazkaMiesta, vetaBezMiesta, vetaKartyBezMiesta, vetyKariet, vetyOdporucania, vetyPoctu, vetyPrepojenia, vetyPrepojeniaVeci, vetyStartu, vetyVeci, vetyZvycajnych, zoznam, type VetyVysledku } from '@/lib/agent/texty'
-import { odoberZPrikazu, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import {
+  jeNavrhovyNastroj,
+  otazkaKarty,
+  otazkaMiesta,
+  vetaBezMiesta,
+  vetaKartyBezMiesta,
+  vetyKariet,
+  vetyOdporucania,
+  vetyOdpovedeAi,
+  vetyPoctu,
+  vetyPrepojenia,
+  vetyPrepojeniaVeci,
+  vetyStartu,
+  vetyVeci,
+  vetyZvycajnych,
+  zoznam,
+  type VetyVysledku,
+} from '@/lib/agent/texty'
+import { odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { nepridaneZoStartu, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -144,7 +162,10 @@ export type AkciaVolby =
   | { druh: 'odkaz'; href: string }
   | { druh: 'prikaz'; text: string }
   | { druh: 'dlazdica'; id: string; nazov: string }
-export type Volba = { kluc: string; nazov: string; popis?: string; akcia: AkciaVolby }
+  /** pôvodné položky (kolo k19, S2): odoberie ich priamo ako ✕ v zozname; `text` = príkaz do poľa */
+  | { druh: 'povodne'; ids: readonly string[]; text: string }
+/** Čip výsledku; `doplnok` = tichý údaj za názvom v jednom riadku (množstvo pôvodnej položky – kolo k19). */
+export type Volba = { kluc: string; nazov: string; popis?: string; doplnok?: string; akcia: AkciaVolby }
 
 export type TonVysledku = 'ok' | 'tichy' | 'upozornenie'
 
@@ -210,6 +231,8 @@ export type HodnotaPanela = {
   spustiSkript: (id: string, nazov: string) => void
   /** čip nejasnej práce: zapne vybranú dlaždicu (ako „pridaj <práca>“) */
   zapniDlazdicu: (id: string) => void
+  /** čip pôvodnej položky (kolo k19, S2): odoberie ju (aj „Všetky (N)“) ako ✕ v zozname – jedna dávka, jedno Vrátiť */
+  odoberPovodne: (ids: readonly string[], text: string) => void
   prijmi: () => void
   zamietni: () => void
   vratit: () => void
@@ -439,10 +462,19 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const lenCitanie = bezPrava !== null
   const praceObrazovky = obrazovka === 'skladanie' && vZakazke ? obsluhaDlazdic : null
   const dlazdiceObrazovky = praceObrazovky?.dlazdice ?? null
-  /** rýchle štarty otvoreného konfigurátora s frázami agenta (kolo k17 – „kúpeľňa so sprchou“, „réžia podľa zákazky“) */
-  const startyObrazovky = useMemo(
-    () => (praceObrazovky?.definicia.rychleStarty ?? []).flatMap((x) => ((x.frazy?.length ?? 0) > 0 ? [{ id: x.id, nazov: x.nazov, frazy: x.frazy as string[] }] : [])),
-    [praceObrazovky],
+  /**
+   * rýchle štarty otvoreného konfigurátora: frázy agenta (kolo k17 – „kúpeľňa so sprchou“, „réžia podľa zákazky“) a od
+   * kola k19 (S1) všetky štarty – názov z karty je aj frázou („obývačka a spálňa“)
+   */
+  const startyObrazovky = useMemo(() => (praceObrazovky?.definicia.rychleStarty ?? []).map((x) => ({ id: x.id, nazov: x.nazov, frazy: x.frazy ?? [] })), [praceObrazovky])
+  /** pôvodné položky modulu (kolo k19, S2) – riadky bez kľúča konfigurátora v poradí zoznamu, z uloženého stavu obchodu */
+  const povodneModulu = useCallback(
+    (kod: string) => {
+      const s = obchod?.stav()
+      const m = s?.rozpocet.moduly.find((x) => x.kod === kod)
+      return s && m ? povodnePolozky(m, s.vysledok.moduly[kod]) : []
+    },
+    [obchod],
   )
   /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
@@ -450,6 +482,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const r = obchod?.stav()
       const moduly = r?.rozpocet.moduly ?? []
       const prvy = r ? (zapnuteKonfiguratory(moduly, r.vysledok.poradieModulov)[0] ?? null) : null
+      const povodne = praceObrazovky ? povodneModulu(praceObrazovky.kod) : []
       return {
         obrazovka,
         vZakazke,
@@ -467,9 +500,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         ...(praceObrazovky && r
           ? { zmeny: zmenyPrikazu(praceObrazovky.definicia, konfigModulu(r.rozpocet.moduly.find((m) => m.kod === praceObrazovky.kod) ?? { konfig: null }, praceObrazovky.definiciaId)) }
           : {}),
+        // kolo k19 (S2): „odober …“ nájde aj pôvodné položky modulu podľa názvu
+        ...(povodne.length > 0 ? { povodne } : {}),
       }
     },
-    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky],
+    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu],
   )
   // príklad „pridaj <práca>“: skutočná dlaždica otvoreného dynamického konfigurátora, ktorú pravidlo naozaj zapne
   const krokObrazovky = obsluhaDlazdic?.krok ?? null
@@ -489,13 +524,48 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     () => (dlazdiceObrazovky ? (p: string) => rozpoznajPrikaz(p, kontextPrikazu(stav)).druh === 'pracaCiKonfigurator' : undefined),
     [dlazdiceObrazovky, kontextPrikazu, stav],
   )
+  // „zapni …“ pri už zapnutom konfigurátore by nič nespravilo (kolo k19 C2) – príklady sledujú zapnuté konfigurátory
+  const zapnuteKluc = useSyncExternalStore(
+    obchod ? obchod.prihlas : bezOdberu,
+    () => obchod?.stav().rozpocet.moduly.flatMap((m) => (m.zapnuty ? [m.kod] : [])).join(',') ?? '',
+    () => '',
+  )
+  const prikazPrikladov = useMemo(
+    () => (vZakazke ? kontextPrikazu(stav) : undefined),
+    // zapnuteKluc: kontext číta stav obchodu – nový pri zapnutí / vypnutí konfigurátora
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vZakazke, kontextPrikazu, stav, zapnuteKluc],
+  )
   const priklady = useMemo(
-    () => prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, bezTextovPonuky: true, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
-    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny],
+    () =>
+      prikladyObrazovky(obrazovka, {
+        rola,
+        vZakazke,
+        ukazkaKonfiguratora,
+        cisloZakazky,
+        detailZakazky,
+        lenCitanie,
+        bezTextovPonuky: true,
+        pracaKonfiguratora,
+        ...(nejednoznacny ? { nejednoznacny } : {}),
+        ...(prikazPrikladov ? { prikaz: prikazPrikladov } : {}),
+      }),
+    [obrazovka, rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, pracaKonfiguratora, nejednoznacny, prikazPrikladov],
   )
   // zástupný text môže pomenovať aj skript firmy (prvý príklad obrazovky so skriptmi)
   const zastupny = zastupnyText(
-    prikladyObrazovky(obrazovka, { rola, vZakazke, ukazkaKonfiguratora, cisloZakazky, detailZakazky, lenCitanie, skripty, pracaKonfiguratora, ...(nejednoznacny ? { nejednoznacny } : {}) }),
+    prikladyObrazovky(obrazovka, {
+      rola,
+      vZakazke,
+      ukazkaKonfiguratora,
+      cisloZakazky,
+      detailZakazky,
+      lenCitanie,
+      skripty,
+      pracaKonfiguratora,
+      ...(nejednoznacny ? { nejednoznacny } : {}),
+      ...(prikazPrikladov ? { prikaz: prikazPrikladov } : {}),
+    }),
   )
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
@@ -648,8 +718,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       ovladac.current = o
       const kod = obsluha?.kod ?? null
       setVysledok({ druh: 'ai', ai: !ciel, prikaz: text, stav: prikazReducer({ druh: 'nic' }, { typ: 'spusti' }), kod })
+      // model počas behu navrhoval zmenu (navrhovací nástroj) – odpoveď bez návrhu potom povie, že sa nič nezmenilo (kolo k19 B8)
+      let navrhoval = false
       const priebeh = (u: UdalostPrikazu) => {
         if (o.signal.aborted || odpojeny.current) return
+        if (u.typ === 'nastroj' && jeNavrhovyNastroj(u.nazov)) navrhoval = true
         setVysledok((s) => (s.druh === 'ai' ? { ...s, stav: prikazReducer(s.stav, { typ: 'udalost', udalost: u }) } : s))
       }
       let v: VysledokPrikazu | ChybaPrikazuAi | null
@@ -688,7 +761,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       if (v.stav === 'odpoved') {
-        setVysledok({ druh: 'vety', ai: true, ton: 'tichy', vety: vety(v.text), vratit: null })
+        setVysledok({ druh: 'vety', ai: true, ton: 'tichy', vety: vetyOdpovedeAi(v.text, navrhoval), vratit: null })
         void uloha({ druh: 'ai', vysledok: 'hotovo', text })
         return
       }
@@ -1195,6 +1268,43 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
    * obrazovky („Odobraté: Radiátor – Spálňa.“). Vec na viacerých miestach bez miestnosti a nejasná voľba = otázka čipmi
    * (čip musí pravidlom prejsť ako jednoznačný príkaz), nič sa nehádá ani nemení.
    */
+  /**
+   * Odobratie pôvodných položiek (kolo k19, S2): tá istá operácia ako ✕ a „Odobrať všetky“ v zozname Pôvodné položky
+   * (`odobratVsetky` – `polozka.odstran` každej) – jedna dávka cez obchod, jedno Vrátiť. Riadok, ktorý medzitým zmizol
+   * (čip zo staršej otázky), sa preskočí; nič neostalo = pokojná veta.
+   */
+  const odoberPovodneRiadky = useCallback(
+    (kod: string, ids: readonly string[], v: VetyVysledku | null, text: string) => {
+      const riadky = povodneModulu(kod).filter((x) => ids.includes(x.id))
+      if (riadky.length === 0) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(ids.length > 1 ? 'Tieto pôvodné položky už v rozpočte nie sú.' : 'Táto pôvodná položka už v rozpočte nie je.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
+      vykonajPravidlo(odobratVsetky(kod, riadky), riadky.length === ids.length && v ? v : vety(vetaOdobratychPovodnych(riadky.map((x) => x.predmet))), text)
+    },
+    [povodneModulu, vykonajPravidlo, uloha],
+  )
+
+  /** Čip pôvodnej položky (kolo k19, S2): text do poľa a odobratie ako ✕ – bez práva veta ako pri iných príkazoch. */
+  const odoberPovodne = useCallback(
+    (ids: readonly string[], text: string) => {
+      setText(text)
+      zahodNavrh()
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+        return
+      }
+      const o = obsluhaDlazdic
+      if (!o) {
+        neviem(null)
+        return
+      }
+      odoberPovodneRiadky(o.kod, ids, null, text)
+    },
+    [zahodNavrh, bezPrava, rezim, obsluhaDlazdic, neviem, odoberPovodneRiadky],
+  )
+
   const vykonajUpravu = useCallback(
     (r: Extract<Rozpoznanie, { druh: 'odobrat' | 'zmenit' }>, text: string) => {
       if (!obchod) return
@@ -1207,10 +1317,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
+      // pôvodné položky modulu (kolo k19, S2): „odober …“ ich nájde, keď vec v konfigurátore nie je
+      const povodne = r.druh === 'odobrat' ? povodneModulu(o.kod) : []
       const drz: { v: VysledokUpravy | null } = { v: null }
       const vysledokUpravy = o.uprav((k0, konfig) => {
         const k = sKontextom(k0, o.definicia)
-        const v = r.druh === 'odobrat' ? odoberZPrikazu(k, konfig, r) : zmenZPrikazu(k, konfig, r)
+        const v = r.druh === 'odobrat' ? odoberZPrikazu(k, konfig, r, povodne) : zmenZPrikazu(k, konfig, r)
         drz.v = v
         return v.konfig === konfig ? null : { konfig: v.konfig, ukaz: v.ukaz }
       })
@@ -1232,18 +1344,34 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           druh: 'volby',
           ai: false,
           text: v.otazka.text,
-          volby: v.otazka.volby.filter((x) => prejde(x.prikaz)).map((x) => ({ kluc: x.kluc, nazov: x.nazov, ...(x.popis ? { popis: x.popis } : {}), akcia: { druh: 'prikaz' as const, text: x.prikaz } })),
+          // čip pôvodnej položky (kolo k19) ju odoberie priamo (riadky s rovnakým názvom príkaz nerozlíši)
+          volby: v.otazka.volby
+            .filter((x) => x.ids !== undefined || prejde(x.prikaz))
+            .map((x) => ({
+              kluc: x.kluc,
+              nazov: x.nazov,
+              ...(x.popis ? { popis: x.popis } : {}),
+              ...(x.mnozstvo ? { doplnok: x.mnozstvo } : {}),
+              akcia: x.ids ? { druh: 'povodne' as const, ids: x.ids, text: x.prikaz } : { druh: 'prikaz' as const, text: x.prikaz },
+            })),
         })
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }
+      // pôvodné položky (kolo k19, S2): voľby sa nemenia – tá istá operácia ako ✕ v zozname, jedno Vrátiť
+      if (v.povodne && v.povodne.length > 0 && vysledokUpravy === 'nic') {
+        const [hlavna = '', ...dalsie] = v.vety
+        odoberPovodneRiadky(o.kod, v.povodne, { hlavna, dalsie, preskocene: [] }, text)
+        return
+      }
+      // „zmeň …“ pôvodné položky nemení (veta k18); „odober …“ o nich hovorí samo (`odoberZPrikazu` s pôvodnými položkami)
       const povodnych = obchod.stav().rozpocet.moduly.find((m) => m.kod === o.kod)?.polozky.filter((p) => p.konfigKluc === null).length ?? 0
-      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = vetyPovodnych(v.vety, povodnych)
+      const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = r.druh === 'zmenit' ? vetyPovodnych(v.vety, povodnych) : v.vety
       const ulozene = vysledokUpravy === 'ulozene'
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha],
+    [obchod, bezPrava, rezim, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha, povodneModulu, odoberPovodneRiadky],
   )
 
   const zapniDlazdicu = useCallback(
@@ -1479,6 +1607,22 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         case 'odobrat':
         case 'zmenit':
           return vykonajUpravu(r, text)
+        case 'odobratPovodne': {
+          // „odober všetky pôvodné položky“ (kolo k19, S2) = „Odobrať všetky“ v zozname Pôvodné položky
+          if (bezPrava) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
+            return
+          }
+          const kod = obsluhaDlazdic?.kod
+          const riadky = kod ? povodneModulu(kod) : []
+          if (!kod || riadky.length === 0) {
+            setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety('V tomto konfigurátore pôvodné položky nie sú.'), vratit: null })
+            void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+            return
+          }
+          vykonajPravidlo(odobratVsetky(kod, riadky), vety(`Odobraté pôvodné položky (${riadky.length}).`), text)
+          return
+        }
         case 'pracaCiKonfigurator': {
           if (bezPrava) {
             setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezim)), vratit: null })
@@ -1514,7 +1658,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezim, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem, povodneModulu],
   )
 
   const spusti = useCallback(
@@ -1620,6 +1764,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       spusti: (t) => void spusti(t),
       spustiSkript: (id, nazov) => void spustiSkript(id, nazov),
       zapniDlazdicu,
+      odoberPovodne,
       prijmi,
       zamietni,
       vratit,
@@ -1630,7 +1775,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       zavri,
       modalny,
     }),
-    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, zapniDlazdicu, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
+    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, zapniDlazdicu, odoberPovodne, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
   )
 
   return (

@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
-import { nadpisNavrhovCien } from '@/lib/asistent/pohlad'
+import { nadpisNavrhovCien, suhrnBezNavrhu } from '@/lib/asistent/pohlad'
 import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import { useAsistent } from './AsistentKontext'
 
@@ -24,6 +24,10 @@ export function PriceSuggestions() {
     skocNaCiel(id)
   }
 
+  // kolo k19 (B7): riadky bez navrhnutej ceny („— €/ks“ so sivým Prijať) sú jedna tichá veta pod návrhmi
+  const sNavrhom = navrhyCien.filter((r) => r.stav === 'navrh')
+  const suhrn = suhrnBezNavrhu(navrhyCien)
+
   // prázdna časť sa neukáže (pokojný panel) – živá oblasť stavu hľadania ostáva, aby čítačka oznámila „Hľadám…“
   if (navrhyCien.length === 0 && !hladanieCien && !chybaCien) return <div role="status" data-rz="ceny-stav" />
   return (
@@ -42,8 +46,8 @@ export function PriceSuggestions() {
         {hladanieCien && <p className="mt-1 text-[13px] text-ink-2">{hladanieCien}</p>}
         {chybaCien && <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn-ink">{chybaCien}</p>}
       </div>
-      <ul className={cx('mt-1.5', navrhyCien.length > 0 && 'overflow-hidden rounded-card border border-line')}>
-        {navrhyCien.map((r) => (
+      <ul className={cx('mt-1.5', sNavrhom.length > 0 && 'overflow-hidden rounded-card border border-line')}>
+        {sNavrhom.map((r) => (
           <li key={r.polozkaId} data-navrh-ceny={r.polozkaId} data-stav={r.stav} className="border-t border-line-2 px-3.5 py-2.5 first:border-t-0">
             <p id={`rz-cena-${r.polozkaId}`} className="text-[15px] font-bold leading-5">
               {r.nazov}
@@ -69,6 +73,11 @@ export function PriceSuggestions() {
           </li>
         ))}
       </ul>
+      {suhrn.map((s) => (
+        <p key={s.stav} data-rz="ceny-bez-navrhu" data-stav={s.stav} className="mt-1.5 text-[13px] text-ink-2 num">
+          {s.text}
+        </p>
+      ))}
     </section>
   )
 }

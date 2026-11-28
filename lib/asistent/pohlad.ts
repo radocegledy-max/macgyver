@@ -128,6 +128,53 @@ export function pocetNaTlacidle(o: {
 /** `aria-label` odznaku počtu (Main:1859): „5 upozornení“. */
 export const textPoctu = (n: number) => plural(n, 'upozornenie', 'upozornenia', 'upozornení')
 
+/**
+ * Položky (id), ktorých upozornenia sú iba z `kody` – žiadne iné upozornenie enginu ani nákup mimo rozsahu (kolo k19 B7):
+ * `bezCeny` + `bezMnozstva` = to, čo ukazuje spodná lišta („6 bez ceny“), `bezCeny` = čo ukazuje aj návrh ceny.
+ */
+export function polozkyIbaSKodmi(
+  vysledok: Pick<VysledokModulu, 'upozornenia'>,
+  kody: ReadonlySet<KodUpozornenia>,
+  cenyMimoRozsahu: readonly Pick<CenaMimoRozsahu, 'polozkaId'>[] = [],
+): Set<string> {
+  const ine = new Set(cenyMimoRozsahu.map((c) => c.polozkaId))
+  const sKodom = new Set<string>()
+  for (const u of vysledok.upozornenia) {
+    if (!u.polozkaId) continue
+    if (kody.has(u.kod)) sKodom.add(u.polozkaId)
+    else ine.add(u.polozkaId)
+  }
+  return new Set([...sKodom].filter((id) => !ine.has(id)))
+}
+
+/** Upozornenia, ktoré ukazuje spodná lišta konfigurátora („bez ceny“, „bez množstva“) – kolo k19 B7. */
+export const KODY_LISTY: ReadonlySet<KodUpozornenia> = new Set<KodUpozornenia>(['bezCeny', 'bezMnozstva'])
+
+/**
+ * Počet na tlačidle Agent (kolo k19 B7 – rozhodnutie koordinátora): ako `pocetNaTlacidle`, ale bez položiek, ktorých
+ * upozornenia ukazuje už spodná lišta (`ibaZListy` – iba bez ceny / bez množstva) a bez návrhov cien pre ne – v starej
+ * zákazke by číslo opakovalo lištu („Agent 46“ = 46 bez ceny). Server (`kontrolaModulu`) a Kontrola pred odoslaním
+ * počítajú ďalej `pocetNaTlacidle`.
+ */
+export function pocetNaTlacidleAgenta(o: Parameters<typeof pocetNaTlacidle>[0] & { ibaZListy: ReadonlySet<string> }): number {
+  const zListy = new Set([...o.ibaZListy].map(klucPolozky))
+  return pocetNaTlacidle({
+    upozornenia: o.upozornenia.filter((u) => !(u.ciel.druh === 'polozka' && o.ibaZListy.has(u.ciel.id))),
+    suvislosti: o.suvislosti,
+    navrhy: o.navrhy.filter((n) => !n.entity.some((k) => zListy.has(k))),
+  })
+}
+
+/**
+ * Upozornenia v paneli bez tých, ktoré už ukazuje návrh ceny (kolo k19 B7 – rozhodnutie koordinátora): položka
+ * s návrhom ceny (riadok „Návrhy cien“ s Prijať a Ukázať položku) sa medzi upozorneniami neopakuje; položka bez
+ * navrhnutej ceny ostáva (návrhy ju ukážu iba v súhrnnej vete, odkaz na riadok má upozornenie).
+ */
+export function upozorneniaBezNavrhov(upozornenia: readonly PolozkaUpozornenia[], navrhyCien: readonly Pick<RiadokNavrhuCeny, 'polozkaId' | 'stav'>[]): PolozkaUpozornenia[] {
+  const sNavrhom = new Set(navrhyCien.flatMap((r) => (r.stav === 'navrh' ? [r.polozkaId] : [])))
+  return upozornenia.filter((u) => !(u.ciel.druh === 'polozka' && sNavrhom.has(u.ciel.id)))
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Návrhy cien
 // ---------------------------------------------------------------------------------------------------------------
@@ -238,6 +285,22 @@ export function zoznamNavrhovCien(o: {
 
 /** Nadpis sekcie návrhov cien (Main:1863). */
 export const nadpisNavrhovCien = (pocet: number) => `Návrhy cien pre položky bez ceny (${pocet})`
+
+/**
+ * Riadky návrhov cien bez navrhnutej ceny zlúčené do tichých viet (kolo k19 B7): „3 položky bez podkladu na cenu“,
+ * „2 položky – hľadá sa zdroj ceny…“, „4 položky bez návrhu ceny“ – namiesto riadkov „— €/ks“ so sivým Prijať.
+ */
+export function suhrnBezNavrhu(riadky: readonly Pick<RiadokNavrhuCeny, 'stav'>[]): { stav: Exclude<StavNavrhuCeny, 'navrh'>; text: string }[] {
+  const texty: Record<Exclude<StavNavrhuCeny, 'navrh'>, (n: number) => string> = {
+    bezZdroja: (n) => `${plural(n, 'položka', 'položky', 'položiek')} bez podkladu na cenu`,
+    hlada: (n) => `${plural(n, 'položka', 'položky', 'položiek')} – ${TEXT_HLADA}`,
+    bezPrava: (n) => `${plural(n, 'položka', 'položky', 'položiek')} ${TEXT_BEZ_PRAVA}`,
+  }
+  return (['bezZdroja', 'hlada', 'bezPrava'] as const).flatMap((stav) => {
+    const n = riadky.filter((r) => r.stav === stav).length
+    return n > 0 ? [{ stav, text: texty[stav](n) }] : []
+  })
+}
 
 /**
  * Čo treba ešte overiť: položky bez ceny, ktoré nemajú návrh v obchode a nie sú zamietnuté, a)

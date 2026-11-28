@@ -39,8 +39,10 @@ import {
   zvolParameter,
   type KontextAkcie,
 } from '@/lib/konfigurator/dynamicky/akcie'
+import { plural, type Modul, type VysledokModulu } from '@/lib/kalkulacia'
 import { jednotkaPrikazu } from '@/lib/konfigurator/dynamicky/prace'
-import type { CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
+import { textMnozstvaRiadku } from '@/lib/konfigurator/dynamicky/pohlad'
+import type { CastPovodnych, CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, PovodnaPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
 import { pocetVeci, zoznam } from './texty'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -69,15 +71,23 @@ export function zmenyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigMo
 // Spoločné
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Otázka čipmi (miesta, voľby): čip príkaz zopakuje tak, aby pravidlom prešiel (overí panel). */
-export type OtazkaUpravy = { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string }[] }
+/**
+ * Otázka čipmi (miesta, voľby): čip príkaz zopakuje tak, aby pravidlom prešiel (overí panel). Kolo k19 (S2): čip
+ * pôvodnej položky (`ids`) ju odoberie priamo – riadky s rovnakým názvom by príkaz nerozlíšil; `prikaz` je text do poľa.
+ */
+export type OtazkaUpravy = { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string; ids?: string[]; mnozstvo?: string }[] }
 
-/** Výsledok odobratia / zmeny: nové voľby (tie isté = nič), vety, otázka čipmi a výskyt, ktorý obrazovka ukáže. */
+/**
+ * Výsledok odobratia / zmeny: nové voľby (tie isté = nič), vety, otázka čipmi a výskyt, ktorý obrazovka ukáže. Kolo
+ * k19 (S2): `povodne` = id pôvodných položiek, ktoré volajúci odoberie tou istou operáciou ako ✕ v zozname Pôvodné
+ * položky (jedna dávka, jedno Vrátiť) – voľby konfigurátora sa vtedy nemenia (`konfig` je ten istý).
+ */
 export type VysledokUpravy = {
   konfig: KonfigModulu
   vety: string[]
   otazka: OtazkaUpravy | null
   ukaz: { dlazdica: string; vyskyt: string; rozbalit?: false } | null
+  povodne?: string[]
 }
 
 /** Miesta výskytu: miestnosti zákazky (v poradí), kusy v nich a pod „Inde“ (vec), plochy s ich miestnosťami. */
@@ -185,13 +195,81 @@ function vetaBezMiestnosti(k: KontextAkcie, text: string): string {
 const nieJe = (nazov: string) => `V konfigurátore nie je: ${nazov}.`
 
 /**
+ * „zmeň …“ s voľbou alebo parametrom veci, ktorá v rozpočte nie je (kolo k19 C7 – „zmeň čerpadielko na iné“, „zmeň výkon
+ * na 5 kW“ v 17 bez klimatizácie): „Voľba „výkon“ patrí k veciam, ktoré v konfigurátore nie sú: Klimatizácia a Kazetová
+ * klimatizácia.“ – bez zhody slovesa s názvom (názov za dvojbodkou ako „V konfigurátore nie je: …“).
+ */
+export const vetaVolbyMimo = (cast: string, nazvy: readonly string[]) =>
+  nazvy.length === 1 ? `Voľba „${cast}“ patrí k veci, ktorá v konfigurátore nie je: ${nazvy[0]}.` : `Voľba „${cast}“ patrí k veciam, ktoré v konfigurátore nie sú: ${zoznam(nazvy)}.`
+
+/**
  * Pôvodné položky (bez kľúča konfigurátora – zákazka spred dynamického konfigurátora, položky z AI) agent nemení. Keď
  * vec medzi položkami konfigurátora nenašiel („… nie je: …“) a modul pôvodné položky má, povie, kde ich rozpočtár
  * upraví – inak by „nie je“ odporovalo rozpočtu, v ktorom tú vec vidí (generálka k18 nad kópiou dát firmy).
  */
 export function vetyPovodnych(vety: readonly string[], povodnych: number): string[] {
-  if (povodnych <= 0 || !vety.some((x) => x.includes(' nie je: '))) return [...vety]
+  if (povodnych <= 0 || !vety.some((x) => / nie (?:je|sú): /.test(x))) return [...vety]
   return [...vety, `Pôvodné položky (${povodnych}) agent nemení – upravíte ich v zozname Pôvodné položky.`]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pôvodné položky (kolo k19, S2)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Pôvodné položky modulu pre panel Agent (kolo k19, S2): riadky bez kľúča konfigurátora v poradí zoznamu Pôvodné
+ * položky (`vm.poradiePoloziek`) s množstvom tak, ako ho zoznam ukazuje (engine, inak vlastné množstvo).
+ */
+export function povodnePolozky(modul: Pick<Modul, 'polozky'>, vm: Pick<VysledokModulu, 'polozky' | 'poradiePoloziek'> | undefined): PovodnaPrikazu[] {
+  const poradie = new Map((vm?.poradiePoloziek ?? []).map((id, i) => [id, i]))
+  return modul.polozky
+    .filter((p) => p.konfigKluc === null)
+    .sort((a, b) => (poradie.get(a.id) ?? 0) - (poradie.get(b.id) ?? 0))
+    .map((p) => ({ id: p.id, predmet: p.predmet, mnozstvo: textMnozstvaRiadku(vm?.polozky[p.id]?.mnozstvo ?? p.mnozstvo ?? '0', p.mj) }))
+}
+
+/** Najviac znakov názvu pôvodnej položky na čipe a v dlhšom zozname vety. */
+const DLZKA_NAZVU = 44
+
+/** Názov pôvodnej položky na čip: prázdny ako v zozname „(bez názvu)“, dlhý skrátený na celé slovo s „…“. */
+export function skratenyNazov(predmet: string): string {
+  const t = predmet.trim() || '(bez názvu)'
+  if (t.length <= DLZKA_NAZVU) return t
+  const rez = t.slice(0, DLZKA_NAZVU - 1)
+  const medzera = rez.lastIndexOf(' ')
+  return `${(medzera >= DLZKA_NAZVU / 2 ? rez.slice(0, medzera) : rez).replace(/[\s,;:–—-]+$/u, '')}…`
+}
+
+/** „Odobraté z pôvodných položiek: A.“, „…: A, B a C.“, od štyroch „… (5): A, B, C a ďalšie 2.“ */
+export function vetaOdobratychPovodnych(nazvy: readonly string[]): string {
+  const n = nazvy.map((x) => x.trim() || '(bez názvu)')
+  if (n.length <= 3) return `Odobraté z pôvodných položiek: ${zoznam(n)}.`
+  return `Odobraté z pôvodných položiek (${n.length}): ${n.slice(0, 3).map(skratenyNazov).join(', ')} a ďalšie ${n.length - 3}.`
+}
+
+/** Názvy pôvodných položiek do vety: do troch celé („A, B a C“), inak tri skrátené „a ďalšie N“. */
+function nazvyPovodnych(nazvy: readonly string[]): string {
+  return nazvy.length <= 3 ? zoznam(nazvy) : `${nazvy.slice(0, 3).map(skratenyNazov).join(', ')} a ďalšie ${nazvy.length - 3}`
+}
+
+/** Vec nie je v konfigurátore ani medzi pôvodnými položkami (kolo k19 – nahrádza „agent nemení“ z k18 pri „odober“). */
+const nenasielPovodne = (n: number) => `Nenašiel som to ani medzi pôvodnými položkami (${n}) – upravíte ich v zozname Pôvodné položky.`
+
+/**
+ * Otázka čipmi pri viacerých pôvodných položkách (kolo k19, S2): riadky ako v zozname (skrátený názov, celý v `popis`,
+ * a množstvo) a „Všetky (N)“ – čip ich odoberie priamo (`ids`); nič sa nehádá, kým rozpočtár nevyberie.
+ */
+function otazkaPovodnych(p: CastPovodnych, riadky: readonly PovodnaPrikazu[], uvod: string | null): OtazkaUpravy {
+  const volby = p.ids.flatMap((id) => {
+    const x = riadky.find((r) => r.id === id)
+    if (!x) return []
+    const nazov = x.predmet.trim() || '(bez názvu)'
+    return [{ kluc: id, nazov: skratenyNazov(nazov), popis: nazov, prikaz: `odober ${nazov}`, ids: [id], ...(x.mnozstvo ? { mnozstvo: x.mnozstvo } : {}) }]
+  })
+  return {
+    text: `${uvod ? `${uvod} ` : ''}Ktorú pôvodnú položku mám odobrať?`,
+    volby: [...volby, { kluc: 'vsetky', nazov: `Všetky (${volby.length})`, prikaz: `odober všetky ${p.vec}`, ids: volby.map((x) => x.kluc) }],
+  }
 }
 
 /** „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach Obývačka a Spálňa.“ */
@@ -218,8 +296,15 @@ const zostava = (n: number) => `${n >= 2 && n <= 4 ? 'zostávajú' : 'zostáva'}
  * miestností, kde je, + „Všade“. Celá dlaždica = klik na hlavičku (vypne, pamätá si voľby); časť výskytov = ✕ výskytu;
  * miestnosti = kusy v nich na 0 (vec – ako „−“ a bunka mriežky), čip miestnosti / plochy (výskyt bez miesta sa odoberie);
  * počet = o toľko menej (väčší počet odoberie všetky a povie to). Jedna zmena volieb.
+ *
+ * Kolo k19 (S2) – `povodne` = pôvodné položky modulu (`povodnePolozky`): časť, ktorá v konfigurátore nie je (dlaždica
+ * mimo rozpočtu, výskyt s tou voľbou nie je, alebo iba pôvodné položky), a sedí na pôvodné položky (`r.povodne`): jedna
+ * (alebo „všetky …“) → `povodne` s ich id a veta „Odobraté z pôvodných položiek: …“, viac → otázka čipmi + „Všetky (N)“;
+ * iba keď sa v tom istom príkaze nemenia voľby (inak by to boli dva kroky – veta povie, nech ju napíše samostatne).
+ * Miestnosť v príkaze, ktorú riadky nemenujú – veta, nič sa nehádá. Vec v konfigurátore aj v pôvodných položkách sa
+ * odoberie z konfigurátora a veta povie, že pôvodné ostali. Bez zhody veta „Nenašiel som to ani medzi pôvodnými …“.
  */
-export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'odobrat' }>): VysledokUpravy {
+export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'odobrat' }>, povodne: readonly PovodnaPrikazu[] = []): VysledokUpravy {
   const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
   if (r.bezMiestnosti !== undefined) {
     out.vety.push(vetaBezMiestnosti(k, r.bezMiestnosti))
@@ -227,7 +312,17 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
   }
   let c = konfig
   const nazovDlazdice = (id: Id) => dlazdicaKonfigu(k.definicia, c, id)?.dlazdica.nazov ?? id
-  const jediny = r.casti.length + r.nejasne.length === 1 && r.mimo.length + r.nenajdene.length === 0
+  // pôvodné položky (kolo k19, S2): časti s dlaždicou a časti iba medzi pôvodnými položkami
+  const pov = povodne.length > 0 ? (r.povodne ?? []) : []
+  const lenPovodne = pov.filter((p) => p.dlazdica === undefined)
+  /** časti, ktoré v konfigurátore nie sú a sedia na ne pôvodné položky (s vetou „nie je“ dlaždice) – na koniec */
+  const kPovodnym: { p: CastPovodnych; veta: string | null }[] = lenPovodne.map((p) => ({ p, veta: null }))
+  /** „V konfigurátore nie je: …“ – alebo k pôvodným položkám, keď na časť sedia */
+  const nieJeAlebo = (nazov: string, p: CastPovodnych | undefined) => {
+    if (p) kPovodnym.push({ p, veta: nieJe(nazov) })
+    else out.vety.push(nieJe(nazov))
+  }
+  const jediny = r.casti.length + r.nejasne.length === 1 && r.mimo.length + r.nenajdene.length + lenPovodne.length === 0
   for (const n of r.nejasne) {
     const nazvy = n.ids.map(nazovDlazdice)
     if (jediny) {
@@ -236,21 +331,25 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
     }
     out.vety.push(`Pri „${n.cast}“ neviem, čo myslíte: ${aleboZoznam(nazvy)} – napíšte celý názov.`)
   }
+  /** časti v konfigurátore, pri ktorých sú aj pôvodné položky – veta „V pôvodných položkách je aj: …“ */
+  const aj: CastPovodnych[] = []
   for (const x of r.casti) {
     const dk = dlazdicaKonfigu(k.definicia, c, x.id)
     if (!dk) continue
     const dl = dk.dlazdica
     const nazov = nazovCasti(c, dl, x.volba)
+    const p = pov.find((y) => y.cast === x.cast && y.dlazdica === x.id)
     if (!jeZapnuta(c, dl.id)) {
-      out.vety.push(nieJe(nazov))
+      nieJeAlebo(nazov, p)
       continue
     }
     const vsetky = c.dlazdice[dl.id]?.vyskyty ?? []
     const vyskyty = vsetky.filter((v) => sediVolba(c, dl, v, x.volba))
     if (vyskyty.length === 0) {
-      out.vety.push(nieJe(nazov))
+      nieJeAlebo(nazov, p)
       continue
     }
+    if (p) aj.push(p)
     const miesta = new Map(vyskyty.map((v) => [v.id, miestaVyskytu(k, dl, v)]))
     const kde = poradieMiest(k, miesta.values())
     let ciel: (string | null)[] | 'vsade'
@@ -390,9 +489,48 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
     if (chyba.length > 0) out.vety.push(nieJeV(nazov, chyba.map((kod) => nazovMiesta(k, kod)), []))
     out.ukaz ??= ukazanie(c, dl.id, vyskyty.map((v) => v.id), false)
   }
-  for (const id of r.mimo) out.vety.push(nieJe(nazovDlazdice(id)))
+  // dlaždice mimo rozpočtu: časť s pôvodnými položkami k nim (každá časť raz – „vynášku a dopravu“ sú dve časti jednej dlaždice)
+  const mimoPov = pov.filter((y) => y.dlazdica !== undefined && r.mimo.includes(y.dlazdica) && !r.casti.some((x) => x.id === y.dlazdica))
+  for (const p of mimoPov) nieJeAlebo(nazovDlazdice(p.dlazdica as string), p)
+  for (const id of r.mimo) if (!mimoPov.some((p) => p.dlazdica === id)) out.vety.push(nieJe(nazovDlazdice(id)))
   if (r.nenajdene.length > 0) out.vety.push(`Nenašiel som: ${zoznam(r.nenajdene.map((t) => `„${t}“`))}.`)
   out.konfig = c
+  if (povodne.length === 0) return out
+  const nazov = (id: string) => povodne.find((x) => x.id === id)?.predmet.trim() || '(bez názvu)'
+  for (const p of aj) out.vety.push(`V pôvodných položkách je aj: ${nazvyPovodnych([...p.ids, ...(p.bezMiestnosti ?? [])].map(nazov))} – upravíte ich v zozname Pôvodné položky.`)
+  // „nie je“ pri časti, na ktorú pôvodné položky nesedia (časti s pôvodnými položkami idú cez `kPovodnym` a `aj`)
+  const bezZhody = aj.length === 0 && out.vety.some((v) => v.includes(' nie je: '))
+  const odobrat: string[] = []
+  // voľby sa v tom istom príkaze zmenili alebo panel sa pýta – pôvodné položky by boli druhý krok
+  const iny = c !== konfig || out.otazka !== null
+  const casti = r.casti.length + r.mimo.length + r.nejasne.length + r.nenajdene.length + lenPovodne.length
+  for (const { p, veta } of kPovodnym) {
+    if (p.ids.length === 0) {
+      // miestnosť v príkaze: riadky s vecou ju nemenujú – nič sa nehádá
+      const n = p.bezMiestnosti?.length ?? 0
+      if (veta) out.vety.push(veta)
+      out.vety.push(`Pôvodné položky nie sú rozdelené po miestnostiach – ${n === 1 ? `riadok „${nazov(p.bezMiestnosti?.[0] as string)}“` : `${plural(n, 'riadok', 'riadky', 'riadkov')} s touto vecou`} upravíte v zozname Pôvodné položky.`)
+      continue
+    }
+    if (iny) {
+      out.vety.push(`„${p.vec}“ je medzi pôvodnými položkami – napíšte samostatne „odober ${p.vec}“.`)
+      continue
+    }
+    if (p.ids.length === 1 || p.vsetky) {
+      for (const id of p.ids) if (!odobrat.includes(id)) odobrat.push(id)
+      continue
+    }
+    if (casti === 1) {
+      out.otazka = otazkaPovodnych(p, povodne, veta)
+      return out
+    }
+    out.vety.push(`Pri „${p.vec}“ je viac pôvodných položiek (${p.ids.length}) – napíšte samostatne „odober ${p.vec}“.`)
+  }
+  if (bezZhody) out.vety.push(nenasielPovodne(povodne.length))
+  if (odobrat.length > 0) {
+    out.povodne = odobrat
+    out.vety.unshift(vetaOdobratychPovodnych(odobrat.map(nazov)))
+  }
   return out
 }
 
@@ -437,7 +575,7 @@ function textCiela(konfig: KonfigModulu, dl: Dlazdica, c: CielZmeny): string {
 export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'zmenit' }>): VysledokUpravy {
   const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
   if (r.bezMiestnosti !== undefined) return { ...out, vety: [vetaBezMiestnosti(k, r.bezMiestnosti)] }
-  if (r.mimo !== null) return { ...out, vety: [nieJe(r.mimo)] }
+  if (r.mimo !== null) return { ...out, vety: [r.volbaVeci && r.volbaVeci.length > 0 ? vetaVolbyMimo(r.cast, r.volbaVeci) : nieJe(r.mimo)] }
   const dlazdica = (id: Id) => dlazdicaKonfigu(k.definicia, konfig, id)?.dlazdica ?? null
   /** dlaždica má niečo v miestnostiach príkazu (bez miestností = je zapnutá) */
   const maTam = (id: Id) => {

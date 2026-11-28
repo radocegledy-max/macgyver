@@ -244,7 +244,7 @@ function Priklady({ nadpis, priklady, onVyber }: { nadpis: string; priklady: rea
 }
 
 function Volby({ volby }: { volby: readonly Volba[] }) {
-  const { spusti, spustiSkript, zapniDlazdicu } = usePanelAgenta()
+  const { spusti, spustiSkript, zapniDlazdicu, odoberPovodne } = usePanelAgenta()
   return (
     <ul className="mt-2 flex flex-wrap gap-2">
       {volby.map((o) => (
@@ -265,11 +265,19 @@ function Volby({ volby }: { volby: readonly Volba[] }) {
                 if (a.druh === 'skript') spustiSkript(a.id, a.nazov)
                 else if (a.druh === 'dlazdica') zapniDlazdicu(a.id)
                 else if (a.druh === 'prikaz') spusti(a.text)
+                else if (a.druh === 'povodne') odoberPovodne(a.ids, a.text)
               }}
             >
               {o.nazov}
               {/* nejasná práca: krok konfigurátora („Búranie“) – dve dlaždice môžu mať podobný názov */}
               {o.akcia.druh === 'dlazdica' && o.popis && <span className="font-medium text-ink-2">{o.popis}</span>}
+              {/* pôvodná položka (kolo k19): množstvo ako v zozname, v jednom riadku */}
+              {o.doplnok && (
+                <>
+                  {' '}
+                  <span className="whitespace-nowrap font-medium text-ink-2">{o.doplnok}</span>
+                </>
+              )}
             </button>
           )}
         </li>

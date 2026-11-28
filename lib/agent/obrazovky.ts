@@ -5,7 +5,7 @@
  */
 import type { Rola } from '@/lib/auth/role'
 import { TRASY } from '@/lib/moduly'
-import type { CielPrechodu, ObrazovkaAgenta } from './prikaz'
+import { rozpoznajPrikaz, type CielPrechodu, type KontextPrikazu, type ObrazovkaAgenta } from './prikaz'
 
 /** Trasa Správy → Agent (záložka v adrese). */
 export const TRASA_AGENTA = '/sprava/agent'
@@ -104,13 +104,45 @@ export type KontextPrikladov = {
    * podlahy“ na prácu aj na konfigurátor) – vynechá sa, príklad má niečo spraviť rovno
    */
   nejednoznacny?: (text: string) => boolean
+  /**
+   * kolo k19 (C2): kontext príkazu zákazky (konfigurátory a ich zapnutie) – príklad „zapni …“, ktorý by nič nespravil
+   * (konfigurátor je už zapnutý – „Už zapnutý: Podlaha.“), sa nahradí zapnutím iného, vypnutého (`prikladZapnutia`),
+   * alebo vynechá
+   */
+  prikaz?: KontextPrikazu
+}
+
+/**
+ * „zapni …“, ktoré by nič nespravilo (kolo k19 C2): príkaz sedí na konfigurátory jednoznačne a všetky, ktoré zapína, sú
+ * už zapnuté (a ktoré vypína, už vypnuté).
+ */
+export function zapnutieNicNespravi(text: string, k: KontextPrikazu): boolean {
+  const r = rozpoznajPrikaz(text, k)
+  if (r.druh !== 'konfiguratory' || r.nejasne.length + r.nenajdene.length > 0) return false
+  const zapnuty = (kod: string) => k.konfiguratory.find((x) => x.kod === kod)?.zapnuty === true
+  return r.zapnut.every(zapnuty) && r.vypnut.every((kod) => !zapnuty(kod))
+}
+
+/**
+ * Príklad „zapni <konfigurátor>“ s vypnutým konfigurátorom zákazky (kolo k19 C2): prvý vypnutý s jednoslovným názvom,
+ * ktorý sa vo 4. páde nemení (nie ženský rod na -a – „zapni okná“, „zapni dvere“, nie „zapni podlaha“) a ktorý príkaz
+ * naozaj zapne – jednoznačne a ako konfigurátor (nie práca ani otázka); inak null.
+ */
+export function prikladZapnutia(k: KontextPrikazu): string | null {
+  for (const x of k.konfiguratory) {
+    if (x.zapnuty || x.nazov.trim().split(/\s+/).length !== 1 || /a$/i.test(x.nazov.trim())) continue
+    const text = `zapni ${x.nazov.trim().toLocaleLowerCase('sk')}`
+    const r = rozpoznajPrikaz(text, k)
+    if (r.druh === 'konfiguratory' && r.zapnut.length === 1 && r.zapnut[0] === x.kod && r.nejasne.length + r.nenajdene.length + r.vypnut.length === 0) return text
+  }
+  return null
 }
 
 /**
  * Tri príklady pod prázdnym poľom: najviac dva skripty firmy (na obrazovkách, kde skript ide spustiť), zvyšok
  * pravidlá obrazovky. Každý príklad na danej obrazovke a pre danú rolu naozaj niečo spraví: bez aktívnej zákazky
  * nie sú príklady kroku zákazky, Čitateľ (a odoslaná verzia) nedostane príklad, ktorý mení dáta, na detaile zákazky
- * „ponuka“ a „výmery“ iba s jej id.
+ * „ponuka“ a „výmery“ iba s jej id; „zapni …“ pri už zapnutom konfigurátore sa nahradí vypnutým (kolo k19 C2).
  */
 export function prikladyObrazovky(o: ObrazovkaAgenta, k: KontextPrikladov): string[] {
   const upravy = k.rola !== 'citatel' && !k.lenCitanie
@@ -129,6 +161,11 @@ export function prikladyObrazovky(o: ObrazovkaAgenta, k: KontextPrikladov): stri
     .flatMap((p) => {
       if (p.text === OTVOR) return k.cisloZakazky ? [`otvor ${k.cisloZakazky}`] : []
       if (p.text === PRACA) return k.pracaKonfiguratora ? [k.pracaKonfiguratora] : []
+      // „zapni podlahy“ pri zapnutej Podlahe nič nespraví – iný vypnutý konfigurátor, alebo nič (kolo k19 C2)
+      if (k.prikaz && p.text.startsWith('zapni ') && zapnutieNicNespravi(p.text, k.prikaz)) {
+        const ina = prikladZapnutia(k.prikaz)
+        return ina ? [ina] : []
+      }
       return [p.ukazka && k.ukazkaKonfiguratora ? k.ukazkaKonfiguratora : p.text]
     })
     .filter((text) => !k.nejednoznacny?.(text))

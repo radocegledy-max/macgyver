@@ -16,11 +16,14 @@ import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, Vy
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
 import { praceSuvislosti, suvislostiModulu, suvislostiSpatne, type CinSuvislosti, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
 import {
+  KODY_LISTY,
   naOverenie,
   navrhCenyPolozky,
-  pocetNaTlacidle,
+  pocetNaTlacidleAgenta,
+  polozkyIbaSKodmi,
   polozkyNaNavrhCien,
   riadkySuvislosti,
+  upozorneniaBezNavrhov,
   zoznamNavrhovCien,
   zoznamUpozorneni,
   type CielUpozornenia,
@@ -271,12 +274,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
   )
+  // kolo k19 (B7): položky, ktoré ukazuje už spodná lišta (iba bez ceny / bez množstva)
+  const ibaZListy = useMemo(() => (vysledok ? polozkyIbaSKodmi(vysledok, KODY_LISTY, cenyMimoRozsahu) : new Set<string>()), [vysledok, cenyMimoRozsahu])
+  // v paneli sa upozornenie neopakuje, keď tú istú položku ukazuje návrh ceny (Prijať, Ukázať položku)
+  const upozorneniaPanela = useMemo(() => upozorneniaBezNavrhov(upozornenia, navrhyCien), [upozornenia, navrhyCien])
   // spätné súvislosti (R2) sú pripomienky na neskôr – cieľ má vlastný pás návrhu; v zákazke so všetkými 18 by po prvom
   // štarte 01 svietilo „Agent 5“, kým rozpočtár neprejde ďalšie konfigurátory (fáza C kola k18) – v paneli ostávajú,
-  // na tlačidle nie
+  // na tlačidle nie. Kolo k19 (B7): ani položky bez ceny / bez množstva – tie ukazuje spodná lišta (v starej zákazke
+  // by číslo iba opakovalo lištu – „Agent 46“).
   const pocet = useMemo(
-    () => pocetNaTlacidle({ upozornenia, suvislosti: kontrolySuvislosti, navrhy }) + prepojenia.length - spatne.length,
-    [upozornenia, kontrolySuvislosti, navrhy, prepojenia.length, spatne.length],
+    () => pocetNaTlacidleAgenta({ upozornenia, suvislosti: kontrolySuvislosti, navrhy, ibaZListy }) + prepojenia.length - spatne.length,
+    [upozornenia, kontrolySuvislosti, navrhy, ibaZListy, prepojenia.length, spatne.length],
   )
 
   // ukážkový príkaz zo súčtu otvoreného modulu (R56) – iba pri otvorenom paneli (pole je v ňom)
@@ -686,7 +694,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       prepojenia,
       pridajPrepojenie,
       vykonajCin,
-      upozornenia,
+      upozornenia: upozorneniaPanela,
       pocet,
       skocNa,
     }),
@@ -715,7 +723,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       prepojenia,
       pridajPrepojenie,
       vykonajCin,
-      upozornenia,
+      upozorneniaPanela,
       pocet,
       skocNa,
     ],
