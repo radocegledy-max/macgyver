@@ -75,12 +75,13 @@ const DALEJ = 'Ďalej'
 function skratDalej(n: ReactNode): { obsah: ReactNode; nazov?: string } {
   if (typeof n === 'string') {
     if (!n.startsWith(`${DALEJ}: `)) return { obsah: n }
+    // jeden obal: tlačidlo je flex s medzerou medzi deťmi – bez neho by od 768 px stálo „Ďalej : Výmery“ (fáza C k19)
     return {
       obsah: (
-        <>
+        <span>
           {DALEJ}
           <span className="max-md:hidden">{n.slice(DALEJ.length)}</span>
-        </>
+        </span>
       ),
       nazov: n,
     }
