@@ -98,7 +98,8 @@ test.describe('Admin', () => {
     await hladat(page).fill('plastove')
     await expect(page).toHaveURL(/hladat=plastove/)
     await expect(rozsah(page)).toHaveText(polozky(plastove))
-    await expect(riadok(page, 'Plastové okno')).toHaveCount(plastove)
+    // „plastove“ nájde aj balkónové dvere 07 (nie sú „Plastové okno“) – riadky podľa začiatku „Plastové“
+    await expect(riadok(page, 'Plastové')).toHaveCount(plastove)
     await viacFiltrov(page)
     await page.getByRole('group', { name: 'Zobraziť' }).getByRole('button', { name: /^Bez ceny/ }).click()
     await expect(page).toHaveURL(/zobrazit=bez-ceny/)
