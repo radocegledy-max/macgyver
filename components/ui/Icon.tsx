@@ -456,7 +456,7 @@ const IKONY_KONFIGURATORA = {
       <circle cx="12" cy="12" r="4" />
     </>,
   ),
-  /** likvidácia stavebnej sute */
+  /** odpadkový kôš – likvidácia stavebnej sute (04, 17) aj odpadkový kôš pod drez (12) */
   sut: ik(
     <>
       <path d="M4 7h16" />
@@ -487,6 +487,230 @@ const IKONY_KONFIGURATORA = {
     <>
       <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
       <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+    </>,
+  ),
+  // --- konfigurátory 06 – 18 (kolo k17, návrhy N1 – N6 § Ikony): jeden predmet = jedna ikona naprieč konfigurátormi;
+  //     kazetovú klimatizáciu kreslí `klima`, montáž nábytku `skrina`, odpadkový kôš `sut` ---
+  /** škárovacia hmota – tri dlaždice a gumené hladidlo na mieste štvrtej (09) */
+  skarovanie: ik(
+    <>
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1" />
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="1" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1" />
+      <rect x="12" y="18" width="10" height="3" rx="1" />
+      <path d="M14.5 18v-2.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V18" />
+    </>,
+  ),
+  /** revízne dvierka – pootvorené dvierka v rámiku (09; zatvorené by sa plietli s `policka` v tom istom kroku) */
+  revizne: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+      <rect x="7" y="7" width="10" height="10" rx="1" />
+      <path d="M7 7l5 2.5v10L7 17" />
+    </>,
+  ),
+  /** klimatizácia – nástenná jednotka s lamelou a prúdom vzduchu; nástenná aj kazetová (17) */
+  klima: ik(
+    <>
+      <rect x="2.5" y="5" width="19" height="8.5" rx="2.5" />
+      <path d="M5.5 10.5h13" />
+      <path d="M8 16.5c-.9.8.9 1.7 0 2.5M12 16.5c-.9.8.9 1.7 0 2.5M16 16.5c-.9.8.9 1.7 0 2.5" />
+    </>,
+  ),
+  /** montáž a demontáž okna – okno so šípkou dnu a von (07) */
+  montazOkna: ik(
+    <>
+      <rect x="10" y="4" width="11" height="16" rx="1" />
+      <path d="M15.5 4v16M10 12h11" />
+      <path d="M2 8h5M5 6l2 2-2 2" />
+      <path d="M7 16H2M4 14l-2 2 2 2" />
+    </>,
+  ),
+  /** drezová batéria – stojan s pákou a oblúkovým výtokom (12) */
+  bateria: ik(
+    <>
+      <path d="M5 21h9" />
+      <path d="M9.5 21V9a5 5 0 0 1 10 0v2" />
+      <path d="M9.5 13.5 5.5 11" />
+    </>,
+  ),
+  /** rúra na pečenie – ovládací pás s gombíkmi, úchytka a okno dvierok (14) */
+  pec: ik(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 8h18" />
+      <path d="M7 5.5h.01M17 5.5h.01" />
+      <path d="M8.5 11h7" />
+      <rect x="6.5" y="13.5" width="11" height="5" rx="1" />
+    </>,
+  ),
+  /** odsávač pár – komín a digestor nad varnou doskou (14) */
+  odsavac: ik(
+    <>
+      <path d="M10 2.5V9M14 2.5V9" />
+      <path d="M10 9h4l6.5 6h-17z" />
+      <path d="M3.5 15v2.5h17V15" />
+    </>,
+  ),
+  /** chladnička s mrazničkou – vysoká, dvoje dvierka nad sebou s úchytkami (14) */
+  chladnicka: ik(
+    <>
+      <rect x="6" y="2.5" width="12" height="19" rx="2" />
+      <path d="M6 9.5h12" />
+      <path d="M9 5.5v1.5M9 12.5v3" />
+    </>,
+  ),
+  /** mikrovlnná rúra – nízka skrinka s oknom vľavo a ovládaním vpravo (14) */
+  mikrovlnka: ik(
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <rect x="5" y="7.5" width="10" height="9" rx="1" />
+      <path d="M17.5 5v14" />
+      <path d="M19.5 9h.01M19.5 12h.01" />
+    </>,
+  ),
+  /** sušička bielizne – telo ako práčka, dvierka ako symbol sušenia (štvorec s kruhom), aby sa s práčkou nepliedla (14) */
+  susicka: ik(
+    <>
+      <rect x="4" y="2.5" width="16" height="19" rx="2" />
+      <path d="M4 7h16" />
+      <path d="M7.5 4.8h.01M10.5 4.8h.01" />
+      <rect x="7" y="9.5" width="10" height="9" rx="1" />
+      <circle cx="12" cy="14" r="3" />
+    </>,
+  ),
+  /** kuchynská linka – dolné skrinky s doskou a dve horné skrinky (13) */
+  linka: ik(
+    <>
+      <path d="M3 3h7v5H3zM14 3h7v5h-7z" />
+      <path d="M2 12.5h20" />
+      <path d="M3 12.5V21h18v-8.5M9 12.5V21M15 12.5V21" />
+      <path d="M5 15h2M11 15h2M17 15h2" />
+    </>,
+  ),
+  /** skriňa – vysoká dvojdverová s úchytkami na nožičkách; šatníková skriňa (13) aj montáž nábytku (18) */
+  skrina: ik(
+    <>
+      <rect x="5" y="2.5" width="14" height="17" rx="1.5" />
+      <path d="M12 2.5v17" />
+      <path d="M10 9.5v3M14 9.5v3" />
+      <path d="M6.5 19.5v2M17.5 19.5v2" />
+    </>,
+  ),
+  /** komoda – nízka skrinka s tromi zásuvkami na nožičkách; komoda aj TV skrinka (13) */
+  komoda: ik(
+    <>
+      <rect x="3" y="5" width="18" height="13" rx="1.5" />
+      <path d="M3 9.3h18M3 13.7h18" />
+      <path d="M10.5 7.2h3M10.5 11.5h3M10.5 15.8h3" />
+      <path d="M5 18v2.5M19 18v2.5" />
+    </>,
+  ),
+  /** malý stolík z boku – doska, nohy a polička; toaletný (13) aj konferenčný stolík (16) */
+  stolik: ik(
+    <>
+      <rect x="2.5" y="9" width="19" height="3" rx="1" />
+      <path d="M5 12v7.5M19 12v7.5" />
+      <path d="M5 16h14" />
+    </>,
+  ),
+  /** stôl so stoličkou z boku – jedálenský stôl aj stoličky (16) */
+  stol: ik(
+    <>
+      <path d="M2 10h13M4 10v10.5M13 10v10.5" />
+      <path d="M20.5 5v15.5M20.5 14H16v6.5" />
+    </>,
+  ),
+  /** zástena – tri zvislé panely medzi stropom a podlahou; obkladová zástena (13) aj čalúnené panely (15) */
+  zastena: ik(
+    <>
+      <path d="M2 3h20M2 21h20" />
+      <rect x="3.5" y="5.5" width="4.5" height="13" rx="1.2" />
+      <rect x="9.75" y="5.5" width="4.5" height="13" rx="1.2" />
+      <rect x="16" y="5.5" width="4.5" height="13" rx="1.2" />
+    </>,
+  ),
+  /** kamenná doska s hranou a žilkou – pracovná doska (06) */
+  kamen: ik(
+    <>
+      <path d="M2.5 14 8.5 6.5h13l-6 7.5z" />
+      <path d="M2.5 14v3.5h13V14M15.5 17.5l6-7.5V6.5" />
+      <path d="M6.5 12.5c2-1.1 3.4-.1 5.2-1 1.3-.7 2.5-1.7 4.4-1.6M10.6 10.1c.9.2 1.6.7 2.1 1.2" />
+    </>,
+  ),
+  /** oválne zrkadlo s odleskom – zrkadlo aj kovový rám (08) */
+  zrkadlo: ik(
+    <>
+      <ellipse cx="12" cy="12" rx="6.5" ry="9" />
+      <path d="M9.5 9.5 12 7M10 13.5l4.5-4.5" />
+    </>,
+  ),
+  /** zábradlie – madlo, stĺpiky po zem, spodná tyč a priečky (08) */
+  zabradlie: ik(
+    <>
+      <path d="M2.5 6h19" />
+      <path d="M4.5 6v15M19.5 6v15M4.5 17h15" />
+      <path d="M8.25 6v11M12 6v11M15.75 6v11" />
+    </>,
+  ),
+  /** posteľ z boku – čalúnené čelo, matrac a vankúš (15) */
+  postel: ik(
+    <>
+      <rect x="2.5" y="5" width="4" height="12.5" rx="1.5" />
+      <path d="M6.5 11.5h13a2 2 0 0 1 2 2v4h-15" />
+      <path d="M4 17.5v3M20 17.5v3" />
+      <path d="M8.5 11.5c0-1.4.8-2 2-2h2c1.2 0 2 .6 2 2" />
+    </>,
+  ),
+  /** sedačka – pohovka s operadlom, opierkami a dvoma vankúšmi; sedačka a mobiliár (16, 18), čalúnená lavica (15) */
+  sedacka: ik(
+    <>
+      <path d="M5 12V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5" />
+      <path d="M2 18v-5.5a2 2 0 0 1 4 0V14h12v-1.5a2 2 0 0 1 4 0V18z" />
+      <path d="M12 14v4" />
+      <path d="M4 18v2M20 18v2" />
+    </>,
+  ),
+  /** koberec na podlahe v plytkej perspektíve – strapce a vzor (16; rovný obdĺžnik so strapcami sa plietol s čipom) */
+  koberec: ik(
+    <>
+      <path d="M6.5 7.5h11l3 9.5h-17z" />
+      <path d="M5.5 17v2.5M9.2 17v2.5M12.9 17v2.5M16.6 17v2.5M19.5 17v2.5M8 7.5V5.5M11 7.5V5.5M14 7.5V5.5M17 7.5V5.5" />
+      <path d="M12 9.8l3 2.45-3 2.45-3-2.45z" />
+    </>,
+  ),
+  /** tapeta – rolka a rozvinutý pás so šikmým vzorom (16) */
+  tapeta: ik(
+    <>
+      <path d="M5.5 3h13a2.5 2.5 0 0 1 0 5h-13a2.5 2.5 0 0 1 0-5z" />
+      <path d="M18.5 3a2.5 2.5 0 0 0 0 5" />
+      <path d="M5 8v13h10V8" />
+      <path d="M5 13l5-5M5 19 15 9M9 21l6-6" />
+    </>,
+  ),
+  /** zvinovací meter s vytiahnutým pásom – zameranie (18) */
+  meter: ik(
+    <>
+      <rect x="2.5" y="6" width="12" height="12" rx="3" />
+      <circle cx="8.5" cy="12" r="2.5" />
+      <path d="M14.5 15H22v3h-7.5" />
+      <path d="M17.5 15v1.5M20 15v1.5" />
+    </>,
+  ),
+  /** stavebná prilba – dokončovacie práce (18) */
+  prilba: ik(
+    <>
+      <path d="M4 16v-2a8 8 0 0 1 16 0v2" />
+      <rect x="2" y="16" width="20" height="3" rx="1.5" />
+      <path d="M10 6.3V11M14 6.3V11" />
+    </>,
+  ),
+  /** podložka s papierom a fajkou – odovzdanie stavby, protokol (18) */
+  protokol: ik(
+    <>
+      <rect x="5" y="4" width="14" height="17.5" rx="2" />
+      <rect x="9" y="2.5" width="6" height="3" rx="1" />
+      <path d="m8.5 13.5 2.5 2.5 4.5-5" />
     </>,
   ),
   /** kľúč – vlastná práca zo zákazky (predvolená ikona dlaždice) */
