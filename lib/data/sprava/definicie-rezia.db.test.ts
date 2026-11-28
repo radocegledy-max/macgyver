@@ -66,6 +66,9 @@ describe('naplnenie 18', () => {
     expect([m.polozky.length, m.konfig, vypocitajZakazku(r).moduly[KOD]!.predaj.zaokruhlene]).toEqual([21, null, '1820.00'])
     // tie isté hodiny po položkách ako pôvodné položky (Excel D7 – D27)
     expect(o.generovanie.riadky.map((x) => [x.predmet, x.mnozstvo]).sort()).toEqual(m.polozky.map((p) => [p.predmet.trim(), String(Number(p.mnozstvo))]).sort())
+    // štart „Podľa zákazky“ (jadro) nad obsahom vzoru pridá tých istých 21 činností
+    const pz = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'zakazka')!, konfig, r.miestnosti, V, () => crypto.randomUUID(), undefined, undefined, obsah)
+    expect([Object.keys(pz.konfig.dlazdice).length, odhadDb(def, pz.konfig, r.miestnosti, prirazka).predaj.zaokruhlene]).toEqual([21, '1820.00'])
     const vzor = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'vzor')!, konfig, r.miestnosti, V, () => crypto.randomUUID())
     expect(odhadDb(def, vzor.konfig, r.miestnosti, prirazka).predaj.zaokruhlene).toBe('1820.00')
   })

@@ -11,7 +11,7 @@ import { db, zatvorDb } from '@/lib/db/klient'
 import { sablonaMiestnosti } from '@/lib/db/schema'
 import { vypocitajZakazku, type Miestnost } from '@/lib/kalkulacia'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from '@/lib/kalkulacia/konfigurator/miestnosti'
-import { pridajZoStartu } from '@/lib/kalkulacia/konfigurator/volby'
+import { konfigZRychlehoStartu, pridajZoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import { katalogyDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { KOD_MODULU_10, NOVE_POLOZKY_10, POLOZKY_10 } from '@/lib/data/jadro/definicie/svietidla'
 import { vecTestu as vec } from '@/lib/testy/cennik-modulu'
@@ -111,6 +111,18 @@ describe('naplnenie 10', () => {
     expect([o.pocetRiadkov, o.predaj.zaokruhlene, o.generovanie.riadky.filter((x) => x.rezim === 'own').length]).toEqual([9, '983.61', 4])
     const m = r.moduly.find((x) => x.kod === KOD)!
     expect([m.polozky.length, m.konfig, vypocitajZakazku(r).moduly[KOD]!.predaj.zaokruhlene]).toEqual([11, null, '983.61'])
+  })
+
+  it('štart „Podľa elektroinštalácie“ nad 04 z databázy (Kompletná nad miestnosťami vzoru – Chodba bez značky, WC bez `wc`) = 453,70 € (stav H)', async () => {
+    const r = await vzorovaZakazka()
+    const { def, konfig } = await prazdnyKonfigDb(KOD)
+    const e = await prazdnyKonfigDb('elektroinstalacia')
+    const k04 = konfigZRychlehoStartu(e.def, e.def.rychleStarty[0]!, e.konfig, r.miestnosti, V, () => crypto.randomUUID())
+    const ine = { elektroinstalacia: { zapnuty: true, definicia: e.def, konfig: k04 } }
+    const a = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'elektro')!, konfig, r.miestnosti, V, () => crypto.randomUUID(), undefined, ine)
+    expect(a.preskocene).toEqual([])
+    const o = odhadDb(def, a.konfig, r.miestnosti, prirazkaV(r, KOD))
+    expect([o.pocetRiadkov, o.predaj.zaokruhlene, o.generovanie.riadky.map((x) => x.mnozstvo)]).toEqual([3, '453.70', ['7', '3', '4']])
   })
 
   it('druhé naplnenie nič nezmení', async () => {
