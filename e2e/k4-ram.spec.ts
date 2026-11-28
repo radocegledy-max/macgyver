@@ -104,7 +104,8 @@ test('v zákazke: číslo a názov → údaje, kroky so stavom a údajom, konfig
   const panel = await otvorPanel(page)
   await expect(panel.locator('[data-rz="cislo-zakazky-panela"]')).toHaveText(/^Zákazka 2026-\d{3}$/)
   await expect(panel.getByRole('link', { name: /^Krok 1: Konfigurátory 18\svybraných/ })).toBeVisible()
-  await expect(panel.getByRole('link', { name: /^Krok 2: Výmery 7\svyplnených/ })).toBeVisible()
+  // kolo k19 C3: rátajú sa miestnosti, vyplnené výmery iba navyše
+  await expect(panel.getByRole('link', { name: /^Krok 2: Výmery 7\smiestností · 7\svýmer/ })).toBeVisible()
   // zapnuté konfigurátory pod Skladaním so sumou bez DPH
   const zoznam = panel.getByRole('list', { name: 'Zapnuté konfigurátory' })
   await expect(zoznam.getByRole('listitem')).toHaveCount(18)

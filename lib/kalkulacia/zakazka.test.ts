@@ -6,7 +6,7 @@ import { cislo, d } from './desatinne'
 import type { KontextModulu } from './modul'
 import { vypocitajModul } from './modul'
 import type { Modul } from './typy'
-import { vypocitajZakazku } from './zakazka'
+import { vypocitajZakazku, zaokruhlenieSuctu } from './zakazka'
 
 const rozpocet = novyRozpocet({
   vymery: [{ kod: 'steny', nazov: 'Plocha stien', mj: 'm2', poradie: 1, hodnota: '10', vyraz: null }],
@@ -88,5 +88,15 @@ describe('zákazka', () => {
   it('prázdna zákazka: nuly a prirážka / marža null', () => {
     const z = vypocitajZakazku(novyRozpocet())
     expect([z.predaj.zaokruhlene, z.prirazka, z.marza, z.bezRezie.podiel]).toEqual(['0.00', null, null, null])
+  })
+})
+
+describe('zaokruhlenieSuctu', () => {
+  it('rozdiel súčtu z enginu a súm na centy – nula je null, inak na centy aj záporný', () => {
+    // moduly 0,005 + 0,005 → na centy 0,01 + 0,01 = 0,02, zákazka zaokrúhlený súčet 0,01
+    expect(zaokruhlenieSuctu('0.01', ['0.01', '0.01'])).toBe('-0.01')
+    expect(zaokruhlenieSuctu('66314.76', ['66314.70', '0.05'])).toBe('0.01')
+    expect(zaokruhlenieSuctu('10.00', ['4.00', '6.00'])).toBeNull()
+    expect(zaokruhlenieSuctu('0.00', [])).toBeNull()
   })
 })

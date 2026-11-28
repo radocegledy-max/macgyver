@@ -131,13 +131,11 @@ test('celá cesta: nová zákazka → miestnosti → 01 Kompletná rekonštrukci
   await cakajNaUlozenie(page)
   await spodnaLista(page).dalej.click()
 
-  // ——— krok 2: miestnosti z čipov šablóny
+  // ——— krok 2: miestnosti z čipov šablóny (čipy ostanú otvorené – každá miestnosť jedným klikom, k19 B9)
   await expect(page).toHaveURL(/\/vymery$/)
   const box = boxMiestnosti(page)
   const cipy = box.getByRole('group', { name: 'Pridať miestnosť' })
-  const pridat = box.getByRole('button', { name: 'Pridať miestnosť', exact: true })
   for (const [i, n] of ['Obývačka', 'Kuchyňa', 'Spálňa', 'Detská izba', 'Kúpeľňa', 'WC', 'Chodba'].entries()) {
-    if (i > 0) await pridat.click()
     await cipy.getByRole('button', { name: n, exact: true }).click()
     await expect(poleMiestnosti(page, `m${i + 1}`, 'nazov')).toHaveValue(n)
   }

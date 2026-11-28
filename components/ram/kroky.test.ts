@@ -4,13 +4,15 @@ import {
   inicialy,
   jeTrasaZakazky,
   kontextTrasy,
+  kratkyKontextSkladania,
   krokPodlaTrasy,
   KROKY,
   pocetVyplnenychVymer,
   prvyZapnutyKonfigurator,
   stavKroku,
   textVybranych,
-  textVyplnenych,
+  textDalsichKonfiguratorov,
+  textKrokuVymery,
 } from './kroky'
 
 describe('kroky zákazky', () => {
@@ -49,9 +51,14 @@ describe('kroky zákazky', () => {
     expect([1, 2, 3, 4].map((c) => stavKroku(c as 1 | 2 | 3 | 4, 3))).toEqual(['hotovy', 'hotovy', 'aktualny', 'dalsi'])
   })
 
-  it('tiché údaje krokov v bočnom paneli: vybrané konfigurátory a vyplnené výmery so skloňovaním', () => {
+  it('tiché údaje krokov v bočnom paneli: vybrané konfigurátory, miestnosti a vyplnené výmery so skloňovaním', () => {
     expect([0, 1, 2, 4, 5, 18].map(textVybranych)).toEqual(['', '1\u00A0vybraný', '2\u00A0vybrané', '4\u00A0vybrané', '5\u00A0vybraných', '18\u00A0vybraných'])
-    expect([0, 1, 3, 7].map(textVyplnenych)).toEqual(['', '1\u00A0vyplnená', '3\u00A0vyplnené', '7\u00A0vyplnených'])
+    // kolo k19 C3: rátajú sa miestnosti, ďalšie výmery iba navyše
+    expect([0, 1, 3, 9].map((n) => textKrokuVymery(n, 0))).toEqual(['', '1\u00A0miestnosť', '3\u00A0miestnosti', '9\u00A0miestností'])
+    expect([1, 3, 7].map((n) => textKrokuVymery(0, n))).toEqual(['1\u00A0výmera', '3\u00A0výmery', '7\u00A0výmer'])
+    expect(textKrokuVymery(7, 7)).toBe('7\u00A0miestností · 7\u00A0výmer')
+    // kolo k19 C5: konfigurátory pod viditeľnou časťou zoznamu
+    expect([0, 1, 3, 11].map(textDalsichKonfiguratorov)).toEqual(['', 'a ďalší\u00A01', 'a ďalšie\u00A03', 'a ďalších\u00A011'])
     const vymery = [
       { kod: 'a', vyraz: null },
       { kod: 'b', vyraz: null },
@@ -85,5 +92,12 @@ describe('kroky zákazky', () => {
     expect(kontextTrasy('/zakazky/abc')).toBe('Zákazky · údaje zákazky')
     expect(kontextTrasy('/zakazky')).toBe('')
     expect(kontextTrasy('/novy')).toBe('')
+  })
+
+  it('kontext Skladania na mobile: iba poradie konfigurátora (kolo k19 C4)', () => {
+    expect(kratkyKontextSkladania({ poradie: 1, pocet: 10 })).toBe('1 z 10')
+    expect(kratkyKontextSkladania({ poradie: 2, pocet: 4 })).toBe('2 zo 4')
+    expect(kratkyKontextSkladania({ poradie: 0, pocet: 4 })).toBeNull()
+    expect(kratkyKontextSkladania(null)).toBeNull()
   })
 })

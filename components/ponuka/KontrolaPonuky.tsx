@@ -18,6 +18,9 @@ const TEXT_OPRAVY: Record<CielBrzdy, string> = {
   modul: 'Otvoriť',
 }
 
+/** Rola bez úprav (Čitateľ) nič nedoplní – skok na chýbajúcu cenu / množstvo iba ukáže (kolo k19 C8). */
+const textOpravy = (ciel: CielBrzdy, upravy: boolean): string => (ciel === 'upozornenie' && !upravy ? 'Ukázať' : TEXT_OPRAVY[ciel])
+
 /** Koľko nálezov ukázať, kým používateľ nerozbalí všetky (pri 7 a viac). */
 const NALEZOV_SKRATENE = 5
 
@@ -93,7 +96,8 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
  * podmienky v Textoch ponuky, prirážka pod minimom → dialóg prirážky, chýbajúci klient / adresa → dialóg údajov
  * klienta (Admin a Rozpočtár), údaje firmy a logo → Správa · Firmy a ponuka, úprava firmy zákazky (Admin; ostatným veta), prenesenie daňovej
  * povinnosti bez platne overeného IČ DPH klienta (kolo k9, neblokuje) → úprava klienta s rozbalenými firemnými údajmi
- * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“
+ * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“ Rola bez úprav
+ * (Čitateľ): „Na doplnenie:“ a skok na chýbajúcu cenu / množstvo „Ukázať“ (kolo k19 C8).
  */
 export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient }: KontrolaPonukyProps) {
   const pocet = brzdy.length + hlavicka.length + suvislosti.length
@@ -133,7 +137,7 @@ export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin
         </div>
       ) : (
         <>
-          <p className="px-5 text-[13px] font-medium text-ink-2">Pred odoslaním doplňte:</p>
+          <p className="px-5 text-[13px] font-medium text-ink-2">{upravy ? 'Pred odoslaním doplňte:' : 'Na doplnenie:'}</p>
           <ul ref={zoznam} tabIndex={-1} className="mt-2 border-t border-line-2 pb-1 focus:outline-none" aria-label="Čo pred odoslaním chýba">
             {[
               ...hlavicka.map((n) => {
@@ -168,8 +172,8 @@ export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin
                 kluc={b.kod}
                 // „Zmeniť prirážku“ a „Upraviť splátky“ menia ponuku – iba s úpravami; skok do konfigurátora aj na čítanie
                 skok={upravy || b.ciel === 'upozornenie' || b.ciel === 'polozka' || b.ciel === 'modul' ? { druh: 'tlacidlo', onClick: () => onBrzda(b) } : null}
-                cin={TEXT_OPRAVY[b.ciel]}
-                popisCinu={TEXT_OPRAVY[b.ciel]}
+                cin={textOpravy(b.ciel, upravy)}
+                popisCinu={textOpravy(b.ciel, upravy)}
               >
                 <span className="font-bold">{oznacenieKonfiguratora(b)}:</span> {b.text}
               </Nalez>

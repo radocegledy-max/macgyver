@@ -16,7 +16,7 @@ export type { KontextPolozky } from './polozka'
 export { sucetRiadkov, vypocitajModul } from './modul'
 export type { KontextModulu } from './modul'
 
-export { vypocitajZakazku } from './zakazka'
+export { vypocitajZakazku, zaokruhlenieSuctu } from './zakazka'
 export type { MoznostiZakazky } from './zakazka'
 
 export { efektivnaSadzba, vypocitajDph, vypocitajSplatky } from './dph'

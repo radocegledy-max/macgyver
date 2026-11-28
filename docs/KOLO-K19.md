@@ -90,6 +90,19 @@ operácie `odobratVsetky` z `components/modul/dynamicky/PovodnePolozky.tsx` (tie
 „odober klimatizáciu“ bez miestnosti vypne celý konfigurátor (k18). Ponechať, alebo má mať pôvodná položka
 prednosť pred vypnutím otvoreného konfigurátora?
 
+### Odchýlky pri stavbe – B2
+
+| Nález | Rozhodnutie (§4) | Stav | Prečo |
+|---|---|---|---|
+| B1 | rovnaký tichý riadok ako Náhľad | **jeden** riadok „Zaokrúhlenie“ nad Spolu bez DPH (pri neplatiteľovi nad Spolu) = súčet z enginu mínus sumy konfigurátorov v ponuke; Náhľad a PDF ho majú rozdelený (pod konfigurátormi a pod réžiou) | obrazovka Ponuka má réžiu v tej istej tabuľke; rozdiel ráta nová `zaokruhlenieSuctu` v `lib/kalkulacia` (100 % pokrytie), `obsahPonuky` ju iba podá (`sucty.zaokruhlenie`); VZOR aj vzor z Excelu 0,01 € |
+| B4 | pole bez rozpísanej zmeny → história | aj Enter v poli, ktoré platí naživo (názov miestnosti), je potvrdenie; pole, kde Ctrl Z prehliadača vrátil text spred písania, je znova bez rozpísanej zmeny; **pole v dialógu** (panel Agent, dialógy) ostáva prehliadaču ako doteraz | Späť pod dialógom by menilo zákazku, ktorú nevidno |
+| B6 | oznam zmizne pri ďalšej zmene | po Vrátiť zmenu / Ctrl Z, keď je pridanie (odobratie) znova posledným krokom, sa oznam s Vrátiť vráti; spätná zmena z oznamu ostala iba ako poistka (z rozhrania sa už nedá vyvolať) | rovnaký princíp ako oznamy konfigurátora (R4); platí v kroku 2 aj v páse miestností konfigurátora (spoločný hák) |
+| B9 | čipy viditeľné **alebo** menu otvorené po výbere | **menu ostane otvorené po výbere** (čipy po pridaní nezmiznú, focus ostáva na čipe a čip ostane vo výhľade; zavrie ich „Pridať miestnosť“) | pokojnejšie – čipy nie sú stále pod tabuľkou v kroku 2 ani v páse konfigurátora; pri sérii rovnaký počet klikov (každá ďalšia miestnosť 1 klik, 6 miestností = 6 klikov namiesto 11); navyše 1 klik iba pri prvej miestnosti po načítaní stránky v zákazke, ktorá už miestnosti má |
+| C3 | „9 miestností“, staré výmery iba navyše | „7 miestností · 7 výmer“; bez miestností iba výmery („7 výmer“ namiesto „7 vyplnených“) | pri 272 px paneli sa zmestí aj VZOR |
+| C4 | „1 z 10“ a „Ďalej“ na mobile | kontext pod 768 px „1 z 10“ („Skladanie · konfigurátor“ iba pre čítačku); hlavné tlačidlo **každej** spodnej lišty pod 768 px „Ďalej“ (aj krok 1 a 2), text iný než „Ďalej: …“ („Vybrať konfigurátory“) ostáva celý; prístupný názov tlačidla = celý text | jedno pravidlo rámu (`SpodnaLista`); text iba pre čítačku v tlačidle Chromium čítal „Ďalej : …“ |
+| C5 | „a ďalších N“ | „a ďalší 1“ / „a ďalšie 2 – 4“ / „a ďalších 5+“ – konfigurátory, ktoré pod viditeľnou časťou nevidno celé; iba vizuálne (čítačka má celý zoznam); aj v zásuvke pod 1 024 px | prechod do farby panela ostal |
+| C8 | „Na doplnenie:“, „Ukázať“, polia odlíšené | „Ukázať“ iba namiesto „Doplniť“ („Skontrolovať“, „Otvoriť“ ostali); tichá plocha `card-2` bez rámika pre bunky Tabuľky, keď sa nedá upravovať (Čitateľ aj odoslaná verzia) – rozpočtárovi sa Tabuľka nemení | rovnaký vzhľad ako polia iba na čítanie v detaile riadku |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Prechod očami (P, 28. 11. 2026 21:10 UTC, plné znenie so snímkami a príčinami v kóde v scratchi koordinátora

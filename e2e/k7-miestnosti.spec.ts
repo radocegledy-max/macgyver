@@ -78,16 +78,19 @@ test('prázdna zákazka: čipy šablóny, pridanie čipom a vlastným názvom (�
   await expect(oznamListy(page)).toContainText('Pridaná miestnosť: Kúpeľňa')
   expect(await textBezNb(suhrnMiestnosti(page))).toBe('1 miestnosť · 4,3 m² podlahy · 20 m² stien')
   expect(await textBezNb(vypocetMiestnosti(page, 'm1'))).toBe('podlaha 4,32 m² · steny 20,24 m² · strop 4,32 m² · obvod 8,40 m')
-  // čipy sa zbalia, focus je na „Pridať miestnosť“ (ďalšia miestnosť jedným klikom navyše)
+  // čipy ostanú otvorené a focus na čipe – ďalšia miestnosť jedným klikom (kolo k19 B9); „Pridať miestnosť“ ich zavrie
   const pridat = box.getByRole('button', { name: 'Pridať miestnosť', exact: true })
-  await expect(pridat).toBeFocused()
-  await expect(pridat).toHaveAttribute('aria-expanded', 'false')
-
-  // opakovaný názov dostane poradové číslo
-  await pridat.click()
+  const kupelna = cipy.getByRole('button', { name: 'Kúpeľňa', exact: true })
+  await expect(kupelna).toBeFocused()
   await expect(pridat).toHaveAttribute('aria-expanded', 'true')
-  await cipy.getByRole('button', { name: 'Kúpeľňa', exact: true }).click()
+
+  // opakovaný názov dostane poradové číslo (Enter na čipe, ktorý má focus)
+  await page.keyboard.press('Enter')
   await expect(poleMiestnosti(page, 'm2', 'nazov')).toHaveValue('Kúpeľňa 2')
+  await expect(kupelna).toBeFocused()
+  await pridat.click()
+  await expect(pridat).toHaveAttribute('aria-expanded', 'false')
+  await expect(cipy).toHaveCount(0)
 
   // vlastný názov: focus do názvu s označeným textom, bez rozmerov
   await pridat.click()

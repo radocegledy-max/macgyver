@@ -540,9 +540,9 @@ test.describe('Čitateľ', () => {
     await expect(p.ciny.getByRole('button', { name: 'Odoslať klientovi' })).toHaveCount(0)
     await expect(p.ciny.getByRole('link', { name: /^Excel/ })).toHaveCount(0)
     await expect(page.locator('[data-rz="ukladanie"]')).toContainText('Máte prístup iba na čítanie')
-    // kontrola je vidieť, ale opraviť klienta nemôže; skok do konfigurátora (na čítanie) áno
+    // kontrola je vidieť, ale opraviť klienta nemôže; skok do konfigurátora (na čítanie) áno – „Ukázať“ (kolo k19 C8)
     await expect(p.kontrola.locator('[data-nalez="klient"]').getByRole('button')).toHaveCount(0)
-    await expect(p.kontrola.locator('[data-nalez="stavba-praca"]').getByRole('button', { name: /^Doplniť/ })).toBeVisible()
+    await expect(p.kontrola.locator('[data-nalez="stavba-praca"]').getByRole('button', { name: /^Ukázať/ })).toBeVisible()
     // interné údaje podľa dnešných práv (vidí ich), prirážku nezmení
     await p.interne.check()
     await expect(p.interneBunka('stavba-praca', 'prirazka')).toHaveText(/^20,0\s%$/)

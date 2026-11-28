@@ -6,7 +6,7 @@
  */
 import { d } from '@/lib/kalkulacia/desatinne'
 import { NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
-import type { Cislo, Rozpocet, VysledokZakazky } from '@/lib/kalkulacia'
+import { zaokruhlenieSuctu, type Cislo, type Rozpocet, type VysledokZakazky } from '@/lib/kalkulacia'
 import { textDatumu, textDph } from '@/lib/klient/zobrazenie'
 import { jeDynamicky, skokNaPolozku, type KonfiguratoryZakazky, type SkokNaPolozku } from '@/lib/konfigurator/ciel'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
@@ -109,6 +109,12 @@ export type SuctyPonuky = {
    */
   platitelDph: boolean
   bezDph: Cislo
+  /**
+   * riadok „Zaokrúhlenie“ nad Spolu (kolo k19 B1): súčet z enginu mínus sumy konfigurátorov v ponuke (každá na centy) –
+   * zákazka je zaokrúhlený súčet nezaokrúhlených konfigurátorov, môže sa líšiť o cent; null = nula (riadok nie je).
+   * Ten istý rozdiel ako riadky „Zaokrúhlenie“ Náhľadu a PDF (tam rozdelený na konfigurátory a réžiu).
+   */
+  zaokruhlenie: Cislo | null
   dph: Cislo
   sDph: Cislo
   /** „DPH 23 %“ (pri prenesení daňovej povinnosti „DPH 0 %“) */
@@ -197,13 +203,15 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     })
   }
   const neprazdne = riadky.filter((r) => !r.prazdny)
+  const vPonuke = neprazdne.filter((r) => r.vPonuke)
   return {
     riadky,
-    vPonuke: neprazdne.filter((r) => r.vPonuke),
+    vPonuke,
     vypnute: neprazdne.filter((r) => !r.vPonuke),
     sucty: {
       platitelDph: v.platitelDph,
       bezDph: v.dph.zaklad,
+      zaokruhlenie: zaokruhlenieSuctu(v.dph.zaklad, vPonuke.map((r) => r.predaj)),
       dph: v.dph.dph,
       sDph: v.dph.sDph,
       textDph: textDph(v.sadzbaDph),

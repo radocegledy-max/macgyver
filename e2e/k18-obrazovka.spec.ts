@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { cakajNaUlozenie, nastrojeRamu, nazovZakazky, otvorZakazku, upracZakazky } from './priprava/k4'
+import { cakajNaUlozenie, nastrojeRamu, nazovZakazky, otvorZakazku, upracZakazky, vratitZmenu } from './priprava/k4'
 import { MIESTNOSTI_UKAZKY, zalozZakazkuSMiestnostami, type MiestnostE2e } from './priprava/k7'
 import { bezPretecenia, kodyMiestnosti, oznamListy, poleMiestnosti, riadokMiestnosti } from './priprava/k7-miestnosti'
 import { rozpocetZakazkyK7 } from './priprava/k7-sprava'
@@ -13,7 +13,7 @@ import { expect, test } from './priprava/test'
  *   ťuku, čo nepridá a prečo (17 „Obývačka a spálňa“, 13 „Vstavané skrine do spální a chodby“); v zákazke so šablónami
  *   firmy veta nie je a suma je zo zlatej sady;
  * - R4 – „Vrátiť“ z oznamu odobratej miestnosti (pás miestností konfigurátora) je krok späť: Ctrl Z potom vráti
- *   predchádzajúcu zmenu a miestnosť znova neodoberie; keď medzitým pribudol iný krok (krok 2), Vrátiť je spätná zmena;
+ *   predchádzajúcu zmenu a miestnosť znova neodoberie; keď medzitým pribudol iný krok (krok 2), oznam zmizne (k19 B6);
  * - R5 – otvorený panel Agent pri 1 024 px nezakryje dlaždice, spodnú lištu ani Späť / Ďalej (konfigurátor, Výmery,
  *   Ponuka); pri 1 440 px bočný panel ostane, pri 390 px je panel modálny.
  *
@@ -118,7 +118,7 @@ test('R3: štart v staršej zákazke povie, čo nepridá – na karte aj v oznam
 // R4
 // ---------------------------------------------------------------------------------------------------------------
 
-test('R4: „Vrátiť“ z oznamu odobratej miestnosti = krok späť, Ctrl Z potom vráti predchádzajúcu zmenu; po inom kroku spätná zmena', async ({ page }, testInfo) => {
+test('R4: „Vrátiť“ z oznamu odobratej miestnosti = krok späť, Ctrl Z potom vráti predchádzajúcu zmenu; po inom kroku oznam zmizne', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
   const id = await zalozZakazkuSMiestnostami(nazovZakazky(`${ZAKLAD} vratit`, testInfo), SABLONY, ['stavba-praca'])
   await otvorZakazku(page, id)
@@ -153,20 +153,26 @@ test('R4: „Vrátiť“ z oznamu odobratej miestnosti = krok späť, Ctrl Z pot
   await page.keyboard.press('Control+z')
   await cakajNaUlozenie(page)
 
-  // krok 2: odobratie, potom iná zmena (dĺžka) – Vrátiť z oznamu je spätná zmena (miestnosť sa pridá späť),
-  // dĺžka ostane
+  // krok 2: odobratie, potom iná zmena (dĺžka) – oznam s Vrátiť zmizne (kolo k19 B6: Vrátiť patrí iba poslednému
+  // kroku); Vrátiť zmenu vráti najprv dĺžku, potom miestnosť
   await otvorZakazku(page, id, 2)
   await riadokMiestnosti(page, 'm6').getByRole('button', { name: 'Odobrať WC' }).click()
   await expect.poll(() => kodyMiestnosti(page)).not.toContain('m6')
+  await expect(oznamListy(page).getByRole('button', { name: 'Vrátiť' })).toHaveCount(1)
   const dlzka = poleMiestnosti(page, 'm1', 'dlzka')
+  const povodnaDlzka = await dlzka.inputValue()
   await dlzka.fill('6')
   await dlzka.press('Tab')
   await cakajNaUlozenie(page)
-  await oznamListy(page).getByRole('button', { name: 'Vrátiť' }).click()
-  await cakajNaUlozenie(page)
+  await expect(oznamListy(page).getByRole('button', { name: 'Vrátiť' })).toHaveCount(0)
+  await vratitZmenu(page).click()
+  await expect(dlzka).toHaveValue(povodnaDlzka)
+  await expect.poll(() => kodyMiestnosti(page)).not.toContain('m6')
+  await vratitZmenu(page).click()
   await expect.poll(() => kodyMiestnosti(page)).toContain('m6')
+  await cakajNaUlozenie(page)
   const r = await rozpocetZakazkyK7(id)
-  expect([r.miestnosti.some((m) => m.kod === 'm6'), r.miestnosti.find((m) => m.kod === 'm1')?.dlzka]).toEqual([true, '6'])
+  expect(r.miestnosti.some((m) => m.kod === 'm6')).toBe(true)
   await bezPretecenia(page)
 })
 

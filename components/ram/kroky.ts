@@ -76,9 +76,22 @@ export function textVybranych(pocet: number): string {
   return pocet > 0 ? `${pocet} ${tvar(pocet, 'vybraný', 'vybrané', 'vybraných')}` : ''
 }
 
-/** Tichý údaj kroku 2: „1 vyplnená“, „3 vyplnené“, „7 vyplnených“; nič vyplnené → prázdny. */
-export function textVyplnenych(pocet: number): string {
-  return pocet > 0 ? `${pocet} ${tvar(pocet, 'vyplnená', 'vyplnené', 'vyplnených')}` : ''
+/**
+ * Tichý údaj kroku 2 (kolo k19 C3): miestnosti zákazky („1 miestnosť“, „3 miestnosti“, „9 miestností“), vyplnené ďalšie
+ * výmery iba navyše („7 miestností · 7 výmer“); bez miestností iba výmery („3 výmery“); nič → prázdny.
+ */
+export function textKrokuVymery(miestnosti: number, vymery: number): string {
+  const m = miestnosti > 0 ? `${miestnosti} ${tvar(miestnosti, 'miestnosť', 'miestnosti', 'miestností')}` : ''
+  const v = vymery > 0 ? `${vymery} ${tvar(vymery, 'výmera', 'výmery', 'výmer')}` : ''
+  return [m, v].filter(Boolean).join(' · ')
+}
+
+/**
+ * Tichý text pod zoznamom konfigurátorov v bočnom paneli, keď ďalšie nevidno (kolo k19 C5): „a ďalší 1“, „a ďalšie 3“,
+ * „a ďalších 11“; nič skryté → prázdny.
+ */
+export function textDalsichKonfiguratorov(pocet: number): string {
+  return pocet > 0 ? `a ${tvar(pocet, 'ďalší', 'ďalšie', 'ďalších')} ${pocet}` : ''
 }
 
 /**
@@ -91,6 +104,14 @@ export function pocetVyplnenychVymer(vymery: readonly { kod: string; vyraz: stri
     const h = hodnoty[v.kod]
     return h !== null && h !== undefined && Number(h) !== 0
   }).length
+}
+
+/**
+ * Kontext Skladania pod 768 px (kolo k19 C4): iba „1 z 10“ – celý „Skladanie · konfigurátor 1 z 10“ by sa vedľa
+ * nástrojov rámu skrátil bodkami (ostáva v `title` a pre čítačku); bez poradia null (ukáže sa celý kontext).
+ */
+export function kratkyKontextSkladania(konfigurator: { poradie: number; pocet: number } | null | undefined): string | null {
+  return konfigurator && konfigurator.poradie > 0 ? `${konfigurator.poradie} ${zZo(konfigurator.pocet)} ${konfigurator.pocet}` : null
 }
 
 /** Iniciály používateľa do kruhu v bočnom paneli: „Peter V.“ → „PV“, „E2E Rozpočtár“ → „ER“, „admin“ → „A“. */

@@ -93,7 +93,8 @@ export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti
  *   (prepočet plôch a konfigurátorov), opustenie poľa číslo naformátuje, Esc vráti hodnotu spred písania; pod riadkom
  *   tichý výpočet z enginu „podlaha … · steny … · strop … · obvod …“; výška bez vlastnej hodnoty = predvolená verzie;
  * - **„Pridať miestnosť“** otvorí čipy šablóny zo Správy a „Vlastný názov“ (focus do názvu); opakovaný názov dostane
- *   poradové číslo, kód prvý voľný `m1`, `m2` …; prázdny zoznam má čipy hneď s jednou vetou;
+ *   poradové číslo, kód prvý voľný `m1`, `m2` …; prázdny zoznam má čipy hneď s jednou vetou; po pridaní čipy ostanú
+ *   otvorené (ďalšia miestnosť jedným klikom, kolo k19 B9), zavrie ich znova „Pridať miestnosť“;
  * - **✕** odoberie bez potvrdenia (oznam s Vrátiť robí volajúci), focus prejde na ďalší riadok;
  * - **vzorec** pod tabuľkou s konštantami verzie;
  * - **zbalený** stav: súhrn a štítky miestností; iba na čítanie bez pridania, ✕ a s poľami `readonly`.
@@ -114,7 +115,9 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
     const prvok = koren.current?.querySelector<HTMLElement>(ciel.selektor)
     if (!prvok) return
     fokusPo.current = null
-    prvok.focus()
+    // prvok s focusom (čip šablóny – nový riadok ho posunul nižšie) iba do výhľadu, inak focus (posunie sám)
+    if (document.activeElement === prvok) prvok.scrollIntoView({ block: 'nearest' })
+    else prvok.focus()
     if (ciel.oznacit && prvok instanceof HTMLInputElement) prvok.select()
   })
 
@@ -151,15 +154,17 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
   const prazdny = miestnosti.length === 0
   const ukazCipy = upravy && (pridavanie || prazdny)
 
+  // čipy ostanú otvorené aj po pridaní (kolo k19 B9): ďalšia miestnosť zo šablóny je jeden klik, focus ostáva na čipe
+  // a čip ostane vo výhľade (na mobile ho nový riadok posunie pod spodnú lištu)
   const pridajZoSablony = (s: SablonaMiestnosti) => {
     onZmena([pridanieZoSablony(s, miestnosti, pouzite())])
-    setPridavanie(false)
-    fokusPo.current = { selektor: '[data-rz="pridat-miestnost"]', oznacit: false }
+    setPridavanie(true)
+    fokusPo.current = { selektor: `[data-rz="cipy-miestnosti"] [data-sablona="${s.kod}"]`, oznacit: false }
   }
   const pridajVlastnu = () => {
     const op = pridanieVlastnej(miestnosti, pouzite())
     onZmena([op])
-    setPridavanie(false)
+    setPridavanie(true)
     if (op.typ === 'miestnost.pridaj') fokusPo.current = { selektor: `[data-miestnost="${op.miestnost.kod}"] [data-pole="nazov"]`, oznacit: true }
   }
   const odober = (i: number) => {

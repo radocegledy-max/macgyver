@@ -11,7 +11,7 @@ import { textPoctu } from '@/lib/asistent/pohlad'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
-import { jeTrasaZakazky, kontextTrasy, krokPodlaTrasy } from './kroky'
+import { jeTrasaZakazky, kontextTrasy, kratkyKontextSkladania, krokPodlaTrasy } from './kroky'
 import { useAgentAkJe } from '@/components/agent/AgentKontext'
 import { useVRame } from './RamKontext'
 
@@ -123,12 +123,22 @@ function KontextZTrasy() {
   return <TextKontextu text={kontextTrasy(cesta, { skupinaSpravy: skupina ?? null })} />
 }
 
+/** Kontext Skladania: „Skladanie · konfigurátor 1 z 10“, pod 768 px iba „1 z 10“ (celý text pre čítačku – kolo k19 C4). */
 function KontextSkladania({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov)
   const zapnute = zapnuteKonfiguratory(moduly, poradie)
   const kod = decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '')
-  return <TextKontextu text={kontextTrasy(cesta, { konfigurator: { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length } })} />
+  const konfigurator = { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length }
+  const text = kontextTrasy(cesta, { konfigurator })
+  const kratky = kratkyKontextSkladania(konfigurator)
+  if (kratky === null || !text.endsWith(` ${kratky}`)) return <TextKontextu text={text} />
+  // „Skladanie · konfigurátor“ je pod 768 px iba pre čítačku – text prvku ostáva celý
+  return (
+    <span className="block truncate" title={text}>
+      <span className="max-md:sr-only">{text.slice(0, -kratky.length - 1)}</span> {kratky}
+    </span>
+  )
 }
 
 /**

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { cloneElement, isValidElement, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
@@ -65,16 +65,43 @@ const UZKA = {
   hlavne: 'md:max-lg:group-data-[agent=otvoreny]/ram:flex-1',
 }
 
-function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; children: ReactNode }) {
+const DALEJ = 'Ďalej'
+
+/**
+ * „Ďalej: Murovanie a omietky“ → pod 768 px viditeľné iba „Ďalej“ (kolo k19 C4 – na mobile sa inak skracoval bodkami),
+ * celý text je prístupný názov tlačidla (`nazov`); od 768 px bez zmeny. Text alebo prvok s textom (obal so skrátením
+ * z lišty Skladania) – iný obsah ostáva, ako je (bez `nazov`).
+ */
+function skratDalej(n: ReactNode): { obsah: ReactNode; nazov?: string } {
+  if (typeof n === 'string') {
+    if (!n.startsWith(`${DALEJ}: `)) return { obsah: n }
+    return {
+      obsah: (
+        <>
+          {DALEJ}
+          <span className="max-md:hidden">{n.slice(DALEJ.length)}</span>
+        </>
+      ),
+      nazov: n,
+    }
+  }
+  if (isValidElement<{ children?: ReactNode }>(n) && typeof n.props.children === 'string') {
+    const s = skratDalej(n.props.children)
+    if (s.nazov !== undefined) return { obsah: cloneElement(n, undefined, s.obsah), nazov: s.nazov }
+  }
+  return { obsah: n }
+}
+
+function Cin({ cin, hlavny, nazov, children }: { cin: CinListy; hlavny: boolean; nazov?: string; children: ReactNode }) {
   const trieda = hlavny ? buttonClass({ variant: 'primary', size: 'lg', className: cx('max-md:flex-1', UZKA.hlavne) }) : SPAT
   if (cin.href !== undefined && !cin.disabled)
     return (
-      <Link href={cin.href} data-rz={cin.rz} onClick={cin.onClick} className={trieda}>
+      <Link href={cin.href} data-rz={cin.rz} onClick={cin.onClick} aria-label={nazov} className={trieda}>
         {children}
       </Link>
     )
   return (
-    <button type="button" data-rz={cin.rz} onClick={cin.onClick} disabled={cin.disabled} className={trieda}>
+    <button type="button" data-rz={cin.rz} onClick={cin.onClick} disabled={cin.disabled} aria-label={nazov} className={trieda}>
       {children}
     </button>
   )
@@ -83,7 +110,8 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
 /**
  * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; vľavo stav
  * („V tomto konfigurátore **2 položky** · **479,02 €**“), vpravo tiché **Späť** a hlavné tlačidlo s názvom toho, čo
- * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo.
+ * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo
+ * iba „Ďalej“ (celý text ostáva prístupným názvom – `skratDalej`).
  *
  * Použitie: obrazovka ju vloží ako **posledný prvok za svoj obsah, mimo obalu `Stranka`** (lišta má plnú šírku
  * stĺpca obsahu a vnútri ten istý obal ako `Stranka`) – napr. `<><Stranka>…</Stranka><SpodnaLista …/></>`. Lepí sa
@@ -97,6 +125,7 @@ function Cin({ cin, hlavny, children }: { cin: CinListy; hlavny: boolean; childr
  * ```
  */
 export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: SpodnaListaProps) {
+  const textDalej = skratDalej(dalej?.text ?? DALEJ)
   // veta stavu je tichá ako popis (`ink-2`); tmavé sú iba zvýraznené čísla (`strong`)
   const riadokStavu = (
     <p role="status" data-rz="stav-listy" className={cx('min-w-0 text-[14px] font-medium text-ink-2 num [&_strong]:text-ink', cinStavu === undefined && cx('basis-full md:basis-auto', UZKA.stav))}>
@@ -128,8 +157,8 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
             </Cin>
           )}
           {dalej && (
-            <Cin cin={dalej} hlavny>
-              {dalej.text ?? 'Ďalej'}
+            <Cin cin={dalej} hlavny nazov={textDalej.nazov}>
+              {textDalej.obsah}
               <Icon name="sipkaVpravo" size={16} strokeWidth={2.4} />
             </Cin>
           )}

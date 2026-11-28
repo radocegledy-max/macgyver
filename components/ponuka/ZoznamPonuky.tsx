@@ -55,7 +55,8 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
  * Konfigurátory ponuky v boxe (Vzhľad B §4.5): tabuľka s hlavičkou – Č., Konfigurátor, Položiek, [Náklad, Zisk,
  * Prirážka – iba so zapnutým „Zobraziť náklad a zisk“], Predaj bez DPH (15 px / 800), Upraviť (→ skladanie
  * konfigurátora) a ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
- * vľavo prepínač interných údajov a vpravo súčty: Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
+ * vľavo prepínač interných údajov a vpravo súčty: tichý riadok Zaokrúhlenie (iba keď nie je nula – ako Náhľad
+ * a PDF, kolo k19 B1), Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
  * s DPH** 26 px / 800 – jediné veľké číslo obrazovky; s internými údajmi „Zisk spolu“ s prirážkou a maržou celku.
  * Firma zákazky nie je platiteľ DPH (kolo k10): jedna suma **Spolu** 26 px / 800 a pod ňou pokojná veta „<Firma> nie
  * je platiteľ DPH – ponuka je bez DPH.“ (Admin s odkazom do Správy na tú firmu) – bez DPH a bez „Zmeniť“; stĺpec
@@ -155,6 +156,13 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t border-line px-5 py-4">
         <div className="min-w-0 flex-[1_1_240px]">{prepinac}</div>
         <dl data-rz="sucty-ponuky" className="w-full text-[14px] md:w-[340px]">
+          {s.zaokruhlenie !== null && (
+            // tichý riadok ako v Náhľade a PDF (kolo k19 B1): sumy konfigurátorov sú na centy, Spolu je zaokrúhlený súčet
+            <div data-rz="zaokruhlenie" className="flex min-h-8 items-center justify-between gap-4 text-ink-2">
+              <dt className="font-medium">Zaokrúhlenie</dt>
+              <dd className="font-medium num">{eur(s.zaokruhlenie)}</dd>
+            </div>
+          )}
           {s.platitelDph ? (
             <>
               <div className="flex min-h-8 items-center justify-between gap-4">
