@@ -2,14 +2,63 @@
  * Výstup konfigurátora 10 Svietidlá (kolo k17, balík D3) sa ďalšími zmenami jadra nesmie zmeniť potichu: SHA-256 výstupu
  * rýchlych štartov (šablóna, staršia zákazka, bez miestností), generátora a odhadov nad ich voľbami, odporúčaní, nových
  * výskytov, snímky cien volieb a 30 náhodných volieb (`lib/testy/snimka-modulu.ts`). Zmena odtlačku = zmenený výstup –
- * je to chyba v kóde, nie dôvod odtlačok prepísať. Štart „Podľa elektroinštalácie“ (prepojenie s kusmi, J-N4-1) a nové
- * výskyty kariet veci (J-N4-3) sem zatiaľ nepatria – mení ich míľnik 2 jadra (A1).
+ * je to chyba v kóde, nie dôvod odtlačok prepísať. Štart „Podľa elektroinštalácie“ (prepojenie s kusmi, J-N4-1) a akcie
+ * kariet veci (J-N4-3) majú vlastné odtlačky (druhý test, vyrobené po zlúčení jadra A1).
  */
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { miestnostiSablony04, miestnostiStarsie04 } from '@/lib/testy/elektroinstalacia'
-import { definicia10, prazdnyKonfig10, PRIRAZKA_10 } from '@/lib/testy/svietidla'
-import { odtlackySnimky } from '@/lib/testy/snimka-modulu'
+import { pridajKartu, pridajPodlaPrepojenia, uberKus } from '@/lib/konfigurator/dynamicky/akcie'
+import { definicia04, miestnostiSablony04, miestnostiStarsie04, prazdnyKonfig04 } from '@/lib/testy/elektroinstalacia'
+import { idVyskytov } from '@/lib/testy/konfigurator'
+import { definicia10, ine04, prazdnyKonfig10, PRIRAZKA_10 } from '@/lib/testy/svietidla'
+import { odtlacok, odtlackySnimky } from '@/lib/testy/snimka-modulu'
+import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
+import { odhadVolieb } from './odhad'
+import { konfigZRychlehoStartu, navrhPrepojenia, pridajZoStartu } from './volby'
+
+/**
+ * Prepojenie na svetlá 04 a karty veci nad jadrom k17 (J-N4-1 – J-N4-3): štart „Podľa elektroinštalácie“ nad tromi
+ * variantmi miestností a troma štartmi 04, návrh po pridaní, „Pridať“ z pásu, karty (ťuk, „−“, štart do pridanej karty).
+ */
+function vystupyPrepojenia(): Record<string, unknown> {
+  const def = definicia10()
+  const d04 = definicia04()
+  const elektro = def.rychleStarty.find((s) => s.id === 'elektro')!
+  const dl = def.kroky[0]!.dlazdice[0]!
+  const out: Record<string, unknown> = { starty: [], navrhy: [], akcie: [] }
+  for (const [i, mm] of [miestnostiSablony04(), miestnostiStarsie04(), miestnostiSablony04().filter((x) => x.nazov !== 'WC'), []].entries()) {
+    for (const s04 of d04.rychleStarty) {
+      const k04 = konfigZRychlehoStartu(d04, s04, prazdnyKonfig04(), mm, V, idVyskytov(`e${i}`))
+      const ine = ine04(mm, k04)
+      const p = pridajZoStartu(def, elektro, prazdnyKonfig10(), mm, V, idVyskytov(`s${i}`), undefined, ine)
+      const o = odhadVolieb({ definicia: def, konfig: p.konfig, miestnosti: mm, vypocet: { ...V }, zdroje: {}, prirazka: PRIRAZKA_10 })
+      ;(out.starty as unknown[]).push({ p, g: o.generovanie, predaj: o.predaj })
+      ;(out.navrhy as unknown[]).push(navrhPrepojenia(def, p.konfig, dl, ine, mm), navrhPrepojenia(def, prazdnyKonfig10(), dl, ine, mm))
+      ;(out.akcie as unknown[]).push(pridajPodlaPrepojenia({ definicia: def, miestnosti: mm, vypocet: V, noveId: idVyskytov(`p${i}`), ine }, prazdnyKonfig10(), 'svietidlo', ine))
+    }
+  }
+  const m = miestnostiSablony04()
+  const k = { definicia: def, miestnosti: m, vypocet: V, noveId: idVyskytov('k') }
+  let konfig = prazdnyKonfig10()
+  for (const v of dl.parametre[0]!.typ === 'cena' ? dl.parametre[0]!.volby : []) {
+    const r = pridajKartu(k, konfig, 'svietidlo', v.id)
+    ;(out.akcie as unknown[]).push(r)
+    konfig = r.konfig
+  }
+  const jedno = def.rychleStarty.find((s) => s.id === 'jednoLed')!
+  const doKariet = pridajZoStartu(def, jedno, konfig, m, V, idVyskytov('d'))
+  ;(out.akcie as unknown[]).push(doKariet, pridajZoStartu(def, jedno, doKariet.konfig, m, V, idVyskytov('d2')))
+  const prvy = doKariet.konfig.dlazdice.svietidlo!.vyskyty[0]!
+  ;(out.akcie as unknown[]).push(uberKus(k, doKariet.konfig, 'svietidlo', prvy.id, 'm1'), uberKus(k, uberKus(k, doKariet.konfig, 'svietidlo', prvy.id, 'm1').konfig, 'svietidlo', prvy.id, 'm2'))
+  return out
+}
+
+/** Odtlačky prepojenia a kariet veci (vyrobené po zlúčení jadra A1, kolo k17). */
+const ODTLACKY_PREPOJENIA: Record<string, string> = {
+  starty: '14626414d7b09c6e68779a045ae40d85bcfe70785153a2585ec077f93db49fad',
+  navrhy: '7fc8a3cb0ddf51111328b917b9deda4d7acca10d25d7f19d98094b978b2484a5',
+  akcie: '1dc3f3f2248790ce999197da612c2804560b98b723ee5e9151a8e7d49dd2d57e',
+}
 
 /** Odtlačky výstupu (vyrobené pri stavbe definície, kolo k17). */
 const ODTLACKY: Record<string, string> = {
@@ -32,5 +81,14 @@ describe('výstup 10 bez zmeny (bajtovo)', () => {
       return
     }
     expect(odtlacky).toEqual(ODTLACKY)
+  })
+
+  it('SHA-256 štartu „Podľa elektroinštalácie“, návrhov a akcií kariet veci sa zhoduje', () => {
+    const odtlacky = Object.fromEntries(Object.entries(vystupyPrepojenia()).map(([k, x]) => [k, odtlacok(x)]))
+    if (process.env.SNIMKA_D3_ZAPIS) {
+      writeFileSync(`${process.env.SNIMKA_D3_ZAPIS}/snimka-10-prepojenie.json`, JSON.stringify(odtlacky, null, 2))
+      return
+    }
+    expect(odtlacky).toEqual(ODTLACKY_PREPOJENIA)
   })
 })

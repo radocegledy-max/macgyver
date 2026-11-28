@@ -2,14 +2,62 @@
  * Výstup konfigurátora 18 Režijné náklady (kolo k17, balík D3) sa ďalšími zmenami jadra nesmie zmeniť potichu: SHA-256 výstupu
  * rýchlych štartov (šablóna, staršia zákazka, bez miestností), generátora a odhadov nad ich voľbami, odporúčaní, nových
  * výskytov, snímky cien volieb a 30 náhodných volieb (`lib/testy/snimka-modulu.ts`). Zmena odtlačku = zmenený výstup –
- * je to chyba v kóde, nie dôvod odtlačok prepísať. Štart „Podľa zákazky“ (J-N6-2) sem zatiaľ nepatrí – zavádza ho
- * míľnik 2 jadra (A1).
+ * je to chyba v kóde, nie dôvod odtlačok prepísať. Štart „Podľa zákazky“ a doplnenie (J-N6-2, J-N6-3) majú vlastné
+ * odtlačky (druhý test, vyrobené po zlúčení jadra A1).
  */
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { miestnostiSablony04, miestnostiStarsie04 } from '@/lib/testy/elektroinstalacia'
-import { definicia18, prazdnyKonfig18, PRIRAZKA_18 } from '@/lib/testy/rezia'
-import { odtlackySnimky } from '@/lib/testy/snimka-modulu'
+import { doplnPodlaZakazky } from '@/lib/konfigurator/dynamicky/akcie'
+import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
+import { definicia04, prazdnyKonfig04 } from '@/lib/testy/elektroinstalacia'
+import { definicia05, prazdnyKonfig05 } from '@/lib/testy/podlaha'
+import { definicia18, modulSPolozkami, prazdnyKonfig18, PRIRAZKA_18, rozpocetZModulov } from '@/lib/testy/rezia'
+import { definicia03, prazdnyKonfig03 } from '@/lib/testy/zdravotechnika'
+import type { DefiniciaKonfiguratora, KonfigModulu } from './typy'
+import { generujModul } from './generuj'
+import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
+import { odhadVolieb } from './odhad'
+import { konfigZRychlehoStartu, pridajZoStartu } from './volby'
+import { modulyVazieb, obsahZakazky } from './zakazka'
+import { odtlacok, odtlackySnimky } from '@/lib/testy/snimka-modulu'
+
+/** Riadky štartu definície nad miestnosťami vzoru (skutočný generátor). */
+function riadky(def: DefiniciaKonfiguratora, prazdny: KonfigModulu, start: string) {
+  const k = konfigZRychlehoStartu(def, def.rychleStarty.find((x) => x.id === start)!, prazdny, miestnostiVzoru(), V, idVyskytov(start))
+  return generujModul({ definicia: def, konfig: k, miestnosti: miestnostiVzoru(), vypocet: { ...V }, zdroje: {} }).riadky
+}
+
+/** Štart „Podľa zákazky“ a doplnenie nad jadrom k17 (J-N6-1 – J-N6-3) nad zákazkami zo štartov 01, 03, 04, 05 a Okien. */
+function vystupyZakazky(): Record<string, unknown> {
+  const def = definicia18()
+  const zakazka = def.rychleStarty.find((x) => x.id === 'zakazka')!
+  const m01 = (s: string) => modulSPolozkami('stavba-praca', riadky(definicia01(), prazdnyKonfig(), s))
+  const m03 = (s: string) => modulSPolozkami('zdravotechnika', riadky(definicia03(), prazdnyKonfig03(), s))
+  const okna = modulSPolozkami('okna', [], [{ predmet: 'Plastové okno', sekcia: 'Materiál a montáž', mnozstvo: '2' }])
+  const zakazky = [
+    [],
+    [m01('kompletna'), m03('kompletna'), modulSPolozkami('elektroinstalacia', riadky(definicia04(), prazdnyKonfig04(), 'kompletna')), modulSPolozkami('podlaha', riadky(definicia05(), prazdnyKonfig05(), 'izby'))],
+    [m01('kupelna'), m03('kupelna')],
+    [m01('malpod'), okna],
+  ]
+  const out: unknown[] = []
+  for (const [i, moduly] of zakazky.entries()) {
+    const obsah = obsahZakazky(rozpocetZModulov(moduly), modulyVazieb(def))
+    const p = pridajZoStartu(def, zakazka, prazdnyKonfig18(), [], V, idVyskytov(`z${i}`), undefined, undefined, obsah)
+    const o = odhadVolieb({ definicia: def, konfig: p.konfig, miestnosti: [], vypocet: { ...V }, zdroje: {}, prirazka: PRIRAZKA_18 })
+    out.push({ obsah, p, g: o.generovanie, predaj: o.predaj })
+    // doplnenie po pridaní Okien k štartu nad touto zákazkou
+    const obsahSOknami = obsahZakazky(rozpocetZModulov([...moduly, okna]), modulyVazieb(def))
+    out.push(doplnPodlaZakazky({ definicia: def, miestnosti: [], vypocet: V, noveId: idVyskytov(`d${i}`), obsah: obsahSOknami }, p.konfig))
+  }
+  return { zakazka: out }
+}
+
+/** Odtlačky štartu „Podľa zákazky“ a doplnenia (vyrobené po zlúčení jadra A1, kolo k17). */
+const ODTLACKY_ZAKAZKY: Record<string, string> = {
+  zakazka: '4e68864711ce90a06f081cc54c6680af7b59e9def46f75257d4acd66c762684c',
+}
 
 /** Odtlačky výstupu (vyrobené pri stavbe definície, kolo k17). */
 const ODTLACKY: Record<string, string> = {
@@ -32,5 +80,14 @@ describe('výstup 18 bez zmeny (bajtovo)', () => {
       return
     }
     expect(odtlacky).toEqual(ODTLACKY)
+  })
+
+  it('SHA-256 štartu „Podľa zákazky“ a doplnenia sa zhoduje', () => {
+    const odtlacky = Object.fromEntries(Object.entries(vystupyZakazky()).map(([k, x]) => [k, odtlacok(x)]))
+    if (process.env.SNIMKA_D3_ZAPIS) {
+      writeFileSync(`${process.env.SNIMKA_D3_ZAPIS}/snimka-18-zakazka.json`, JSON.stringify(odtlacky, null, 2))
+      return
+    }
+    expect(odtlacky).toEqual(ODTLACKY_ZAKAZKY)
   })
 })
