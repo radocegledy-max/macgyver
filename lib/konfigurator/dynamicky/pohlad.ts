@@ -256,7 +256,12 @@ export function stitokCeny(zdroj: ZdrojCeny): StitokCeny {
 }
 
 /** Cena v hlavičke dlaždice: „od 42,00 € / m²“, „4,80 € / m²“, „75,00 €“ alebo štítok „bez ceny“. */
-export type CenaHlavicky = { text: string; bezCeny: boolean }
+export type CenaHlavicky = {
+  text: string
+  bezCeny: boolean
+  /** cena je z príkladu (vypnutá vec – najlacnejší kus ráta s cenou „príklad“) – hlavička ukáže štítok; inak chýba */
+  priklad?: true
+}
 
 const minimum = (x: readonly Cislo[]): Cislo | null =>
   x.length === 0 ? null : x.reduce((m, c) => (d(c).lt(d(m)) ? c : m))
@@ -1288,7 +1293,7 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
       }
     }
     const cip = def.cip === undefined ? null : dl.sucasti.filter((x) => x.cip === def.cip).map((x) => x.id)
-    const naKus = naKusRiadku(dl, s)
+    const naKus = naKusRiadku(dl, s, mriezka ? undefined : dl.tvary)
     const delitel = vetaDelitela(s, def.mnozstvo)
     // kolo k17 – iba pri veci a dlaždici bez hlavného riadku (01 – 05 tieto polia nemajú: bez zmeny)
     const naTrase = riadkyVeci ? vetaNaTrase(s, vysledok.mnozstvo) : null
@@ -1445,6 +1450,12 @@ const ODHAD_KUSU = 'odhad-kus'
  * výskytu (× 1 kus). null = žiadny riadok alebo niektorý riadok bez ceny.
  */
 export function cenaJednehoKusu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'id' | 'parametre' | 'sucasti'>, { vlastne = false }: { vlastne?: boolean } = {}): Suma | null {
+  const o = odhadKusu(z, dl, vyskyt, vlastne)
+  return o.pocetRiadkov === 0 || o.bezCeny > 0 ? null : o.predaj
+}
+
+/** Odhad enginu nad jedným kusom výskytu (`cenaJednehoKusu`) – aj na zistenie, či kus ráta s cenou „príklad“. */
+function odhadKusu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'id' | 'parametre' | 'sucasti'>, vlastne: boolean): ReturnType<typeof odhadVolieb> {
   const sucasti: Record<Id, StavSucasti> = { ...vyskyt.sucasti }
   for (const s of dl.sucasti) if (s.mnozstvo.druh === 'kusyDlazdic') sucasti[s.id] = { ...sucasti[s.id], zapnuta: false }
   const v: Vyskyt = { id: vyskyt.id, parametre: vyskyt.parametre, miestnosti: [], vlastne: null, kusy: null, rozmer: null, sucasti, ...(jeVec(dl) ? { rozmiestnenie: { miestnosti: {}, inde: '1' } } : {}) }
@@ -1455,8 +1466,15 @@ export function cenaJednehoKusu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Pick<Vys
     if (stav) dlazdice[x.id] = stav
   }
   const konfig: KonfigModulu = { ...z.konfig, ceny: cenyOdhadu(z.konfig, z.cenyDefinicie), dlazdice, vlastneDlazdice: vlastneVeci }
-  const o = odhadVolieb({ definicia: z.definicia, konfig, miestnosti: [], vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
-  return o.pocetRiadkov === 0 || o.bezCeny > 0 ? null : o.predaj
+  return odhadVolieb({ definicia: z.definicia, konfig, miestnosti: [], vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
+}
+
+/** Kus ráta s cenou „príklad“: niektorý riadok výskytu (hlavný alebo súčasť, ktorá vznikla) má cenu z príkladu. */
+function sPrikladom(o: ReturnType<typeof odhadVolieb>, vyskyt: string): boolean {
+  const v = o.generovanie.vyskyty[vyskyt]
+  if (!v) return false
+  const hlavny = v.riadky.some((k) => k.endsWith(':hl')) && v.cena.zdroj === 'priklad'
+  return hlavny || v.sucasti.some((s) => s.zdrojCeny === 'priklad' && s.zapnuta && s.uplatnena !== false && d(s.mnozstvo).gt(0))
 }
 
 /** Kombinácie volieb parametrov dlaždice (aj vlastné voľby zákazky); viac ako `NAJVIAC_KOMBINACII` = iba predvolené. */
@@ -1487,10 +1505,14 @@ export function cenaZaKus(z: ZakladPohladu, dl: Dlazdica): CenaHlavicky {
     const zaKus = cenaZaKusInej(z, dl)
     if (zaKus !== null) return zaKus
   }
-  const sumy = kombinacieVolieb(z, dl).flatMap((k) => kus(k) ?? [])
+  const sumy = kombinacieVolieb(z, dl).flatMap((k) => {
+    const o = odhadKusu(z, dl, { id: ODHAD_KUSU, parametre: k, sucasti: {} }, false)
+    return o.pocetRiadkov === 0 || o.bezCeny > 0 ? [] : [{ suma: o.predaj, priklad: sPrikladom(o, ODHAD_KUSU) }]
+  })
   if (sumy.length === 0) return { text: 'bez ceny', bezCeny: true }
-  const min = sumy.reduce((m, x) => (d(x.presne).lt(d(m.presne)) ? x : m))
-  return { text: `od ${eur(min.zaokruhlene)}${jeVec(dl) ? ' za kus' : ''}`, bezCeny: false }
+  const min = sumy.reduce((m, x) => (d(x.suma.presne).lt(d(m.suma.presne)) ? x : m))
+  // najlacnejší kus s cenou „príklad“ (kolo k17 – mikrovlnka, sušička): hlavička má štítok „príklad“
+  return { text: `od ${eur(min.suma.zaokruhlene)}${jeVec(dl) ? ' za kus' : ''}`, bezCeny: false, ...(min.priklad ? { priklad: true } : {}) }
 }
 
 /** Kusy zapnutej veci spolu (všetky výskyty – hlavné množstvá z generovania). */
@@ -1499,8 +1521,26 @@ export function kusyDlazdice(gen: VysledokGenerovania, konfig: Pick<KonfigModulu
 }
 
 /** Hlavička zapnutej veci: „2 ks · spolu 283,14 €“. */
-export function textZapnutejVeci(suma: Suma, kusy: Cislo): string {
-  return `${textMnozstva(kusy, 'ks')} · spolu ${eur(suma.zaokruhlene)}`
+export function textZapnutejVeci(suma: Suma, kusy: Cislo, tvary?: Dlazdica['tvary']): string {
+  return `${textKusov(kusy, tvary)} · spolu ${eur(suma.zaokruhlene)}`
+}
+
+/**
+ * Počet kusov veci: s tvarmi dlaždice (kolo k17 – „1 pás“, „2 pásy“; vec mimo mriežky) slovom, inak „2 ks“ ako doteraz.
+ */
+export function textKusov(kusy: Cislo, tvary?: Dlazdica['tvary']): string {
+  return tvary && d(kusy).isInteger() ? plural(Number(kusy), ...tvary) : textMnozstva(kusy, 'ks')
+}
+
+/**
+ * 4. pád jednotného čísla tvaru veci pre „… na pás“, „… za klimatizáciu“: slová na -a → -u, na -á → -ú (kazetová
+ * klimatizácia → kazetovú klimatizáciu); ostatné ostávajú (pás, svietidlo, okno, dvere).
+ */
+export function akuzativ(slovo: string): string {
+  return slovo
+    .split(' ')
+    .map((w) => (w.endsWith('á') ? `${w.slice(0, -1)}ú` : w.endsWith('a') ? `${w.slice(0, -1)}u` : w))
+    .join(' ')
 }
 
 /** Voľby výskytu krátko („podomietková batéria“) – bez miestností; bez volieb prázdne. */
@@ -1523,7 +1563,8 @@ export function riadokVeci(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysle
       { nazvy: vysledok.miestnosti.map((m) => m.nazov), pocetVsetkych: z.miestnosti.length, vlastne: false, pocty: vysledok.miestnosti.map((m) => Number(m.hodnota)), inde: Number(vysledok.inde?.kusy ?? '0') },
       z.definicia.texty,
     )
-    return { kratko: velkym([kde, textVolieb(z, dl, vyskyt)].filter((x) => x !== '').join(' · ')), mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
+    const tvary = jeVecVMriezke(z.definicia, dl.id) ? undefined : dl.tvary
+    return { kratko: velkym([kde, textVolieb(z, dl, vyskyt)].filter((x) => x !== '').join(' · ')), mnozstvo: tvary ? textKusov(vysledok.mnozstvo, tvary) : textMnozstva(vysledok.mnozstvo, vysledok.mj) }
   }
   // bez hlavného riadku: zvolené voľby celými názvami (aj neutrálne – „Paušálom za byt“), počet podľa súčasti so značkou
   const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
@@ -1622,7 +1663,9 @@ export function kdeAKolko(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' | 'defi
 export function textSpoluVeci(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vysledok: VysledokVyskytu): string {
   if (!jeVec(dl)) return 'Spolu'
   const kus = cenaJednehoKusu(z, dl, vyskyt, { vlastne: true })
-  return `Spolu za ${textMnozstva(vysledok.mnozstvo, 'ks')}${kus ? ` · ${eur(kus.zaokruhlene)} za kus` : ''}`
+  // vec mimo mriežky s tvarmi (kolo k17): „Spolu za 1 pás · 66,00 € za pás“
+  const tvary = jeVecVMriezke(z.definicia, dl.id) ? undefined : dl.tvary
+  return `Spolu za ${textKusov(vysledok.mnozstvo, tvary)}${kus ? ` · ${eur(kus.zaokruhlene)} za ${tvary ? akuzativ(tvary[0]) : 'kus'}` : ''}`
 }
 
 /** Pole ručného množstva bez hodnoty (Doprava s predvolenými 0 km): veta v dlaždici – v rozpočte sa riadok neráta. */
@@ -1783,11 +1826,12 @@ export type NaKusPohladu = {
 }
 
 /** Pole „na kus“ súčasti s `SucastVyskytu.naKus` (upraviteľná súčasť s `hlavne.krat`); inak null. */
-export function naKusRiadku(dl: Pick<Dlazdica, 'mnozstvo'>, s: Pick<SucastVyskytu, 'naKus' | 'mnozstvo' | 'mj'>): NaKusPohladu | null {
+export function naKusRiadku(dl: Pick<Dlazdica, 'mnozstvo'>, s: Pick<SucastVyskytu, 'naKus' | 'mnozstvo' | 'mj'>, tvary?: Dlazdica['tvary']): NaKusPohladu | null {
   if (!s.naKus) return null
   const vec = jeVec(dl)
   const mj = mjL(s.mj)
-  const jednotka = vec ? `${mj} na kus` : mj
+  // vec mimo mriežky s tvarmi (kolo k17 – LED pás „2 m na pás“); mriežka 04 a vec bez tvarov „na kus“ ako doteraz
+  const jednotka = vec ? `${mj} na ${tvary ? akuzativ(tvary[0]) : 'kus'}` : mj
   return {
     hodnota: s.naKus.krat,
     povodne: s.naKus.povodne,
@@ -2095,7 +2139,11 @@ export function textRozmeruPolozky(rozmer: string): string {
 export function udajePolozky(p: PolozkaDefinicie | undefined): string {
   const u = p?.udaje
   if (!u) return ''
-  return [u.vyrobca, u.popis, u.rozmer ? textRozmeruPolozky(u.rozmer) : undefined].filter((x): x is string => !!x && x.trim() !== '').join(' · ')
+  // údaje so zalomeniami (kolo k17 – svietidlá) v jednom riadku; 05 zalomenia nemá – text rovnaký
+  return [u.vyrobca, u.popis, u.rozmer ? textRozmeruPolozky(u.rozmer) : undefined]
+    .filter((x): x is string => !!x && x.trim() !== '')
+    .map((x) => x.replace(/[ \t\r\n]+/g, ' ').trim())
+    .join(' · ')
 }
 
 /** Názov voľby karty výskytu (aj vlastnej voľby zákazky); dlaždica bez kariet = názov dlaždice. */

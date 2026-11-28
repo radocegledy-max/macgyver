@@ -119,7 +119,12 @@ export function Karta({ dl, k, otvorena, upravy, onKlik }: { dl: Dlazdica; k: Ka
       <Vzorka obrazok={k.obrazok} vlastna={k.vlastna} ikona={dl.ikona} className="h-full min-h-[86px] w-full" />
       <span className="flex min-w-0 flex-col gap-0.5 pr-1">
         <span className="text-[15px] font-bold leading-tight text-ink">{k.nazov}</span>
-        {k.popis && <span className="text-[12.5px] leading-snug text-ink-2 num">{k.popis}</span>}
+        {/* dlhý popis výrobku (kolo k17 – svietidlá) najviac na 2 riadky, celý v bublinke */}
+        {k.popis && (
+          <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-2 num" title={k.popis} data-rz="popis-karty">
+            {k.popis}
+          </span>
+        )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pr-9 text-[13.5px] font-extrabold text-ink num">
           <span title={k.presne ?? undefined} data-rz="cena-karty">
             {k.cena}

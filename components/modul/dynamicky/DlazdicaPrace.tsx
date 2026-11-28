@@ -69,6 +69,7 @@ export function ObsahHlavicky({
   popis,
   zapnuta,
   bezCeny = false,
+  priklad = false,
   stisena = false,
   popisRef,
 }: {
@@ -77,6 +78,8 @@ export function ObsahHlavicky({
   popis: string
   zapnuta: boolean
   bezCeny?: boolean
+  /** cena z príkladu (kolo k17 – vypnutá vec, ktorej najlacnejší kus ráta s cenou „príklad“): štítok za cenou */
+  priklad?: boolean
   /** stíšená skupina materiálu – tichá ikona, názov aj znak */
   stisena?: boolean
   /** zvýraznenie zmeny sumy „spolu …“ */
@@ -94,7 +97,18 @@ export function ObsahHlavicky({
       <span className="min-w-0">
         <span className={cx('block text-[15px] font-bold leading-tight', stisena ? 'text-ink-2' : 'text-ink')}>{nazov}</span>
         <span ref={popisRef} className="-mx-1 mt-[3px] block w-fit rounded-md px-1 text-[13px] text-ink-2 num" data-rz="cena-dlazdice">
-          {bezCeny ? <Chip tone="upozornenie">bez ceny</Chip> : popis}
+          {bezCeny ? (
+            <Chip tone="upozornenie">bez ceny</Chip>
+          ) : priklad ? (
+            <>
+              {popis}{' '}
+              <Chip tone="neutral" data-rz="stitok-prikladu">
+                príklad
+              </Chip>
+            </>
+          ) : (
+            popis
+          )}
         </span>
       </span>
       <span

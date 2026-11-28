@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
+import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, teloHned, textZapnutej, textZapnutejVeci } from '@/lib/konfigurator/dynamicky/pohlad'
@@ -23,7 +24,7 @@ import { VyskytDlazdice } from './VyskytDlazdice'
  * má dlaždica bez hlavného riadku (Rozvody – „spolu 580,00 €“). Čitateľ vidí iba zapnuté veci bez ovládania.
  */
 export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
-  const { z, konfig, zmen, akcia, upravy, gen, otvor } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, gen, otvor, definicia } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = useSumaVeci(dl)
@@ -40,7 +41,7 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
     : doplnok
       ? doplnok.text
       : jeVec(dl)
-        ? textZapnutejVeci(suma, kusyDlazdice(gen, konfig, dl.id))
+        ? textZapnutejVeci(suma, kusyDlazdice(gen, konfig, dl.id), jeVecVMriezke(definicia, dl.id) ? undefined : dl.tvary)
         : textZapnutej(suma, vyskyty.length, dl.opakovanie !== null)
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`dl:${dl.id}`, zapnuta ? popis : '')
 
@@ -57,7 +58,7 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
     <div data-rz="dlazdica" data-dlazdica={dl.id} data-zapnuta={zapnuta || undefined} data-vec="" className={cx(BOX_DLAZDICE, zapnuta && BOX_ZAPNUTEJ, zapnuta && 'col-span-full')}>
       {upravy ? (
         <button type="button" aria-pressed={zapnuta} onClick={prepni} title={zapnuta ? `Odobrať: ${dl.nazov}` : undefined} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id} className={HLAVICKA}>
-          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} popisRef={sumaRef} />
+          <ObsahHlavicky ikona={dl.ikona} nazov={dl.nazov} popis={popis} zapnuta={zapnuta} bezCeny={vypnuta?.bezCeny ?? false} priklad={vypnuta?.priklad === true} popisRef={sumaRef} />
         </button>
       ) : (
         <div className={HLAVICKA} data-rz="hlavicka-dlazdice" data-dlazdica={dl.id}>
