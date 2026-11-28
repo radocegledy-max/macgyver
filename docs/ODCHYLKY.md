@@ -1,12 +1,106 @@
 # Odchýlky aplikácie od zadania
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
-materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16.** Inak
+materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
+pre 06 – 18 kolo k17.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k17 – konfigurátory 06 – 18 naraz (28. 11. 2026)
+
+**Prečo:** zadávateľ 28. 11. 2026 – všetkých 13 zvyšných konfigurátorov postaviť naraz, celé dynamicky a do konca, bez
+ukážok. Rozhodnutia koordinátora (K1 – K11), zjednotené schopnosti jadra (U1 – U28) a odchýlky pri stavbe po balíkoch
+(§4 A1, §5 A2, §6 B-spr, §7 B-ag, §8 B-obr, §9 fáza C): `docs/KOLO-K17.md`. Návrhy skupín a ich odchýlky: 09
+`docs/KONFIGURATOR-SANITA.md`, 17 `-KLIMATIZACIE.md`, 07 a 11 `-OKNA-DVERE.md`, 10, 12, 14 `-SVIETIDLA-KUCHYNA.md`, 06,
+08, 13, 15, 16 `-VYROBKY.md`, 18 `-REZIA.md`. Agent: `docs/AGENT.md` §16, Správa: `docs/sprava-rozhranie.md` „Kolo k17“.
+
+**Čo platí teraz:**
+
+- **Všetkých 18 konfigurátorov je dynamických** na jednom jadre; rozhoduje tvar definície. Jadro dostalo voliteľné
+  schopnosti (definícia bez nich dáva bajtovo rovnaký výstup 01 – 05): **plochy práce** iného konfigurátora s kartami
+  výrobku (09 dlažba a obklad nad 01), **balenie** výskytu, odvodené z viacerých dlaždíc a **počet dverí**, **prepojenie
+  pre veci** (kusy po miestnostiach, voľba podľa značky miestnosti, pevné parametre, pás za krok), hlavná súčasť pri veci,
+  **násobok číselným parametrom** (rúry × trasa, linka × dĺžka), **voľba podľa plochy miestnosti** (výkon klimatizácie)
+  s vetou a čipom „Zmeniť na …“, „okrem“ pri mieste kusu, návrh „miestnosti s dverami“, **karty veci** (svietidlá),
+  **väzba na obsah zákazky** a štart **„Podľa zákazky“** s doplnením (réžia), **súčty v MJ** (hodiny), text do údajov
+  riadku ponuky, vety s odkazom na iný konfigurátor, cena celého výrobku pri čipe, vzor vlastnej voľby, frázy a slová
+  agenta, zhoda počtov s iným konfigurátorom, MJ vlastnej položky, `bezPredvolenej` (nič predoznačené), najviac 40
+  súčastí dlaždice.
+- **Obrazovka:** čipy „Na ktoré plochy“, veta rezervy a balenia, pás za krok s počtami po miestnostiach („… (16
+  svetiel)“), karty veci s „Kde a koľko“, veta podľa plochy, veta na trase, pás doplnenia a hodiny réžie, tvary vecí
+  slovom („2 klimatizácie“, „1 pás“), „138,51 € za okno“, „ceny doplníte“, tapety po miestnostiach; 26 nových ikon.
+- **Správa → Konfigurátory → Dlaždice a voľby:** polia kola k17 ľudskou rečou iba v definíciách, ktoré ich majú (01 – 05
+  bez zmeny); Cenník so štítkom „príklad“; „Uložiť do Správy“ aj pri číslach s násobkom.
+- **Agent a AI:** frázy štartov a dlaždíc, réžia podľa zákazky, voľby veci a čísla s jednotkou v príkaze, karty veci
+  a plochy v príkaze, predpona AI podľa K2 (celé bloky iba 01 – 05 a otvorený modul), `navrhni_prace` pre nové tvary,
+  skripty so štartom „Podľa zákazky“, rodina súvislostí (prepojenie, zhoda počtov, zákazka) v paneli a v Kontrole
+  pred odoslaním.
+- **Naplnenie:** register naplnení po moduloch (`lib/data/jadro/naplnenie/`), dvojprechod, ceny „príklad“ novým
+  položkám aj existujúcim bez ceny (K4), vlastné prirážky pri predaji z cenníka, značka `spalna` šablóne Spálňa (K3).
+
+**Odchýlky od návrhov (v skratke; podrobne v `docs/KOLO-K17.md` a v návrhoch skupín):**
+
+| Kde | Čo | Prečo |
+|---|---|---|
+| jadro (A1) | prepojenie veci nesie `rozmiestnenie`, návrh vynechá miestnosti, kde vec už je (neodpočítava kusy); mená `zParametra`, `podlaPlochy`, `Dlazdica.frazy` (bez `slova`); vlastné m² plôch bez rezervy a balenia; `katalogyDefinicie` bez položiek zhôd | jedna schopnosť pre dva návrhy (K7, K8); spätná zhoda; zhoda s 05 |
+| naplnenie (A2) | dvojprechod namiesto zoradenia podľa závislostí; chyba definície = chyba celého naplnenia; vlastné prirážky iba pri `predajZCennika`; výsledok `VysledokNaplnenia.moduly`; testy tabuľkového konfigurátora `modulyBezDefinicie` pre celý súbor | cyklus 12 ↔ 13; nasadenie nesmie prejsť s polovičnou definíciou |
+| ikony (B-ik) | `kazeta` → `klima`, `nabytok` → `skrina`, `kos` → `sut`, čiara 1,6; štyri tvary inak než v opise | jeden predmet = jedna ikona; čitateľnosť pri 18 px |
+| 09 (D1) | prepojenia vecí bez voľby, karty bez krátkeho názvu, riadok z plochy s vlastným množstvom „– bez miestnosti“, ďalší polcentový stav 176,27 € (K1) | tvar jadra; čitateľnejší pás |
+| 07, 11, 17 (D2) | zhoda počtov s položkou, ktorú 01 nemá, sa do definície nedá; 11 návrh rovno „miestnosti s dverami“; 17 kazetová ikona `klima`, 31 / 29 súčastí (limit 40) | `vynechajZhody`; U9 je v jadre |
+| 10, 12, 14, 18 (D3) | bez „Naraz:“ pri kartách veci; súčasti drezu a spotrebičov bez `hlavna` (✕ vypne riadok ako v 03); 18 1 – 3 frázy pri každej činnosti, MJ vlastnej činnosti „hod“ | K9; otázka pre zadávateľa |
+| 06, 08, 13, 15, 16 (D4) | štarty majú výber miestností (chodbová skriňa iba do miestnosti `chodba`), štarty 15 bez vety „Zákazka nemá spálňu.“, `bezPredvolenej` pri výrobkoch bez predvolenej voľby, odkaz vety „Otvoriť“ | nič predoznačené; výber „prvá izba okrem …“ neexistuje |
+| obrazovka (B-obr) | jedno tlačidlo „Pridať to isté“ pri páse s viacerými dlaždicami; pri rôznych pásmach plochy iba veta bez čipu; hodiny pod veľkou sumou (na 390 v lište skryté); „ceny doplníte“ iba keď sú bez ceny všetky riadky štartu; 4. pád tvarov pravidlom -a → -u | 01 – 05 bez zmeny; K9 |
+| Správa (B-spr) | „Plochy z iného konfigurátora“ samo zapne karty; „Súčty aj v jednotkách“ (nie napevno hodiny); „+ Výrobok z cenníka“ bez zaškrtávačky; dlaždicu používanú iným konfigurátorom nejde odstrániť | jedna akcia namiesto troch krokov; naplnenie 09 by inak zlyhalo |
+| agent (B-ag) | voľba veci v príkaze postavená (K8 dovoľovalo odložiť); otvorený konfigurátor nesúperí so svojimi dlaždicami všeobecne; súvislosti bez skloňovania miestností; pravidlá `drez-montaz`, `spotrebice-zapojenie` nepostavené | čas vyšiel; rod a pády definícia nemá; nové pravidlo by menilo Kontrolu starých zákaziek |
+| fáza C | doplnenie podľa zákazky iba pásom na obrazovke (panel vedľa neho nie); „odkiaľ“ zlúčeného riadku veci mimo mriežky ako riadok výskytu („Obývačka, Spálňa · 2,5 kW“); veta „Uložiť do Správy“ pri deliteli na trase v m; lišta s hodinami bez zalomenia pri otvorenom paneli; vec bez vybraného výrobku „bez ceny“ namiesto „0,00 €“ | šev balíkov, postreh koordinátora z generálky (`docs/KOLO-K17.md` §9) |
+
+**Odložené (K9 – povedať zadávateľovi):** „Naraz:“ pri kartách veci (svietidlá do viacerých miestností naraz); návrh m²
+dlažby a obkladu bez Stavby – práca (bez 01 sa m² zadajú ručne); multisplit klimatizácie; kontrola prívodu klimatizácie
+v 04; šírka dverí; skript „návrh vo výbere“ (J-N3-7); rozdelenie výskytu klimatizácie podľa pásiem (iba veta a čip
+„Zmeniť na …“, keď celý výskyt patrí do iného pásma). Navyše nepostavené: evaluácie AI pre 06 – 18 (iba testy
+`pridajPrace`, suchý beh doterajších evaluácií nad mockom prešiel), pravidlá súvislostí `drez-montaz`
+a `spotrebice-zapojenie` (N4), náhľad plôch práce v Správe (plochy sú až v zákazke).
+
+**Ostalo vedome:** škárovacia hmota v rozpočte „1 ks na 15 m²“ (MJ položky firmy je ks, text skladá aj 05); lišta pri
+dverách po ručnej úprave bez čísla návrhu (jadro by muselo meniť výstup – odtlačky 09); štart 17 „Obývačka a spálňa“
+v staršej zákazke bez značky `spalna` pridá iba Obývačku bez vety; existujúce zákazky nedostanú značky `chodba`, `wc`,
+`spalna` (K3) – štarty 08 / 13 / 17 v nich dajú menej (08 háčiky iba do kúpeľne 22,77 €, 13 bez chodbovej skrine
+s vetou).
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti. Naplnenie pridá 13 definícií (revízia 1, iba modulom bez
+revízie), nad testovacou DB so vzorom 44 nových položiek, 48 cien „príklad“, 4 ceny firmy (09), 62 vlastných prirážok
+a značku `spalna` šablóne Spálňa; existujúce ceny, položky ani zákazky nemení – ručné položky 06 – 18 ostávajú
+„Pôvodné položky (N)“, suma zákazky sa nemení (K11). Návrat na vydanie pred k17 iba s obnovou zálohy databázy
+(`docs/NASADENIE.md` „Kolo k17“).
+
+**Merania:** typecheck a lint 0 / 0; `db:generate` bez novej migrácie; Vitest 297 súborov, 3 133 testov (snímky
+01 – 18 a zlaté sady bez úpravy očakávaní); `test:pokrytie` – prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli. **E2E celá sada**
+(prešlo / preskočené / zlyhalo; build fázy C pred poslednou opravou „bez ceny“ – po nej `k17-*` a `k14-*` pri desk
+a mobil znova 85 / 19 / 0):
+desk-1440 446 / 6 / 0, lap-1024 198 / 254 / 0, mobil-390 260 / 192 / 0 (preskočené = testy viazané na inú šírku);
+žiadny nestály test (`k4-ponuka` „DPH z klávesnice“ prešiel vo všetkých troch). Nový spec `e2e/k17-konfiguratory.spec.ts`
+overuje zlaté sumy štartov na cent pre všetkých 13: 06 1 404,70 € · 07 3 233,28 € · 08 45,54 € · 09 3 561,03 € / 23 ·
+10 526,21 € · 11 2 618,78 € · 12 553,55 € · 13 3 672,00 € · 14 2 176,92 € · 15 500,00 € · 16 0,00 € (4 bez ceny) ·
+17 2 254,35 € / 22 · 18 1 155,00 € / 14 (podľa zákazky); v staršej zákazke (bez `chodba`, `wc`, `spalna`) 08 22,77 €,
+10 453,70 €, 17 1 172,62 €. Zlaté sumy 01 – 05 bez zmeny (01 11 478,86 €, 03 3 008,17 €, 04 2 969,40 €, 05 1 474,05 €).
+**axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 36 stavov (13 konfigurátorov s voľbami a s otvoreným výskytom,
+prázdne moduly so štartmi, réžia s pásom doplnenia a panelom Agent, Ponuka so všetkými 18, Správa – Dlaždice a voľby
+šiestich konfigurátorov) × 1 440 svetlý, 390 tmavý, 1 024 svetlý = 108 behov + 6 po opravách fázy C (16 „bez ceny“,
+réžia s panelom), 0 porušení, bez vodorovného pretečenia.
+**Výkon** (CPU 4× cez CDP, Event Timing; zákazka so všetkými 18 s voľbami, ~200 položiek; medián / max): otvorenie
+Skladania (navigácia → obrazovka pripravená, aj server) 2,0 – 2,1 s; ťuk na dlaždicu 112 / 208 ms (06), 128 / 224 ms
+(11), 200 / 344 ms (17 – 31 súčastí); rýchly štart – interakcia 128 / 192 ms (13), 168 / 320 ms (09), 208 / 304 ms
+(17), ťuk → uložené na serveri 525 – 588 ms. Cieľ < 50 ms nesplnený (ako 04 / 05); nič som nemenil. Prechod očami 1 440
+a 390, svetlý aj tmavý, zákazka so šablónami aj staršia zákazka; 01 – 05 vyzerajú ako pred kolom.
+
+**Neoverené:** skutočný netechnický používateľ; čítačka obrazovky naživo; evaluácie AI so skutočným modelom (pre 06 – 18
+nie sú – iba testy `pridajPrace` a suchý beh doterajších prípadov nad mockom); generálka naplnenia a aplikácie nad
+kópiou ostrej (robí koordinátor – skorá generálka: sumy zákaziek bez zmeny); XLSX s riadkami 06 – 18 očami (iba PDF –
+riadky, údaje výrobku v „Materiál / popis“, riadky bez ceny „—“); výkon na skutočnom slabom zariadení (iba CPU 4×
+v Chromiu); návrat na vydanie pred k17 bez obnovy databázy; súbeh dvoch používateľov v 06 – 18.
 
 ## Kolo k16 – piaty dynamický konfigurátor 05 Podlaha (27. 11. 2026)
 
