@@ -18,6 +18,7 @@ import { definicia09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { definicia10, prazdnyKonfig10 } from '@/lib/testy/svietidla'
 import { definiciaVyrobkov, prazdnyKonfigVyrobkov } from '@/lib/testy/vyrobky'
 import { MODULY } from '@/lib/moduly'
+import { prikladPrace } from '@/components/agent/pohlad'
 import { cielePrechodov } from './obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu } from './prikaz'
 
@@ -66,6 +67,8 @@ describe('10 Svietidlá', () => {
     expect(kusy(plafon)).toEqual([expect.objectContaining({ id: karta?.id, miestnosti: ['m3'], volby: expect.any(Object) })])
     expect(rozpoznajPrikaz('pridaj plafoniéru', k)).toMatchObject({ druh: 'dlazdice', bezMiesta: [{ id: karta?.id, cast: 'plafoniéru' }] })
     expect(rozpoznajPrikaz('svetlo do každej miestnosti', k).druh).toBe('start')
+    // príklad pod poľom tvarom veci (nie krátkym názvom karty v 1. páde) – pravidlom prejde
+    expect(prikladPrace(k.dlazdice ?? [], k)).toBe('pridaj 2 svietidlá do miestnosti Obývačka')
     expect(rozpoznajPrikaz('svetlá podľa elektriky', k)).toMatchObject({ druh: 'prepojenie', dlazdica: karta?.id })
   })
 })
