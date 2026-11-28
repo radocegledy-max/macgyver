@@ -11,8 +11,10 @@ import { useDynamicky } from './KontextDynamicky'
  * Rýchle štarty (predloha `#rychly`, „Začnite jedným klikom“) – kým modul nemá žiadny výskyt (pôvodné položky sa
  * nerátajú): vedľajšie tlačidlá s ikonou, názvom a odhadom z enginu („30 položiek · 11 479 €“). Klik nastaví voľby
  * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním.
- * Štart, z ktorého vec vypadne (nemá kam ísť), povie pod sumou čo a prečo; štart, ktorý by nepridal nič, je stíšená
- * karta bez kliku s vetou, čo treba urobiť („Najprv pridajte miestnosť s oknom.“).
+ * Štart, ktorý pridá menej než v zákazke so šablónami firmy (vec nemá kam ísť, miestnosť nemá označenie svojej šablóny,
+ * zákazka nemá miestnosti, iný konfigurátor nemá, podľa čoho – `nepridaneZoStartu`), povie pod sumou čo a prečo
+ * a oznam po ťuku to zopakuje; štart, ktorý by nepridal nič, je stíšená karta bez kliku s vetou, čo treba urobiť
+ * („Najprv pridajte miestnosť s oknom.“).
  */
 export function RychleStarty() {
   const { z, konfig, zmen, akcia, otvor, definicia, prace, upravy } = useDynamicky()
@@ -51,7 +53,9 @@ export function RychleStarty() {
               type="button"
               onClick={() => {
                 const novy = rychlyStart(akcia, konfig, s.id)
-                if (!zmen(novy, { oznam: `Nastavené: ${s.nazov}`, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
+                // oznam po ťuku povie to isté, čo karta pred ním (čo štart nepridal a prečo – kolo k18 R3)
+                const oznam = s.nepridane === null ? `Nastavené: ${s.nazov}` : `Nastavené: ${s.nazov}. ${s.nepridane}.`
+                if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
                 otvor(null)
                 // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
                 prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })

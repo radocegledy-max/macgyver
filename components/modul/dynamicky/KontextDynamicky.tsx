@@ -191,9 +191,11 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
     }
     return id
   }, [])
+  // šablóny miestností firmy: rýchly štart povie, čo nepridá do miestnosti bez označenia jej šablóny (kolo k18 R3)
+  const sablony = data.konfigurator.sablonaMiestnosti
   const z = useMemo<ZakladPohladu>(
-    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }),
-    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, zdroje, zavisla, ine, obsah],
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, sablony, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, sablony, zdroje, zavisla, ine, obsah],
   )
   // stav iných konfigurátorov aj do akcií (05: štart „ako pokládka“, pás návrhu – `pridajPodlaPrepojenia`); iba na čítanie
   const akcia = useMemo<KontextAkcie>(
