@@ -32,7 +32,9 @@ import {
   obsadeneMiestnosti,
   parameterKariet,
   parameterPodlaPlochy,
+  plochyPreKartu,
   prazdneMiestnosti,
+  zdrojPlochVolieb,
   predvolenaHodnota,
   rozdelenieNavrhu,
   rozdelenieZvycajne,
@@ -215,8 +217,18 @@ export function pridajPrace(k: KontextAkcie, konfig: KonfigModulu, prace: readon
     const krok = dlazdiceModulu(k.definicia, c).find((x) => x.dlazdica.id === dl.id)?.krok.nazov ?? ''
     const stav = c.dlazdice[dl.id]
     if (dl.skryta && !jeZapnuta(c, dl.id)) throw new ChybaPrace(`„${dl.nazov}“ sa v nových zákazkách neponúka (skrytá v Správe).`)
-    // karty volieb (05, kolo k16): karta, ktorá už je, dostane miestnosti – nie druhý výskyt tej istej voľby
-    if (dl.kartyVolieb) {
+    // plochy práce iného konfigurátora (09, kolo k17 – U1): karta dostane plochy s miestnosťami príkazu
+    if (dl.kartyVolieb && dl.mnozstvo.druh === 'plochyPrace') {
+      const x = pridajPlochyPrace(k, c, dl, vstup, krok)
+      c = x.konfig
+      if (x.pridany) pridane.push(x.pridany)
+      if (x.ponechane) ponechane.push(x.ponechane)
+      vynechane.push(...x.vynechane)
+      continue
+    }
+    // karty volieb (05, kolo k16): karta, ktorá už je, dostane miestnosti – nie druhý výskyt tej istej voľby; karta veci
+    // (10, kolo k17) ide ako vec – kusy do karty s tou voľbou (`pridajVec`)
+    if (dl.kartyVolieb && dl.mnozstvo.druh !== 'kusyVMiestnostiach') {
       const x = pridajKartuPrace(k, c, dl, vstup, krok)
       c = x.konfig
       if (x.pridany) pridane.push(x.pridany)
@@ -377,6 +389,13 @@ function pridajVec(k: KontextAkcie, c: KonfigModulu, dl: Dlazdica, vstup: VstupP
     const p = najdiParameter(dl, pid)
     volby[p.id] = hodnotaZPrikazu(c, dl, p, x)
   }
+  // karta veci (kolo k17): voľba karty určí výskyt – nepovedaná = predvolená karta (ako klik na dlaždicu)
+  const parKariet = parameterKariet(dl)
+  if (parKariet && dl.kartyVolieb && !Object.hasOwn(volby, parKariet.id)) {
+    const predvolena = predvolenaHodnota(parKariet)
+    if (predvolena === null || predvolena === undefined) throw new ChybaPrace(`Pri „${dl.nazov}“ zadaj, ktorú voľbu „${parKariet.nazov}“ (karta): ${ponukaVolieb(c, dl, parKariet)}.`)
+    volby[parKariet.id] = predvolena
+  }
   const miestnosti = vstup.miestnosti === 'navrh' ? 'navrh' : kodyMiestnosti(k, vstup.miestnosti, dl)
   let kusy: Cislo | undefined
   if (vstup.kusy !== undefined) {
@@ -498,6 +517,72 @@ function pridajKartuPrace(
   for (const [pid, h] of Object.entries(volby)) if (pid !== par.id) konfig = zvolParameter(konfig, dl.id, id, pid, h)
   overViditelnost(konfig, dl, id, zadane)
   konfig = zmenVyskyt(konfig, dl.id, id, (x) => ({ ...x, vlastne: null, miestnosti: volne }))
+  return { konfig, pridany: { dlazdica: dl.id, vyskyt: id, nazov: dl.nazov, krok, novy: true }, ponechane: nechaneVolby(konfig, dl, id, zadane), vynechane }
+}
+
+/**
+ * Dlaždica z plôch práce iného konfigurátora z príkazu AI (09, kolo k17 – docs/KONFIGURATOR-SANITA.md §2.7): voľba
+ * karty (inak predvolená) určí výskyt; miestnosti z nástroja vyberú plochy (výskyty práce zdroja), ktoré majú niektorú
+ * z nich, vynechané = všetky voľné plochy pre tú kartu (`plochyPreKartu` – podľa prepojenia). Karta, ktorá už je,
+ * dostane plochy navyše; plocha inej karty sa nepresúva (veta). Bez plôch = chyba pre model (čo zadať).
+ */
+function pridajPlochyPrace(
+  k: KontextAkcie,
+  c: KonfigModulu,
+  dl: Dlazdica,
+  vstup: VstupPrace,
+  krok: string,
+): { konfig: KonfigModulu; pridany: PridanyVyskyt | null; ponechane: string | null; vynechane: string[] } {
+  const par = parameterKariet(dl) as ParameterSVolbami
+  const z = dl.mnozstvo as Extract<Dlazdica['mnozstvo'], { druh: 'plochyPrace' }>
+  if (vstup.kusy !== undefined || vstup.rozmer !== undefined || vstup.mnozstvo !== undefined) {
+    throw new ChybaPrace(`„${dl.nazov}“ sa ráta z plôch práce iného konfigurátora – zadaj miestnosti (alebo nič = všetky voľné plochy), nie kusy, rozmer ani množstvo.`)
+  }
+  const stav = c.dlazdice[dl.id]
+  if (stav && !stav.zapnuta && stav.vyskyty.length > 0) {
+    throw new ChybaPrace(`„${dl.nazov}“ je vypnutá a pamätá si predošlé voľby – zapnutím by sa vrátili. Nenavrhuj ju; povedz rozpočtárovi, nech ju zapne v konfigurátore.`)
+  }
+  const volby: Record<Id, HodnotaParametra> = {}
+  for (const [pid, x] of Object.entries(vstup.volby ?? {})) {
+    const p = najdiParameter(dl, pid)
+    volby[p.id] = hodnotaZPrikazu(c, dl, p, x)
+  }
+  const volba = (volby[par.id] ?? predvolenaHodnota(par)) as Id
+  const nazov = nazovKarty(c, dl, par, volba)
+  const zdroj = zdrojPlochVolieb(z.modul, k.zdroje, k.ine)?.[z.modul]
+  const vyskytyZdroja = zdroj?.konfig?.dlazdice[z.dlazdica]?.vyskyty ?? []
+  const kody = kodyMiestnosti(k, vstup.miestnosti, dl)
+  const zapnuta = jeZapnuta(c, dl.id)
+  const existujuci = zapnuta ? stav?.vyskyty.find((v) => volbaKarty(c, dl, v) === volba) : undefined
+  // plochy iných kariet sa nepresúvajú; voľné plochy pre túto kartu (podľa prepojenia)
+  const ine = new Set(zapnuta ? (stav?.vyskyty ?? []).filter((v) => v.id !== existujuci?.id).flatMap((v) => v.plochy ?? []) : [])
+  const uz = new Set(existujuci?.plochy ?? [])
+  const volne = plochyPreKartu(dl, volba, zdrojPlochVolieb(z.modul, k.zdroje, k.ine), k.miestnosti, k.vypocet, new Set([...ine, ...uz]))
+  const sedi = (plocha: string) => kody === null || (vyskytyZdroja.find((v) => v.id === plocha)?.miestnosti ?? []).some((kod) => kody.includes(kod))
+  const vynechane: string[] = []
+  if (kody !== null) {
+    const ineSMiestnostou = vyskytyZdroja.filter((v) => ine.has(v.id) && v.miestnosti.some((kod) => kody.includes(kod)))
+    if (ineSMiestnostou.length > 0) vynechane.push(`Niektoré plochy tých miestností už majú iný výrobok v „${dl.nazov}“ – nepresúvajú sa (presun treba spraviť v konfigurátore).`)
+  }
+  const nove = volne.filter(sedi)
+  if (nove.length === 0) {
+    if (existujuci && kody !== null && [...uz].some(sedi)) {
+      vynechane.push(`„${nazov}“ už má plochy v zadaných miestnostiach – nič sa nemení.`)
+      return { konfig: c, pridany: null, ponechane: null, vynechane }
+    }
+    throw new ChybaPrace(`„${dl.nazov}“ nemá voľnú plochu${kody !== null ? ' v zadaných miestnostiach' : ''} – v konfigurátore, z ktorého sa m² berú, tam práca nie je, alebo plochy už majú iný výrobok. Povedz to rozpočtárovi.`)
+  }
+  if (existujuci) {
+    const konfig = zmenVyskyt(c, dl.id, existujuci.id, (v) => ({ ...v, vlastne: null, plochy: [...new Set([...(v.plochy ?? []), ...nove])].sort() }))
+    return { konfig, pridany: { dlazdica: dl.id, vyskyt: existujuci.id, nazov: dl.nazov, krok, novy: false }, ponechane: null, vynechane }
+  }
+  const r = pridajKartu(k, c, dl.id, volba)
+  if (r.vyskyt === null) throw new ChybaPrace(`„${dl.nazov}“ sa nepodarilo pridať.`)
+  const id = r.vyskyt
+  let konfig = zmenVyskyt(r.konfig, dl.id, id, (v) => ({ ...v, vlastne: null, plochy: [...nove].sort() }))
+  const zadane = new Set<string>(Object.keys(volby))
+  for (const [pid, h] of Object.entries(volby)) if (pid !== par.id) konfig = zvolParameter(konfig, dl.id, id, pid, h)
+  overViditelnost(konfig, dl, id, zadane)
   return { konfig, pridany: { dlazdica: dl.id, vyskyt: id, nazov: dl.nazov, krok, novy: true }, ponechane: nechaneVolby(konfig, dl, id, zadane), vynechane }
 }
 
