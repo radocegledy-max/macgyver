@@ -21,6 +21,7 @@ import { dialog, GENERICKY, riadokPolozky, mnozstvo, nadpisKroku, SANITA, upracC
 import { zakazkaPodlaNazvu } from './priprava/plan'
 import { BEZ_PRIHLASENIA, HESLO_E2E, POUZIVATELIA_E2E } from './priprava/stav'
 import { expect, test } from './priprava/test'
+import { modulyBezDefinicie } from './priprava/bez-definicie'
 
 /**
  * Celá cesta rozpočtára Konceptu 3 na prázdnych dátach – jeden produkt, jedna cesta (náhrada zmazaných `cely-tok`
@@ -54,6 +55,9 @@ async function laminatVGenerickom(projekt: string): Promise<{ polozka: string; z
   await zalozZostavu({ modul: GENERICKY, nazov: zostava, polozky: [{ id, pravidlo: 'vymera', vymera: 'podlaha_laminat', koeficient: '1.1' }] })
   return { polozka, zostava }
 }
+
+// tabuľkový konfigurátor (bez definície): po k17 má definíciu každý modul 01 – 18, tento súbor si ju zruší (docs/KOLO-K17.md K6)
+modulyBezDefinicie([GENERICKY, SANITA, 'okna'])
 
 test.afterAll(async () => {
   await upracZakazky(ZAKLAD)

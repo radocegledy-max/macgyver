@@ -7,6 +7,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, zatvorDb } from '@/lib/db/klient'
+import { bezDefinicie } from '@/lib/db/testy/bez-definicie'
 import { auditLog, katalogCena, katalogPolozka, konfiguratorDefinicia, modul, nastavenieModulu } from '@/lib/db/schema'
 import { konfigZRychlehoStartu } from '@/lib/kalkulacia/konfigurator/volby'
 import type { DefiniciaKonfiguratora, KonfigModulu, ParameterCeny, ParameterPriplatku } from '@/lib/kalkulacia/konfigurator/typy'
@@ -99,8 +100,13 @@ describe('načítanie pre editor', () => {
     expect(d.jednotky.map((j) => j.znacka)).toEqual(expect.arrayContaining(['m²', 'ks', 'bm']))
     expect(d.sekcie).toEqual(expect.arrayContaining(['Práce búracie', 'Montáž podláh']))
     expect(d.sablonaMiestnosti.map((s) => s.nazov)).toEqual(expect.arrayContaining(['Obývačka', 'Kúpeľňa']))
-    // konfigurátor bez definície
-    expect(ok(await nacitajDefiniciuSpravy('okna')).data).toMatchObject({ definicia: null, revizia: null, polozky: {} })
+    // konfigurátor bez definície (od k17 ju má každý modul – test si ju zruší)
+    const obnov = await bezDefinicie(db(), ['okna'])
+    try {
+      expect(ok(await nacitajDefiniciuSpravy('okna')).data).toMatchObject({ definicia: null, revizia: null, polozky: {} })
+    } finally {
+      await obnov()
+    }
     // ceny novo vybraných položiek
     const id = await idPolozky('Sokel z dlažby')
     expect(ok(await polozkyPreDefiniciu(KOD, [id])).polozky[id]).toMatchObject({ nazov: 'Sokel z dlažby', predajMj: '12' })

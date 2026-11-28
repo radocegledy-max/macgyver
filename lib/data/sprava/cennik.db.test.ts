@@ -4,7 +4,7 @@
  * duplikácia, nová cena, hromadné akcie, použitie v zákazkách, cenník modulu pre konfigurátor, hľadanie, „Uložiť do
  * cenníka“ a odkaz na cenník pri ukladaní dávky. AI nad katalógom ostáva funkčná.
  */
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nacitajKatalog } from '@/lib/ai/data'
 import { polozkaZCennika } from '@/lib/cennik'
@@ -29,6 +29,9 @@ import {
   zoznamCennika,
 } from '@/lib/sprava/akcie'
 import { dnesnyDatum } from '@/lib/cennik'
+import { POPIS_PRIKLADU_CENY } from '../jadro/definicie'
+import { polozkyZNaplnenia } from '@/lib/db/testy/bez-definicie'
+import { KODY_REGISTRA } from '@/lib/testy/naplnenie'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -80,12 +83,30 @@ describe('oprávnenia', () => {
   })
 })
 
+/**
+ * Čo do cenníka pridali naplnenia konfigurátorov 06 – 18 z registra (k17, pribúdajú s definičnými balíkmi): nové položky
+ * a položky vzoru bez ceny, ktoré dostali cenu „príklad“ – počty testov ostávajú počtami 01 – 05.
+ */
+async function zRegistra(): Promise<{ nove: number; sPrikladom: number }> {
+  const kody = `{${[...KODY_REGISTRA].join(',')}}`
+  const nove = [...(await polozkyZNaplnenia(db()))]
+  const vModuloch = nove.length === 0 ? [] : await db().select({ id: katalogPolozka.id }).from(katalogPolozka).where(and(inArray(katalogPolozka.id, nove), sql`${katalogPolozka.modulKod} = any(${kody}::text[])`))
+  const [r] = (
+    await db().execute<{ n: number }>(sql`
+      select count(distinct c.katalog_polozka_id)::int n from katalog_cena c join katalog_polozka k on k.id = c.katalog_polozka_id
+      where c.zdroj_popis = ${POPIS_PRIKLADU_CENY} and k.modul_kod = any(${kody}::text[])
+        and not exists (select 1 from audit_log a where a.entita = 'katalog_polozka' and a.entita_id = k.id::text and a.pole is null and a.operacia = 'sprava.naplnenie')`)
+  ).rows
+  return { nove: vModuloch.length, sPrikladom: r?.n ?? 0 }
+}
+
 describe('zoznam a detail', () => {
   it('filtre (konfigurátor, sekcia, nezaradené, dodávateľ, bez ceny, hľadanie bez diakritiky) a stránkovanie', async () => {
     const vsetko = ok(await zoznamCennika({ naStranu: 500 }))
+    const registra = await zRegistra()
     // 349 položiek zo vzoru + 16 príkladov pre dynamický konfigurátor 01 + 5 nových pre 02 + 3 nové pre 03 + 5 nových
-    // pre 04 + 2 nové pre 05 (naplnSpravu, definicie-seed)
-    expect(vsetko.spolu).toBe(380)
+    // pre 04 + 2 nové pre 05 (naplnSpravu, definicie-seed) + nové položky konfigurátorov 06 – 18 (register naplnení)
+    expect(vsetko.spolu).toBe(380 + registra.nove)
     // poradie: modul podľa lib/moduly, sekcia podľa šablóny, poradie
     expect(vsetko.polozky[0]).toMatchObject({ modulKod: 'stavba-praca', sekcia: 'Práce búracie' })
     const stavba = ok(await zoznamCennika({ modul: 'stavba-praca', naStranu: 500 }))
@@ -96,14 +117,15 @@ describe('zoznam a detail', () => {
     expect(ok(await zoznamCennika({ sekcia: '' })).spolu).toBe(0)
     const bezCeny = ok(await zoznamCennika({ bezCeny: true, naStranu: 500 }))
     // s cenou: 282 zo vzoru, 16 príkladov 01, 40 príkladov 02 (35 položkám vzoru bez ceny + 5 novým); nové položky
-    // 03 a 04 majú cenu „príklad“ (počet bez ceny sa nemení)
-    expect(bezCeny.spolu).toBe(370 - 282 - 16 - 40)
+    // 03 a 04 majú cenu „príklad“ (počet bez ceny sa nemení); 06 – 18 dajú „príklad“ aj položkám vzoru bez ceny (K4)
+    expect(bezCeny.spolu).toBe(370 - 282 - 16 - 40 - registra.sPrikladom)
     expect(bezCeny.polozky.every((p) => p.cena === null && p.rezim === 'bezCeny' && p.predajMj === null)).toBe(true)
     expect(ok(await zoznamCennika({ hladat: 'penetracia hlbkova' })).polozky.map((p) => p.nazov)).toEqual(['Penetrácia hĺbková'])
     const strana2 = ok(await zoznamCennika({ naStranu: 100, strana: 2 }))
-    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: 4, spolu: 380 })
+    const stran = Math.ceil((380 + registra.nove) / 100)
+    expect(strana2).toMatchObject({ strana: 2, naStranu: 100, pocetStran: stran, spolu: 380 + registra.nove })
     expect(strana2.polozky).toHaveLength(100)
-    expect(ok(await zoznamCennika({ naStranu: 100, strana: 99 })).strana).toBe(4)
+    expect(ok(await zoznamCennika({ naStranu: 100, strana: 99 })).strana).toBe(stran)
     const sDodavatelom = vsetko.polozky.find((p) => p.dodavatel)!
     expect(ok(await zoznamCennika({ dodavatelId: sDodavatelom.dodavatel!.id, naStranu: 500 })).polozky.every((p) => p.dodavatel?.id === sDodavatelom.dodavatel!.id)).toBe(true)
     expect(ok(await zoznamCennika({ dodavatelId: 'bez', naStranu: 500 })).polozky.every((p) => p.dodavatel === null)).toBe(true)
@@ -227,14 +249,16 @@ describe('zápis', () => {
 describe('konfigurátor', () => {
   it('cenník modulu: sekcie v poradí šablóny (aj prázdne), ceny a predaj pri prirážke zákazky, dodávatelia', async () => {
     const c = ok(await cennikModulu('dvere'))
-    expect(c.sekcie.map((s) => [s.nazov, s.polozky.length])).toEqual([
+    // bez položiek, ktoré pridalo naplnenie konfigurátora 11 (k17)
+    const nove = await polozkyZNaplnenia(db(), 'dvere')
+    expect(c.sekcie.map((s) => [s.nazov, s.polozky.filter((p) => !nove.has(p.id)).length])).toEqual([
       ['Vstupné dvere bezpečnostné', 5],
       ['Bezobložkové stavebné púzdro', 1],
       ['Interiérové dvere', 3],
       ['Interiérové dvere posuvné do púzdra', 1],
       ['Kovanie', 2],
     ])
-    expect(c.pocetPoloziek).toBe(12)
+    expect(c.pocetPoloziek).toBe(12 + nove.size)
     const zarubna = c.sekcie[2]!.polozky.find((p) => p.nazov === 'ZÁRUBŇA OBLÔŽKOVÁ')!
     expect(zarubna).toMatchObject({ modulKod: 'dvere', rezim: 'inherit', cenaPlatiOd: expect.any(String), udaje: { vyrobca: 'Solodoor' } })
     const s25 = ok(await cennikModulu('dvere', { prirazka: '0.25' }))
@@ -256,7 +280,7 @@ describe('konfigurátor', () => {
     expect(await cennikModulu('dvere', { prirazka: '-1' })).toMatchObject({ ok: false, dovod: 'neplatne' })
     // archivovaná položka v konfigurátore nie je
     await archivujPolozkyCennika([zarubna.id])
-    expect(ok(await cennikModulu('dvere')).pocetPoloziek).toBe(11)
+    expect(ok(await cennikModulu('dvere')).pocetPoloziek).toBe(11 + nove.size)
     await archivujPolozkyCennika([zarubna.id], false)
   })
 
