@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
 import { rychlyStart } from '@/lib/konfigurator/dynamicky/akcie'
-import { rychleStarty, viditelneKroky } from '@/lib/konfigurator/dynamicky/pohlad'
+import { rychleStarty, vetaPovodnychOznamu, vetaPovodnychStartu, viditelneKroky } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDynamicky } from './KontextDynamicky'
 
@@ -14,18 +14,25 @@ import { useDynamicky } from './KontextDynamicky'
  * Štart, ktorý pridá menej než v zákazke so šablónami firmy (vec nemá kam ísť, miestnosť nemá označenie svojej šablóny,
  * zákazka nemá miestnosti, iný konfigurátor nemá, podľa čoho – `nepridaneZoStartu`), povie pod sumou čo a prečo
  * a oznam po ťuku to zopakuje; štart, ktorý by nepridal nič, je stíšená karta bez kliku s vetou, čo treba urobiť
- * („Najprv pridajte miestnosť s oknom.“).
+ * („Najprv pridajte miestnosť s oknom.“). Modul s pôvodnými položkami (staršia zákazka) má nad kartami tichú vetu „V tomto
+ * konfigurátore sú pôvodné položky (51 · 9 133,58 €). Štart sa pridá k nim – …“ a oznam po ťuku ju zopakuje (kolo k19 A1).
  */
 export function RychleStarty() {
   const { z, konfig, zmen, akcia, otvor, definicia, prace, upravy } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const starty = useMemo(() => rychleStarty(z), [z])
   if (starty.length === 0) return null
+  const povodne = z.povodne ?? null
   return (
-    <section aria-labelledby="rychle-starty" className="flex flex-col gap-2" data-rz="rychle-starty">
+    <section aria-labelledby="rychle-starty" aria-describedby={povodne ? 'rychle-starty-povodne' : undefined} className="flex flex-col gap-2" data-rz="rychle-starty">
       <h2 id="rychle-starty" className="stitok-stlpca text-ink-2">
         Začnite jedným klikom
       </h2>
+      {povodne && (
+        <p id="rychle-starty-povodne" className="text-[13px] text-ink-2 num" data-rz="starty-povodne">
+          {vetaPovodnychStartu(povodne)}
+        </p>
+      )}
       <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
         {starty.map((s) =>
           s.nedostupny !== null ? (
@@ -54,7 +61,9 @@ export function RychleStarty() {
               onClick={() => {
                 const novy = rychlyStart(akcia, konfig, s.id)
                 // oznam po ťuku povie to isté, čo karta pred ním (čo štart nepridal a prečo – kolo k18 R3)
-                const oznam = s.nepridane === null ? `Nastavené: ${s.nazov}` : `Nastavené: ${s.nazov}. ${s.nepridane}.`
+                // pôvodné položky ostali – oznam to povie (kolo k19 A1)
+                const dovetok = povodne ? ` ${vetaPovodnychOznamu(povodne)}` : ''
+                const oznam = s.nepridane === null ? `Nastavené: ${s.nazov}${povodne ? '.' : ''}${dovetok}` : `Nastavené: ${s.nazov}. ${s.nepridane}.${dovetok}`
                 if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
                 otvor(null)
                 // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)

@@ -9,7 +9,7 @@ import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, oznamPrvejDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
 import { useBezCenyVeci, useSumaVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
@@ -49,8 +49,10 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
     const hlavicka = selDlazdice(dl.id)
+    // prvá vec v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
+    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
     flushSync(() => {
-      if (!zmen(p.konfig, p.zapnuta ? undefined : { oznam: `Odobraté: ${dl.nazov}`, fokus: hlavicka })) return
+      if (!zmen(p.konfig, p.zapnuta ? (prva ? { oznam: prva, fokus: hlavicka } : undefined) : { oznam: `Odobraté: ${dl.nazov}`, fokus: hlavicka })) return
       otvor(p.zapnuta ? p.vyskyt : null)
     })
   }

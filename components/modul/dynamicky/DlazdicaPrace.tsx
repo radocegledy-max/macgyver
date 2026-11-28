@@ -32,6 +32,7 @@ import {
   jednotkaPoctu,
   jePocetSNavrhom,
   kusy,
+  oznamPrvejDlazdice,
   skladaSaZRiadkov,
   sucastiPohladu,
   textMnozstva,
@@ -162,7 +163,10 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
 
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
-    zmen(p.konfig, p.zapnuta ? undefined : { oznam: `Odobraté: ${dl.nazov}`, fokus: `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]` })
+    const fokus = `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]`
+    // prvá skupina v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
+    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
+    zmen(p.konfig, p.zapnuta ? (prva ? { oznam: prva, fokus } : undefined) : { oznam: `Odobraté: ${dl.nazov}`, fokus })
   }
 
   return (
@@ -217,9 +221,11 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
 
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
+    // prvá dlaždica v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
+    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
     let ok = false
     flushSync(() => {
-      ok = zmen(p.konfig)
+      ok = zmen(p.konfig, prva ? { oznam: prva, fokus: `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]` } : undefined)
       if (!ok) return
       if (p.zapnuta && zlozita && p.vyskyt) otvor(p.vyskyt)
     })
