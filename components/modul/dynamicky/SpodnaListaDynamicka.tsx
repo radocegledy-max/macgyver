@@ -35,7 +35,8 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { 
     <SpodnaLista
       // s pravým stĺpcom (1 280 – 1 535 px) je obsah úzky – popis ostáva čítačke, aby stav s „N bez ceny“ bol v 1 riadku
       // so súčtom v MJ (kolo k17 – „33 hod“) je stav dlhší: tichý popis ostáva iba čítačke, aby sa stav nezalamoval
-      popisStavu={<span className={cx('max-md:sr-only', !rozpocetVzdy && 'xl:max-2xl:sr-only', hodiny && 'sr-only')}>V tomto konfigurátore</span>}
+      // pri 1 024 – 1 279 px s otvoreným panelom Agent (obsah 552 px – kolo k18 R5) rovnako ako s pravým stĺpcom
+      popisStavu={<span className={cx('max-md:sr-only', !rozpocetVzdy && 'xl:max-2xl:sr-only', 'lg:max-xl:group-data-[agent=otvoreny]/ram:sr-only', hodiny && 'sr-only')}>V tomto konfigurátore</span>}
       stav={
         <>
           {/* pod 1 280 px má počet tlačidlo „Rozpočet (N)“ – v stave by sa opakoval (na mobile by lišta mala tri riadky) */}
