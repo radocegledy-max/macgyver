@@ -347,9 +347,9 @@ test.describe('Čitateľ', () => {
     await expect(krok2(page)).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Zmeniť a doplniť ich môžete kedykoľvek.')
     await expect(boxMiestnosti(page)).toContainText('Zákazka nemá zadané miestnosti.')
     // prázdna tabuľka je iba v rozbalení „Viac výmer a úpravy“
-    await expect(krok2(page)).not.toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+    await expect(krok2(page)).not.toContainText('Ďalšie výmery (mimo miestností) zatiaľ nie sú.')
     await viacVymer(page).click()
-    await expect(page.locator('[data-rz="vsetky-vymery"]')).toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+    await expect(page.locator('[data-rz="vsetky-vymery"]')).toContainText('Ďalšie výmery (mimo miestností) zatiaľ nie sú.')
   })
 })
 

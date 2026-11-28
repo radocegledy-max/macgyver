@@ -56,7 +56,7 @@ test('nová zákazka iba s 01 Stavba – práca: krok 2 bez „Ďalšie výmery�
   await expect(boxVymer(page)).toHaveCount(0)
   await expect(page.locator('[data-rz="polia-vymer"]')).toHaveCount(0)
   await expect(k).not.toContainText('Ďalšie výmery')
-  await expect(k).not.toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+  await expect(k).not.toContainText('Ďalšie výmery (mimo miestností) zatiaľ nie sú.')
   for (const n of VYMERY_VZORU) await expect(k).not.toContainText(n)
   await expect(viacVymer(page)).toHaveAttribute('aria-expanded', 'false')
   const [m, v] = await Promise.all([boxMiestnosti(page).boundingBox(), viacVymer(page).boundingBox()])
@@ -72,7 +72,7 @@ test('nová zákazka iba s 01 Stavba – práca: krok 2 bez „Ďalšie výmery�
   // „Viac výmer a úpravy“: prázdna tabuľka s vetou a pridaním vlastnej výmery
   await viacVymer(page).click()
   const vsetky = page.locator('[data-rz="vsetky-vymery"]')
-  await expect(vsetky).toContainText('Zákazka zatiaľ nemá žiadne výmery.')
+  await expect(vsetky).toContainText('Ďalšie výmery (mimo miestností) zatiaľ nie sú.')
   await expect(vsetky.getByRole('button', { name: 'Pridať výmeru' })).toBeVisible()
   for (const n of VYMERY_VZORU) await expect(vsetky).not.toContainText(n)
 

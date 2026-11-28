@@ -92,7 +92,7 @@ export function VsetkyVymery({ id, upravy, mjNovej, onOdstranena }: VsetkyVymery
         </Tabulka>
       ) : (
         <div className="mt-3 rounded-card bg-card px-5 py-4 ramik">
-          <p className="text-sm font-medium text-ink-2">Zákazka zatiaľ nemá žiadne výmery.</p>
+          <p className="text-sm font-medium text-ink-2">Ďalšie výmery (mimo miestností) zatiaľ nie sú.</p>
           {upravy && !pridanie && (
             <Button variant="quiet" size="sm" className="-ml-3 mt-1" onClick={() => setPridanie(true)}>
               <Icon name="plus" size={16} />
