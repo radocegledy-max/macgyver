@@ -106,6 +106,7 @@ export function definiciaMobiliar(k: OdkazyNaplnenia): DefiniciaKonfiguratora {
         nazov: 'Tapeta',
         podmienka: null,
         predvolena: null,
+        bezPredvolenej: true,
         pravidlo: null,
         ukazCenu: true,
         vlastna: { druh: 'nazovCena', text: 'iná tapeta', znacky: [], placeholder: 'napr. Tapeta vliesová – Rasch' },

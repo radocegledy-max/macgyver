@@ -122,6 +122,10 @@ describe.each(KODY_VYROBKOV)('definícia %s', (kod) => {
       }
       if (odhad) expect(dl.sucasti[0]?.podmienka, dl.id).toEqual({ parameter: 'ako', znacka: ZNACKA_KUS })
     }
+    // bez predvolenej voľby = nič nezvolené (nie prvá voľba) – pri každom cenovom parametri vecí aj tapiet
+    for (const dl of dlazdice(def)) {
+      for (const p of dl.parametre) if (p.typ === 'cena') expect(p.bezPredvolenej === true, `${dl.id}.${p.id}`).toBe(p.predvolena === null)
+    }
   })
 
   it('chýbajúce položky cenníka: definícia prejde, voľby a riadky ostanú bez ceny', () => {

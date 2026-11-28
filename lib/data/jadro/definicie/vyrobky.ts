@@ -88,6 +88,8 @@ export function ako(volby: VolbaCeny[], predvolena: Id | null, vzor: string): Pa
     nazov: 'Ako naceniť',
     podmienka: null,
     predvolena,
+    // bez predvolenej voľby nič nezvolené (nie prvá voľba) – riadok „bez ceny“, kým rozpočtár nevyberie (§2.4)
+    ...(predvolena === null ? { bezPredvolenej: true as const } : {}),
     pravidlo: null,
     ukazCenu: true,
     cenaPriCipe: 'kus',
@@ -96,7 +98,7 @@ export function ako(volby: VolbaCeny[], predvolena: Id | null, vzor: string): Pa
   }
 }
 
-/** Parameter „Výrobok“ kúpeného nábytku (16): výrobky firmy ako čipy s cenou, „+ iný …“ (názov a cena). */
+/** Parameter „Výrobok“ kúpeného nábytku (16): výrobky firmy ako čipy s cenou, „+ iný …“ (názov a cena); nič nezvolené. */
 export function vyrobok(volby: VolbaCeny[], text: string, vzor: string): ParameterCeny {
   return {
     typ: 'cena',
@@ -104,6 +106,7 @@ export function vyrobok(volby: VolbaCeny[], text: string, vzor: string): Paramet
     nazov: 'Výrobok',
     podmienka: null,
     predvolena: null,
+    bezPredvolenej: true,
     pravidlo: null,
     ukazCenu: true,
     vlastna: { druh: 'nazovCena', text, znacky: [], placeholder: vzor },
