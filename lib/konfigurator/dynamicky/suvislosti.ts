@@ -215,6 +215,16 @@ const vKonfiguratore = (nazov: string) => (/^Stavba(\s|$)/.test(nazov) ? `v ${na
 const otvorit = (nazov: string) => (/^Stavba(\s|$)/.test(nazov) ? `Otvoriť ${nazov.replace(/^Stavba/, 'Stavbu')}` : `Otvoriť konfigurátor ${nazov}`)
 
 /**
+ * Modul má pôvodné položky (riadky bez `konfigKluc` – zákazka spred dynamického konfigurátora): súvislosť o ňom
+ * netvrdí „chýba“ / „neráta sa“, iba povie, kde to skontrolovať (kolo k19 A2).
+ */
+const maPovodne = (m: Pick<Rozpocet['moduly'][number], 'polozky'> | undefined) => m?.polozky.some((p) => p.konfigKluc === null) ?? false
+/** „– v Stavbe – práca sú pôvodné položky, skontrolujte tam, či je medzi nimi: plávajúca podlaha“ (bez zhody v čísle). */
+const skontrolujtePovodne = (nazovModulu: string, co: string) => `${vKonfiguratore(nazovModulu)} sú pôvodné položky, skontrolujte tam, či je medzi nimi: ${co}`
+/** Dovetok súvislosti, ktorej čin je návrh v module s pôvodnými položkami. */
+const NAVRH_K_POVODNYM = 'v tomto konfigurátore sú pôvodné položky, návrh sa pridá k nim'
+
+/**
  * Súvislosti medzi kartami dlaždice s prepojením (05 Podlaha) a dlaždicou iného konfigurátora (01 plávajúca podlaha)
  * po miestnostiach – čo jeden konfigurátor má a druhý pre tú istú miestnosť nie:
  * - „V miestnosti Kuchyňa je nová podlaha, ale v Stavbe – práca sa tam plávajúca podlaha neráta.“ – podlaha v
@@ -244,19 +254,22 @@ export function suvislostiPrepojenia(r: Rozpocet, definicie: Definicie, modulKod
     const vyskytyZ = aktivna ? (zdroj.konfig.dlazdice[dlZ.id]?.vyskyty ?? []) : []
     // vec a plochy práce (kolo k17, J-N1-5) – vlastné vety; karty z miestností (05) ďalej ako v k16
     if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || dl.mnozstvo.druh === 'plochyPrace') {
-      out.push(...suvislostiVeciAPloch(r, definicie, def, konfig, dl, { kod: zdroj.kod, nazov: zdroj.nazov, definicia: defZ, konfig: zdroj.konfig }, dlZ, aktivna, nazvy))
+      out.push(...suvislostiVeciAPloch(r, definicie, def, konfig, dl, { kod: zdroj.kod, nazov: zdroj.nazov, definicia: defZ, konfig: zdroj.konfig, povodne: maPovodne(zdroj) }, dlZ, aktivna, nazvy, maPovodne(m)))
       continue
     }
     const pokladka = new Set(vyskytyZ.flatMap((v) => (v.vlastne === null ? v.miestnosti : [])))
     const stav = konfig.dlazdice[dl.id]
     const podlahy = new Set(stav?.zapnuta ? stav.vyskyty.flatMap((v) => (v.vlastne === null ? v.miestnosti : [])) : [])
-    // podlaha bez pokládky (pri pokládke s vlastným množstvom miestnosti nevedno – nehlási sa)
+    // podlaha bez pokládky (pri pokládke s vlastným množstvom miestnosti nevedno – nehlási sa); zdroj s pôvodnými
+    // položkami pokládku môže mať medzi nimi – veta povie, kde to skontrolovať
     if (!vyskytyZ.some((v) => v.vlastne !== null)) {
       const bez = nazvy(new Set([...podlahy].filter((kod) => !pokladka.has(kod))))
       if (bez.length > 0) {
         out.push({
           kod: `prepojenie:${dl.id}:bezPokladky`,
-          text: `V ${vMiestnostiach(bez)} je nová ${malym(dl.nazov)}, ale ${vKonfiguratore(zdroj.nazov)} sa tam ${malym(dlZ.nazov)} neráta.`,
+          text: maPovodne(zdroj)
+            ? `V ${vMiestnostiach(bez)} je nová ${malym(dl.nazov)} – ${skontrolujtePovodne(zdroj.nazov, malym(dlZ.nazov))}.`
+            : `V ${vMiestnostiach(bez)} je nová ${malym(dl.nazov)}, ale ${vKonfiguratore(zdroj.nazov)} sa tam ${malym(dlZ.nazov)} neráta.`,
           cin: { druh: 'odkaz', href: adresaKroku(zdroj.kod, defZ, dlazdiceModulu(defZ, zdroj.konfig).find((x) => x.dlazdica.id === dlZ.id)?.krok.id ?? null), text: otvorit(zdroj.nazov) },
         })
       }
@@ -275,7 +288,7 @@ export function suvislostiPrepojenia(r: Rozpocet, definicie: Definicie, modulKod
       })
       out.push({
         kod: `prepojenie:${dl.id}:bezPodlahy`,
-        text: `${p.veta} v ${vMiestnostiach(n)}, ale ${malym(dl.nazov)} pre ${n.length === 1 ? 'ňu' : 'ne'} nie je.`,
+        text: maPovodne(m) ? `${p.veta} v ${vMiestnostiach(n)} – ${NAVRH_K_POVODNYM}.` : `${p.veta} v ${vMiestnostiach(n)}, ale ${malym(dl.nazov)} pre ${n.length === 1 ? 'ňu' : 'ne'} nie je.`,
         cin: { druh: 'prepojenie', dlazdica: dl.id, text: p.tlacidlo.replace('{volby}', velkym(zoznam(nazvyVolieb))) },
       })
     }
@@ -283,8 +296,8 @@ export function suvislostiPrepojenia(r: Rozpocet, definicie: Definicie, modulKod
   return out
 }
 
-/** Zdrojový konfigurátor prepojenia (zapnutý, s voľbami a definíciou). */
-type ZdrojSuvislosti = { kod: string; nazov: string; definicia: DefiniciaKonfiguratora; konfig: KonfigModulu }
+/** Zdrojový konfigurátor prepojenia (zapnutý, s voľbami a definíciou); `povodne` = má pôvodné položky. */
+type ZdrojSuvislosti = { kod: string; nazov: string; definicia: DefiniciaKonfiguratora; konfig: KonfigModulu; povodne: boolean }
 
 /** „ňu“ / „ne“ podľa počtu miestností. */
 const preNe = (n: readonly string[]) => (n.length === 1 ? 'ňu' : 'ne')
@@ -297,6 +310,9 @@ const preNe = (n: readonly string[]) => (n.length === 1 ? 'ňu' : 'ne')
  * - **tu bez tam** (iba vec ↔ vec po miestnostiach): „V miestnosti Kúpeľňa je vaňa, ale v konfigurátore Zdravotechnika sa
  *   tam vaňa neráta.“ – odkaz na krok zdroja (vec tu v miestnosti, kde zdroj nemá kus; „Inde“ sa nehlási; voľba
  *   „nenavrhovať“ – napr. bez batérie – nevadí).
+ * Modul s pôvodnými položkami (kolo k19 A2) netvrdí „nie je“ / „neráta sa“: tu „… – v tomto konfigurátore sú pôvodné
+ * položky, návrh sa pridá k nim.“, zdroj „… – v konfigurátore Zdravotechnika sú pôvodné položky, skontrolujte tam, či je
+ * medzi nimi: vaňa.“
  */
 function suvislostiVeciAPloch(
   r: Rozpocet,
@@ -308,6 +324,7 @@ function suvislostiVeciAPloch(
   dlZ: Dlazdica,
   aktivna: boolean,
   nazvy: (kody: ReadonlySet<string>) => string[],
+  povodneTu: boolean,
 ): SuvislostPrepojenia[] {
   const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
   const out: SuvislostPrepojenia[] = []
@@ -321,9 +338,10 @@ function suvislostiVeciAPloch(
       const o = volby.find((x) => x.id === g.volba)
       return o ? malym(o.kratko ?? o.nazov) : malym(dl.nazov)
     }))]
+    const kde = n.length > 0 ? ` v ${vMiestnostiach(n)}` : ''
     out.push({
       kod: `prepojenie:${dl.id}:tamBezTu`,
-      text: n.length > 0 ? `${p.veta} v ${vMiestnostiach(n)}, ale ${malym(dl.nazov)} pre ${preNe(n)} nie je.` : `${p.veta}, ale ${malym(dl.nazov)} tu nie je.`,
+      text: povodneTu ? `${p.veta}${kde} – ${NAVRH_K_POVODNYM}.` : n.length > 0 ? `${p.veta}${kde}, ale ${malym(dl.nazov)} pre ${preNe(n)} nie je.` : `${p.veta}, ale ${malym(dl.nazov)} tu nie je.`,
       cin: { druh: 'prepojenie', dlazdica: dl.id, text: p.tlacidlo.replace('{volby}', velkym(zoznam(nazvyVolieb))) },
     })
   }
@@ -336,7 +354,9 @@ function suvislostiVeciAPloch(
   if (bez.length > 0) {
     out.push({
       kod: `prepojenie:${dl.id}:tuBezTam`,
-      text: `V ${vMiestnostiach(bez)} je ${malym(dl.nazov)}, ale ${vKonfiguratore(zdroj.nazov)} sa tam ${malym(dlZ.nazov)} neráta.`,
+      text: zdroj.povodne
+        ? `V ${vMiestnostiach(bez)} je ${malym(dl.nazov)} – ${skontrolujtePovodne(zdroj.nazov, malym(dlZ.nazov))}.`
+        : `V ${vMiestnostiach(bez)} je ${malym(dl.nazov)}, ale ${vKonfiguratore(zdroj.nazov)} sa tam ${malym(dlZ.nazov)} neráta.`,
       cin: { druh: 'odkaz', href: adresaKroku(zdroj.kod, zdroj.definicia, dlazdiceModulu(zdroj.definicia, zdroj.konfig).find((x) => x.dlazdica.id === dlZ.id)?.krok.id ?? null), text: otvorit(zdroj.nazov) },
     })
   }
@@ -437,7 +457,9 @@ export function suvislostiZakazky(r: Rozpocet, definicie: Definicie, modulKod: s
       const co = [...new Set(x.zdroje.map((z) => z.co))]
       return co.length > 0 ? `${x.nazov} (${zoznam(co)})` : x.nazov
     })
-    out.push({ kod: 'zakazka:doplnenie', text: `Podľa zákazky ešte chýba: ${casti.join(', ')}.`, cin: { druh: 'doplnit', text: 'Doplniť' } })
+    // modul s pôvodnými položkami: čo zákazka potrebuje, môže byť medzi nimi – netvrdí „chýba“ (kolo k19 A2)
+    const text = maPovodne(m) ? `Podľa zákazky by sa hodilo: ${casti.join(', ')} – ${NAVRH_K_POVODNYM}.` : `Podľa zákazky ešte chýba: ${casti.join(', ')}.`
+    out.push({ kod: 'zakazka:doplnenie', text, cin: { druh: 'doplnit', text: 'Doplniť' } })
   }
   return out
 }
@@ -521,9 +543,13 @@ export function suvislostiSpatne(r: Rozpocet, konfiguratory: KonfiguratoryZakazk
     // bez zhody v čísle (názvy z dát môžu byť v množnom – „Parapety“): „… ešte chýba: …“, „čo je tu (…)“
     const nazvyTu = zdroje.flatMap((id) => najdiDlazdicu(def, id)?.nazov ?? [])
     const nazvyTam = [...new Set(ciele.map((x) => malymNazov(x.dlazdica.nazov)))]
+    // cieľ s pôvodnými položkami (zákazka spred dynamického konfigurátora): okno môže byť medzi nimi – veta netvrdí
+    // „chýba“, povie, kde to skontrolovať (kolo k19 A2)
     out.push({
       kod: `spatne:${c.kod}`,
-      text: `${velkym(vKonfiguratore(c.nazov))} ešte chýba: ${zoznam(nazvyTam)} – podľa toho, čo je tu (${zoznam(nazvyTu)}).`,
+      text: maPovodne(c)
+        ? `${velkym(vKonfiguratore(c.nazov))} sú pôvodné položky – skontrolujte tam, či je medzi nimi: ${zoznam(nazvyTam)}.`
+        : `${velkym(vKonfiguratore(c.nazov))} ešte chýba: ${zoznam(nazvyTam)} – podľa toho, čo je tu (${zoznam(nazvyTu)}).`,
       cin: { druh: 'odkaz', href: adresaKroku(c.kod, defC, prva.krok), text: otvorit(c.nazov) },
     })
   }

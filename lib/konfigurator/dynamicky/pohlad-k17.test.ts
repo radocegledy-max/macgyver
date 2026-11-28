@@ -135,11 +135,11 @@ describe('U11 – väzba na zákazku: štart „Podľa zákazky“, pás doplnen
     expect(doplnenieZakazky(z(k))).toBeNull()
     const odobrata: KonfigModulu = { ...k, dlazdice: { ...k.dlazdice, dohlad: { zapnuta: false, vyskyty: [vyskytK17('do')] } } }
     expect(doplnenieZakazky(z(odobrata, { obsah: okna }))).toBeNull()
-    // dve dlaždice: „k: …“ a „Doplniť“
+    // dve dlaždice: obsahy zákazky v zátvorke (kolo k19 C1) a „Doplniť“
     const d2 = definiciaK17()
     dl(d2, 'koordinacia').kZakazke = { obsah: [{ modul: 'dvere', co: 'dvere' }] }
     const dve = doplnenieZakazky(z(konfigK17({ umyvadlo: [vecK17('u1', { m5: 1 })] }), { definicia: d2, obsah: { ...okna, dvere: { nazov: 'Dvere', polozky: [{ predmet: 'Dvere', sekcia: '' }] } } }))
-    expect(dve && [t(dve.veta), t(dve.tlacidlo)]).toEqual(['Podľa zákazky ešte chýba k: okná a dvere – Dohľad pri osádzaní okien a Koordinácia · 5 hod.', 'Doplniť · 210 €'])
+    expect(dve && [t(dve.veta), t(dve.tlacidlo)]).toEqual(['Podľa zákazky (okná, dvere) ešte chýba: Dohľad pri osádzaní okien a Koordinácia · 5 hod.', 'Doplniť · 210 €'])
   })
 
   it('tichá veta zapnutej dlaždice, ktorej väzba neplatí; „vždy“ a platná väzba bez vety', () => {

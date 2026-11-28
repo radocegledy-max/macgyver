@@ -83,7 +83,7 @@ describe('staršia zákazka – miestnosti bez označenia šablóny', () => {
     expect(vety(zaklad(d, prazdnyKonfig17(), SO_SABLONAMI)).every(([, a, b]) => a === null && b === null)).toBe(true)
     expect(vety(zaklad(d, prazdnyKonfig17(), STARSIA, { sablony: undefined })).every(([, a, b]) => a === null && b === null)).toBe(true)
     const p = nepridaneZoStartu({ definicia: d, konfig: prazdnyKonfig17(), miestnosti: STARSIA, vypocet: V, sablony: SABLONY }, d.rychleStarty[0]!)
-    expect(p).toEqual({ nic: false, casti: [{ druh: 'miestnost', miestnost: { kod: 'm3', nazov: 'Spálňa' }, nic: true, sablona: 'Spálňa' }] })
+    expect(p).toEqual({ nic: false, casti: [{ druh: 'miestnost', miestnost: { kod: 'm3', nazov: 'Spálňa' }, nic: true, sablona: 'Spálňa' }], uz: [] })
   })
 
   it('08 Háčiky do chodby a kúpeľne: do Chodby sa nepridajú; 13 „Nepridané: Chodbová skriňa“ (namiesto „vhodnú miestnosť“)', () => {
