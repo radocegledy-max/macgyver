@@ -631,11 +631,22 @@ function maCisloPravidla(s: Pick<Sucast, 'mnozstvo'>): boolean {
 /** Šablóna názvu má názov položky cenníka (`{ material: true }`). */
 const maMaterial = (s: Sablona) => s.some((c) => typeof c === 'object' && 'material' in c)
 
-/** Údaje položky cenníka do riadku (`udajeDoRiadku` definície) zo snímky; bez nich nič. */
-function udajeRiadku(k: Kontext, katalog: Uuid | null): { udaje?: Record<string, string> } {
-  if (k.vstup.definicia.udajeDoRiadku !== true || katalog === null) return {}
-  const u = k.vstup.konfig.ceny[katalog]?.udaje
-  return u !== undefined && Object.keys(u).length > 0 ? { udaje: { ...u } } : {}
+/**
+ * Údaje riadku: údaje položky cenníka (`udajeDoRiadku` definície) zo snímky a texty výskytu do údajov
+ * (`ParameterText.udaj` – J-N5-1: neprázdny orezaný text viditeľného parametra prepíše pole, pri `sucasti` iba riadkom
+ * týchto súčastí; `sucast` null = hlavný riadok); bez nich nič.
+ */
+function udajeRiadku(k: Kontext, katalog: Uuid | null, p?: Pripraveny, sucast: Id | null = null): { udaje?: Record<string, string> } {
+  const u = k.vstup.definicia.udajeDoRiadku === true && katalog !== null ? k.vstup.konfig.ceny[katalog]?.udaje : undefined
+  const out: Record<string, string> = u === undefined ? {} : { ...u }
+  for (const par of p?.x.dlazdica.parametre ?? []) {
+    if (par.typ !== 'text' || !par.udaj || !jeViditelny(par, (p as Pripraveny).hodnoty)) continue
+    if (par.udaj.sucasti !== undefined && (sucast === null || !par.udaj.sucasti.includes(sucast))) continue
+    const h = (p as Pripraveny).hodnoty[par.id]
+    const text = h?.typ === 'text' ? h.hodnota.trim() : ''
+    if (text !== '') out[par.udaj.pole] = text
+  }
+  return Object.keys(out).length > 0 ? { udaje: out } : {}
 }
 
 function sekciaRiadku(x: DlazdicaVKroku, sekciaSucasti: string | null = null): string {
@@ -696,7 +707,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       ...poliaCeny(cena.katalog, cena.prepis, konfig, d(cena.koeficient), predajZCennika),
       katalogPolozkaId: cena.katalog,
       vzorka,
-      ...udajeRiadku(k, cena.katalog),
+      ...udajeRiadku(k, cena.katalog, p),
     })
   }
   const sucasti: SucastVyskytu[] = []
@@ -754,7 +765,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       ...poliaCeny(katalog, prepis, konfig, JEDNA, predajZCennika),
       katalogPolozkaId: katalog,
       vzorka: null,
-      ...udajeRiadku(k, katalog),
+      ...udajeRiadku(k, katalog, p, s.id),
     })
   }
   const vysledok: VysledokVyskytu = {

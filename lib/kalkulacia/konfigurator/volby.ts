@@ -331,7 +331,8 @@ export function konfigZRychlehoStartu(
         vyskyt.parametre[id] = h
         continue
       }
-      const m = podlaKodu.get(vyskyt.miestnosti[0] as string)
+      // vec (J-N5-4): prvá miestnosť s kusom v poradí miestností; „Inde“ = predvolená hodnota parametra
+      const m = podlaKodu.get((vyskyt.rozmiestnenie ? prvaSKusom(vyskyt.rozmiestnenie, miestnosti) : vyskyt.miestnosti[0]) as string)
       if (m?.dlzka != null && m.sirka !== null) vyskyt.parametre[id] = cislo(D.max(d(m.dlzka), d(m.sirka)))
     }
     // množstvo veci je v rozmiestnení (kusy ostávajú null)
@@ -359,6 +360,11 @@ export function konfigZRychlehoStartu(
     }
   }
   return novy
+}
+
+/** Prvá miestnosť (v poradí miestností), v ktorej má rozmiestnenie kus; žiadna = undefined. */
+function prvaSKusom(r: Rozmiestnenie, miestnosti: readonly Miestnost[]): string | undefined {
+  return [...miestnosti].sort((a, b) => a.poradie - b.poradie).find((m) => d(r.miestnosti[m.kod] ?? '0').gt(0))?.kod
 }
 
 /** Výskyt štartu s kódmi miestností z prepojenia (`podlaPrepojenia` rozložený po voľbách). */

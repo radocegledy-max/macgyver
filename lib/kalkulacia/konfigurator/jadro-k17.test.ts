@@ -161,3 +161,51 @@ describe('U2 – balenie výskytu', () => {
     expect(g.vyskyty.h1?.sucasti[0]?.zDlazdic?.pocet).toBe('9.36')
   })
 })
+
+describe('U13 – text výskytu do údajov riadku', () => {
+  const umyvadlo = (parametre: Record<string, string>, konfig = {}, d = definiciaK17()) =>
+    generujModul(vstupK17(konfigK17({ umyvadlo: [vecK17('u1', { m5: 1 }, 0, { parametre })] }, konfig), undefined, d))
+
+  it('neprázdny orezaný text ide do „popis“ iba riadku súčasti z `sucasti`; krátky popis ho vynechá', () => {
+    const g = umyvadlo({ dekor: '  biela lesk ' })
+    expect(riadok(g, 'u1:umyvadlo')?.udaje).toEqual({ popis: 'biela lesk' })
+    expect(riadok(g, 'u1:bateria')?.udaje).toBeUndefined()
+    expect(g.vyskyty.u1?.kratko).not.toContain('biela')
+    expect(riadok(umyvadlo({ dekor: '  ' }), 'u1:umyvadlo')?.udaje).toBeUndefined()
+  })
+
+  it('bez `sucasti` do hlavného riadku aj všetkých súčastí; prednosť pred údajom z cenníka; skrytý parameter nič', () => {
+    const d = definiciaK17()
+    const u = dl(d, 'umyvadlo')
+    const dekor = u.parametre[2] as Extract<(typeof u.parametre)[number], { typ: 'text' }>
+    dekor.udaj = { pole: 'popis' }
+    const ceny = { ...konfigK17().ceny }
+    const kat = (u.sucasti[1]!.cena as { katalog: string }).katalog
+    ceny[kat] = { ...ceny[kat]!, udaje: { popis: 'z cenníka', vyrobca: 'Grohe' } }
+    const g = umyvadlo({ dekor: 'chróm' }, { ceny }, d)
+    expect(riadok(g, 'u1:bateria')?.udaje).toEqual({ popis: 'chróm', vyrobca: 'Grohe' })
+    expect(riadok(g, 'u1:umyvadlo')?.udaje).toEqual({ popis: 'chróm' })
+    dekor.podmienka = { parameter: 'bat', je: ['podom'] }
+    expect(riadok(umyvadlo({ dekor: 'chróm' }, { ceny }, d), 'u1:bateria')?.udaje).toEqual({ popis: 'z cenníka', vyrobca: 'Grohe' })
+  })
+
+  it('bez `udajeDoRiadku` iba text výskytu (údaje cenníka nie)', () => {
+    const d = definiciaK17({ udajeDoRiadku: false })
+    ;(dl(d, 'umyvadlo').parametre[2] as { udaj?: unknown }).udaj = { pole: 'vyrobca' }
+    const g = umyvadlo({ dekor: 'Laufen' }, {}, d)
+    expect(riadok(g, 'u1:bateria')?.udaje).toEqual({ vyrobca: 'Laufen' })
+  })
+})
+
+describe('U14 – štart „dlhšia strana miestnosti“ pri veci', () => {
+  const start = (miestnosti = M) => {
+    const d = definiciaK17()
+    const s = { id: 's', nazov: 'S', ikona: 'i', vyskyty: [{ dlazdica: 'klima', miestnosti: null, parametre: { trasa: { z: 'dlhsiaStranaMiestnosti' as const } }, mnozstvo: null }] }
+    return konfigZRychlehoStartu(d, s, konfigK17(), miestnosti, vstupK17(konfigK17()).vypocet, idVyskytov()).dlazdice.klima?.vyskyty[0]
+  }
+
+  it('prvá miestnosť s kusom (Obývačka 5,2 m); vec „Inde“ = predvolená hodnota', () => {
+    expect(start()?.parametre.trasa).toBe('5.2')
+    expect(start([])?.parametre.trasa).toBe('5')
+  })
+})
