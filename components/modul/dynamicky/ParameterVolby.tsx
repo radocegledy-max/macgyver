@@ -241,6 +241,8 @@ export function ParameterVolby({
           onVyber={() => zvol(v.id)}
           doplnok={p.typ === 'priplatok' ? textPriplatku((v as VolbaPriplatku).percento) : ceny[v.id]}
           rz={`volba-${v.id}`}
+          // dlhý názov výrobku firmy (kolo k17 – „Sedačka dvojboký modul + otoman – Sira“) sa na mobile zalomí v čipe
+          className="max-w-full max-md:whitespace-normal"
         >
           {v.nazov}
         </Volba>

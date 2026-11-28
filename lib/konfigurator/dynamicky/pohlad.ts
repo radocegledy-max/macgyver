@@ -1504,6 +1504,9 @@ export function cenaZaKus(z: ZakladPohladu, dl: Dlazdica): CenaHlavicky {
     // za jeden taký kus („138,51 € za okno“), nie najlacnejšia iná voľba
     const zaKus = cenaZaKusInej(z, dl)
     if (zaKus !== null) return zaKus
+    // bez hlavného riadku z miestností (N5 O-1 – tapety bez miestností): cena hlavnej súčasti za MJ („od 92,00 € / rol“)
+    const zaMj = cenaHlavnejZaMj(z, dl)
+    if (zaMj !== null) return zaMj
   }
   const sumy = kombinacieVolieb(z, dl).flatMap((k) => {
     const o = odhadKusu(z, dl, { id: ODHAD_KUSU, parametre: k, sucasti: {} }, false)
@@ -2753,6 +2756,36 @@ function cenaZaKusInej(z: ZakladPohladu, dl: Dlazdica): CenaHlavicky | null {
   const c = prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
   if (c === null) return null
   return { text: `${eur(c)} za ${s.mnozstvo.tvary[0]}`, bezCeny: false }
+}
+
+/**
+ * Hlavička vypnutej dlaždice bez hlavného riadku so zdrojom z miestností (N5 O-1 – tapety, kým nemajú miestnosť): cena
+ * hlavnej súčasti (inak prvej) za jej MJ – pri cene podľa voľby najnižšia z volieb („od 92,00 € / rol“). Inak null.
+ */
+function cenaHlavnejZaMj(z: ZakladPohladu, dl: Dlazdica): CenaHlavicky | null {
+  if (dl.bezHlavnehoRiadku !== true || dl.mnozstvo.druh !== 'miestnosti') return null
+  const s = hlavnaSucast(dl) ?? dl.sucasti[0]
+  if (!s) return null
+  const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
+  const mj = mjL(s.mj ?? dl.mj)
+  const cena = (katalog: Uuid | null, kluc: string) => {
+    const prepis = z.konfig.prepisyCien[klucPrepisu(z.definicia, kluc, katalog)]
+    return prepis ? prepis.predajMj : predajKatalogu(katalog, ceny, z.prirazka, zCennika(z))
+  }
+  if (s.cena.druh === 'katalog') {
+    const c = cena(s.cena.katalog, `${dl.id}/${s.id}`)
+    return c === null ? null : { text: `${eur(c)} / ${mj}`, bezCeny: false }
+  }
+  if (s.cena.druh !== 'podlaParametra') return null
+  const sc = s.cena
+  const p = dl.parametre.find((x) => x.id === sc.parameter)
+  if (!p || !jeParameterSVolbami(p)) return null
+  const vsetky = volbyParametra(z.konfig, dl.id, p).flatMap((v) => {
+    const c = cena(sc.volby[v.id] ?? null, `${dl.id}.${p.id}.${v.id}`)
+    return c === null ? [] : [c]
+  })
+  const od = minimum(vsetky)
+  return od === null ? null : { text: `${vsetky.length > 1 ? 'od ' : ''}${eur(od)} / ${mj}`, bezCeny: false }
 }
 
 // --- plochy práce iného konfigurátora (U1, J-N1-1) --------------------------------------------------------------

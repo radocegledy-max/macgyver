@@ -39,6 +39,8 @@ export type VolbaProps = {
   /** `data-rz` pre testy (na čipe) */
   rz?: string
   ref?: Ref<HTMLInputElement>
+  /** doplnkové triedy čipu (dlhý názov výrobku na mobile – zalomenie, kolo k17) */
+  className?: string
 }
 
 /**
@@ -54,7 +56,7 @@ export type VolbaProps = {
  * </fieldset>
  * ```
  */
-export function Volba({ name, value, checked, onVyber, children, doplnok, disabled, id, rz, ref }: VolbaProps) {
+export function Volba({ name, value, checked, onVyber, children, doplnok, disabled, id, rz, ref, className }: VolbaProps) {
   return (
     <label
       data-rz={rz}
@@ -65,6 +67,7 @@ export function Volba({ name, value, checked, onVyber, children, doplnok, disabl
         'cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
         disabled && 'cursor-default opacity-60 hover:border-ramik',
         disabled && checked && 'opacity-100 hover:border-accent',
+        className,
       )}
     >
       <input

@@ -350,6 +350,29 @@ export function RiadokMaterialu({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-2 num" data-rz="cena-riadku">
               {naKus ? (
                 <NaKus dl={dl} vyskyt={vyskyt} sucast={r.id} nazovRiadku={r.nazov} n={naKus} />
+              ) : r.upravitelna && upravy && !delitel && !r.hlavne && (r.naTrase !== undefined || !d(r.mnozstvo).isInteger()) ? (
+                // desatinné množstvo (kolo k17 – „Horné skrinky 3,4 bm“ z dĺžky linky): pole s číslom, nie počítadlo kusov
+                <>
+                  <PoleCisla
+                    hodnota={doPolaMnozstva(r.mnozstvo)}
+                    onPotvrd={(t) => {
+                      const q = parseNum(t)
+                      if (q !== null && vRozsahu(q, 'mnozstvo') && !d(q).eq(d(r.mnozstvo))) zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))
+                    }}
+                    jednotka={r.mj}
+                    nazov={`Množstvo (${r.mj}) – ${r.nazov}`}
+                    sirka="w-[64px]"
+                    kluc={`mnozstvo:${vyskyt.id}:${r.id}`}
+                    upravene={r.rucne}
+                    rz="mnozstvo-riadku-pole"
+                  />
+                  {r.rucne && (
+                    <button type="button" className={ODKAZ_POLA} onClick={() => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, null))} data-rz="prepocitat">
+                      prepočítať<span className="sr-only"> – {r.nazov}</span>
+                    </button>
+                  )}
+                  <span aria-hidden="true">×</span>
+                </>
               ) : r.upravitelna && upravy && !delitel && !r.hlavne ? (
                 <>
                   <Pocitadlo q={r.mnozstvo} mj={r.cena.mj} nazov={r.nazov} minimum={0} onMnozstvo={(q) => zmen(nastavMnozstvoSucasti(konfig, dl.id, vyskyt.id, r.id, q))} rz="pocitadlo-riadku" />
