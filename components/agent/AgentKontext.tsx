@@ -147,7 +147,8 @@ export type AkciaVolby =
   | { druh: 'dlazdica'; id: string; nazov: string }
   /** pôvodné položky (kolo k19, S2): odoberie ich priamo ako ✕ v zozname; `text` = príkaz do poľa */
   | { druh: 'povodne'; ids: readonly string[]; text: string }
-export type Volba = { kluc: string; nazov: string; popis?: string; akcia: AkciaVolby }
+/** Čip výsledku; `doplnok` = tichý údaj za názvom v jednom riadku (množstvo pôvodnej položky – kolo k19). */
+export type Volba = { kluc: string; nazov: string; popis?: string; doplnok?: string; akcia: AkciaVolby }
 
 export type TonVysledku = 'ok' | 'tichy' | 'upozornenie'
 
@@ -1291,7 +1292,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           // čip pôvodnej položky (kolo k19) ju odoberie priamo (riadky s rovnakým názvom príkaz nerozlíši)
           volby: v.otazka.volby
             .filter((x) => x.ids !== undefined || prejde(x.prikaz))
-            .map((x) => ({ kluc: x.kluc, nazov: x.nazov, ...(x.popis ? { popis: x.popis } : {}), akcia: x.ids ? { druh: 'povodne' as const, ids: x.ids, text: x.prikaz } : { druh: 'prikaz' as const, text: x.prikaz } })),
+            .map((x) => ({
+              kluc: x.kluc,
+              nazov: x.nazov,
+              ...(x.popis ? { popis: x.popis } : {}),
+              ...(x.mnozstvo ? { doplnok: x.mnozstvo } : {}),
+              akcia: x.ids ? { druh: 'povodne' as const, ids: x.ids, text: x.prikaz } : { druh: 'prikaz' as const, text: x.prikaz },
+            })),
         })
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return

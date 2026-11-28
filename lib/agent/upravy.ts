@@ -75,7 +75,7 @@ export function zmenyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigMo
  * Otázka čipmi (miesta, voľby): čip príkaz zopakuje tak, aby pravidlom prešiel (overí panel). Kolo k19 (S2): čip
  * pôvodnej položky (`ids`) ju odoberie priamo – riadky s rovnakým názvom by príkaz nerozlíšil; `prikaz` je text do poľa.
  */
-export type OtazkaUpravy = { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string; ids?: string[] }[] }
+export type OtazkaUpravy = { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string; ids?: string[]; mnozstvo?: string }[] }
 
 /**
  * Výsledok odobratia / zmeny: nové voľby (tie isté = nič), vety, otázka čipmi a výskyt, ktorý obrazovka ukáže. Kolo
@@ -248,15 +248,15 @@ function nazvyPovodnych(nazvy: readonly string[]): string {
 const nenasielPovodne = (n: number) => `Nenašiel som to ani medzi pôvodnými položkami (${n}) – upravíte ich v zozname Pôvodné položky.`
 
 /**
- * Otázka čipmi pri viacerých pôvodných položkách (kolo k19, S2): riadky ako v zozname (skrátený názov · množstvo) a
- * „Všetky (N)“ – čip ich odoberie priamo (`ids`); nič sa nehádá, kým rozpočtár nevyberie.
+ * Otázka čipmi pri viacerých pôvodných položkách (kolo k19, S2): riadky ako v zozname (skrátený názov, celý v `popis`,
+ * a množstvo) a „Všetky (N)“ – čip ich odoberie priamo (`ids`); nič sa nehádá, kým rozpočtár nevyberie.
  */
 function otazkaPovodnych(p: CastPovodnych, riadky: readonly PovodnaPrikazu[], uvod: string | null): OtazkaUpravy {
   const volby = p.ids.flatMap((id) => {
     const x = riadky.find((r) => r.id === id)
     if (!x) return []
     const nazov = x.predmet.trim() || '(bez názvu)'
-    return [{ kluc: id, nazov: `${skratenyNazov(nazov)}${x.mnozstvo ? ` · ${x.mnozstvo}` : ''}`, popis: nazov, prikaz: `odober ${nazov}`, ids: [id] }]
+    return [{ kluc: id, nazov: skratenyNazov(nazov), popis: nazov, prikaz: `odober ${nazov}`, ids: [id], ...(x.mnozstvo ? { mnozstvo: x.mnozstvo } : {}) }]
   })
   return {
     text: `${uvod ? `${uvod} ` : ''}Ktorú pôvodnú položku mám odobrať?`,
@@ -501,7 +501,7 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
       // miestnosť v príkaze: riadky s vecou ju nemenujú – nič sa nehádá
       const n = p.bezMiestnosti?.length ?? 0
       if (veta) out.vety.push(veta)
-      out.vety.push(`Pôvodné položky nie sú rozdelené po miestnostiach – ${n === 1 ? `„${skratenyNazov(nazov(p.bezMiestnosti?.[0] as string))}“` : `${plural(n, 'riadok', 'riadky', 'riadkov')} s touto vecou`} upravíte v zozname Pôvodné položky.`)
+      out.vety.push(`Pôvodné položky nie sú rozdelené po miestnostiach – ${n === 1 ? `riadok „${nazov(p.bezMiestnosti?.[0] as string)}“` : `${plural(n, 'riadok', 'riadky', 'riadkov')} s touto vecou`} upravíte v zozname Pôvodné položky.`)
       continue
     }
     if (iny) {

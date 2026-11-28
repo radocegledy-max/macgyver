@@ -271,6 +271,13 @@ function Volby({ volby }: { volby: readonly Volba[] }) {
               {o.nazov}
               {/* nejasná práca: krok konfigurátora („Búranie“) – dve dlaždice môžu mať podobný názov */}
               {o.akcia.druh === 'dlazdica' && o.popis && <span className="font-medium text-ink-2">{o.popis}</span>}
+              {/* pôvodná položka (kolo k19): množstvo ako v zozname, v jednom riadku */}
+              {o.doplnok && (
+                <>
+                  {' '}
+                  <span className="whitespace-nowrap font-medium text-ink-2">{o.doplnok}</span>
+                </>
+              )}
             </button>
           )}
         </li>

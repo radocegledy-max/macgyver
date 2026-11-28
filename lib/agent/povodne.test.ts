@@ -140,19 +140,20 @@ describe('vykonanie – odobratie z pôvodných položiek', () => {
     expect(v.otazka).toBeNull()
     expect(t14.vykonaj('vypni chladničku s mrazničkou', c).povodne).toEqual(['e6'])
   })
-  it('viac zhôd → otázka čipmi (skrátený názov · množstvo) + „Všetky (N)“; nič sa nemení', () => {
+  it('viac zhôd → otázka čipmi (skrátený názov, množstvo) + „Všetky (N)“; nič sa nemení', () => {
     const c = prazdnyKonfig17()
     const v = t17.vykonaj('odober hadicu', c)
     expect(v.konfig).toBe(c)
     expect(v.povodne).toBeUndefined()
     expect(v.otazka?.text).toBe('Ktorú pôvodnú položku mám odobrať?')
-    expect(bezMedzier(v.otazka?.volby.map((x) => x.nazov) ?? [])).toEqual([
-      'PVC Hadička 6mm na odvod kondenzátu ku… · 1 ks',
-      'PVC Hadica 16mm na odvod kondenzátu pre… · 1 ks',
-      'PVC Hadica 20mm na odvod kondenzátu pre… · 1 ks',
-      'Montáž odvodu kondenzátu (hadica /… · 1 ks',
+    expect(v.otazka?.volby.map((x) => x.nazov)).toEqual([
+      'PVC Hadička 6mm na odvod kondenzátu ku…',
+      'PVC Hadica 16mm na odvod kondenzátu pre…',
+      'PVC Hadica 20mm na odvod kondenzátu pre…',
+      'Montáž odvodu kondenzátu (hadica /…',
       'Všetky (4)',
     ])
+    expect(bezMedzier(v.otazka?.volby.map((x) => x.mnozstvo ?? '–') ?? [])).toEqual(['1 ks', '1 ks', '1 ks', '1 ks', '–'])
     expect(v.otazka?.volby.map((x) => x.ids)).toEqual([['k2'], ['k3'], ['k4'], ['k7'], ['k2', 'k3', 'k4', 'k7']])
     expect(v.otazka?.volby[1]).toMatchObject({ popis: 'PVC Hadica 16mm na odvod kondenzátu pre vnutorné nástenné jednotky bez čerpadielka', prikaz: 'odober PVC Hadica 16mm na odvod kondenzátu pre vnutorné nástenné jednotky bez čerpadielka' })
     // text čipov pravidlom prejde: celý názov = ten riadok, „všetky …“ = všetky
@@ -187,7 +188,7 @@ describe('vykonanie – odobratie z pôvodných položiek', () => {
     expect(g.povodne).toBeUndefined()
     expect(g.vety).toEqual([
       'V konfigurátore nie je: Klimatizácia.',
-      'Pôvodné položky nie sú rozdelené po miestnostiach – „Podomietkova inštalačná PVC škatula na…“ upravíte v zozname Pôvodné položky.',
+      'Pôvodné položky nie sú rozdelené po miestnostiach – riadok „Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu“ upravíte v zozname Pôvodné položky.',
     ])
   })
   it('vec v konfigurátore aj v pôvodných: odoberie sa z konfigurátora, pôvodné ostanú a veta to povie', () => {
