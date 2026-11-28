@@ -1764,12 +1764,14 @@ export function nazvyStlpcov(konfig: Pick<KonfigModulu, 'vlastneVolby'>, dl: Dla
 }
 
 /** Popisy všetkých výskytov vecí (id výskytu → „zásuvky – sadrokartón“) – „odkiaľ“ v rozpočte a v súhrne riadkov. */
-function popisyStlpcov(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu): Map<string, string> {
+export function popisyStlpcov(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu): Map<string, string> {
   const out = new Map<string, string>()
   for (const { dlazdica } of dlazdiceModulu(definicia, { vlastneDlazdice: [] })) {
     if (!jeVec(dlazdica)) continue
     const vyskyty = konfig.dlazdice[dlazdica.id]?.vyskyty ?? []
-    nazvyStlpcov(konfig, dlazdica, vyskyty).forEach((n, i) => out.set((vyskyty[i] as Vyskyt).id, n.popis))
+    // vec mimo mriežky (kolo k17): voľby výskytu krátko („2,5 kW“) – miestnosti pridá `rozpisOdkial` z výsledku
+    if (!jeVecVMriezke(definicia, dlazdica.id)) for (const v of vyskyty) out.set(v.id, textVolieb({ konfig, definicia }, dlazdica, v))
+    else nazvyStlpcov(konfig, dlazdica, vyskyty).forEach((n, i) => out.set((vyskyty[i] as Vyskyt).id, n.popis))
   }
   return out
 }
@@ -1784,6 +1786,7 @@ const tvarPodla = (n: number, tvary: readonly [string, string, string]) => plura
  */
 export function rozpisOdkial(definicia: DefiniciaKonfiguratora, gen: Pick<VysledokGenerovania, 'vyskyty'>, zlozenie: readonly CastRiadku[], popisy: ReadonlyMap<string, string>): string {
   const casti: string[] = []
+  let mimoMriezky = false
   for (const c of zlozenie) {
     const dl = najdiDlazdicu(definicia, c.dlazdica)
     const v = gen.vyskyty[c.vyskyt]
@@ -1798,11 +1801,22 @@ export function rozpisOdkial(definicia: DefiniciaKonfiguratora, gen: Pick<Vysled
       const def = dl.sucasti.find((x) => x.id === c.sucast)
       const krat = s?.naKus?.krat ?? (def ? kratSucasti(def, undefined) : null)
       const naKus = krat !== null && (s?.naKus !== undefined || !d(krat).eq(1)) ? `${NB}×${NB}${textMnozstva(krat, s?.mj ?? 'ks')}` : ''
-      text = `${popisy.get(c.vyskyt) ?? malym(dl.nazov)}${NB}${fcislo(v.mnozstvo, 0, 0)}${naKus}`
+      if (jeVecVMriezke(definicia, dl.id)) text = `${popisy.get(c.vyskyt) ?? malym(dl.nazov)}${NB}${fcislo(v.mnozstvo, 0, 0)}${naKus}`
+      else {
+        // vec mimo mriežky (kolo k17 – 17 klimatizácia): ako riadok výskytu na obrazovke „Obývačka · 2,5 kW“ (kusy po
+        // miestnostiach „Obývačka 2×“, voľby výskytu z `popisy`) – „klimatizácia – 2,5 kW 1“ s holým číslom nebolo zrozumiteľné
+        const kde = kdeVyskytu(
+          { nazvy: v.miestnosti.map((m) => m.nazov), pocetVsetkych: 0, vlastne: false, pocty: v.miestnosti.map((m) => Number(m.hodnota)), inde: Number(v.inde?.kusy ?? '0') },
+          definicia.texty,
+        )
+        text = `${velkym([kde, popisy.get(c.vyskyt) ?? ''].filter((x) => x !== '').join(' · '))}${naKus}`
+        mimoMriezky = true
+      }
     } else text = malym(dl.nazov)
     if (!casti.includes(text)) casti.push(text)
   }
-  return casti.join(' · ')
+  // výskyty veci mimo mriežky („Obývačka · 2,5 kW“) oddelí bodkočiarka, aby sa nezliali do jedného
+  return casti.join(mimoMriezky ? '; ' : ' · ')
 }
 
 /** Box „Káble sa rátajú samy“ (`Krok.suhrnRiadkov`): zlúčené riadky so súčasťou so značkou a rozpisom. */

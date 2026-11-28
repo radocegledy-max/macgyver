@@ -9,6 +9,7 @@ import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, ObsahZakazky, Polo
 import { definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
 import { definicia04, konfig04, vec04 } from '@/lib/testy/elektroinstalacia'
 import { definicia01, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
+import { definicia17, konfig17, vstup17 } from '@/lib/testy/klimatizacie'
 import { BEZ_01, definiciaK17, dlazdicaK17, KATALOG_K17, konfigK17, snimkaK17, sucastK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 import {
   akuzativ,
@@ -32,6 +33,8 @@ import {
   mnozstvoModulu,
   odkialRiadku,
   pasPrepojenia,
+  popisyStlpcov,
+  rozpisOdkial,
   rychleStarty,
   skupinaPohladu,
   suhrny,
@@ -345,5 +348,20 @@ describe('prechod nad skutočnými definíciami (D1 – D4): vec s tvarmi, hlavn
     const kk = konfigK17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { vykon: 'k25' } })] })
     const rk = modul(kk, BEZ_01, dk)
     expect(t(textSpoluVeci(z(kk, { definicia: dk }), kl, kk.dlazdice.klima!.vyskyty[0]!, rk.gen.vyskyty.k1!))).toBe('Spolu za 1 klimatizáciu · 888,00 € za klimatizáciu')
+  })
+})
+
+describe('„odkiaľ“ zlúčeného riadku pri veci mimo mriežky (fáza C – 17 Klimatizácie)', () => {
+  it('ako riadok výskytu „Obývačka · 2,5 kW“ (miestnosti, voľby), výskyty oddelené bodkočiarkou – bez holého čísla', () => {
+    const D17 = definicia17()
+    const k = konfig17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { vykon: 'k25' } }), vecK17('k2', { m3: 1, m4: 1 }, 0, { parametre: { vykon: 'k35' } })] })
+    const gen = generujModul(vstup17(k))
+    const rura = gen.riadky.find((r) => r.sucast === 'rura14' && (r.zlozenie?.length ?? 0) > 1)!
+    const popisy = popisyStlpcov(D17, k)
+    expect(t(rozpisOdkial(D17, gen, rura.zlozenie!, popisy))).toBe('Obývačka · 2,5 kW; Spálňa, Detská izba · 3,5 kW')
+    const jednotka = gen.riadky.find((r) => r.vyskyt === 'k1' && r.zlozenie?.length === 1)!
+    expect(t(rozpisOdkial(D17, gen, jednotka.zlozenie!, popisy))).toBe('Obývačka · 2,5 kW')
+    // bez volieb vo výskyte iba miestnosti, aj tak oddelené bodkočiarkou
+    expect(t(rozpisOdkial(D17, gen, rura.zlozenie!, new Map()))).toBe('Obývačka; Spálňa, Detská izba')
   })
 })
