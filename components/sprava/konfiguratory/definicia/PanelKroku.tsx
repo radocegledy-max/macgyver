@@ -21,6 +21,7 @@ import {
   znackyRiadkovDefinicie,
 } from '@/lib/sprava/definicia/formular'
 import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
+import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { frazyZTextu, maKarty, maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, sFrazami, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
@@ -300,7 +301,8 @@ function DalsieOdporucania({ o, def, ine, onZmen }: { o: Odporucanie; def: Defin
         className="max-w-sm"
         data-rz="text-tlacidla"
       />
-      {(maKarty(def) || o.frazy !== undefined) && <FrazyOdporucania o={o} onZmen={onZmen} />}
+      {/* k16 (karty) a k17 (frázy odporúčaní „montaz okien“ – N3) podľa tvaru definície */}
+      {(maKarty(def) || maPoliaK17(def) || o.frazy !== undefined) && <FrazyOdporucania o={o} onZmen={onZmen} />}
     </div>
   )
 }

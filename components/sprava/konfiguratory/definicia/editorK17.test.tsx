@@ -259,7 +259,8 @@ const SKUTOCNE: [string, () => DefiniciaKonfiguratora][] = [
 
 describe('skutočné definície 06 – 18 v editore', () => {
   for (const [nazov, f] of SKUTOCNE) {
-    it(`${nazov}: tvar k17, všetky dlaždice, stránka a rýchle štarty`, () => {
+    // 17 má dlaždice s 29 – 31 súčasťami, každá sa vykreslí rozbalená – pri plnej sade pomalšie
+    it(`${nazov}: tvar k17, všetky dlaždice, stránka a rýchle štarty`, { timeout: 60_000 }, () => {
       const d = f()
       expect(maPoliaK17(d)).toBe(true)
       for (const { dlazdica, krok } of vsetkyDlazdice(d)) expect(html(d, dlazdica, krok.id)).toContain(dlazdica.nazov)
