@@ -85,6 +85,9 @@ type MiestaVyskytu = { druh: 'vec' | 'miestnosti' | 'plochy' | 'ziadne'; kody: s
 
 const malym = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLocaleLowerCase('sk') + t.slice(1) : t)
 
+/** Číslo a jednotka v názve voľby ostanú v riadku spolu („do 5 kW“, „LED 10 W“). */
+const vRiadku = (t: string) => t.replace(/(\d) (?=\p{L})/gu, `$1${NB}`)
+
 /** „v miestnosti Kuchyňa“ / „v miestnostiach Kuchyňa a Chodba“ (názvy miestností sa neskloňujú). */
 const vMiestnostiach = (nazvy: readonly string[]) => `v ${nazvy.length === 1 ? 'miestnosti' : 'miestnostiach'} ${zoznam(nazvy)}`
 
@@ -387,7 +390,7 @@ function kluc(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, v: Pick<Vyskyt, 
 /** Text hodnoty parametra do vety („stojanková“, „5 m“). */
 function textHodnoty(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, v: Pick<Vyskyt, 'parametre'>): string {
   const h = hodnotaParametra(konfig, dl.id, p, v)
-  if (h.typ === 'volba') return h.volba ? malym(h.volba.nazov) : '–'
+  if (h.typ === 'volba') return h.volba ? vRiadku(malym(h.volba.nazov)) : '–'
   if (h.typ === 'cislo') return `${fcislo(h.hodnota, 0, 2)}${NB}${p.typ === 'cislo' ? p.jednotka : ''}`.trim()
   return String(h.hodnota)
 }
@@ -551,7 +554,7 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
       }
       // ako oznam presunu medzi kartami („Obývačka: z Laminát HOME Classic do Vinyl SPC, klik.“)
       const predNazov = nazovVolby(konfig, dl, par.id, volbaKarty(konfig, dl, v) ?? '') ?? predText
-      vety.push(kde.length > 0 ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))}: z ${predNazov} do ${naco}.` : `${dl.nazov}: z ${predNazov} do ${naco}.`)
+      vety.push(kde.length > 0 ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.` : `${dl.nazov}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.`)
       continue
     }
     if (presun === null) c = zvolParameter(c, dl.id, v.id, par.id, hodnota)

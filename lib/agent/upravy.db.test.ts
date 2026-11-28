@@ -148,7 +148,7 @@ describe('odobratie a zmena z príkazu – uložené cez strážcu', () => {
 
     const b = await prikaz('klimatizacie', 'zmeň výkon klimatizácie v obývačke na 5 kW')
     expect(b.konfig.dlazdice.klima!.vyskyty.map((v) => v.parametre.vykon)).toEqual(['k5'])
-    expect(b.vety[0]).toMatch(/^Klimatizácia – Obývačka: výkon .* → do 5 kW\.$/)
+    expect(bezMedzier(b.vety)[0]).toMatch(/^Klimatizácia – Obývačka: výkon .* → do 5 kW\.$/)
     expect(Number(b.predaj)).toBeGreaterThan(Number(a.predaj))
   })
 })

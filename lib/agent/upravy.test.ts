@@ -225,7 +225,7 @@ describe('10 Svietidlá – karta veci', () => {
   it('„zmeň plafoniéru v spálni na bodové“ → kus zo spálne do karty bodových', () => {
     const v = t.vykonaj('zmeň plafoniéru v spálni na bodové', c)
     expect(kusy(v.konfig, 'svietidlo')).toEqual([{ m1: '1' }, { m2: '4', m3: '1' }])
-    expect(v.vety).toEqual(['Spálňa: z Plafoniéra LED 10 W do Bodové stropné GU10.'])
+    expect(bezMedzier(v.vety)).toEqual(['Spálňa: z Plafoniéra LED 10 W do Bodové stropné GU10.'])
   })
   it('„odober bodové“ → karta preč', () => {
     expect(t.vykonaj('odober bodové', c).konfig.dlazdice.svietidlo?.vyskyty.map((x) => x.id)).toEqual(['p'])
@@ -258,7 +258,7 @@ describe('17 Klimatizácie – po miestnostiach, výkon', () => {
       ['k35', { m1: '1' }],
       ['k5', { m3: '1' }],
     ])
-    expect(v.vety).toEqual(['Klimatizácia – Spálňa: výkon do 3,5 kW → do 5 kW.'])
+    expect(v.vety).toEqual(['Klimatizácia – Spálňa: výkon do 3,5\u00a0kW → do 5\u00a0kW.'])
     expect(t.rozpoznaj('vypni klimatizácie', c).druh).toBe('odobrat')
     expect(t.rozpoznaj('vypni konfigurátor klimatizácie', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['klimatizacie'] })
     expect(t.vykonaj('nastav trasu klimatizácie na 8 m', c).konfig.dlazdice.klima?.vyskyty[0]?.parametre.trasa).toBe('8')
