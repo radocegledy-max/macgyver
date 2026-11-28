@@ -753,3 +753,6 @@ vzorová zákazka 21 pôvodných položiek 1 820,00 € bez zmeny.
 
 Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
 s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.
+Testy starého generického konfigurátora (§6.2 – 6.4) sú hotové: `bezDefinicie` (`lib/db/testy/bez-definicie.ts`),
+`modulyBezDefinicie` pre celý súbor E2E (`e2e/priprava/bez-definicie.ts`) a poistka v globálnej príprave E2E
+(`docs/KOLO-K17.md` §5).
