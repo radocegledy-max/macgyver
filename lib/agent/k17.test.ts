@@ -10,13 +10,15 @@ import { describe, expect, it } from 'vitest'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
 import type { KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { dlazdicePrikazu, pridajZPrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import { dlazdicePrikazu, pridajKartyZPrikazu, pridajZPrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import type { Vyskyt, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import { definicia01, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { idVyskytov } from '@/lib/testy/konfigurator'
 import { definiciaK17, konfigK17, vecK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 import { miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { cielePrechodov } from './obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu } from './prikaz'
-import { vetyPrepojeniaVeci, vetyStartu, vetyVeci } from './texty'
+import { vetyKariet, vetyPrepojeniaVeci, vetyStartu, vetyVeci } from './texty'
 
 const M = miestnostiVzoru()
 const MIESTNOSTI = M.map((m) => ({ kod: m.kod, nazov: m.nazov }))
@@ -217,5 +219,25 @@ describe('k17 – vykonanie pravidla a vety', () => {
     expect(v.hlavna).toBe('Pridané: Umývadlo – Kúpeľňa 2×; Vešiak – Inde.')
     expect(vetyPrepojeniaVeci([], MIESTNOSTI, { bezPrepojenia: 'V Zdravotechnike zatiaľ nič nie je.', inde: 'Inde' }, 'bezPrepojenia').hlavna).toBe('V Zdravotechnike zatiaľ nič nie je.')
     expect(vetyPrepojeniaVeci([], MIESTNOSTI, { bezPrepojenia: '', inde: 'Inde' }, 'vsetkyMaju').hlavna).toBe('Čo je v druhom konfigurátore, tu už všetko je.')
+  })
+})
+
+describe('k17 – karty z plôch práce v príkaze (U1)', () => {
+  const pl = (id: string, miestnosti: string[]): Vyskyt => ({ id, parametre: {}, miestnosti, vlastne: null, kusy: null, rozmer: null, sucasti: {} })
+  const ZDROJE: Record<string, ZdrojPrac> = {
+    'stavba-praca': { zapnuty: true, definicia: definicia01(), konfig: prazdnyKonfig({ dlazdice: { obklad: { zapnuta: true, vyskyty: [pl('o1', ['m5']), pl('o2', ['m2'])] } } }) },
+  }
+  it('„pridaj obklad do kúpeľne“ = predvolená karta s plochou kúpeľne; bez miestnosti všetky voľné plochy; bez plochy veta', () => {
+    expect(rozpoznajPrikaz('pridaj obklad do kúpeľne', sk())).toEqual(dl({ karty: [{ id: 'obklad', volba: 'o120', predvolena: true, miestnosti: ['m5'], cast: 'obklad' }] }))
+    expect(dlazdicePrikazu(DEF, konfigK17(), null, M).find((x) => x.id === 'obklad')?.plochy).toBe(true)
+    const r = pridajKartyZPrikazu(k({ zdroje: ZDROJE }), konfigK17(), [{ id: 'obklad', volba: 'o120', predvolena: true, miestnosti: ['m5'], cast: 'obklad' }])
+    expect(r.konfig.dlazdice.obklad?.vyskyty.map((v) => [v.parametre.vyrobok, v.plochy])).toEqual([['o120', ['o1']]])
+    expect(vetyKariet(r, MIESTNOSTI, null).hlavna).toBe('Pridané: Obklad 60 × 120 – Kúpeľňa.')
+    const vsetky = pridajKartyZPrikazu(k({ zdroje: ZDROJE, noveId: idVyskytov('p') }), r.konfig, [{ id: 'obklad', volba: 'o120', predvolena: false, miestnosti: null, cast: 'obklad' }])
+    expect(vsetky.konfig.dlazdice.obklad?.vyskyty.map((v) => v.plochy)).toEqual([['o1', 'o2']])
+    // mozaika: v 01 nie je obklad formátu mozaiky – veta, nič sa nepridá
+    const moz = pridajKartyZPrikazu(k({ zdroje: ZDROJE }), konfigK17(), [{ id: 'obklad', volba: 'moz', predvolena: false, miestnosti: null, cast: 'mozaiku' }])
+    expect(moz.konfig.dlazdice).toEqual({})
+    expect(vetyKariet(moz, MIESTNOSTI, null).hlavna).toBe('Pri „Mozaika“ nie je voľná plocha – v konfigurátore, z ktorého sa m² berú, sa tam nekladie.')
   })
 })

@@ -351,6 +351,8 @@ export function vetyKariet(
     casti.push(`${zoznam(nazvy)} už ${nazvy.length === 1 ? 'má' : 'majú'} ${x.nazov}.`)
   }
   for (const x of v.karty) if (x.predvolena && x.vyskyt !== null) casti.push(`${x.nazov} je predvolená voľba – inú vyberiete v konfigurátore.`)
+  // karty z plôch práce (kolo k17): bez voľnej plochy – veta prečo
+  for (const x of v.karty) if (x.bezPlochy) casti.push(x.bezPlochy)
   for (const x of v.karty) {
     if (!x.naraz?.prazdny) continue
     casti.push(x.naraz.prepojenie && bezPrepojenia ? bezPrepojenia : `Pri „${x.naraz.text}“ zákazka nemá žiadnu miestnosť.`)

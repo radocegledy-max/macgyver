@@ -762,7 +762,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
       const karty = r.karty ?? []
-      const bez = karty.filter((x) => x.miestnosti === null)
+      // karta z plôch práce (09, kolo k17) bez miestnosti dostane voľné plochy – nepýta sa
+      const bez = karty.filter((x) => x.miestnosti === null && !o.dlazdice.find((d) => d.id === x.id)?.plochy)
       const ostatne = r.zapnut.length + r.uzZapnute.length + (r.kusy?.length ?? 0) + r.nejasne.length + r.nenajdene.length + (r.bezMiesta?.length ?? 0)
       const ine = ineZakazky(o.definicia)
       const prva = bez[0]

@@ -969,6 +969,11 @@ export type DlazdicaPrikazu = {
    */
   krokPrepojenia?: Id
   /**
+   * kolo k17 (U1): karty z plôch práce iného konfigurátora (09) – karta bez miestnosti v príkaze dostane voľné plochy
+   * (nepýta sa), koncovka „do kúpeľne“ = plochy, ktoré majú tú miestnosť
+   */
+  plochy?: true
+  /**
    * dlaždica s kartami volieb (05, kolo k16): karty (voľby parametra kariet vrátane vlastných, s miestnosťami výskytu
    * tej karty), predvolená karta („pridaj podlahu“), návrhy „Naraz:“ (koncovka „do izieb“, „v celom byte okrem …“)
    * a frázy prepojenia („podlaha ako pokládka“) – normalizované
@@ -1067,6 +1072,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
       // prepojenie veci bez kariet s frázami (kolo k17): pás kroku; karty (05, 09, 10) nesú frázy v `karty`
       const prepojenie = !x.vlastna && !karty && dl.prepojenie && (dl.prepojenie.frazy?.length ?? 0) > 0 ? { prepojenie: { frazy: dl.prepojenie.frazy as string[], krok: x.krok.id } } : {}
       const krokPrepojenia = karty && dl.prepojenie && (z.druh === 'plochyPrace' || z.druh === 'kusyVMiestnostiach') ? { krokPrepojenia: x.krok.id } : {}
+      const plochy = karty && z.druh === 'plochyPrace' ? { plochy: true as const } : {}
       return {
         id: dl.id,
         nazov: dl.nazov,
@@ -1078,6 +1084,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
         ...(karty ? { karty } : {}),
         ...prepojenie,
         ...krokPrepojenia,
+        ...plochy,
         ...(odporucanie && !x.vlastna ? { odporucanie } : {}),
       }
     })
@@ -1386,6 +1393,8 @@ export type KartaPridana = {
   uz: string[]
   presunute: { kod: string; z: string }[]
   naraz: { id: Id; text: string; prepojenie: boolean; prazdny: boolean } | null
+  /** kolo k17 (plochy práce): karta nemá voľnú plochu (v zadaných miestnostiach) – veta prečo */
+  bezPlochy?: string
 }
 
 export type VysledokKarietPrikazu = {
@@ -1432,6 +1441,38 @@ export function pridajKartyZPrikazu(k: KontextAkcie, konfig: KonfigModulu, karty
   for (const x of karty) {
     const dl = najdiDlazdicu(k.definicia, x.id)
     const par = dl ? parameterKariet(dl) : null
+    // karty z plôch práce (09, kolo k17): plochy s miestnosťami príkazu, bez miestností všetky voľné (`pridajPlochyPrace`)
+    if (dl && par && dl.mnozstvo.druh === 'plochyPrace') {
+      const kam = x.miestnosti
+      const kody = kam === null || kam === 'vsetky' ? undefined : 'naraz' in kam ? (() => {
+        const n = dl.navrhyMiestnosti?.find((y) => y.id === kam.naraz)
+        return n ? kodyNavrhuMiestnosti(k, dl, n) : []
+      })() : [...kam]
+      const nazov = nazovKarty(c, dl, par, x.volba)
+      const zaklad = { dlazdica: dl.id, volba: x.volba, nazov, predvolena: x.predvolena, naraz: null }
+      const z = dl.mnozstvo
+      const zdroj = zdrojPlochVolieb(z.modul, k.zdroje, k.ine)?.[z.modul]
+      const kodyPlochy = (plocha: string) => zdroj?.konfig?.dlazdice[z.dlazdica]?.vyskyty.find((v) => v.id === plocha)?.miestnosti ?? []
+      try {
+        const r = pridajPlochyPrace(k, c, dl, { dlazdica: dl.id, ...(kody !== undefined ? { miestnosti: kody } : {}), volby: { [par.id]: x.volba } }, '')
+        if (!r.pridany) {
+          out.push({ ...zaklad, vyskyt: null, novy: false, pridane: [], uz: kody ?? [], presunute: [] })
+          continue
+        }
+        const vyskyt = r.pridany.vyskyt
+        const pred = new Set(c.dlazdice[dl.id]?.vyskyty.find((v) => v.id === vyskyt)?.plochy ?? [])
+        const nove = (r.konfig.dlazdice[dl.id]?.vyskyty.find((v) => v.id === vyskyt)?.plochy ?? []).filter((p) => !pred.has(p))
+        const kodyNovych = new Set(nove.flatMap(kodyPlochy))
+        c = r.konfig
+        if (r.pridany.novy && r.ponechane) ponechane.push(...predvoleneVolbyVyskytu(k.definicia, c, dl.id, vyskyt).filter((t) => !t.startsWith(`${par.nazov} – `)))
+        out.push({ ...zaklad, vyskyt, novy: r.pridany.novy === true, pridane: poradie.filter((kod) => kodyNovych.has(kod)), uz: [], presunute: [] })
+        ukaz = { dlazdica: dl.id, vyskyt }
+      } catch (e) {
+        if (!(e instanceof ChybaPrace)) throw e
+        out.push({ ...zaklad, vyskyt: null, novy: false, pridane: [], uz: [], presunute: [], bezPlochy: `Pri „${nazov}“ nie je voľná plocha${kody !== undefined ? ' v tých miestnostiach' : ''} – v konfigurátore, z ktorého sa m² berú, sa tam nekladie.` })
+      }
+      continue
+    }
     if (!dl || !par || x.miestnosti === null) continue
     let kody: string[]
     let naraz: KartaPridana['naraz'] = null
