@@ -964,6 +964,11 @@ export type DlazdicaPrikazu = {
    */
   prepojenie?: { frazy: readonly string[]; krok: Id }
   /**
+   * kolo k17: karty z plôch práce (09) alebo karty veci (10) s prepojením – fráza prepojenia v `karty.frazy` = pás
+   * prepojenia za tento krok („dlažba a obklad podľa stavby“); karty z miestností (05) ho nemajú (pás dlaždice ako v k16)
+   */
+  krokPrepojenia?: Id
+  /**
    * dlaždica s kartami volieb (05, kolo k16): karty (voľby parametra kariet vrátane vlastných, s miestnosťami výskytu
    * tej karty), predvolená karta („pridaj podlahu“), návrhy „Naraz:“ (koncovka „do izieb“, „v celom byte okrem …“)
    * a frázy prepojenia („podlaha ako pokládka“) – normalizované
@@ -1061,6 +1066,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
       const frazy = !x.vlastna && (dl.frazy?.length ?? 0) > 0 ? { frazy: dl.frazy as string[] } : {}
       // prepojenie veci bez kariet s frázami (kolo k17): pás kroku; karty (05, 09, 10) nesú frázy v `karty`
       const prepojenie = !x.vlastna && !karty && dl.prepojenie && (dl.prepojenie.frazy?.length ?? 0) > 0 ? { prepojenie: { frazy: dl.prepojenie.frazy as string[], krok: x.krok.id } } : {}
+      const krokPrepojenia = karty && dl.prepojenie && (z.druh === 'plochyPrace' || z.druh === 'kusyVMiestnostiach') ? { krokPrepojenia: x.krok.id } : {}
       return {
         id: dl.id,
         nazov: dl.nazov,
@@ -1071,6 +1077,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
         ...frazy,
         ...(karty ? { karty } : {}),
         ...prepojenie,
+        ...krokPrepojenia,
         ...(odporucanie && !x.vlastna ? { odporucanie } : {}),
       }
     })
@@ -1192,12 +1199,14 @@ export type VysledokPrikazuPrac = {
  */
 function popisVeciPrikazu(c: KonfigModulu, dl: Dlazdica, vyskyt: string, volby: Readonly<Record<Id, HodnotaParametra>>): string | null {
   const casti: string[] = []
+  const v = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === vyskyt)
+  const hodnoty = v ? hodnotyVyskytu(c, dl, v) : null
   for (const p of dl.parametre) {
     const h = volby[p.id]
-    if (p.typ === 'cislo' && typeof h === 'string') casti.push(`${p.nazov.toLocaleLowerCase('sk')} ${fcislo(h, 0, 2)}${NB}${p.jednotka}`)
+    // číslo, ktoré sa pri voľbách výskytu neuplatní (výrobok z cenníka namiesto odhadu podľa dĺžky), veta nepovie
+    if (p.typ === 'cislo' && typeof h === 'string' && hodnoty !== null && jeViditelny(p, hodnoty)) casti.push(`${p.nazov.toLocaleLowerCase('sk')} ${fcislo(h, 0, 2)}${NB}${p.jednotka}`)
   }
   const plocha = parameterPodlaPlochy(dl)
-  const v = c.dlazdice[dl.id]?.vyskyty.find((x) => x.id === vyskyt)
   if (plocha && v && !Object.hasOwn(volby, plocha.id)) {
     const z = hodnotyVyskytu(c, dl, v)[plocha.id]
     if (z?.typ === 'volba' && z.volba) casti.push(z.volba.kratko ?? z.volba.nazov)

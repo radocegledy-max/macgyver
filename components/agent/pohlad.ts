@@ -186,6 +186,16 @@ function prikladKariet(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu, 
   const miestnosti = k.miestnostiZakazky ?? []
   for (const d of dlazdice) {
     if (!d.karty) continue
+    // karta veci (10, kolo k17): „pridaj 2 svietidlá do miestnosti Obývačka“ – tvar veci z definície (predvolená karta),
+    // krátky názov karty v 1. páde by vo vete neznel („pridaj veľká plafoniéra“); bez tvarov príklad nie je
+    if (d.vec?.parameterKariet) {
+      const tvar = d.vec.tvary?.[1]
+      const prva = miestnosti[0]
+      if (!tvar || !prva) continue
+      const text = `pridaj 2 ${tvar} do miestnosti ${prva.nazov}`
+      if (jeKusVeci(rozpoznaj(text), d.id, 2, [prva.kod])) return text
+      continue
+    }
     const obsadene = new Set(d.karty.volby.flatMap((v) => v.kody))
     for (const v of d.karty.volby) {
       const m = miestnosti.find((x) => !obsadene.has(x.kod)) ?? miestnosti.find((x) => !v.kody.includes(x.kod))

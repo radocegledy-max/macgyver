@@ -888,8 +888,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         // nič na pridanie: iný konfigurátor nemá nič pre žiadnu dlaždicu kroku, alebo tu už všetko je
         const dlazdiceKroku = krok !== undefined ? (o.definicia.kroky.find((x) => x.id === krok)?.dlazdice ?? []) : [dl]
         const maCo = dlazdiceKroku.some((x) => x.prepojenie && vyskytySPrepojenia(x, ine, miestnosti).length > 0)
+        // karty (09 plochy, 10 svietidlá): názov karty podľa voľby skupiny; inak názov dlaždice
+        const nazovSkupiny = (dlazdica: string, volba: string) => o.dlazdice.find((x) => x.id === dlazdica)?.karty?.volby.find((y) => y.id === volba)?.nazov ?? nazov(dlazdica)
         const v = vetyPrepojeniaVeci(
-          drz.v.map((x) => ({ nazov: nazov(x.dlazdica), pridane: x.pridane })),
+          drz.v.flatMap((x) => x.pridane.map((p) => ({ nazov: nazovSkupiny(x.dlazdica, p.volba), pridane: [p] }))),
           miestnosti,
           { bezPrepojenia: vetaBezPrepojenia(o.definicia, dl.id), inde: o.definicia.texty.inde ?? 'Inde' },
           drz.v.length > 0 ? null : maCo ? 'vsetkyMaju' : 'bezPrepojenia',

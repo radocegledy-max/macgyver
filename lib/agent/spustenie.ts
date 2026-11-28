@@ -8,7 +8,7 @@
  */
 import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { najdiDlazdicu, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
+import { modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
 import { modulyNaCitanie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
@@ -215,6 +215,7 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   }
   let vyskyty: readonly VyskytStartu[]
   let vsetkyZPrace: RychlyStart['vsetkyZPrace']
+  let podlaZakazky = false
   if (krok.start.druh === 'definicia') {
     const id = krok.start.id
     const s = def.definicia.rychleStarty.find((x) => x.id === id)
@@ -224,6 +225,8 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     }
     vyskyty = s.vyskyty
     vsetkyZPrace = s.vsetkyZPrace
+    // štart „Podľa zákazky“ (kolo k17, U11) – v tejto zákazke podľa jej obsahu (kroky skôr v poradí modulov už bežali)
+    podlaZakazky = s.podlaZakazky === true
   } else vyskyty = krok.start.vyskyty
 
   const m = p.r.moduly.find((x) => x.kod === krok.modul)
@@ -245,8 +248,11 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     vyskyty: [...vyskyty],
     ...(vsetkyZPrace ? { vsetkyZPrace } : {}),
     ...(sKartami ? { bezMiesta: 'Skript nemá kam dať podlahu.' } : {}),
+    ...(podlaZakazky ? { podlaZakazky: true as const } : {}),
   }
-  const pridanie = pridajZoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje, ine)
+  // obsah ostatných konfigurátorov zákazky (väzby dlaždíc – kolo k17) v priebežnom stave skriptu
+  const obsah = modulyVazieb(def.definicia).length > 0 ? obsahDefinicie(p.r, def.definicia) : undefined
+  const pridanie = pridajZoStartu(def.definicia, start, konfig, p.r.miestnosti, p.r.vypocetMiestnosti, k.noveId, zdroje, ine, obsah)
   // pevný počet pri dlaždici odvodenej z kariet (prechodové lišty) = vlastné množstvo („upravené · návrh“)
   const v = { ...pridanie, konfig: vlastneZoStartu(def.definicia, konfig, pridanie.konfig) }
   for (const pr of v.preskocene) {

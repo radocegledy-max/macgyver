@@ -488,9 +488,23 @@ function kartaCasti(c: string, dlazdice: readonly DlazdicaPrikazu[]): Omit<Karta
       continue
     }
     const kandidati = d.karty.volby.flatMap((v) => [{ kluc: v.id, nazov: v.nazov }, ...(v.kratko ? [{ kluc: v.id, nazov: v.kratko }] : [])])
-    for (const volba of najsilnejsieZhody(zvysok.join(' '), kandidati, SLOVA_PRACE)) najdene.push({ id: d.id, volba, predvolena: false })
+    for (const volba of bezRemizy(zvysok, najsilnejsieZhody(zvysok.join(' '), kandidati, SLOVA_PRACE), kandidati)) najdene.push({ id: d.id, volba, predvolena: false })
   }
   return najdene.length === 1 ? (najdene[0] as Omit<KartaZPrikazu, 'miestnosti' | 'cast'>) : null
+}
+
+/**
+ * Remíza medzi voľbami (kolo k17 – „plafoniéru“ = „Plafoniéra LED 10 W“ s krátkym názvom „plafoniéra“ aj „Plafoniéra LED
+ * 30 W“ s „veľká plafoniéra“): vyhrá jediná voľba, ktorej názov alebo krátky názov má práve tie slová, čo príkaz (bez
+ * slov navyše); inak ostáva remíza (nič sa nehádá). Jediná zhoda = bez zmeny.
+ */
+function bezRemizy(hladane: readonly string[], zhody: string[], kandidati: readonly { kluc: string; nazov: string }[]): string[] {
+  if (zhody.length < 2) return zhody
+  const presne = [...new Set(kandidati.filter((x) => zhody.includes(x.kluc)).filter((x) => {
+    const n = vyznamneSlova(x.nazov)
+    return n.length === hladane.length && hladane.every((h, i) => zhodaVolnejsia(h, n[i] as string))
+  }).map((x) => x.kluc))]
+  return presne.length === 1 ? presne : zhody
 }
 
 /** Miesta koncovky pre kartu (kolo k16): kódy, všetky, návrh „Naraz:“ alebo nič; miesto veci („navrh“, „inde“) = nesedí. */
@@ -518,7 +532,7 @@ function volbaVeciCasti(c: string, dlazdice: readonly DlazdicaPrikazu[]): { id: 
     const zvysok = hladane.filter((h) => !nazvy.some((x) => zhodaVolnejsia(h, x)))
     if (zvysok.length === 0) continue
     const kandidati = volby.flatMap((o) => [{ kluc: `${o.parameter}\u0000${o.id}`, nazov: o.nazov }, ...(o.kratko ? [{ kluc: `${o.parameter}\u0000${o.id}`, nazov: o.kratko }] : [])])
-    const zhody = najsilnejsieZhody(zvysok.join(' '), kandidati, SLOVA_PRACE)
+    const zhody = bezRemizy(zvysok, najsilnejsieZhody(zvysok.join(' '), kandidati, SLOVA_PRACE), kandidati)
     if (zhody.length !== 1) continue
     const [parameter, volba] = (zhody[0] as string).split('\u0000') as [string, string]
     ;(zvysok.length < hladane.length ? sNazvom : bezNazvu).push({ id: d.id, volby: { [parameter]: volba } })
@@ -747,7 +761,7 @@ function frazaDlazdice(n: string, k: KontextPrikazu): Rozpoznanie | null {
   const texty = [...new Set([slova(textFrazy(n)).join(' '), slova(n).join(' ')])].filter((t) => t !== '')
   const sedi = (frazy: readonly string[] | undefined) => (frazy ?? []).some((f) => texty.some((t) => rovnakaFraza(t, f)))
   const prepojenie = k.dlazdice.find((d) => sedi(d.karty?.frazy))
-  if (prepojenie) return { druh: 'prepojenie', dlazdica: prepojenie.id }
+  if (prepojenie) return { druh: 'prepojenie', dlazdica: prepojenie.id, ...(prepojenie.krokPrepojenia ? { krok: prepojenie.krokPrepojenia } : {}) }
   const prepojenieVeci = k.dlazdice.find((d) => sedi(d.prepojenie?.frazy))
   if (prepojenieVeci?.prepojenie) return { druh: 'prepojenie', dlazdica: prepojenieVeci.id, krok: prepojenieVeci.prepojenie.krok }
   const odporucanie = k.dlazdice.find((d) => sedi(d.odporucanie?.frazy))
