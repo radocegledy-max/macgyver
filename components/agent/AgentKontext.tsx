@@ -26,7 +26,7 @@ import {
   pridajZoStartu,
   startZOdporucania,
   vyskytySPrepojenia,
-  zdrojeDefinicie,
+  zdrojeMaterialu,
   zdrojeGenerovania,
   type DefiniciaKonfiguratora,
   type KonfigModulu,
@@ -979,7 +979,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
         return
       }
-      const vd = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeDefinicie(o.definicia).length > 0 })
+      const vd = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeMaterialu(o.definicia).length > 0 })
       // počet pri dlaždici, ktorá sa nepočíta na kusy („pridaj 2 maľby“), sa iba povie; vec bez miesta (kolo k15) tiež
       const miestnostiZakazky = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
       const poctu = [...vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice), ...(r.bezMiesta ?? []).map((b) => vetaBezMiesta(b.cast, miestnostiZakazky))]

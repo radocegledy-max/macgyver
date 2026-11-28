@@ -119,7 +119,8 @@ export function nazovZoSablony(sablona: Sablona, k: KontextNazvu): string {
 
 /**
  * Krátky popis výskytu: nie neutrálne voľby viditeľných parametrov (krátky text, inak názov), zapnuté prepínače,
- * vyplnené texty, rozmer a miestnosti; „ · “ medzi nimi. Bez ničoho názov dlaždice.
+ * vyplnené texty (okrem textov do údajov riadku – `ParameterText.udaj`), rozmer a miestnosti; „ · “ medzi nimi. Bez
+ * ničoho názov dlaždice.
  */
 export function kratkyPopis(k: KontextNazvu): string {
   const casti: string[] = []
@@ -131,7 +132,8 @@ export function kratkyPopis(k: KontextNazvu): string {
     } else if (h?.typ === 'prepinac') {
       if (h.hodnota && p.typ === 'prepinac') casti.push(p.kratko)
     } else if (h?.typ === 'text') {
-      if (h.hodnota.trim()) casti.push(h.hodnota.trim())
+      // text do údajov riadku (dekor – J-N5-1) nie je popis výskytu
+      if (h.hodnota.trim() && !(p.typ === 'text' && p.udaj)) casti.push(h.hodnota.trim())
     }
   }
   if (k.rozmer) casti.push(textRozmeru(k.rozmer))
