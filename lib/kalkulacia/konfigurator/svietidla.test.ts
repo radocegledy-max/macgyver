@@ -83,9 +83,13 @@ describe('zlatá sada 10 (§3.6) nad miestnosťami šablóny', () => {
   it('štarty bez miestností: „Jedno svietidlo …“ nemá kam pridať; LED pás bez kuchyne sa nepridá', () => {
     const prazdna = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'jedno')!, prazdnyKonfig10(), [], V, idVyskytov('p'))
     expect(odhad(prazdna.konfig, []).pocetRiadkov).toBe(0)
+    // stíšená karta / veta „… sa nepridá – zákazka nemá vhodnú miestnosť“ (pohľad)
+    expect(prazdna.preskocene.map((x) => [x.dlazdica.id, x.dovod, 'miesto' in x ? x.miesto : null])).toEqual([['svietidlo', 'bezMiesta', 'vhodna']])
+    expect(def.rychleStarty.map((s) => s.bezMiesta ?? null)).toEqual(['V Elektroinštalácii zatiaľ nie sú svetlá v miestnostiach.', 'Zákazka zatiaľ nemá miestnosti.', 'Zákazka zatiaľ nemá miestnosti.'])
     const bezKuchyne = m().filter((x) => !x.znacky.includes('kuchyna'))
     const c = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'jednoLed')!, prazdnyKonfig10(), bezKuchyne, V, idVyskytov('c'))
     expect(c.konfig.dlazdice.ledpas).toBeUndefined()
+    expect(c.preskocene.map((x) => [x.dlazdica.id, x.dovod])).toEqual([['ledpas', 'bezMiesta']])
     expect(odhad(c.konfig, bezKuchyne).generovanie.riadky.map((r) => r.mnozstvo)).toEqual(['4', '2'])
   })
 
