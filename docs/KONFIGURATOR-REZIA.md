@@ -718,3 +718,33 @@ seedom všetkých definícií.
 - Názvy riadkov a sekcií definícií 07, 09, 10, 11, 13 – 16 (N1, N3, N4, N5) nepoznám – väzby som overil iba nad
   vzorovou zákazkou (kópia, 2026-001).
 - Odhad tokenov je zo znakov (2,8 – 3,3 znaku na token).
+
+---
+
+## 9. Odchýlky pri stavbe – D3
+
+Stavba definície, naplnenia a zlatej sady (kolo k17, balík D3, vetva `k17-d3`): definícia
+`lib/data/jadro/definicie/rezia.ts` (`CINNOSTI_18` – kroky, činnosti, hodiny, väzby, frázy), naplnenie
+`lib/data/jadro/naplnenie/rezia.ts`, prípravok `lib/testy/rezia.ts` (cenník, rozpočet z riadkov generátora 01 – 05 alebo
+ručných položiek), zlatá sada `lib/kalkulacia/konfigurator/rezia.test.ts`, odtlačok `snimka-18.test.ts`, DB test
+`lib/data/sprava/definicie-rezia.db.test.ts`.
+
+| # | Návrh | Stavba | Prečo |
+|---|---|---|---|
+| D3-1 | ikona Montáže nábytku `nabytok` | **`skrina`** | `K17/ik/IKONY.md` §1 (B-ik zjednotil so skriňou 13) |
+| D3-2 | frázy dlaždíc – jeden príklad (Osádzanie okien) | 1 – 3 frázy pri každej z 21 činností („dohlad pri oknach“, „dohlad pri osadzani okien“ …), normalizované; žiadna nie je zhodná s názvom dlaždice ani s frázou 13 („montaz nabytku“) | agent bez AI (J-N6-6); „okná“ samé som nepridal – súperilo by s konfigurátorom 07 |
+| D3-3 | frázy štartu „Podľa zákazky“ | `rezia podla zakazky`, `reziu podla zakazky`, `dopln reziu` | §2.7 (B-ag rozhodne, či sloveso „doplň“ berie ako doplnenie) |
+| D3-4 | `texty.mjVlastnej` voliteľné | **`'hod'`** | J-N6-7 je v jadre (U21); „+ Vlastná činnosť“ predvolene v hodinách |
+| D3-5 | zlatá sada C a D „Podľa zákazky“ | väzby overené nad riadkami **skutočného generátora** 01 (Kompletná / Kúpeľňa), 03, 04, 05 (02 sa vynecháva – žiadna väzba naň neodkazuje); B nad vzorovou zákazkou v DB – všetkých 21 väzieb platí (21 · 52 hod · 1 820,00 €) | §6.1 bod 2 a 7 |
+| D3-6 | E „zariadenie zo vzoru“ | reprezentatívne ručné položky 10, 12 – 16 zo vzoru (nie všetky) | jednotkový test bez scratch súborov; úplný vzor je v DB teste (B) |
+| D3-7 | snímka 18 | štart „Podľa zákazky“ a doplnenie v druhom teste `snimka-18.test.ts` (odtlačky po zlúčení jadra A1) | prvý test vznikol pred jadrom; oddelené, aby zmena jadra bola viditeľná |
+
+**Zlatá sada – výsledky (na cent so `sumy.mjs`):** A 21 · 52 hod · 1 820,00 € (kroky 280 / 490 / 210 / 560 / 280, po
+riadkoch = Excel D7 – D27, náklad 910,00) · A2 pri 0,8 1 638,00 € · C 14 · 33 hod · 1 155,00 € (kroky 280 / 490 / 105 /
+– / 280) · D 5 · 11 hod · 385,00 € · E 7 · 19 hod · 665,00 € · F 1 hod · 35,00 € · G 15 · 35 hod · 1 225,00 € (doplní iba
+Osádzanie okien 70 €) · H 13 · 32 hod · 1 120,00 €. Naplnenie: 0 / 0 / 0, 21 odkazov, revízia 1, druhé naplnenie bez zmeny;
+vzorová zákazka 21 pôvodných položiek 1 820,00 € bez zmeny.
+
+**Nad jadrom A1:** štart „Podľa zákazky“ (`pridajZoStartu(…, obsah)`) pridá presne dlaždice, ktorých väzba platí – C 14 ·
+1 155,00 €, D 385,00 €, F 35,00 €, nad vzorom v databáze 21 · 1 820,00 €; iba pridáva (Murárske 6 hod ostanú),
+`doplnPodlaZakazky` po pridaní Okien doplní iba Osádzanie okien (G 1 225,00 €) a odobratú činnosť nevráti.
