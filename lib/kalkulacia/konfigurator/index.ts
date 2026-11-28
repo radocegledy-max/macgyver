@@ -119,6 +119,7 @@ export {
   volbaKarty,
   vyberMiestnosti,
   vyskytySPrepojenia,
+  zdrojPlochVolieb,
 } from './volby'
 export type { MiestoVeci, MoznostiVyskytu, PreskocenieStartu, SkupinaPrepojenia, VysledokPridaniaZoStartu } from './volby'
 

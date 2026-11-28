@@ -20,9 +20,10 @@
 import { cislo, d, D } from '../desatinne'
 import type { Miestnost, VypocetMiestnosti } from '../typy'
 import { aktivneDlazdice, jePridana, platiStav } from './generuj'
-import { miestoKusu, obsadeneKusmi, parameterPodlaPlochy, rozdelenieNavrhu, rozdelenieZvycajne, skupinyPodlaPlochy, volbaPodlaPlochy } from './kusy'
+import { BEZ_KUSOV, miestoKusu, obsadeneKusmi, parameterPodlaPlochy, rozdelenieNavrhu, rozdelenieZvycajne, skupinyPodlaPlochy, volbaPodlaPlochy } from './kusy'
 import { najcastejsiaVyska } from './miestnosti'
 import { hodnotaParametra, hodnotyVyskytu, predvolenaHodnota, zvolenaVolba } from './podmienky'
+import type { MiestnostKusu } from './kusy'
 import type { PraceZdrojov } from './praca'
 import { platiVazba } from './zakazka'
 import { odporucanyVariant, pracaExistuje, praceZdroja, praceZdrojov, praceZPrace, vyhovujucePrace } from './praca'
@@ -198,8 +199,8 @@ export type SkupinaPrepojenia = { volba: Id; kody: string[]; rozmiestnenie?: Roz
 /** Voľba skupiny prepojenia bez parametra tu (vešiak 09 ← 01): výskyt dostane predvolené a pevné parametre. */
 export const BEZ_VOLBY = ''
 
-/** Miestnosť pre návrh z prepojenia: kód, poradie a značky (voľba podľa značky), okná a dvere (miesto prvého kusu). */
-type MiestnostPrepojenia = Pick<Miestnost, 'kod' | 'poradie'> & Partial<Pick<Miestnost, 'znacky' | 'okna' | 'dvere'>>
+/** Miestnosť pre návrh z prepojenia: kód, poradie, značky (voľba podľa značky), okná a dvere (miesto prvého kusu). */
+type MiestnostPrepojenia = MiestnostKusu
 
 /**
  * Výskyty dlaždice prepojenia iného konfigurátora (`Dlazdica.prepojenie`, docs/KONFIGURATOR-PODLAHA.md §3.1, kolo k17
@@ -215,11 +216,21 @@ export function vyskytySPrepojenia(
   ine: Readonly<Record<string, ZdrojPrac>> | undefined,
   miestnosti: readonly MiestnostPrepojenia[],
 ): SkupinaPrepojenia[] {
+  return skupinyPrepojenia(dl, ine, miestnosti).skupiny
+}
+
+/** `vyskytySPrepojenia` a pri plochách práce kódy miestností každej plochy (plocha s vlastným množstvom = žiadne). */
+function skupinyPrepojenia(
+  dl: Pick<Dlazdica, 'prepojenie' | 'parametre'> & Partial<Pick<Dlazdica, 'mnozstvo'>>,
+  ine: Readonly<Record<string, ZdrojPrac>> | undefined,
+  miestnosti: readonly MiestnostPrepojenia[],
+): { skupiny: SkupinaPrepojenia[]; kodyPloch: Map<string, string[]> } {
+  const kodyPloch = new Map<string, string[]>()
   const p = dl.prepojenie
   const z = p ? ine?.[p.modul] : undefined
-  if (!p || !z?.zapnuty || z.definicia === null || z.konfig === null) return []
+  if (!p || !z?.zapnuty || z.definicia === null || z.konfig === null) return { skupiny: [], kodyPloch }
   const zdroj = najdiDlazdicu(z.definicia, p.dlazdica)
-  if (!zdroj || !aktivneDlazdice(z.definicia, z.konfig).has(zdroj.id)) return []
+  if (!zdroj || !aktivneDlazdice(z.definicia, z.konfig).has(zdroj.id)) return { skupiny: [], kodyPloch }
   const zoradene = [...miestnosti].sort((a, b) => a.poradie - b.poradie)
   const poradie = new Map(zoradene.map((m, i) => [m.kod, i]))
   const podlaKodu = new Map(zoradene.map((m) => [m.kod, m]))
@@ -228,9 +239,9 @@ export function vyskytySPrepojenia(
   const volbaTu = (tam: Id | undefined, kod: string | null): Id | null => {
     if (p.parameter === undefined) return BEZ_VOLBY
     if (tam !== undefined && Object.hasOwn(p.volby, tam)) return p.volby[tam] as Id | null
-    const znacky = kod === null ? [] : (podlaKodu.get(kod)?.znacky ?? [])
-    const pravidlo = p.podlaMiestnosti?.find((x) => znacky.includes(x.znacka))
-    return pravidlo ? pravidlo.volba : p.inak
+    if (kod === null || !p.podlaMiestnosti) return p.inak
+    const znacky = (podlaKodu.get(kod) as MiestnostPrepojenia).znacky
+    return p.podlaMiestnosti.find((x) => znacky.includes(x.znacka))?.volba ?? p.inak
   }
   const skupiny = new Map<Id, { kody: Set<string>; kusy: Map<string, number>; inde: number; plochy: string[] }>()
   const skupina = (volba: Id) => {
@@ -247,12 +258,14 @@ export function vyskytySPrepojenia(
       if (ciel === null) continue
       const sk = skupina(ciel)
       sk.plochy.push(v.id)
-      if (v.vlastne === null) v.miestnosti.filter((kod) => poradie.has(kod)).forEach((kod) => sk.kody.add(kod))
+      const kody = v.vlastne === null ? v.miestnosti.filter((kod) => poradie.has(kod)) : []
+      kodyPloch.set(v.id, kody)
+      kody.forEach((kod) => sk.kody.add(kod))
       continue
     }
     if (naKusy && zdroj.mnozstvo.druh === 'kusyVMiestnostiach') {
       // vec ↔ vec: kusy po existujúcich miestnostiach, voľba po miestnostiach
-      for (const [kod, n] of Object.entries(v.rozmiestnenie?.miestnosti ?? {})) {
+      for (const [kod, n] of Object.entries((v.rozmiestnenie ?? BEZ_KUSOV).miestnosti)) {
         const x = d(n).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
         const ciel = poradie.has(kod) && x > 0 ? volbaTu(tam, kod) : null
         if (ciel === null) continue
@@ -266,7 +279,7 @@ export function vyskytySPrepojenia(
       // vec ← kusy tam (vešiak 01): počet na predvolené miesto veci tu, inak „Inde“
       const x = zdroj.mnozstvo.druh === 'vypinac' ? 1 : d(v.kusy ?? zdroj.mnozstvo.predvolene).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
       const predvolene = (dl.mnozstvo as Extract<Dlazdica['mnozstvo'], { druh: 'kusyVMiestnostiach' }>).predvolene
-      const kod = miestoKusu(predvolene, zoradene.map((m) => ({ kod: m.kod, poradie: m.poradie, okna: m.okna ?? 0, dvere: m.dvere ?? 0, znacky: m.znacky ?? [] })))
+      const kod = miestoKusu(predvolene, zoradene)
       const ciel = x > 0 ? volbaTu(tam, kod) : null
       if (ciel === null) continue
       const sk = skupina(ciel)
@@ -288,14 +301,15 @@ export function vyskytySPrepojenia(
   const volby = par && 'volby' in par ? par.volby.map((o) => o.id) : []
   const index = (id: Id) => (volby.includes(id) ? volby.indexOf(id) : volby.length)
   const podlaPoradia = (a: string, b: string) => (poradie.get(a) as number) - (poradie.get(b) as number)
-  return [...skupiny]
+  const out = [...skupiny]
     .sort(([a], [b]) => index(a) - index(b))
-    .flatMap(([volba, sk]): SkupinaPrepojenia[] => {
+    .map(([volba, sk]): SkupinaPrepojenia => {
       const kody = [...sk.kody].sort(podlaPoradia)
-      if (tu === 'plochyPrace') return [{ volba, kody, plochy: sk.plochy }]
-      if (!naKusy) return kody.length === 0 ? [] : [{ volba, kody }]
-      return [{ volba, kody, rozmiestnenie: { miestnosti: Object.fromEntries(kody.map((kod) => [kod, String(sk.kusy.get(kod))])), inde: String(sk.inde) } }]
+      if (tu === 'plochyPrace') return { volba, kody, plochy: sk.plochy }
+      if (!naKusy) return { volba, kody }
+      return { volba, kody, rozmiestnenie: { miestnosti: Object.fromEntries(kody.map((kod) => [kod, String(sk.kusy.get(kod))])), inde: String(sk.inde) } }
     })
+  return { skupiny: out, kodyPloch }
 }
 
 /**
@@ -314,24 +328,20 @@ export function navrhPrepojenia(
 ): SkupinaPrepojenia[] {
   const stav = konfig.dlazdice[dl.id]
   const vyskyty = stav?.zapnuta ? stav.vyskyty : []
-  const skupiny = vyskytySPrepojenia(dl, ine, miestnosti)
+  const { skupiny, kodyPloch } = skupinyPrepojenia(dl, ine, miestnosti)
   if (dl.mnozstvo?.druh === 'plochyPrace') {
     const majuVyskyt = new Set(vyskyty.flatMap((v) => v.plochy ?? []))
-    const z = ine?.[(dl.prepojenie as NonNullable<Dlazdica['prepojenie']>).modul]
-    const vyskytyTam = new Map((z?.konfig?.dlazdice[(dl.prepojenie as NonNullable<Dlazdica['prepojenie']>).dlazdica]?.vyskyty ?? []).map((v) => [v.id, v]))
     const poradie = new Map([...miestnosti].sort((a, b) => a.poradie - b.poradie).map((m, i) => [m.kod, i]))
     return skupiny.flatMap((g) => {
-      const plochy = (g.plochy ?? []).filter((x) => !majuVyskyt.has(x))
+      const plochy = (g.plochy as string[]).filter((x) => !majuVyskyt.has(x))
       if (plochy.length === 0) return []
-      const kody = [...new Set(plochy.flatMap((x) => (vyskytyTam.get(x)?.vlastne === null ? (vyskytyTam.get(x)?.miestnosti ?? []) : [])))]
-        .filter((kod) => poradie.has(kod))
-        .sort((a, b) => (poradie.get(a) as number) - (poradie.get(b) as number))
+      const kody = [...new Set(plochy.flatMap((x) => kodyPloch.get(x) as string[]))].sort((a, b) => (poradie.get(a) as number) - (poradie.get(b) as number))
       return [{ volba: g.volba, kody, plochy }]
     })
   }
   if (dl.mnozstvo?.druh === 'kusyVMiestnostiach') {
     const obsadene = obsadeneKusmi({ dlazdice: { [dl.id]: { zapnuta: true, vyskyty: [...vyskyty] } } }, dl.id)
-    const indeTu = vyskyty.some((v) => d(v.rozmiestnenie?.inde ?? '0').gt(0))
+    const indeTu = vyskyty.some((v) => d((v.rozmiestnenie ?? BEZ_KUSOV).inde).gt(0))
     return skupiny.flatMap((g) => {
       const r = g.rozmiestnenie as Rozmiestnenie
       const kody = g.kody.filter((kod) => !obsadene.has(kod))
@@ -457,8 +467,8 @@ export function konfigZRychlehoStartu(
     } else if (dl.mnozstvo.druh === 'plochyPrace') {
       // plochy práce bez prepojenia vo výskyte štartu: voľné plochy pre voľbu karty (zdroj zo zdrojov, inak z `ine`)
       const pevne = Object.fromEntries(Object.entries(vs.parametre).filter(([, h]) => typeof h !== 'object')) as Record<Id, HodnotaParametra>
-      const volba = dl.kartyVolieb ? volbaKarty(novy, dl, { parametre: { ...vyskyt.parametre, ...pevne } }) : null
-      const plochy = volba === null ? [] : plochyPreKartu(dl, volba, zdroje?.[dl.mnozstvo.modul] ? zdroje : ine, miestnosti, vypocet)
+      const volba = volbaKarty(novy, dl, { parametre: { ...vyskyt.parametre, ...pevne } }) ?? BEZ_VOLBY
+      const plochy = plochyPreKartu(dl, volba, zdrojPlochVolieb(dl.mnozstvo.modul, zdroje, ine), miestnosti, vypocet)
       if (plochy.length > 0) vyskyt.plochy = plochy
     } else if (vs.kody) {
       vyskyt.miestnosti = [...vs.kody]
@@ -574,21 +584,21 @@ function pridajKartuStartu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, konf
  * zmeny vráti to isté pole.
  */
 function pridajKartuVeciStartu(dl: Dlazdica, konfig: Pick<KonfigModulu, 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
-  const r = novy.rozmiestnenie ?? { miestnosti: {}, inde: '0' }
-  const maKus = (x: Rozmiestnenie) => Object.values(x.miestnosti).some((n) => d(n).gt(0)) || d(x.inde).gt(0)
-  if (!maKus(r)) return vyskyty
+  // výskyt štartu veci má vždy kus (`rozmiestnenieStartu` bez miesta výskyt nevloží)
+  const r = novy.rozmiestnenie as Rozmiestnenie
   const volba = volbaKarty(konfig, dl, novy)
   const ten = vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
   if (!ten) return [...vyskyty, novy]
-  const pred = ten.rozmiestnenie ?? { miestnosti: {}, inde: '0' }
+  const pred = ten.rozmiestnenie ?? BEZ_KUSOV
   const miestnosti = { ...pred.miestnosti }
   let zmena = false
+  // počty v miestnostiach sú celé ≥ 1 (schéma) – miestnosť s kusom sa nezdvojí; „Inde“ iba keď tam karta nič nemá
   for (const [kod, n] of Object.entries(r.miestnosti)) {
-    if (d(miestnosti[kod] ?? '0').gt(0) || !d(n).gt(0)) continue
+    if (Object.hasOwn(miestnosti, kod)) continue
     miestnosti[kod] = n
     zmena = true
   }
-  const inde = d(pred.inde).gt(0) || !d(r.inde).gt(0) ? pred.inde : r.inde
+  const inde = d(pred.inde).isZero() ? r.inde : pred.inde
   if (!zmena && inde === pred.inde) return vyskyty
   return vyskyty.map((v) => (v === ten ? { ...v, rozmiestnenie: { miestnosti, inde } } : v))
 }
@@ -606,6 +616,11 @@ function pridajKartuPlochStartu(dl: Dlazdica, konfig: Pick<KonfigModulu, 'vlastn
   const ten = vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
   if (!ten) return [...vyskyty, { ...novy, plochy: [...volne].sort() }]
   return vyskyty.map((v) => (v === ten ? { ...v, vlastne: null, plochy: [...new Set([...(v.plochy ?? []), ...volne])].sort() } : v))
+}
+
+/** Stav zdrojového konfigurátora plôch práce: zo zdrojov, keď ho majú, inak z `ine` (oba z `zdrojeGenerovania`). */
+export function zdrojPlochVolieb(modul: string, zdroje: Readonly<Record<string, ZdrojPrac>> | undefined, ine: Readonly<Record<string, ZdrojPrac>> | undefined): Readonly<Record<string, ZdrojPrac>> | undefined {
+  return zdroje?.[modul] ? zdroje : ine
 }
 
 /**

@@ -36,6 +36,7 @@ import {
   parameterPodlaPlochy,
   plochyPreKartu,
   skupinyPodlaPlochy,
+  zdrojPlochVolieb,
   startDoplnenia,
   obsadeneMiestnosti,
   parameterKariet,
@@ -232,12 +233,6 @@ export function najdiVyskyt(konfig: Pick<KonfigModulu, 'dlazdice'>, vyskyt: stri
 /** Voľba parametra (rádio, prepínač „aj stropy“, číslo, text, farba). */
 export function zvolParameter(konfig: KonfigModulu, id: Id, vyskyt: string, parameter: Id, hodnota: HodnotaParametra): KonfigModulu {
   return zmenVyskyt(konfig, id, vyskyt, (v) => ({ ...v, parametre: { ...v.parametre, [parameter]: hodnota } }))
-}
-
-/** Stav zdrojového konfigurátora plôch práce: zo zdrojov kontextu, inak z `ine` (oba nesú `zdrojeGenerovania`). */
-function zdrojPloch(k: Pick<KontextAkcie, 'zdroje' | 'ine'>, dl: Dlazdica): Readonly<Record<string, ZdrojPrac>> | undefined {
-  const modul = dl.mnozstvo.druh === 'plochyPrace' ? dl.mnozstvo.modul : null
-  return modul !== null && k.zdroje?.[modul] ? k.zdroje : k.ine
 }
 
 /**
@@ -564,7 +559,7 @@ export function pridajKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id, volba
   // karta z plôch práce (U1): voľné plochy pre túto voľbu (podľa prepojenia, bez neho všetky voľné)
   if (dl.mnozstvo.druh === 'plochyPrace') {
     const obsadene = new Set(zapnuta ? stav.vyskyty.flatMap((x) => x.plochy ?? []) : [])
-    const plochy = plochyPreKartu(dl, volba, zdrojPloch(k, dl), k.miestnosti, k.vypocet, obsadene)
+    const plochy = plochyPreKartu(dl, volba, zdrojPlochVolieb(dl.mnozstvo.modul, k.zdroje, k.ine), k.miestnosti, k.vypocet, obsadene)
     if (plochy.length > 0) vysledny.plochy = plochy
   }
   // karta veci bez miesta prvého kusu (J-N4-3): karta je pridaná bez kusu – kusy pridá „+“ pri miestnosti

@@ -669,8 +669,7 @@ function udajeRiadku(k: Kontext, katalog: Uuid | null, p?: Pripraveny, sucast: I
   for (const par of p?.x.dlazdica.parametre ?? []) {
     if (par.typ !== 'text' || !par.udaj || !jeViditelny(par, (p as Pripraveny).hodnoty)) continue
     if (par.udaj.sucasti !== undefined && (sucast === null || !par.udaj.sucasti.includes(sucast))) continue
-    const h = (p as Pripraveny).hodnoty[par.id]
-    const text = h?.typ === 'text' ? h.hodnota.trim() : ''
+    const text = ((p as Pripraveny).hodnoty[par.id] as Extract<ZvolenaHodnota, { typ: 'text' }>).hodnota.trim()
     if (text !== '') out[par.udaj.pole] = text
   }
   return Object.keys(out).length > 0 ? { udaje: out } : {}
