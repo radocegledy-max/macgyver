@@ -31,6 +31,7 @@ import { MriezkaVeci, viditelnyPrvok } from './MriezkaVeci'
 import { Odporucania } from './Odporucania'
 import { PasDoplnenia } from './PasDoplnenia'
 import { PasMiestnosti } from './PasMiestnosti'
+import { PasNovejMiestnosti } from './PasNovejMiestnosti'
 import { PasPrepojenia } from './PasPrepojenia'
 import { PasPrac } from './PasPrac'
 import { PasZvycajnych } from './PasZvycajnych'
@@ -64,7 +65,7 @@ export function SkladanieDynamicke({ data, definicia, ulozitDoSpravy }: { data: 
 
 function Obrazovka() {
   const obchod = useObchod()
-  const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef } = useKonfigurator()
+  const { kod, katalog, index, prejdi, obsluhaZiadostiRef, skocNaPolozku, pridajPolozku, korenRef, dalsiaBezMnozstva } = useKonfigurator()
   const { definicia, definicie, konfig, interne, upravy, otvor, gen, modul, vm, akcia, zmen, data, prace, material } = useDynamicky()
 
   // práce pre panel Agent (kolo k11): „pridaj <práca>“ zapne dlaždicu ako klik (jedna dávka) a ukáže ju v jej kroku;
@@ -206,6 +207,22 @@ function Obrazovka() {
     return true
   }
 
+  /**
+   * „N bez množstva“ (kolo k19 B3): prvá položka bez množstva – generovaná → riadok výskytu, pôvodná → tabuľkový
+   * pohľad s focusom do Množstva (ďalší ťuk ďalšia, ako stará lišta).
+   */
+  const dalsiaBezMnozstvaD = () => {
+    const c = zoznamRozpoctu(definicia, gen, modul.polozky, vm).prvaBezMnozstva
+    if (!c) return
+    if (c.druh === 'vyskyt') {
+      skocNaVyskyt(c.vyskyt, null, false)
+      return
+    }
+    flushSync(() => setDialog(false))
+    prejdi({ pohlad: 'tabulka' })
+    dalsiaBezMnozstva()
+  }
+
   // obsluha žiadostí zvonka (Ponuka, paleta, asistent, tabuľka „Upraviť v konfigurátore“) – aktuálne voľby v uzávere
   useLayoutEffect(() => {
     obsluhaZiadostiRef.current = (z: ZiadostKonfiguratora) => {
@@ -252,6 +269,8 @@ function Obrazovka() {
           {interne && <UpozorneniePrirazky />}
           <div className="mt-5 flex flex-col gap-[18px]">
             {pas.ukaz && <PasMiestnosti plochy={pas.plochy} okna={pas.okna} />}
+            {/* miestnosť pridaná neskôr, ktorá nie je v žiadnej práci, kým iná práca má celý byt (kolo k19 A5) */}
+            <PasNovejMiestnosti />
             {material && <PasPrac />}
             {/* kým nie je nič pridané – prázdny stĺpec mriežky (04) nie je nič pridané (`nicNiePridane` jadra) */}
             {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
@@ -261,11 +280,11 @@ function Obrazovka() {
             </section>
           </div>
         </Stranka>
-        <SpodnaListaDynamicka onRozpocet={() => setDialog(true)} rozpocetVzdy={!siroke} onBezCeny={dalsiaBezCeny} />
+        <SpodnaListaDynamicka onRozpocet={() => setDialog(true)} rozpocetVzdy={!siroke} onBezCeny={dalsiaBezCeny} onBezMnozstva={dalsiaBezMnozstvaD} />
       </div>
       {siroke ? (
         <aside aria-label="Rozpočet naživo" className="sticky top-0 hidden h-dvh w-[360px] shrink-0 flex-col border-l border-line bg-card xl:flex" data-rz="rozpocet-stlpec">
-          <RozpocetNazivo onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
+          <RozpocetNazivo onDoplnCeny={dalsiaBezCeny} onDoplnMnozstvo={dalsiaBezMnozstvaD} onPovodnaVTabulke={povodnaVTabulke} />
         </aside>
       ) : (
         // otvorený panel Agent (460 px + 12 px od okraja) na širokom okne obsah neprekrýva – namiesto stĺpca rozpočtu
@@ -273,7 +292,7 @@ function Obrazovka() {
         <div aria-hidden className="hidden w-[472px] shrink-0 xl:block" data-rz="miesto-agenta" />
       )}
       <Dialog otvoreny={dialog} onZavri={() => setDialog(false)} nadpis="Rozpočet naživo" vzhlad="harok" rz="dialog-rozpoctu">
-        <RozpocetNazivo vDialogu onDoplnCeny={dalsiaBezCeny} onPovodnaVTabulke={povodnaVTabulke} />
+        <RozpocetNazivo vDialogu onDoplnCeny={dalsiaBezCeny} onDoplnMnozstvo={dalsiaBezMnozstvaD} onPovodnaVTabulke={povodnaVTabulke} />
       </Dialog>
     </div>
   )

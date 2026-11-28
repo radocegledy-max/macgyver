@@ -5,7 +5,7 @@ import { cx } from '@/components/ui/cx'
 import { eur, plural } from '@/lib/kalkulacia'
 import { najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
 import { odoberRiadok } from '@/lib/konfigurator/dynamicky/akcie'
-import { malym, metaRozpoctu, textBezCeny, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { malym, metaRozpoctu, textBezCeny, textBezMnozstva, textPrazdnehoRozpoctu, zoznamRozpoctu, type RiadokRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useVysledok } from '@/lib/store/react'
 import { Icon } from '@/components/ui/Icon'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -18,6 +18,8 @@ export type RozpocetNazivoProps = {
   vDialogu?: boolean
   /** skok „bez ceny – doplňte“ (zavrie dialóg, otvorí krok a výskyt, focus do ceny) */
   onDoplnCeny: () => void
+  /** skok „bez množstva – doplňte“ (zavrie dialóg, prvá položka bez množstva – kolo k19 B3) */
+  onDoplnMnozstvo: () => void
   /** pôvodná položka do tabuľkového pohľadu (riadok, focus do ceny) */
   onPovodnaVTabulke: (id: string) => void
 }
@@ -26,10 +28,11 @@ export type RozpocetNazivoProps = {
  * Rozpočet naživo (docs/KONFIGURATOR-DYNAMICKY.md §6.3, predloha `.rozpocet`): suma modulu bez DPH, počet položiek,
  * DPH a s DPH (engine; firma zákazky, ktorá nie je platiteľ DPH – kolo k10: iba suma a počet položiek, bez „bez DPH“),
  * so zapnutými internými údajmi náklad a zisk; upozornenie „2 položky bez ceny – doplňte ich“
- * (skok do poľa ceny); skupina „Pôvodné položky (N) · suma“; riadky po krokoch so sumou kroku a ✕ (hlavný riadok
+ * (skok do poľa ceny) a „36 položiek bez množstva – doplňte ho“ (skok na prvú – kolo k19 B3); skupina „Pôvodné položky
+ * (N) · suma“; riadky po krokoch so sumou kroku a ✕ (hlavný riadok
  * odoberie výskyt, súčasť ju vypne – oznam s Vrátiť). Prázdny: „Zatiaľ nič. Kliknite na prácu a hneď uvidíte cenu.“
  */
-export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulke }: RozpocetNazivoProps) {
+export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onDoplnMnozstvo, onPovodnaVTabulke }: RozpocetNazivoProps) {
   const { kod, definicia, gen, modul, vm, konfig, zmen, vykonajSOznamom, upravy, interne, material } = useDynamicky()
   const { prejdi } = useKonfigurator()
   const id = useId()
@@ -152,6 +155,23 @@ export function RozpocetNazivo({ vDialogu = false, onDoplnCeny, onPovodnaVTabulk
               >
                 <Icon name="upozornenie" size={18} />
                 <span>{textBezCeny(zoznam.bezCeny)}</span>
+              </button>
+            )}
+            {zoznam.bezMnozstva > 0 && !upravy && (
+              <p className="mb-0.5 mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-warn bg-warn-soft px-3 py-2 text-[13px] font-bold text-warn-ink" data-rz="rozpocet-bez-mnozstva">
+                <Icon name="upozornenie" size={18} />
+                <span>{plural(zoznam.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva</span>
+              </p>
+            )}
+            {zoznam.bezMnozstva > 0 && upravy && (
+              <button
+                type="button"
+                onClick={onDoplnMnozstvo}
+                className="mb-0.5 mt-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-warn bg-warn-soft px-3 py-2 text-left text-[13px] font-bold text-warn-ink"
+                data-rz="rozpocet-bez-mnozstva"
+              >
+                <Icon name="upozornenie" size={18} />
+                <span>{textBezMnozstva(zoznam.bezMnozstva)}</span>
               </button>
             )}
             {zoznam.povodne && (

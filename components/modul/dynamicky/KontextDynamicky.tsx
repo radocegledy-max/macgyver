@@ -10,7 +10,7 @@ import { generujModul, modulyVazieb, obsahDefinicie, type PraceZdrojov, type Vst
 import { modulyOdporucani, zdrojeDefinicie, zdrojeGenerovania, zdrojeMaterialu } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, ObsahZakazky, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
-import { idPodlaKluca, praceZakladu, suhrny, viditelneKroky, zakladSum, type Suhrny, type ZakladPohladu, type ZakladSum } from '@/lib/konfigurator/dynamicky/pohlad'
+import { idPodlaKluca, povodnePolozky, praceZakladu, suhrny, viditelneKroky, zakladSum, type PovodnePolozkyModulu, type Suhrny, type ZakladPohladu, type ZakladSum } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
@@ -195,9 +195,15 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   }, [])
   // šablóny miestností firmy: rýchly štart povie, čo nepridá do miestnosti bez označenia jej šablóny (kolo k18 R3)
   const sablony = data.konfigurator.sablonaMiestnosti
+  // pôvodné položky modulu (kolo k19 A1, A2): veta pri štartoch, oznam po prvom pridaní, návrhy povedia, že sa pridajú
+  // k nim; objekt sa mení, iba keď sa zmení počet alebo suma (pohľad sa neprepočíta pri každej zmene ceny)
+  const povodneTeraz = povodnePolozky(modul.polozky, vm)
+  const pocetPovodnych = povodneTeraz?.pocet ?? 0
+  const sumaPovodnych = povodneTeraz?.suma ?? ''
+  const povodne = useMemo<PovodnePolozkyModulu | null>(() => (pocetPovodnych === 0 ? null : { pocet: pocetPovodnych, suma: sumaPovodnych }), [pocetPovodnych, sumaPovodnych])
   const z = useMemo<ZakladPohladu>(
-    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, sablony, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }),
-    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, sablony, zdroje, zavisla, ine, obsah],
+    () => ({ definicia, konfig, miestnosti, vypocet, prirazka: modul.prirazka, cenyDefinicie, sablony, povodne, ...(zavisla ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }),
+    [definicia, konfig, miestnosti, vypocet, modul.prirazka, cenyDefinicie, sablony, povodne, zdroje, zavisla, ine, obsah],
   )
   // stav iných konfigurátorov aj do akcií (05: štart „ako pokládka“, pás návrhu – `pridajPodlaPrepojenia`); iba na čítanie
   const akcia = useMemo<KontextAkcie>(

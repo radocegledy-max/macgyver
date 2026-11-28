@@ -13,12 +13,12 @@ import { useDynamicky } from './KontextDynamicky'
 
 /**
  * Spodná lišta dynamického konfigurátora (docs/KONFIGURATOR-DYNAMICKY.md §6.3): „V tomto konfigurátore **30 položiek**
- * · **12 444,29 €**“ (engine) s tichým „2 bez ceny“ (skok do poľa ceny), pod 1 280 px (alebo s otvoreným asistentom)
+ * · **12 444,29 €**“ (engine) s tichým „2 bez ceny“ (skok do poľa ceny) a „36 bez množstva“ (skok na prvú – kolo k19 B3), pod 1 280 px (alebo s otvoreným asistentom)
  * tlačidlo „Rozpočet (30)“ s dialógom; Späť a jediné hlavné „Ďalej: <ďalší krok>“ → „Ďalej: <ďalší konfigurátor>“ /
  * „Ďalej: Ponuka“. Oznam s Vrátiť po vratnom čine je nad riadkom lišty. So zapnutými internými údajmi od 768 px druhý
  * tichý riadok „zisk … · prirážka …“ (prirážka otvorí dialóg „Prirážka konfigurátora“) ako v skladaní z cenníka.
  */
-export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { onRozpocet: () => void; rozpocetVzdy: boolean; onBezCeny: () => void }) {
+export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny, onBezMnozstva }: { onRozpocet: () => void; rozpocetVzdy: boolean; onBezCeny: () => void; onBezMnozstva: () => void }) {
   const { kod, index, kroky, prejdi, interne, nastavPrirazku } = useKonfigurator()
   const { vm, oznam, viditelne, definicia, modul } = useDynamicky()
   // súčet v MJ (kolo k17 U12 – „33 hod“): od 768 px v stave lišty, na mobile je v hárku rozpočtu
@@ -55,6 +55,16 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny }: { 
               <button type="button" onClick={onBezCeny} data-rz="skok-bez-ceny" className={ODKAZ_STAVU}>
                 {vm.bezCeny}
                 {NB}bez ceny
+              </button>
+            </>
+          )}
+          {/* položky bez množstva (pôvodné položky staršej zákazky) – skok na prvú, ako stará lišta (kolo k19 B3) */}
+          {vm.bezMnozstva > 0 && (
+            <>
+              {' · '}
+              <button type="button" onClick={onBezMnozstva} data-rz="skok-bez-mnozstva" className={ODKAZ_STAVU}>
+                {vm.bezMnozstva}
+                {NB}bez množstva
               </button>
             </>
           )}

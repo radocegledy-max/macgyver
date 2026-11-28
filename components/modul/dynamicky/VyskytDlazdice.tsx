@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
@@ -18,7 +18,7 @@ import {
   prepniVlastneMnozstvo,
   vsetkyMiestnosti,
 } from '@/lib/konfigurator/dynamicky/akcie'
-import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, riadokVeci, rozpisVyskytu, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textSpolu, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaPohladu, cipyMiestnosti, doPolaMnozstva, kratkoVyskytu, noveMiestnosti, riadokVeci, rozpisVyskytu, skladaSaZRiadkov, sucastiPohladu, textMnozstva, textSpolu, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { EditorVeci, useBezCenyVyskytuVeci, useSumaVyskytuVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
@@ -47,7 +47,9 @@ export function VyskytDlazdice({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt:
   // vec bez vybraného výrobku (všetky riadky bez ceny – 16) – „bez ceny“, nie „0,00 €“
   const bezCenyVeci = useBezCenyVyskytuVeci(vyskyt.id) && veci && vecBezVyberu(dl)
   const suma = veci ? sumaVeci.zaokruhlene : (suhrny.vyskyty[vyskyt.id]?.zaokruhlene ?? '0')
-  const riadok = veci ? riadokVeci(z, dl, vyskyt, vysledok) : { kratko: vysledok.kratko, mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
+  // miestnosť pridaná neskôr: výskyt s celým bytom okrem nej – „celý byt okrem: Šatník“ (kolo k19 A5)
+  const nove = useMemo(() => (veci ? null : noveMiestnosti(z)), [veci, z])
+  const riadok = veci ? riadokVeci(z, dl, vyskyt, vysledok) : { kratko: kratkoVyskytu(z, nove, vyskyt, vysledok), mnozstvo: textMnozstva(vysledok.mnozstvo, vysledok.mj) }
   const riadokRef = useZvyraznenie<HTMLDivElement>(`vy:${vyskyt.id}`, `${riadok.mnozstvo}|${suma}`)
   const mnozstvo = riadok.mnozstvo
   const obsahRiadku = (

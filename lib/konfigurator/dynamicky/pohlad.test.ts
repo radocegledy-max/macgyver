@@ -296,6 +296,6 @@ describe('rozpočet naživo', () => {
     expect(z.kroky).toEqual([])
     expect(z.prvaBezCeny).toEqual({ druh: 'polozka', id: 'p-1' })
     const prazdny = zoznamRozpoctu(DEF, generujModul(vstup01(prazdnyKonfig())), [], vypocitajModul(rozpocet01().moduly[0]!, { vymery: null, sadzbaDph: '0.23' }))
-    expect(prazdny).toEqual({ kroky: [], povodne: null, bezCeny: 0, prvaBezCeny: null })
+    expect(prazdny).toEqual({ kroky: [], povodne: null, bezCeny: 0, prvaBezCeny: null, bezMnozstva: 0, prvaBezMnozstva: null })
   })
 })

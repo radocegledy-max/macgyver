@@ -16,7 +16,7 @@
  * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová).
  */
 import { d } from '@/lib/kalkulacia/desatinne'
-import { aktivneDlazdice, najdiDlazdicu, pridajZoStartu, TEXT_MIESTA_VECI, zdrojPlochVolieb, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
+import { aktivneDlazdice, jePridana, najdiDlazdicu, pridajZoStartu, TEXT_MIESTA_VECI, zdrojPlochVolieb, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, ObsahZakazky, RychlyStart, SablonaMiestnosti, StavDlazdice, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
@@ -63,6 +63,12 @@ export type NepridaneZoStartu = {
   /** štart by nepridal nič */
   nic: boolean
   casti: CastNepridania[]
+  /**
+   * dlaždice štartu „podľa prepojenia“, ktoré modul už má (karty z plôch práce – 09 Dlažba a obklad) a štart im nič
+   * nepridal: patria do „Už sú v zákazke“, nie medzi nepridané (kolo k19 A3); jadro (`pridajZoStartu`) ich medzi
+   * preskočené nedáva – zlučuje ich do kariet
+   */
+  uz: Dlazdica[]
 }
 
 /** Deterministické id pre opakovanie štartu (výskyty sa neukladajú). */
@@ -163,6 +169,7 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
   const zmiesany = start.vyskyty.some((vs) => vs.ak === undefined && vs.podlaPrepojenia !== true)
   const podlaPrepojenia = new Set(start.vyskyty.filter((vs) => vs.podlaPrepojenia === true).map((vs) => vs.dlazdica))
   const vysvetlene = new Set<Id>()
+  const uz: Dlazdica[] = []
 
   // 1. označenie miestností podľa šablón – štart nad miestnosťami so značkami šablón
   const hyp = miestnostiSoZnackamiSablon(z.miestnosti, z.sablony ?? [])
@@ -198,6 +205,12 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
       if (vs.podlaPrepojenia !== true || vs.ak !== undefined || pridane.has(vs.dlazdica) || vysvetlene.has(vs.dlazdica)) continue
       const dl = najdiDlazdicu(z.definicia, vs.dlazdica)
       if (!dl?.prepojenie || dl.skryta || vysledok.preskocene.some((x) => x.dlazdica.id === dl.id && x.dovod !== 'bezMiesta')) continue
+      // dlaždica už v module je (karta z plôch práce, ktorej štart nič nepridal) – „Už sú v zákazke“, nie „Nepridané“
+      if (jePridana(z.definicia, z.konfig, dl.id)) {
+        if (!uz.some((x) => x.id === dl.id)) uz.push(dl)
+        vysvetlene.add(dl.id)
+        continue
+      }
       const dovod = dovodZdroja(dl, z.ine)
       // jeden dôvod za konfigurátor: veci tam sa zlúčia
       const ten = casti.find((c): c is Extract<CastNepridania, { druh: 'dlazdice' }> => c.druh === 'dlazdice' && c.dovod.druh === 'zdroj' && c.dovod.modul === dovod.modul && c.dovod.stav === dovod.stav)
@@ -232,7 +245,7 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     if (nulove.length > 0) casti.push({ druh: 'nulove', dlazdice: nulove })
   }
 
-  return { nic: vysledok.pridane.length === 0, casti }
+  return { nic: vysledok.pridane.length === 0, casti, uz }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -285,7 +298,7 @@ export function textDovodu(dovod: DovodNepridania): string {
  * nie je miestnosť označená ako kuchyňa.“ (veta definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv
  * pridajte …“. Bez ničoho null / null.
  */
-export function vetyNepridania(n: NepridaneZoStartu, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
+export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti'>, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
   if (n.casti.length === 0) return { nepridane: null, nedostupny: null }
   if (n.nic) {
     const oznacenie = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'oznacenie' ? c.dovod.sablony : [])))]

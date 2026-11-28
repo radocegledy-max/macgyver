@@ -103,7 +103,7 @@ describe('pás prác', () => {
 
   it('bez prác veta; vypnutý 01 iná veta; definícia bez zdrojov nemá pás', () => {
     const bez = zaklad(konfig02({}), konfig01({}))
-    expect(pasPrac(bez, praceZakladu(bez))[0]).toMatchObject({ cipy: [], suhrn: null, prazdne: 'V Stavbe – práca zatiaľ nie je zvolená žiadna práca. Materiál sa poskladá z prác, ktoré tam zvolíte – ručne pridané položky sa nerátajú.', upravit: '/modul/stavba-praca' })
+    expect(pasPrac(bez, praceZakladu(bez))[0]).toMatchObject({ cipy: [], suhrn: null, prazdne: 'V Stavbe – práca zatiaľ nie je zvolená práca, ku ktorej sa ráta materiál (napríklad Stará omietka, Nové priečky alebo Sadrokartónový strop). Materiál sa poskladá z prác, ktoré tam zvolíte – pôvodné ani ručne pridané položky sa nerátajú.', upravit: '/modul/stavba-praca' })
     const vyp = zaklad(konfig02({}), K01, false)
     expect(pasPrac(vyp, praceZakladu(vyp))[0]?.prazdne).toBe('Konfigurátor Stavba – práca je v tejto zákazke vypnutý – materiál z prác sa neráta.')
     expect(pasPrac(bez, null)).toEqual([])

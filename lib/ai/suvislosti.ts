@@ -14,8 +14,10 @@
  *
  * Vyhodnotenie nad položkami modulu, hľadanie bez diakritiky a veľkosti písmen; vzor je **začiatok slova** alebo
  * slovného spojenia („montaz“ nesedí na „demontáž“, „sifon“ nesedí na „polsifón“):
- * - spúšťač = započítaná položka, ktorej predmet zodpovedá vzoru spúšťača a nie je sama požiadavkou pravidla
- *   („Špárovanie obkladu“ nespustí pravidlo obkladu);
+ * - spúšťač = započítaná položka s kladným množstvom, ktorej predmet zodpovedá vzoru spúšťača a nie je sama požiadavkou
+ *   pravidla („Špárovanie obkladu“ nespustí pravidlo obkladu); položka bez množstva alebo s množstvom 0 súvislosť
+ *   nespustí (kolo k19 C9 – inak „✓ … má drážkovanie“ nad prázdnym rozpočtom). Nasucho (`stavPoziadaviek`) bez enginu
+ *   sa množstvo nerieši;
  * - požiadavka sa hľadá v module pravidla, alebo v moduloch `moduly` (súvislosť cez dva konfigurátory, napr. dvere →
  *   osadenie v Stavbe – práca). Splní ju započítaná položka zapnutého modulu; ak ju spĺňa iba položka „mimo súčtu“
  *   alebo iba položka vypnutého konfigurátora, je to chyba (v ponuke nebude), ak iba položka bez množstva, upozornenie;
@@ -35,6 +37,7 @@
  */
 import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { novaPolozka, pridajPolozku, rozdielDavky } from '@/lib/operacie'
@@ -427,9 +430,17 @@ export function vyhodnotSuvislosti(
     return kody.length === 1 && kody[0] !== modulKod ? (kody[0] as string) : null
   }
 
+  /** položka s kladným množstvom (engine – aj naviazaná na výmeru); bez množstva alebo 0 = v rozpočte nič nie je */
+  const sMnozstvom = (p: Polozka) => {
+    const q = vysledok?.polozky[p.id]?.mnozstvo ?? p.mnozstvo
+    return q !== null && d(q).gt(0)
+  }
+
   const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] = []
   for (const pravidlo of pravidla) {
-    const spustace = spustacePravidla(polozky, pravidlo)
+    // spúšťač bez množstva (alebo 0) súvislosť nespustí (kolo k19 C9 – zákazka spred konfigurátora: 36 položiek
+    // klimatizácií bez množstva by inak dali „✓ Potrubie … má drážkovanie“ nad rozpočtom 0,00 €)
+    const spustace = spustacePravidla(polozky, pravidlo).filter(sMnozstvom)
     if (spustace.length === 0) continue
 
     const chybajuce: Poziadavka[] = []

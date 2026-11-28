@@ -13,7 +13,7 @@ import { mjL } from '@/lib/kalkulacia/format'
 import { parameterKariet } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { pridajKartu, pridajVlastnuKartu, type PoleVlastnejVolby } from '@/lib/konfigurator/dynamicky/akcie'
-import { kartyVolieb, type KartaPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { kartyVolieb, oznamPrvejDlazdice, type KartaPohladu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BlokKarty, idBloku, selBloku, Vzorka } from './EditorKarty'
 import { useDynamicky } from './KontextDynamicky'
 
@@ -77,8 +77,10 @@ export function KartyVolieb({ dl, nadpis = false }: { dl: Dlazdica; nadpis?: boo
     const r = pridajKartu(akcia, konfig, dl.id, k.volba)
     if (r.vyskyt === null) return
     const novy = r.vyskyt
+    // prvá karta v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
+    const prva = oznamPrvejDlazdice(z, k.nazov)
     flushSync(() => {
-      if (zmen(r.konfig)) otvor(novy)
+      if (zmen(r.konfig, prva ? { oznam: prva } : undefined)) otvor(novy)
     })
     posunNaBlok(novy)
   }

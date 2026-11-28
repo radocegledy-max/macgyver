@@ -36,8 +36,11 @@ export async function pocetNavrhovAi(zakazkaId: string): Promise<number> {
   })
 }
 
-/** Pridá ručnú položku (bez množstva a ceny) na koniec prvej sekcie modulu `kod` poslednej verzie zákazky. */
-export async function pridajRucnuPolozku(zakazkaId: string, kod: string, predmet: string): Promise<void> {
+/**
+ * Pridá ručnú položku (bez ceny; predvolene bez množstva) na koniec prvej sekcie modulu `kod` poslednej verzie zákazky.
+ * Súvislosť spustí iba položka s množstvom (kolo k19 C9) – `mnozstvo` ho dá.
+ */
+export async function pridajRucnuPolozku(zakazkaId: string, kod: string, predmet: string, mnozstvo: string | null = null): Promise<void> {
   await sDatabazou(async (databaza) => {
     const [u] = await databaza.select({ id: pouzivatel.id }).from(pouzivatel).where(eq(pouzivatel.email, POUZIVATELIA_E2E.admin.email))
     if (!u) throw new Error('Používateľ E2E admin v databáze nie je (globálna príprava).')
@@ -56,7 +59,7 @@ export async function pridajRucnuPolozku(zakazkaId: string, kod: string, predmet
       sekciaId = randomUUID()
       operacie.push({ typ: 'sekcia.pridaj', modul: kod, sekcia: { id: sekciaId, nazov: 'Ostatné' } })
     }
-    operacie.push({ typ: 'polozka.pridaj', modul: kod, sekciaId, polozka: novaPolozka(randomUUID(), { predmet }) })
+    operacie.push({ typ: 'polozka.pridaj', modul: kod, sekciaId, polozka: novaPolozka(randomUUID(), { predmet, mnozstvo }) })
     const ocakavaneVerzie = Object.fromEntries(dotknuteEntity(operacie).map((k) => [k, stav.verzieRiadkov[k] ?? null]))
     const davka: Davka = { id: randomUUID(), verziaRozpoctuId: stav.verzia.id, operacie, ocakavaneVerzie, zdroj: 'rucne', spatZnova: null, navrhId: null }
     const v = await ulozDavkuDb(databaza, davka, u.id)

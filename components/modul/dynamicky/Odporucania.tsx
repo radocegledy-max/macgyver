@@ -14,7 +14,8 @@ import { useDynamicky } from './KontextDynamicky'
  * Odporúčania kroku (predloha `.odp`): „K búraniu sa hodí kontajner na odpad · **230,40 €**“ – odhad ceny z enginu
  * (`odhadVolieb`) – a vedľajšie „Pridať“ (zapne dlaždicu, aj v inom kroku; oznam s Vrátiť). Iba pri úpravách.
  * Odporúčanie s výskytom (03 – „V Stavbe – práca sa stierkuje a maľuje …“) má text tlačidla z definície so sumou
- * („Zložiť a vrátiť · 374,00 €“) a klik pridá výskyt ako rýchly štart (`pridajZoStartu`, jedno Vrátiť).
+ * („Zložiť a vrátiť · 374,00 €“) a klik pridá výskyt ako rýchly štart (`pridajZoStartu`, jedno Vrátiť). Odporúčanie
+ * z iného konfigurátora v module s pôvodnými položkami povie pod vetou, že návrh sa pridá k nim (kolo k19 A2).
  */
 export function Odporucania({ krok }: { krok: Krok }) {
   const { z, konfig, zmen, akcia, definicia, upravy } = useDynamicky()
@@ -51,6 +52,12 @@ export function Odporucania({ krok }: { krok: Krok }) {
                 <>
                   {o.text} · <b className="font-extrabold num">{o.odhad}</b>
                 </>
+              )}
+              {/* odporúčanie z iného konfigurátora v module s pôvodnými položkami (kolo k19 A2) */}
+              {o.povodne && (
+                <span className="block font-medium" data-rz="odporucanie-povodne">
+                  {o.povodne}
+                </span>
               )}
             </span>
             <Button variant="secondary" size="sm" className={o.tlacidlo ? 'max-md:whitespace-normal max-md:text-left' : undefined} onClick={() => pridaj(o, nazov, ciel)} data-rz="pridat-odporucanie">

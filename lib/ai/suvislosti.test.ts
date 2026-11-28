@@ -17,6 +17,8 @@ function texty(r: Rozpocet, kod = 'stavba-praca') {
   return vyhodnotSuvislosti(r, kod, { noveId }).map((k) => [k.stav, k.text])
 }
 
+const modulPolozky = (r: Rozpocet, kod: string) => r.moduly.find((m) => m.kod === kod)?.polozky ?? []
+
 function kontrola(r: Rozpocet, kod: string, pravidlo: string) {
   const k = vyhodnotSuvislosti(r, kod, { noveId }).find((x) => x.pravidlo === pravidlo)
   if (!k) throw new Error(`pravidlo ${pravidlo} sa nespustilo`)
@@ -145,7 +147,9 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     ['elektrospotrebice', [['splnene', 'Spotrebiče majú dopravu']]],
     ['mobiliar', [['splnene', 'Mobiliár má dopravu']]],
     ['calunenie', [['splnene', 'Čalúnenie má dopravu']]],
-    ['klimatizacie', [['splnene', 'Potrubie klimatizácie v drážke má drážkovanie']]],
+    // kolo k19 C9: vzor má 36 položiek klimatizácií bez množstva – spúšťač bez množstva súvislosť nespustí (nižšie
+    // s množstvom „má drážkovanie“ aj „nemá drážkovanie“)
+    ['klimatizacie', []],
   ])('vzor: %s', (kod, ocakavane) => {
     expect(texty(vzorovaZakazka(), kod)).toEqual(ocakavane)
   })
@@ -165,8 +169,26 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     if (!a.ok) throw new Error(a.chyba.dovod)
     const cal = kontrola(a.rozpocet, 'calunenie', 'calunenie-doprava')
     expect([cal.stav, cal.text, cal.novyNavrh?.nazov]).toEqual(['chyba', 'Čalúnenie nemá dopravu', 'Pridať „Doprava“'])
-    const bezDrazky = upravModul(upravModul(r, 'elektroinstalacia', () => ({ zapnuty: false })), 'stavba-praca', () => ({ zapnuty: false }))
+    // klimatizácie s množstvom (vzor ho nemá – kolo k19 C9)
+    const sMnozstvom = upravModul(r, 'klimatizacie', (m) => ({ polozky: m.polozky.map((p) => ({ ...p, mnozstvo: '1' })) }))
+    expect(texty(sMnozstvom, 'klimatizacie')).toEqual([['splnene', 'Potrubie klimatizácie v drážke má drážkovanie']])
+    const bezDrazky = upravModul(upravModul(sMnozstvom, 'elektroinstalacia', () => ({ zapnuty: false })), 'stavba-praca', () => ({ zapnuty: false }))
     expect(kontrola(bezDrazky, 'klimatizacie', 'klimatizacia-drazka')).toMatchObject({ stav: 'chyba', text: 'Potrubie klimatizácie v drážke nemá drážkovanie', novyNavrh: null })
+  })
+
+  it('kolo k19 C9: spúšťač bez množstva alebo s množstvom 0 súvislosť nespustí (aj naviazaný na výmeru s hodnotou 0)', () => {
+    const r = vzorovaZakazka()
+    const kody = (x: Rozpocet) => vyhodnotSuvislosti(x, 'stavba-praca', { noveId }).map((k) => k.pravidlo)
+    expect(kody(r)).toContain('obklad-sparovanie')
+    const obklady = modulPolozky(r, 'stavba-praca').filter((p) => /obklad/i.test(p.predmet) && !/sparov|silikon/i.test(p.predmet))
+    expect(obklady.length).toBeGreaterThan(0)
+    const nula = upravModul(r, 'stavba-praca', (m) => ({ polozky: m.polozky.map((p) => (obklady.some((o) => o.id === p.id) ? { ...p, mnozstvo: '0', vazba: null } : p)) }))
+    expect(kody(nula)).not.toContain('obklad-sparovanie')
+    const bezMnozstva = upravModul(r, 'stavba-praca', (m) => ({ polozky: m.polozky.map((p) => (obklady.some((o) => o.id === p.id) ? { ...p, mnozstvo: null, vazba: null } : p)) }))
+    expect(kody(bezMnozstva)).not.toContain('obklad-sparovanie')
+    // jeden obklad s množstvom stačí
+    const jeden = upravModul(nula, 'stavba-praca', (m) => ({ polozky: m.polozky.map((p) => (p.id === obklady[0]?.id ? { ...p, mnozstvo: '2' } : p)) }))
+    expect(kody(jeden)).toContain('obklad-sparovanie')
   })
 
   it('spúšťače a splnenie na vzore: správne položky (prístroje, nie kryty; dvere, nie zárubne; svietidlá bez doplnkov)', () => {
