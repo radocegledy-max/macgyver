@@ -679,12 +679,17 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
 
   let c = konfig
   const vety: string[] = []
+  /** „… už je …“ pri výskyte, ktorý voľbu má – povie sa, iba keď sa nič nezmenilo (fáza C k19: „Maľba – Obývačka:
+   *  farba biela → farebná.“ a hneď „… farba už je farebná.“ pri druhom výskyte v tej istej miestnosti si odporovalo);
+   *  rovnaká veta pri dvoch výskytoch sa povie raz */
+  const uz = new Set<number>()
   const zmenene: string[] = []
   for (const { v, kody } of ciele) {
     const m = miesta.get(v.id) as MiestaVyskytu
     const kde = kody ?? poradieMiest(k, [m])
     const predText = textHodnoty(c, dl, par, v)
     if (kluc(c, dl, par, v) === kluc(c, dl, par, novy)) {
+      uz.add(vety.length)
       vety.push(karta ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))} už ${kde.length === 1 ? 'má' : 'majú'} ${naco}.` : `${dl.nazov}${kdeVety(k, kde)}: ${malym(par.nazov)} už je ${poText}.`)
       continue
     }
@@ -728,5 +733,5 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
     if (presun === null) zmenene.push(v.id)
     vety.push(`${dl.nazov}${kdeVety(k, kde)}: ${malym(par.nazov)} ${predText} → ${poText}.`)
   }
-  return { konfig: c, vety, otazka: null, ukaz: zmenene.length > 0 ? ukazanie(c, dl.id, zmenene.slice(-1), true) : null }
+  return { konfig: c, vety: [...new Set(c === konfig ? vety : vety.filter((_, i) => !uz.has(i)))], otazka: null, ukaz: zmenene.length > 0 ? ukazanie(c, dl.id, zmenene.slice(-1), true) : null }
 }

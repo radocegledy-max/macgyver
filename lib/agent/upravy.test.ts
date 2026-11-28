@@ -299,6 +299,18 @@ describe('01 Stavba – práca – dlaždica s plochou, zákazka bez miestností
     ])
     expect(v.vety).toEqual(['Maľba – Obývačka: farba biela → farebná.'])
   })
+  it('fáza C k19: obývačka v dvoch výskytoch (celý byt biela + farebná stena) – „… už je farebná“ sa po zmene nepovie, rovnaká veta raz', () => {
+    const dva = prazdnyKonfig({ dlazdice: { malba: { zapnuta: true, vyskyty: [malba('m', ['m1', 'm2', 'm3']), malba('s', ['m1'], 'far')] } } })
+    const v = t.vykonaj('zmeň maľbu v obývačke na farebnú', dva)
+    expect(v.konfig.dlazdice.malba?.vyskyty.map((x) => [x.parametre.farba, x.miestnosti])).toEqual([
+      ['biela', ['m2', 'm3']],
+      ['far', ['m1']],
+    ])
+    expect(v.vety).toEqual(['Maľba – Obývačka: farba biela → farebná.'])
+    // nič sa nemení (obe farebné): jedna veta „už je“
+    const obe = prazdnyKonfig({ dlazdice: { malba: { zapnuta: true, vyskyty: [malba('m', ['m1', 'm2'], 'far'), malba('s', ['m1'], 'far')] } } })
+    expect(t.vykonaj('zmeň maľbu v obývačke na farebnú', obe).vety).toEqual(['Maľba – Obývačka: farba už je farebná.'])
+  })
   it('„odober dlažbu“ v 01 s dlažbou v zákazke = otázka „práca, alebo konfigurátor?“; bez dlažby konfigurátor ako doteraz', () => {
     const sDlazbou = prazdnyKonfig({ dlazdice: { dlazba: { zapnuta: true, vyskyty: [malba('d', ['m5'])] } } })
     expect(t.rozpoznaj('odober dlažbu', sDlazbou)).toMatchObject({ druh: 'pracaCiKonfigurator', dlazdice: ['dlazba'], konfiguratory: ['baterie-sanita-obklad-dlazba-radiatory'], odobrat: true })
