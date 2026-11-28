@@ -102,6 +102,17 @@ export function CipPridat({ children, otvoreny, onClick, rz }: { children: React
 
 const pocetDesatin = (x: string) => doPolaMnozstva(x)
 
+/** Kam ide text výskytu v ponuke (`ParameterText.udaj.pole`, kolo k17 U13). */
+const TEXT_UDAJA: Readonly<Record<string, string>> = {
+  popis: 'ukáže sa v ponuke ako popis',
+  vyrobca: 'ukáže sa v ponuke ako výrobca',
+  typ: 'ukáže sa v ponuke ako typ',
+  rozmer: 'ukáže sa v ponuke ako rozmer',
+  kodProduktu: 'ukáže sa v ponuke ako kód',
+  orientacia: 'ukáže sa v ponuke ako orientácia',
+  profesia: 'ukáže sa v ponuke ako profesia',
+}
+
 /**
  * Parameter výskytu v editore (docs/KONFIGURATOR-DYNAMICKY.md §6.2, §6.6): voľby ako rádiá `Volba` vo `fieldset`
  * (doplnok príplatku „+15 %“ alebo ceny „3,64 €“), „+ vlastný …“ s mini formulárom, prepínač („aj stropy“), číslo
@@ -197,6 +208,12 @@ export function ParameterVolby({
                 if (t.trim() !== text) zvol(t.trim().slice(0, 500))
               }}
             />
+          )}
+          {/* text do údajov riadku (kolo k17 U13): rozpočtár vie, kam text pôjde */}
+          {parameter.typ === 'text' && parameter.udaj && (
+            <span className="text-[13px] text-ink-2" data-rz="text-do-ponuky">
+              {TEXT_UDAJA[parameter.udaj.pole] ?? 'ukáže sa v ponuke'}
+            </span>
           )}
         </div>
       </RiadokEditora>

@@ -416,7 +416,11 @@ export type Rozpis = {
 export function rozpisVyskytu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, v: VysledokVyskytu): Rozpis {
   const odvodene = dl.mnozstvo.druh === 'odvodene'
   const zdroj = dl.mnozstvo.druh === 'odvodene' ? dl.mnozstvo.zDlazdice : null
-  const nazovZdroja = zdroj ? (dlazdiceModulu(definicia, { vlastneDlazdice: [] }).find((x) => x.dlazdica.id === zdroj)?.dlazdica.nazov ?? zdroj) : ''
+  const nazov = (id: Id) => dlazdiceModulu(definicia, { vlastneDlazdice: [] }).find((x) => x.dlazdica.id === id)?.dlazdica.nazov ?? id
+  // kolo k17 U3: viac zdrojových dlaždíc (`aj` – „Dlažba a Obklad“) a počet dverí („dvere miestností“, ks)
+  const aj = dl.mnozstvo.druh === 'odvodene' ? (dl.mnozstvo.aj ?? []) : []
+  const nazovZdroja = zdroj ? zoznam([zdroj, ...aj].map(nazov)) : ''
+  const dvere = dl.mnozstvo.druh === 'odvodene' && dl.mnozstvo.velicina === 'dvere'
   const casti = v.miestnosti.map((m) => ({
     kod: m.kod,
     nazov: m.nazov,
@@ -425,10 +429,10 @@ export function rozpisVyskytu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, v
     chybaRozmer: m.chybaRozmer,
   }))
   return {
-    uvod: odvodene ? `obvod miestností – ${nazovZdroja}:` : null,
-    casti,
-    jednotka: odvodene ? 'm' : mjL(v.mj),
-    spolu: casti.length > 1 ? textMnozstva(v.mnozstvo, odvodene ? 'm' : v.mj) : null,
+    uvod: odvodene ? `${dvere ? 'dvere miestností' : 'obvod miestností'} – ${nazovZdroja}:` : null,
+    casti: dvere ? casti.map((c) => ({ ...c, hodnota: fcislo(v.miestnosti.find((m) => m.kod === c.kod)?.hodnota ?? '0', 0, 0) })) : casti,
+    jednotka: dvere ? 'ks' : odvodene ? 'm' : mjL(v.mj),
+    spolu: casti.length > 1 ? textMnozstva(v.mnozstvo, dvere ? 'ks' : odvodene ? 'm' : v.mj) : null,
     prazdne: casti.length > 0 ? null : odvodene ? `Zatiaľ žiadna miestnosť v dlaždici „${nazovZdroja}“.` : 'Vyberte aspoň jednu miestnosť.',
   }
 }
@@ -1397,7 +1401,8 @@ export function maVeci(definicia: DefiniciaKonfiguratora): boolean {
 export function pasMiestnosti(definicia: DefiniciaKonfiguratora): { ukaz: boolean; plochy: boolean; okna: boolean } {
   const dlazdice = dlazdiceModulu(definicia, { vlastneDlazdice: [] }).map((x) => x.dlazdica)
   const zdroje = dlazdice.map((dl) => dl.mnozstvo.druh)
-  const plochy = zdroje.some((z) => z === 'miestnosti' || z === 'odvodene')
+  // voľba podľa plochy miestnosti (kolo k17 U7 – výkon klimatizácie): pás ukáže plochy aj pri definícii s vecami
+  const plochy = zdroje.some((z) => z === 'miestnosti' || z === 'odvodene') || dlazdice.some((dl) => parameterPodlaPlochy(dl) !== null)
   // okná miestností sú v páse, iba keď ich definícia používa (návrh „do každej miestnosti s oknom“, miesto prvého kusu)
   const okna = dlazdice.some(
     (dl) =>
@@ -2443,7 +2448,7 @@ function zavisleDlazdice(definicia: DefiniciaKonfiguratora, dl: Dlazdica): Dlazd
   const znacky = dl.znacky ?? []
   return dlazdiceModulu(definicia, { vlastneDlazdice: [] })
     .map((x) => x.dlazdica)
-    .filter((x) => x.id !== dl.id && ((x.mnozstvo.druh === 'odvodene' && x.mnozstvo.zDlazdice === dl.id) || x.sucasti.some((s) => s.mnozstvo.druh === 'kusyDlazdic' && znacky.includes(s.mnozstvo.znacka))))
+    .filter((x) => x.id !== dl.id && ((x.mnozstvo.druh === 'odvodene' && (x.mnozstvo.zDlazdice === dl.id || (x.mnozstvo.aj ?? []).includes(dl.id))) || x.sucasti.some((s) => s.mnozstvo.druh === 'kusyDlazdic' && znacky.includes(s.mnozstvo.znacka))))
 }
 
 /** Hlavný riadok výskytu v bloku karty („Z čoho sa to skladá“): prepínač, položka, veta rezervy, pole ceny, suma. */

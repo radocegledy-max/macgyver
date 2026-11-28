@@ -45,7 +45,8 @@ type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdr
 export function VlastnaPraca({ krok }: { krok: string }) {
   const { konfig, zmen, akcia, modul, kod, definicia, material: zPrac } = useDynamicky()
   // materiál z prác (02) a definícia bez plôch (03 – veci): pole Množstvo namiesto „odkiaľ množstvo“ (z miestností nie)
-  const material = zPrac || !pasMiestnosti(definicia).plochy
+  // definícia s vecami a plochami (kolo k17 – 16 tapety, 17 výkon podľa plochy) ostáva pri vecnej položke ako 03
+  const material = zPrac || !pasMiestnosti(definicia).plochy || maVeci(definicia)
   const veci = !zPrac && maVeci(definicia)
   const nazovDlazdice = definicia.texty.vlastnaPraca ?? 'Vlastná práca'
   const data = useDataVyberu()
