@@ -49,12 +49,26 @@ function dlazdiceDefinicie(def: DefiniciaKonfiguratora): Dlazdica[] {
   return def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])])
 }
 
-/** Kódy zdrojových konfigurátorov definície (z dlaždíc `zPrace`) v poradí; prázdne = definícia nie je závislá. */
+/**
+ * Kódy zdrojových konfigurátorov definície (z dlaždíc `zPrace` – materiál 02 – a `plochyPrace` – plochy 09, kolo k17
+ * U1) v poradí; prázdne = definícia nie je závislá. Závislosť riadi zosúladenie (`doplnZavisle`), strážcu aj stav
+ * zdrojov generátora; čo je „materiál“, hovorí `zdrojeMaterialu`.
+ */
 export function zdrojeDefinicie(def: DefiniciaKonfiguratora): string[] {
   const out: string[] = []
   for (const dl of dlazdiceDefinicie(def)) {
-    if (dl.mnozstvo.druh === 'zPrace' && !out.includes(dl.mnozstvo.modul)) out.push(dl.mnozstvo.modul)
+    if ((dl.mnozstvo.druh === 'zPrace' || dl.mnozstvo.druh === 'plochyPrace') && !out.includes(dl.mnozstvo.modul)) out.push(dl.mnozstvo.modul)
   }
+  return out
+}
+
+/**
+ * Kódy konfigurátorov, z ktorých prác definícia ráta **materiál** (dlaždice `zPrace`) – pás prác, texty materiálu,
+ * výber modulov pre AI. Plochy práce (`plochyPrace`) sem nepatria (09 nie je materiál k práci).
+ */
+export function zdrojeMaterialu(def: DefiniciaKonfiguratora): string[] {
+  const out: string[] = []
+  for (const dl of dlazdiceDefinicie(def)) if (dl.mnozstvo.druh === 'zPrace' && !out.includes(dl.mnozstvo.modul)) out.push(dl.mnozstvo.modul)
   return out
 }
 
@@ -165,14 +179,15 @@ export function praceZdrojov(
   const prace = new Map<string, ReadonlyMap<Id, readonly VyskytPrace[]>>()
   const chyby: ChybaGenerovania[] = []
   for (const kod of zdrojeDefinicie(def)) {
-    const skupina = dlazdiceDefinicie(def).find((dl) => dl.mnozstvo.druh === 'zPrace' && dl.mnozstvo.modul === kod) as Dlazdica
+    const skupina = dlazdiceDefinicie(def).find((dl) => (dl.mnozstvo.druh === 'zPrace' || dl.mnozstvo.druh === 'plochyPrace') && dl.mnozstvo.modul === kod) as Dlazdica
+    const co = skupina.mnozstvo.druh === 'zPrace' ? 'materiál z jeho prác sa nevyrobí' : 'plochy z jeho prác sa nevyrátajú'
     if (!Object.hasOwn(zdroje, kod)) {
-      chyby.push({ kod: 'chybaZdroj', dlazdica: skupina.id, vyskyt: null, sprava: `Chýba stav konfigurátora „${kod}“ – materiál z jeho prác sa nevyrobí.` })
+      chyby.push({ kod: 'chybaZdroj', dlazdica: skupina.id, vyskyt: null, sprava: `Chýba stav konfigurátora „${kod}“ – ${co}.` })
       continue
     }
     const zdroj = zdroje[kod] as ZdrojPrac
     if (zdroj.definicia !== null && zdrojeDefinicie(zdroj.definicia).length > 0) {
-      chyby.push({ kod: 'zavislyZdroj', dlazdica: skupina.id, vyskyt: null, sprava: `Konfigurátor „${kod}“ sám počíta z iného konfigurátora – materiál z jeho prác sa nevyrobí.` })
+      chyby.push({ kod: 'zavislyZdroj', dlazdica: skupina.id, vyskyt: null, sprava: `Konfigurátor „${kod}“ sám počíta z iného konfigurátora – ${co}.` })
       prace.set(kod, new Map())
       continue
     }
@@ -191,7 +206,7 @@ export function platiPodmienkaPrace(p: PodmienkaPrace, v: Pick<VyskytPrace, 'hod
 }
 
 /** Výskyty práce zdroja skupiny, ktoré spĺňajú `zPrace.ak` (chýbajúci zdroj = žiadne). */
-export function praceZPrace(z: ZdrojZPrace, prace: PraceZdrojov): VyskytPrace[] {
+export function praceZPrace(z: Pick<ZdrojZPrace, 'modul' | 'dlazdica' | 'ak'>, prace: PraceZdrojov): VyskytPrace[] {
   const vsetky = prace.get(z.modul)?.get(z.dlazdica) ?? []
   return vsetky.filter((v) => z.ak === null || platiPodmienkaPrace(z.ak, v))
 }
