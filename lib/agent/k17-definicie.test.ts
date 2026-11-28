@@ -11,6 +11,8 @@ import { dlazdicePrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { definicia12, prazdnyKonfig12 } from '@/lib/testy/drez'
 import { definicia14, prazdnyKonfig14 } from '@/lib/testy/elektrospotrebice'
 import { miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definicia11, prazdnyKonfig11 } from '@/lib/testy/dvere'
+import { definicia07, prazdnyKonfig07 } from '@/lib/testy/okna'
 import { definicia18, prazdnyKonfig18 } from '@/lib/testy/rezia'
 import { definicia09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { definicia10, prazdnyKonfig10 } from '@/lib/testy/svietidla'
@@ -98,5 +100,20 @@ describe('18 Režijné náklady', () => {
     expect(rozpoznajPrikaz('pridaj dohľad pri osádzaní okien 3 hodiny', k)).toMatchObject({ druh: 'dlazdice', nastavit: [{ id: 'okna', hodnota: '3' }] })
     expect(rozpoznajPrikaz('pridaj 3 hodiny tieniacej techniky', k)).toMatchObject({ druh: 'dlazdice', nastavit: [{ id: 'tienenie', hodnota: '3' }] })
     expect(rozpoznajPrikaz('pridaj odovzdanie stavby', k)).toMatchObject({ druh: 'dlazdice', zapnut: ['odovzdanie'] })
+  })
+})
+
+describe('07 Okná a 11 Dvere', () => {
+  it('frázy štartov, slová návrhu („podľa okien“, „do každej izby“), typ okna v príkaze', () => {
+    const k07 = sk('okna', definicia07(), prazdnyKonfig07())
+    expect(rozpoznajPrikaz('vymeň všetky okná', k07).druh).toBe('start')
+    expect(kusy(rozpoznajPrikaz('pridaj okná podľa okien', k07))).toEqual([{ id: 'okno', pocet: null, miestnosti: 'navrh' }])
+    expect(kusy(rozpoznajPrikaz('pridaj okno do všetkých miestností s oknom', k07))).toEqual([{ id: 'okno', pocet: null, miestnosti: 'navrh' }])
+    expect(kusy(rozpoznajPrikaz('pridaj 2-krídlové okno do kuchyne', k07))).toEqual([{ id: 'okno', pocet: null, miestnosti: ['m2'], volby: { typ: 'dvoj' } }])
+    expect(kusy(rozpoznajPrikaz('pridaj balkónové dvere do obývačky', k07))).toEqual([{ id: 'okno', pocet: null, miestnosti: ['m1'], volby: { typ: 'balkon' } }])
+    const k11 = sk('dvere', definicia11(), prazdnyKonfig11())
+    expect(rozpoznajPrikaz('dvere v celom byte', k11).druh).toBe('start')
+    expect(kusy(rozpoznajPrikaz('pridaj otočné dvere do každej izby', k11))).toEqual([{ id: 'otocne', pocet: null, miestnosti: 'navrh' }])
+    expect(kusy(rozpoznajPrikaz('pridaj posuvné dvere do kuchyne', k11))?.map((x) => [x.id, x.miestnosti])).toEqual([['posuvne', ['m2']]])
   })
 })
