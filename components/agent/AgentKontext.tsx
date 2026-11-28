@@ -1030,7 +1030,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
-      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null } = { v: null, obsah: undefined, nepridane: null }
+      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null; uz: string[] } = { v: null, obsah: undefined, nepridane: null, uz: [] }
       const vysledokUpravy = o.uprav((k0, konfig) => {
         const k = sKontextom(k0, o.definicia)
         drz.obsah = k.obsah
@@ -1044,8 +1044,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         drz.v = x
         // čo štart nepridá a prečo – tie isté slová ako karta štartu a oznam po ťuku (kolo k18 R3); pás doplnenia nie
         if (r !== null) {
-          const n = vetyNepridania(nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony }, start, x), start)
+          const np = nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony }, start, x)
+          const n = vetyNepridania(np, start)
           drz.nepridane = n.nepridane !== null ? `${n.nepridane}.` : n.nedostupny
+          // zapnuté karty prepojenia, ktorým štart nič nepridal (Dlažba, Obklad po „kúpeľňa s vaňou“) – „Už sú
+          // v zákazke“, nie „Nepridané“ (kolo k19 A3, fáza C)
+          drz.uz = np.uz.map((d) => d.nazov)
         }
         const prvy = x.pridane[0]
         const vyskyt = prvy ? x.konfig.dlazdice[prvy.dlazdica]?.vyskyty[0]?.id : undefined
@@ -1073,7 +1077,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const vv = vetyStartu(
         {
           pridane,
-          uz: v.preskocene.filter((x) => x.dovod === 'zapnuta').map((x) => x.dlazdica.nazov),
+          uz: [...new Set([...v.preskocene.filter((x) => x.dovod === 'zapnuta').map((x) => x.dlazdica.nazov), ...drz.uz])],
           bezMiesta: v.preskocene.flatMap((x) => (x.dovod === 'bezMiesta' ? [{ nazov: x.dlazdica.nazov, miesto: x.miesto }] : [])),
           zdroje: s.podlaZakazky ? zdroje : [],
           nepridane: drz.nepridane,
