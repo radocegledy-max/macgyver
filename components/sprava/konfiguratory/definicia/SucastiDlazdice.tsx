@@ -202,7 +202,14 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                       </div>
                     )}
                     {s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined || s.mnozstvo.zParametra !== undefined || (podlahova && !naKusy && !vypinac)) && (
-                      <RezervaADlzka p={s.mnozstvo} mj={dl.mj} mjRiadku={s.mj ?? dl.mj} onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })} />
+                      <RezervaADlzka
+                        p={s.mnozstvo}
+                        // s násobkom číslom (k17) je dĺžka kusu v jednotke toho čísla – „jedna konzola na 1,5 m trasy“
+                        mj={(s.mnozstvo.zParametra !== undefined ? cisla.find((c) => c.id === (s.mnozstvo as { zParametra?: string }).zParametra)?.jednotka : undefined) || dl.mj}
+                        mjRiadku={s.mj ?? dl.mj}
+                        zParametra={s.mnozstvo.zParametra !== undefined}
+                        onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })}
+                      />
                     )}
                     {s.mnozstvo.druh === 'kusyDlazdic' && <PravidloKusovDlazdic p={s.mnozstvo} dl={dl} def={defTu} onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })} />}
                     {s.mnozstvo.druh === 'cleny' && (
@@ -638,12 +645,27 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
  * rezerva“ a „jeden kus na [2,4] m“ s textom pred dĺžkou („lišta má“) – počet = nahor(množstvo + rezerva ÷ dĺžka kusu).
  * Prázdne pole = bez rezervy / bez delenia.
  */
-function RezervaADlzka({ p, mj, mjRiadku, onZmen }: { p: Extract<PravidloSucasti, { druh: 'hlavne' }>; mj: string; mjRiadku: string; onZmen: (p: Extract<PravidloSucasti, { druh: 'hlavne' }>) => void }) {
+function RezervaADlzka({
+  p,
+  mj,
+  mjRiadku,
+  zParametra = false,
+  onZmen,
+}: {
+  p: Extract<PravidloSucasti, { druh: 'hlavne' }>
+  mj: string
+  mjRiadku: string
+  /** súčasť s násobkom číselným parametrom (k17) – príklad s trasou namiesto líšt */
+  zParametra?: boolean
+  onZmen: (p: Extract<PravidloSucasti, { druh: 'hlavne' }>) => void
+}) {
   return (
     <fieldset className="grid min-w-0 gap-3 rounded-xl bg-card-2 p-3" data-rz="rezerva-a-dlzka">
       <legend className="sr-only">Rezerva a dĺžka kusu</legend>
       <p className="text-[13px] font-medium text-ink-2">
-        Napríklad soklové lišty: obvod miestností 43,60 m + 5 % = 45,78 m, lišta má 2,4 m → 20 ks. Počet sa zaokrúhli nahor na celé {mjL(mjRiadku)}.
+        {zParametra
+          ? `Nepovinné – napríklad konzoly: 5 m trasy + 10 % = 5,5 m, jedna konzola na 1,5 m → 4 ks. S dĺžkou kusu sa počet zaokrúhli nahor na celé ${mjL(mjRiadku)}.`
+          : `Napríklad soklové lišty: obvod miestností 43,60 m + 5 % = 45,78 m, lišta má 2,4 m → 20 ks. Počet sa zaokrúhli nahor na celé ${mjL(mjRiadku)}.`}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <PoleCisla

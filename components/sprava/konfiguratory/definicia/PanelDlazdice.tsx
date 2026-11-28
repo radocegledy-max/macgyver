@@ -37,6 +37,17 @@ function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly Zd
   return novaDlazdicaZPrace(def, p.kod, p.dlazdica)
 }
 
+/**
+ * Príklad názvu riadku veci pre vetu náhľadu: názov prvého riadku zo šablóny; keď šablóna bez zvolenej voľby dá iba
+ * príponu („ – Kúpeľňa“ – výrobok bez predvolenej voľby, k17), predsadí sa názov súčasti.
+ */
+function prikladRiadku(dl: Dlazdica, texty: DefiniciaKonfiguratora['texty']): string {
+  const s = dl.sucasti[0]!
+  const n = nahladNazvu(s.nazovRiadku, dl, texty)
+  if (!n.trim()) return s.nazov
+  return /^\s*[–-]/.test(n) ? `${s.nazov} ${n.trim()}` : n
+}
+
 /** Čo panel upravuje: existujúcu dlaždicu, alebo novú v kroku (dlaždice kroku alebo jeho detaily). */
 export type CielDlazdice = { druh: 'existujuca'; id: Id; cast?: CastDlazdice } | { druh: 'nova'; krokId: Id; kde: 'dlazdice' | 'detaily' }
 
@@ -196,7 +207,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
             {dl.sucasti.length > 0 ? (
               <>
                 Riadky v rozpočte: <strong className="font-bold text-ink">{dl.sucasti.filter((x) => x.zapnuta).length}</strong> pri každom kuse
-                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{nahladNazvu(dl.sucasti[0]!.nazovRiadku, dl, definicia.texty) || dl.sucasti[0]!.nazov}“.
+                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{prikladRiadku(dl, definicia.texty)}“.
               </>
             ) : (
               'Vec zatiaľ nemá riadky – pridajte ich v záložke Z čoho sa skladá.'

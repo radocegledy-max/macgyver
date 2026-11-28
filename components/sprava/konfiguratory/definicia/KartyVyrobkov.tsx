@@ -112,7 +112,12 @@ function KartaVyrobku({ k, ikona, sPravidlami, onClick }: { k: KartaNahladu; iko
           <span className="sr-only">Upraviť kartu </span>
           {k.nazov}
         </span>
-        {k.udaje && <span className="block text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]">{k.udaje}</span>}
+        {/* dlhý popis položky (svietidlá – 6 riadkov) iba na dva riadky; celý je v cenníku a v bublinke */}
+        {k.udaje && (
+          <span className="line-clamp-2 text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]" title={k.udaje}>
+            {k.udaje}
+          </span>
+        )}
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-ink num" data-rz="cena-karty">
           {k.cena}
           {k.priklad && <Chip tone="estimate">príklad</Chip>}
