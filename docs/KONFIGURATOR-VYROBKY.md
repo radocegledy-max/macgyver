@@ -968,3 +968,31 @@ v súvislostiach; správanie skriptu so zostavou / položkami v dynamickom modul
 z čítania); či niektorý štart 01 – 05 obsahuje riadok bez ceny (O-4); nadpis stránky konfigurátora v Správe po definícii;
 `kratkyPopis` pri dlhom texte bez J-N5-1; výkon (päť definícií, najviac ~8 vecí – generátor je lacný, cenaPriCipe ráta
 engine pre každý čip – meria fáza C pri 4× CPU); obsah ostrej DB (čítal som kópiu `macguyver_stavba_test`).
+
+---
+
+## § Odchýlky pri stavbe – D4
+
+Stavba definícií, naplnenia a testov (kolo k17, balík D4, vetva `k17-d4`). Platia typy A1 (`K17/a1/MILNIK-1.md`) –
+kde sa volajú inak než v tomto návrhu, je to tu.
+
+| # | Návrh | Postavené | Prečo |
+|---|---|---|---|
+| D4-1 | J-N5-3 `hlavne.parameter` | `hlavne.zParametra` | zjednotené U6 (meno N2) |
+| D4-2 | J-N5-6 `Dlazdica.slova` | `Dlazdica.frazy` (normalizované) | zjednotené U18 / K8 – jedno pole pre synonymá aj frázy |
+| D4-3 | štarty so stíšením `bezMiesta` bez výberu miestností | výskyt štartu má **výber miestností**: prvá kuchyňa / obývačka / kúpeľňa (`prvaSoZnackou`), spálne `soZnackou izba okrem obyvacka, kuchyna, mokra`, chodba `soZnackou chodba`, háčiky `soZnackou chodba, kupelna` | vec bez výberu ide pri chýbajúcej miestnosti „Inde“ a štart by sa nikdy nestíšil (`pridajZoStartu` vetu ukáže, iba keď vec nemá kam); `prvaSoZnackou` = jedna linka aj pri dvoch kuchyniach |
+| D4-4 | štarty 15 s vetou „Zákazka nemá spálňu.“ | bez vety – posteľ a panely idú na predvolené miesto (prvá izba na spanie, inak „Inde“) | „prvá izba okrem …“ výber miestností nevie (`prvaSoZnackou` nemá `okrem`), výber `soZnackou izba okrem …` by dal posteľ do každej spálne (vzor: Spálňa + Detská izba) |
+| D4-5 | štart 13 „Vstavané skrine do spální a chodby“ / „Kuchyňa, skrine a montáž“ | chodbová skriňa iba do miestnosti so značkou `chodba` | vzorová a staršie zákazky značku nemajú (K3) – skriňa sa nepridá s vetou „nemá vhodnú miestnosť“ (nie „Inde“); šatníky áno |
+| D4-6 | odkaz vety J-N5-5 (text nešpecifikovaný) | `odkaz.text: 'Otvoriť'` | veta už konfigurátor menuje; odkaz je sloveso ako v §3.a („… *Otvoriť*“) |
+| D4-7 | poznámka 06 „Doska z iného kameňa …“ bez podmienky | `ak: ODHAD` | hovorí o cene za bm – pri sume podľa výkresu nesedí |
+| D4-8 | – | `tvary` vecí (linka, doska, parapet, háčik, stolička, koľajnica) | vety s počtom („2 linky“) – inak „kusy“ |
+| D4-9 | názvy súčastí `kus` | súčasť `kus` má meno dlaždice („Kuchynská linka“), riadok `[MAT, M]` (názov výrobku firmy alebo vlastnej voľby + miestnosti) | prepínač v editore aj riadok bez výrobku („Toaletný stolík – Spálňa“ bez ceny) |
+| D4-10 | MJ panelov 15 „m2“ | súčasť `m²` (značka číselníka), položka cenníka `m2` | ako 05 (dlaždica `m²`, cenník `m2`) |
+| D4-11 | zlatá sada 08 A „HÁČIKY – Chodba 3×, Kúpeľňa 3×“, 16 T1 poradie riadkov | „HÁČIKY – Kúpeľňa 3×, Chodba 3×“; 16: tapety pred koľajnicou | poradie miestností zákazky a dlaždíc definície – sumy rovnaké na cent |
+| D4-12 | kontrola Excelu iba nad cenníkom | navyše DB test: tie isté výrobky a množstvá nad definíciou a snímkou cien z databázy = predaj **a náklad** pôvodných položiek vzorovej zákazky na cent (06, 08, 13, 15, 16) | K1 – priame porovnanie s vzorom |
+| D4-13 | „predvolená voľba žiadna“ = `predvolena: null` | `predvolena: null` + **`bezPredvolenej: true`** (13 Toaletný stolík, Obkladová zástena; 16 všetky výrobky, tapeta, koľajnica) | jadro bralo `null` ako prvú voľbu (výrobok jedného projektu by bol predoznačený); pole doplnilo A1 na hlásenie D4 (rozhodnutie koordinátora) – nezvolená voľba = kľúč vo výskyte chýba, súčasť je riadok „bez ceny“ |
+| D4-14 | – | koľajnica 16: číslo „Dĺžka koľajnice“ bez podmienky (viditeľné vždy) | 16 nemá „Ako naceniť“ – dĺžka platí pri výrobku firmy aj inej koľajnici |
+
+Overené: zlaté sady všetkých piatich (`lib/kalkulacia/konfigurator/{kamenarstvo,kovovyroba,vstavany-nabytok,calunenie,
+mobiliar}.test.ts`) sedia na cent so `sumy.mjs`; kontrola Excelu aj proti pôvodným položkám vzorovej zákazky v DB
+(`lib/data/sprava/definicie-vyrobky.db.test.ts`); odtlačky výstupu `snimka-vyrobky.test.ts`.
