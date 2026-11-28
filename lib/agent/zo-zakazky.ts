@@ -441,7 +441,7 @@ function vyskytyZoZakazky(
   upravyPomenovane: string[]
   vlastneVeci: string[]
   texty: string[]
-  start: string | null
+  start: { id: string; nazov: string } | null
   bezZakazky: boolean
 } {
   const m = r.moduly.find((x) => x.kod === kod)
@@ -458,7 +458,7 @@ function vyskytyZoZakazky(
   // štart „Podľa zákazky“ (kolo k17, U11): voľby presne ako ten štart nad touto zákazkou → krok so štartom definície
   // (v inej zákazke podľa jej obsahu); inak výskyty ako doteraz a veta, že sa neprispôsobia
   const startZakazky = definicia.rychleStarty.find((x) => x.podlaZakazky === true) ?? null
-  if (startZakazky && jePresneStart(r, konfig, definicia, startZakazky, k)) return { vyskyty: [], vlastne: 0, upravy: 0, upravyVeci: 0, upravyZvycajne: 0, vlastneKarty: [], upravyPomenovane: [], vlastneVeci: [], texty: [], start: startZakazky.id, bezZakazky: false }
+  if (startZakazky && jePresneStart(r, konfig, definicia, startZakazky, k)) return { vyskyty: [], vlastne: 0, upravy: 0, upravyVeci: 0, upravyZvycajne: 0, vlastneKarty: [], upravyPomenovane: [], vlastneVeci: [], texty: [], start: { id: startZakazky.id, nazov: startZakazky.nazov }, bezZakazky: false }
   const bezZakazky = startZakazky !== null && vsetkyDlazdice.some((dl) => dl.kZakazke && konfig.dlazdice[dl.id]?.zapnuta === true)
   const texty: string[] = []
   // stav konfigurátorov, ktoré definícia iba číta (prepojenie 05 na 01) – „ako pokládka“ a nanečisto štart skriptu
@@ -582,7 +582,7 @@ export function skriptZoZakazky(r: Rozpocet, k: KontextZoZakazky): NavrhSkriptuZ
     if (textyPonuky.length > 0) n.texty = textyPonuky
     if (bezZakazky && vyskyty.length > 0) n.bezZakazky = true
     // štart „Podľa zákazky“ (kolo k17): v inej zákazke sa prispôsobí jej obsahu
-    if (start !== null) kroky.push({ druh: 'rychlyStart', modul: m.kod, nazov: m.nazov, start: { druh: 'definicia', id: start } })
+    if (start !== null) kroky.push({ druh: 'rychlyStart', modul: m.kod, nazov: start.nazov, start: { druh: 'definicia', id: start.id } })
     if (vyskyty.length > 0) kroky.push({ druh: 'rychlyStart', modul: m.kod, nazov: m.nazov, start: { druh: 'vyskyty', vyskyty: vyskyty.slice(0, 100) } })
     const p = polozkyZoZakazky(m.polozky, k.cenniky[m.kod] ?? new Map())
     n.mimoCennika = p.mimoCennika

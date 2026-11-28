@@ -50,7 +50,7 @@ describe('štart „Podľa zákazky“ v skripte (U11)', () => {
 
   it('voľby presne ako štart → krok štartu; v zákazke bez okien sa prispôsobí (iba koordinácia)', () => {
     const navrh = skriptZoZakazky(zakazka(podlaZakazky, { okna: true }), ZO_ZAKAZKY)
-    expect(kroky09(navrh.kroky)).toEqual([{ druh: 'rychlyStart', modul: KOD, nazov: 'Batérie / sanita / obklad / dlažba / radiátory', start: { druh: 'definicia', id: 'zakazka' } }])
+    expect(kroky09(navrh.kroky)).toEqual([{ druh: 'rychlyStart', modul: KOD, nazov: 'Podľa zákazky', start: { druh: 'definicia', id: 'zakazka' } }])
     expect(navrh.nezahrnute.filter((x) => x.modul === KOD)).toEqual([])
     const v = spustiSkript(zakazka(null), navrh.kroky, kontext())
     const po = v.operacie.flatMap((o) => (o.typ === 'konfig.nastav' && o.modul === KOD && o.konfig ? Object.keys(o.konfig.dlazdice) : []))
