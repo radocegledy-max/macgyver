@@ -693,9 +693,10 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
 
 
 /**
- * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Vec, ktorú štart nemá kam dať (`pridajZoStartu` – dôvod
- * `bezMiesta`): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť s oknom“); štart, ktorý
- * by nepridal nič, má `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
+ * Rýchly štart s odhadom: „30 položiek · 11 479 €“. Štart, ktorý pridá menej než v zákazke so šablónami firmy
+ * (`nepridaneZoStartu` – kolo k18 R3): `nepridane` = čo vypadne a prečo („Radiátor sa nepridá – zákazka nemá miestnosť
+ * s oknom“, „Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“); štart, ktorý by nepridal nič, má
+ * `nedostupny` = čo treba urobiť („Najprv pridajte miestnosť s oknom.“) – karta je stíšená.
  */
 export type RychlyStartPohladu = {
   id: Id
