@@ -11,6 +11,9 @@ import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { MODULY } from '@/lib/moduly'
 import { citajSubor } from '@/lib/testy/data'
 import { kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti, terminPreNovuZakazku } from '../jadro/naplnenie-spravy'
+import { popisModulov } from '../jadro/naplnenie/pomocnik'
+import { REGISTER_NAPLNENI } from '../jadro/naplnenie/register'
+import type { VysledokModulu } from '../jadro/naplnenie/typy'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../jadro/seed'
 import { naplnUvodneZostavy, UVODNE_ZOSTAVY } from '../jadro/uvodne-zostavy'
 import { VZOR_ZAKAZKA_ID } from '../jadro/zakazky'
@@ -64,7 +67,11 @@ describe('naplnenie zo vzorovej zákazky', () => {
 
   it('doplní cenník, šablóny sekcií a miestností, merné jednotky a nastavenia konfigurátorov', async () => {
     const v = await naplnSpravu(db())
-    expect(v).toEqual({
+    // konfigurátory 06 – 18 z registra: každý riadok registra dostal revíziu 1 (čísla overuje DB test modulu – tu
+    // nezávisia od toho, čo pridajú definičné balíky)
+    const { moduly: zRegistra, ...zaklad } = v
+    expect(Object.keys(zRegistra).sort()).toEqual(REGISTER_NAPLNENI.map((n) => n.kod).sort())
+    expect(zaklad).toEqual({
       vzor: true,
       cennik: { polozky: 349, sekcia: 349, udaje: 123, poradie: 349, predvolenaVazba: 17 },
       odkazy: 0,
@@ -112,6 +119,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       'definícia konfigurátora 03 Zdravotechnika: revízia 1 (nové položky cenníka: 3, ceny „príklad“ položkám bez ceny: 3, doplnené merné jednotky položkám cenníka: 1)',
       'definícia konfigurátora 04 Elektroinštalácia: revízia 1 (nové položky cenníka: 5, ceny „príklad“ položkám bez ceny: 5, vlastná prirážka položkám cenníka: 8, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „Chodba“ dostala značku chodba)',
       'definícia konfigurátora 05 Podlaha: revízia 1 (nové položky cenníka: 2, ceny „príklad“ položkám bez ceny: 2, vlastná prirážka položkám cenníka: 4, doplnené merné jednotky položkám cenníka: 0)',
+      ...popisModulov(zRegistra),
     ])
 
     // položka cenníka podľa prvého výskytu vo vzore: sekcia, údaje bez miestnosti a interných kľúčov, poradie, väzba
@@ -194,8 +202,11 @@ describe('naplnenie zo vzorovej zákazky', () => {
     // + definícia 03: 3 položky, 3 ceny „príklad“, 1 doplnená MJ, revízia, ukazovateľ
     // + definícia 04: 8 vlastných prirážok, 5 položiek, 5 cien „príklad“, značka chodba šablóne Chodba, revízia, ukazovateľ
     // + definícia 05 (k16): 4 vlastné prirážky, 2 položky, 2 ceny „príklad“, revízia, ukazovateľ
+    // + konfigurátory 06 – 18 z registra: každá položka, cena, prirážka, MJ, značka, revízia a ukazovateľ
+    const zaznamyModulu = (m: VysledokModulu) => m.novePolozky + m.cenyPrikladu + m.cenyFirmy + m.vlastnePrirazky + m.doplneneMj + m.znackySablon + 2
     expect(a?.pocet).toBe(
-      349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1) + (3 + 3 + 1 + 1 + 1) + (8 + 5 + 5 + 1 + 1 + 1) + (4 + 2 + 2 + 1 + 1),
+      349 + 123 + 349 + 17 + 48 + (9 + 7) + 8 + 18 + 5 + 11 + 18 + 6 + (16 * 2 + 1 + 1 + 9 + 7) + (5 + 40 + 38 + 1 + 1) + (3 + 3 + 1 + 1 + 1) + (8 + 5 + 5 + 1 + 1 + 1) + (4 + 2 + 2 + 1 + 1) +
+        Object.values(zRegistra).reduce((s, m) => s + zaznamyModulu(m), 0),
     )
 
     // úvodné zostavy: všetky položky z cenníka vzoru, pravidlá, voliteľné a alternatívy

@@ -669,16 +669,20 @@ export async function doplnVlastnePrirazky(tx: DbAleboTransakcia, kodModulu: str
   return pocet
 }
 
-/** Definícia bez prepojenia na iný konfigurátor: bez `prepojenie`, návrhov „podľa prepojenia“ a štartov s takým výskytom. */
-export function bezPrepojenia(def: DefiniciaKonfiguratora): DefiniciaKonfiguratora {
+/**
+ * Definícia bez prepojenia na iný konfigurátor: bez `prepojenie`, návrhov „podľa prepojenia“ a štartov s takým výskytom.
+ * `dlazdice` = iba prepojenia týchto dlaždíc (naplnenie 06 – 18 – `naplnenie/pomocnik.ts`); chýba = všetky (05).
+ */
+export function bezPrepojenia(def: DefiniciaKonfiguratora, dlazdice?: ReadonlySet<string>): DefiniciaKonfiguratora {
+  const vynechat = (id: string) => dlazdice === undefined || dlazdice.has(id)
   const dlazdica = (dl: Dlazdica): Dlazdica => {
-    if (!dl.prepojenie) return dl
+    if (!dl.prepojenie || !vynechat(dl.id)) return dl
     const x: Dlazdica = { ...dl }
     delete x.prepojenie
     if (x.navrhyMiestnosti) x.navrhyMiestnosti = x.navrhyMiestnosti.filter((n) => n.vyber.druh !== 'podlaPrepojenia')
     return x
   }
-  const sPrepojenim = (vs: { podlaPrepojenia?: true }) => vs.podlaPrepojenia === true
+  const sPrepojenim = (vs: { dlazdica: string; podlaPrepojenia?: true }) => vs.podlaPrepojenia === true && vynechat(vs.dlazdica)
   return {
     ...def,
     kroky: def.kroky.map((k) => ({
