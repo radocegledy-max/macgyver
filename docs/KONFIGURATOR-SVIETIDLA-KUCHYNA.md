@@ -992,7 +992,7 @@ naplnenie-db}.ts`, zlaté sady `lib/kalkulacia/konfigurator/{svietidla,drez,elek
 | D3-10 | 14: krok „Doprava“ | bez „Vlastná položka“ | tabuľka §5.3 ju pri kroku Doprava nemá |
 | D3-11 | 10 / 12 / 14: zlatá sada „nad značkami spoločnej časti“ | `miestnostiSablony04()` (WC `wc`, Chodba `chodba`) | ten istý vstup ako zlatá sada 04 (štart „Podľa elektroinštalácie“ nad stavom 04 z tých istých miestností) |
 | D3-12 | §9.1 `snimka-n4.test.ts`, `definicie-n4.db.test.ts` | jeden súbor na modul (`snimka-10/12/14`, `definicie-<kod>.db.test.ts`) | zadanie D (`snimka-<NN>.test.ts`, `definicie-<kod>.db.test.ts`) |
-| D3-13 | snímka 10 | bez štartu „Podľa elektroinštalácie“ a bez nových výskytov karty veci | menia ich schopnosti J-N4-1 / J-N4-3 v míľniku 2 jadra – odtlačok by sa zmenil oprávnene |
+| D3-13 | snímka 10 | štart „Podľa elektroinštalácie“, návrhy a akcie kariet veci v druhom teste (odtlačky po zlúčení jadra A1) | prvý test vznikol pred jadrom; oddelené, aby zmena jadra bola viditeľná |
 
 **Zlatá sada – výsledky (všetko na cent so `sumy.mjs`):** 10 B 242,61 · C 308,61 · D (Excel) 983,61 (presne
 983,608000000408) · E 974,36 · F 297,32 · LED kuchyňa 66,00 / kúpeľňa 64,50; 12 A 553,55 · B 90,00 · C (Excel) 653,35 ·
@@ -1001,6 +1001,8 @@ F 1 482,42 · odporúčania 525,00 / 256,26 / 701,16 / 110,00. Nad databázou (d
 nad šablónami firmy, D 983,61; 12 A 553,55, C 653,35; 14 A 2 176,92, D 2 798,58 – vzorová zákazka po naplnení bez zmeny
 (11 / 3 / 7 pôvodných položiek, 983,61 / 653,35 / 2 798,58 €).
 
-**Čaká na míľnik 2 jadra (A1):** 10 štart A „Podľa elektroinštalácie“ (526,21 €), G (495,54 €), H (453,70 €) – prepojenie
-s kusmi (J-N4-1); štart do pridanej karty, „−“ na poslednom kuse, karta bez kusu v akciách (J-N4-3). Definícia ich má,
-dnešné jadro pri kusoch nič nenavrhne (štart je stíšený vetou `bezMiesta`).
+**Nad jadrom A1 (zlúčené `k17-vrstvy`):** 10 štart A „Podľa elektroinštalácie“ 526,21 € (presne 526,209 – plafoniéra 9,
+bodové 3, nástenné 4), G bez WC 495,54 €, H nad miestnosťami vzoru 453,70 € (aj nad databázou), E po úpravách 974,36 €;
+mapovanie „závesné“ pred značkou, „iba vývod“ a kusy „Inde“ sa nenavrhujú, obsadená miestnosť sa znova nenavrhne; karta
+bez kusu, „−“ na poslednom kuse kartu nechá, štart do pridanej karty iba do prázdnych miestností. Odtlačky týchto ciest
+sú v druhom teste `snimka-10.test.ts`.

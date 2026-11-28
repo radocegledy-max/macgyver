@@ -737,10 +737,14 @@ ručných položiek), zlatá sada `lib/kalkulacia/konfigurator/rezia.test.ts`, o
 | D3-4 | `texty.mjVlastnej` voliteľné | **`'hod'`** | J-N6-7 je v jadre (U21); „+ Vlastná činnosť“ predvolene v hodinách |
 | D3-5 | zlatá sada C a D „Podľa zákazky“ | väzby overené nad riadkami **skutočného generátora** 01 (Kompletná / Kúpeľňa), 03, 04, 05 (02 sa vynecháva – žiadna väzba naň neodkazuje); B nad vzorovou zákazkou v DB – všetkých 21 väzieb platí (21 · 52 hod · 1 820,00 €) | §6.1 bod 2 a 7 |
 | D3-6 | E „zariadenie zo vzoru“ | reprezentatívne ručné položky 10, 12 – 16 zo vzoru (nie všetky) | jednotkový test bez scratch súborov; úplný vzor je v DB teste (B) |
-| D3-7 | snímka 18 | bez štartu „Podľa zákazky“ | výstup štartu mení míľnik 2 jadra (J-N6-2) |
+| D3-7 | snímka 18 | štart „Podľa zákazky“ a doplnenie v druhom teste `snimka-18.test.ts` (odtlačky po zlúčení jadra A1) | prvý test vznikol pred jadrom; oddelené, aby zmena jadra bola viditeľná |
 
 **Zlatá sada – výsledky (na cent so `sumy.mjs`):** A 21 · 52 hod · 1 820,00 € (kroky 280 / 490 / 210 / 560 / 280, po
 riadkoch = Excel D7 – D27, náklad 910,00) · A2 pri 0,8 1 638,00 € · C 14 · 33 hod · 1 155,00 € (kroky 280 / 490 / 105 /
 – / 280) · D 5 · 11 hod · 385,00 € · E 7 · 19 hod · 665,00 € · F 1 hod · 35,00 € · G 15 · 35 hod · 1 225,00 € (doplní iba
 Osádzanie okien 70 €) · H 13 · 32 hod · 1 120,00 €. Naplnenie: 0 / 0 / 0, 21 odkazov, revízia 1, druhé naplnenie bez zmeny;
 vzorová zákazka 21 pôvodných položiek 1 820,00 € bez zmeny.
+
+**Nad jadrom A1:** štart „Podľa zákazky“ (`pridajZoStartu(…, obsah)`) pridá presne dlaždice, ktorých väzba platí – C 14 ·
+1 155,00 €, D 385,00 €, F 35,00 €, nad vzorom v databáze 21 · 1 820,00 €; iba pridáva (Murárske 6 hod ostanú),
+`doplnPodlaZakazky` po pridaní Okien doplní iba Osádzanie okien (G 1 225,00 €) a odobratú činnosť nevráti.
