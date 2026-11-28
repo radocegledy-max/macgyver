@@ -73,6 +73,7 @@ import type {
   VolbaVysky,
   Vyskyt,
   VypocetSpotreby,
+  VyskytPrace,
   VysledokGenerovania,
   VysledokVyskytu,
   ZdrojMnozstva,
@@ -247,8 +248,8 @@ export function platiStav(
  * Výskyt má miestnosť alebo vlastné množstvo (`PodmienkaStavu.sMiestnostou` – odporúčanie podložky a líšt sa bez podlahy
  * s miestnosťou neukáže): kód miestnosti, kus v miestnosti alebo vlastné množstvo.
  */
-export function maMiestnost(v: Pick<Vyskyt, 'miestnosti' | 'vlastne' | 'rozmiestnenie'>): boolean {
-  return v.vlastne !== null || v.miestnosti.length > 0 || Object.keys(v.rozmiestnenie?.miestnosti ?? {}).length > 0
+export function maMiestnost(v: Pick<Vyskyt, 'miestnosti' | 'vlastne' | 'rozmiestnenie'> & Partial<Pick<Vyskyt, 'plochy'>>): boolean {
+  return v.vlastne !== null || v.miestnosti.length > 0 || Object.keys(v.rozmiestnenie?.miestnosti ?? {}).length > 0 || (v.plochy?.length ?? 0) > 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -289,6 +290,8 @@ type Pripraveny = {
   hrube: Map<string, Map<Id, Desatinne>>
   /** iba zdroj `kusyVMiestnostiach`: kusy výskytu po miestnostiach a „Inde“ */
   kusy: KusyVyskytu | null
+  /** iba zdroj `plochyPrace`: vybrané existujúce plochy (výskyty práce zdroja v jeho poradí) a počet zaniknutých */
+  plochy?: { vybrane: VyskytPrace[]; zanikle: number }
 }
 
 function miestnostiVyskytu(k: Kontext, vyskyt: Vyskyt): string[] {
@@ -321,14 +324,30 @@ function priprav(k: Kontext, x: DlazdicaVKroku, vyskyt: Vyskyt): Pripraveny | Ch
     }
   }
   const kusy = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? kusyVyskytu(vyskyt, k.vstup.miestnosti) : null
-  const miestnosti = kusy ? kusy.podla.map(([kod]) => kod) : dl.mnozstvo.druh === 'miestnosti' && vyskyt.vlastne === null ? miestnostiVyskytu(k, vyskyt) : []
+  // plochy práce (U1): vybrané výskyty práce zdroja, ktoré spĺňajú `ak`; miestnosti = zjednotenie ich miestností
+  const plochy = dl.mnozstvo.druh === 'plochyPrace' ? plochyVyskytu(k, dl.mnozstvo, vyskyt) : undefined
+  const miestnosti = kusy
+    ? kusy.podla.map(([kod]) => kod)
+    : dl.mnozstvo.druh === 'miestnosti' && vyskyt.vlastne === null
+      ? miestnostiVyskytu(k, vyskyt)
+      : plochy && vyskyt.vlastne === null
+        ? miestnostiVyskytu(k, { ...vyskyt, miestnosti: plochy.vybrane.flatMap((p) => p.miestnosti) })
+        : []
   const cleny = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny.filter((c) => c.podmienka === null || platiPodmienkaVyskytu(c.podmienka, hodnoty)) : []
   const hrube = new Map<string, Map<Id, Desatinne>>()
   for (const kod of miestnosti) {
     const v = k.veliciny.get(kod) as VelicinyMiestnosti
     hrube.set(kod, new Map(cleny.map((c) => [c.id, hodnotaVeliciny(v, c.velicina, k.vstup.vypocet, vstupClena(c, hodnoty))])))
   }
-  return { x, vyskyt, hodnoty, miestnosti, cleny, hrube, kusy }
+  return plochy ? { x, vyskyt, hodnoty, miestnosti, cleny, hrube, kusy, plochy } : { x, vyskyt, hodnoty, miestnosti, cleny, hrube, kusy }
+}
+
+/** Vybrané plochy výskytu (`Vyskyt.plochy`) medzi prácami zdroja, ktoré spĺňajú `ak` (poradie zdroja), a zaniknuté id. */
+function plochyVyskytu(k: Kontext, z: Extract<ZdrojMnozstva, { druh: 'plochyPrace' }>, vyskyt: Vyskyt): NonNullable<Pripraveny['plochy']> {
+  const prace = praceZPrace(z, k.prace)
+  const ids = new Set(vyskyt.plochy ?? [])
+  const vybrane = prace.filter((p) => ids.has(p.vyskyt))
+  return { vybrane, zanikle: ids.size - vybrane.length }
 }
 
 /** Hrubá plocha výskytu v miestnosti cez vybrané členy (na odpočet). */
@@ -471,9 +490,15 @@ function mnozstvoVyskytu(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[
     }
     case 'odvodene':
       return { ...mnozstvoOdvodene(k, zdroj, p, vsetky), rozmer: null }
-    case 'plochyPrace':
-      // plochy práce iného konfigurátora (J-N1-1) – výpočet príde v míľniku 2
-      return { ...bez(d(v.vlastne ?? '0')), rozmer: null }
+    case 'plochyPrace': {
+      // plochy práce (J-N1-1): vlastné množstvo = presne zadané; inak r2(Σ m² plôch) → rezerva výskytu → celé balenia
+      if (v.vlastne !== null) return { ...bez(r2(d(v.vlastne))), rozmer: null }
+      const sucet = r2((p.plochy as NonNullable<Pripraveny['plochy']>).vybrane.reduce((s, x) => s.plus(d(x.mnozstvo)), NULA))
+      const m: Mnozstva = { q: sucet, cleny: new Map(), rozpis: [], pocet: p.miestnosti.length }
+      const r = rezervaVyskytu(p.x.dlazdica, p.hodnoty)
+      if (r === null) return { ...sBalenim(m, p, k.vstup.konfig), rozmer: null }
+      return { ...sBalenim({ ...m, q: r2(sucet.times(JEDNA.plus(d(r).div(STO)))), rezerva: { percento: r, zaklad: cislo(sucet) } }, p, k.vstup.konfig), rozmer: null }
+    }
     case 'miestnosti': {
       if (v.vlastne === null) {
         // rezerva výskytu (05): hlavné množstvo r2(Σ × (1 + r)); rozpis po miestnostiach ostáva bez rezervy
@@ -678,7 +703,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
     texty: k.vstup.definicia.texty,
     miestnosti: p.kusy
       ? { nazvy: nazvyMiestnosti, pocetVsetkych: k.vstup.miestnosti.length, vlastne: false, pocty: p.kusy.podla.map(([, n]) => Number(n)), inde: Number(p.kusy.inde) }
-      : dl.mnozstvo.druh === 'miestnosti'
+      : dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'plochyPrace'
         ? { nazvy: nazvyMiestnosti, pocetVsetkych: k.vstup.miestnosti.length, vlastne: vyskyt.vlastne !== null }
         : null,
     rozmer: m.rozmer,
@@ -774,7 +799,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
     krok: x.krok.id,
     mnozstvo: cislo(q0),
     mj: dl.mj,
-    vlastne: vyskyt.vlastne !== null && (dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene'),
+    vlastne: vyskyt.vlastne !== null && (dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' || dl.mnozstvo.druh === 'plochyPrace'),
     miestnosti: m.rozpis,
     rozmer: m.rozmer,
     cena,
@@ -789,8 +814,12 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
   if (m.navrh !== undefined) vysledok.navrh = cislo(m.navrh)
   if (m.vynechane) vysledok.vynechane = m.vynechane
   if (hlavnyVypnuty) vysledok.hlavnyVypnuty = true
-  // 09: celé balenia (J-N1-2)
+  // 09: celé balenia (J-N1-2), vybrané a zaniknuté plochy práce (J-N1-1)
   if (m.balenie) vysledok.balenie = m.balenie
+  if (p.plochy) {
+    vysledok.plochy = p.plochy.vybrane.map((x) => ({ vyskyt: x.vyskyt, kratko: x.kratko, mnozstvo: x.mnozstvo, mj: x.mj, miestnosti: [...x.miestnosti] }))
+    if (p.plochy.zanikle > 0) vysledok.zanikle = p.plochy.zanikle
+  }
   return { riadky, vysledok }
 }
 
@@ -985,8 +1014,8 @@ export function generujModul(vstup: VstupGenerovania): VysledokGenerovania {
   for (const x of vsetky) {
     if (!aktivne.has(x.dlazdica.id)) continue
     const zdroj = x.dlazdica.mnozstvo
-    // skupina bez stavu zdroja (chyba `chybaZdroj`) a vlastný materiál skupiny bez práce nevyrobia nič
-    if (zdroj.druh === 'zPrace' && !k.prace.has(zdroj.modul)) continue
+    // skupina a plochy bez stavu zdroja (chyba `chybaZdroj`) a vlastný materiál skupiny bez práce nevyrobia nič
+    if ((zdroj.druh === 'zPrace' || zdroj.druh === 'plochyPrace') && !k.prace.has(zdroj.modul)) continue
     if (x.skupina !== undefined && !existujuce.has(x.skupina)) continue
     if (x.vyskyt !== undefined) polozkyVeci.push({ index: pripravene.length, x })
     else pripravVyskyty(x, pripravene)

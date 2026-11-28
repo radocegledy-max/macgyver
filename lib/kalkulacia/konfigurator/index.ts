@@ -111,6 +111,7 @@ export {
   novyVyskyt,
   obsadeneMiestnosti,
   parameterKariet,
+  plochyPreKartu,
   pridajZoStartu,
   rozmiestnenieStartu,
   startZOdporucania,
@@ -147,6 +148,7 @@ export {
   vyhovujucePrace,
   vypocetSpotreby,
   zdrojeDefinicie,
+  zdrojeMaterialu,
   zdrojeGenerovania,
 } from './praca'
 export type { KontextSpotreby, PraceZdrojov, ZdrojZPrace } from './praca'

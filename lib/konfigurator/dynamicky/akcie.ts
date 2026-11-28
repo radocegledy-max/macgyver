@@ -34,6 +34,7 @@ import {
   navrhPodlaPlochy,
   novyVyskyt,
   parameterPodlaPlochy,
+  plochyPreKartu,
   skupinyPodlaPlochy,
   startDoplnenia,
   obsadeneMiestnosti,
@@ -231,6 +232,32 @@ export function najdiVyskyt(konfig: Pick<KonfigModulu, 'dlazdice'>, vyskyt: stri
 /** Voľba parametra (rádio, prepínač „aj stropy“, číslo, text, farba). */
 export function zvolParameter(konfig: KonfigModulu, id: Id, vyskyt: string, parameter: Id, hodnota: HodnotaParametra): KonfigModulu {
   return zmenVyskyt(konfig, id, vyskyt, (v) => ({ ...v, parametre: { ...v.parametre, [parameter]: hodnota } }))
+}
+
+/** Stav zdrojového konfigurátora plôch práce: zo zdrojov kontextu, inak z `ine` (oba nesú `zdrojeGenerovania`). */
+function zdrojPloch(k: Pick<KontextAkcie, 'zdroje' | 'ine'>, dl: Dlazdica): Readonly<Record<string, ZdrojPrac>> | undefined {
+  const modul = dl.mnozstvo.druh === 'plochyPrace' ? dl.mnozstvo.modul : null
+  return modul !== null && k.zdroje?.[modul] ? k.zdroje : k.ine
+}
+
+/**
+ * Klik na plochu práce v karte (U1, J-N1-1 – čip „Kúpeľňa · 4,32 m²“): vybranú odoberie, nevybranú pridá (a zruší
+ * vlastné množstvo) – z iného výskytu tej istej dlaždice sa **presunie** (jednu plochu má najviac jeden výrobok; vráti,
+ * odkiaľ – oznam s Vrátiť). Neznámy výskyt = bez zmeny.
+ */
+export function prepniPlochu(konfig: KonfigModulu, id: Id, vyskyt: string, plocha: string): { konfig: KonfigModulu; presun: Presun | null } {
+  const stav = konfig.dlazdice[id]
+  const v = stav?.vyskyty.find((x) => x.id === vyskyt)
+  if (!stav || !v) return { konfig, presun: null }
+  const bez = (x: Vyskyt): Vyskyt => {
+    const out: Vyskyt = { ...x, plochy: (x.plochy ?? []).filter((p) => p !== plocha) }
+    if ((out.plochy as string[]).length === 0) delete out.plochy
+    return out
+  }
+  if (v.vlastne === null && v.plochy?.includes(plocha)) return { konfig: zmenVyskyt(konfig, id, vyskyt, bez), presun: null }
+  const iny = stav.vyskyty.find((x) => x.id !== vyskyt && x.plochy?.includes(plocha))
+  const vyskyty = stav.vyskyty.map((x) => (x.id === vyskyt ? { ...x, vlastne: null, plochy: [...new Set([...(x.plochy ?? []), plocha])].sort() } : x === iny ? bez(x) : x))
+  return { konfig: sDlazdicou(konfig, id, { ...stav, vyskyty }), presun: iny ? { dlazdica: id, vyskyt: iny.id } : null }
 }
 
 /** Dlaždica a výskyt, z ktorého sa miestnosť presunula (súvislosť skupiny miestností – „podlaha“). */
@@ -534,6 +561,12 @@ export function pridajKartu(k: KontextAkcie, konfig: KonfigModulu, id: Id, volba
   const zapnuta = stav !== undefined && jeZapnuta(konfig, id)
   const v = novyVyskyt(k.definicia, dl, konfig, k.miestnosti, k.vypocet, { id: k.noveId(), prvy: !zapnuta })
   const vysledny: Vyskyt = { ...v, parametre: { ...v.parametre, [par.id]: volba } }
+  // karta z plôch práce (U1): voľné plochy pre túto voľbu (podľa prepojenia, bez neho všetky voľné)
+  if (dl.mnozstvo.druh === 'plochyPrace') {
+    const obsadene = new Set(zapnuta ? stav.vyskyty.flatMap((x) => x.plochy ?? []) : [])
+    const plochy = plochyPreKartu(dl, volba, zdrojPloch(k, dl), k.miestnosti, k.vypocet, obsadene)
+    if (plochy.length > 0) vysledny.plochy = plochy
+  }
   // karta veci bez miesta prvého kusu (J-N4-3): karta je pridaná bez kusu – kusy pridá „+“ pri miestnosti
   if (jeKartaVeci(dl) && dl.mnozstvo.druh === 'kusyVMiestnostiach' && dl.mnozstvo.predvolene.length === 0) vysledny.rozmiestnenie = bezKusov()
   return { konfig: sDlazdicou(konfig, id, { zapnuta: true, vyskyty: zapnuta ? [...stav.vyskyty, vysledny] : [vysledny] }), vyskyt: vysledny.id, novy: true }

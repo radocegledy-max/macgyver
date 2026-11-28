@@ -3,13 +3,14 @@
  * malou testovacou definíciou `lib/testy/jadro-k17.ts`. Výstup 01 – 05 strážia snímky a zlaté sady (bez zmeny).
  */
 import { describe, expect, it } from 'vitest'
-import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny, ParameterCislo, VolbaCeny } from './typy'
+import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny, ParameterCislo, VolbaCeny, Vyskyt } from './typy'
+import { zdrojeDefinicie, zdrojeMaterialu } from './praca'
 import { generujModul } from './generuj'
 import { miestoKusu, rozdelenieNavrhu, splnaMiesto } from './kusy'
 import { rovnakaMjKonfiguratora, sucetMnozstiev, sucetRiadkovVMj } from './sucty'
 import { konfigZRychlehoStartu, navrhMnozstva, pridajZoStartu } from './volby'
 import { novaPolozka } from '@/lib/testy/tvorba'
-import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig } from '@/lib/testy/konfigurator'
 import { definiciaK17, konfigK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
 
 const M = miestnostiVzoru()
@@ -236,5 +237,68 @@ describe('U12 – súčty v MJ', () => {
     expect(sucetRiadkovVMj(g.riadky, 'hod', 'rezia')).toBe('7')
     expect(sucetRiadkovVMj(g.riadky, 'hod', 'veci')).toBe('0')
     expect(sucetRiadkovVMj(g.riadky, 'm', 'veci')).toBe('5')
+  })
+})
+
+describe('U1 – plochy práce iného konfigurátora', () => {
+  /** 01: dlažba 60 × 60 v Kúpeľni a WC (5,67 m²), obklad 120 × 60 v Kúpeľni po strop (20,24 m²), mozaika vlastné 2,50 m². */
+  const k01 = (x: Partial<Record<'pl1' | 'ob1', string[]>> = {}) =>
+    prazdnyKonfig({
+      dlazdice: {
+        dlazba: { zapnuta: true, vyskyty: [vyskytK17('pl1', { miestnosti: x.pl1 ?? ['m5', 'm6'] })] },
+        obklad: { zapnuta: true, vyskyty: [vyskytK17('ob1', { miestnosti: x.ob1 ?? ['m5'] }), vyskytK17('ob2', { parametre: { format: 'moz' }, vlastne: '2.5' })] },
+      },
+    })
+  const zdroje = (konfig = k01(), zapnuty = true) => ({ 'stavba-praca': { zapnuty, definicia: definicia01(), konfig } })
+  const k09 = (x: Record<string, Vyskyt[]> = {}) =>
+    konfigK17({
+      dlazba: [vyskytK17('d1', { parametre: { vyrobok: 'd60' }, plochy: ['pl1'] })],
+      obklad: [vyskytK17('o1', { parametre: { vyrobok: 'o120' }, plochy: ['ob1'] }), vyskytK17('o2', { parametre: { vyrobok: 'moz' }, plochy: ['ob2'] })],
+      silikon: [vyskytK17('s1')],
+      lista: [vyskytK17('l1')],
+      skarovacia: [vyskytK17('h1')],
+      ...x,
+    })
+
+  it('m² z plôch s rezervou a celými baleniami (5,67 → 6,48; 20,24 → 23,04; vlastné 2,50 → 3,00), miestnosti plôch v názve', () => {
+    const g = generujModul(vstupK17(k09(), zdroje()))
+    expect(g.chyby).toEqual([])
+    expect([riadok(g, 'd1:hl')?.mnozstvo, riadok(g, 'o1:hl')?.mnozstvo, riadok(g, 'o2:hl')?.mnozstvo]).toEqual(['6.48', '23.04', '3'])
+    expect(riadok(g, 'd1:hl')?.predmet).toBe('Dlažba 60 × 60 – Kúpeľňa, WC')
+    expect(g.vyskyty.d1).toMatchObject({ rezerva: { percento: '10', zaklad: '5.67' }, balenie: { balenie: '1.08', pocet: '6', pred: '6.24' }, vlastne: false })
+    expect(g.vyskyty.d1?.plochy).toEqual([{ vyskyt: 'pl1', kratko: expect.any(String), mnozstvo: '5.67', mj: 'm²', miestnosti: ['m5', 'm6'] }])
+    expect(g.vyskyty.d1?.zanikle).toBeUndefined()
+    // silikón z miestností dlažby aj obkladu (plocha s vlastným množstvom miestnosti nemá), lišta z dverí dlažby
+    expect([g.vyskyty.s1?.mnozstvo, g.vyskyty.l1?.mnozstvo]).toEqual(['2', '2'])
+    // škárovacia hmota: ⌈(6,48 + 23,04 + 3,00) ÷ 15⌉ = 3
+    expect(riadok(g, 'h1:hmota')?.mnozstvo).toBe('3')
+  })
+
+  it('zaniknutá plocha sa neráta (počet zaniknutých); plocha mimo podmienky práce tiež; vlastné množstvo presne', () => {
+    const g = generujModul(vstupK17(k09({ dlazba: [vyskytK17('d1', { parametre: { vyrobok: 'd60' }, plochy: ['pl1', 'zmizla'] })] }), zdroje()))
+    expect([riadok(g, 'd1:hl')?.mnozstvo, g.vyskyty.d1?.zanikle]).toEqual(['6.48', 1])
+    const d = definiciaK17()
+    ;(dl(d, 'obklad').mnozstvo as { ak: unknown }).ak = { parameter: 'format', je: ['f120x60'] }
+    const s = generujModul(vstupK17(k09(), zdroje(), d))
+    expect([riadok(s, 'o2:hl'), s.vyskyty.o2?.zanikle]).toEqual([undefined, 1])
+    const v = generujModul(vstupK17(k09({ dlazba: [vyskytK17('d1', { parametre: { vyrobok: 'd60' }, plochy: ['pl1'], vlastne: '6' })] }), zdroje()))
+    expect(riadok(v, 'd1:hl')).toMatchObject({ mnozstvo: '6', predmet: 'Dlažba 60 × 60 – vlastné množstvo' })
+    expect(v.vyskyty.d1).toMatchObject({ vlastne: true })
+    expect(v.vyskyty.d1?.balenie).toBeUndefined()
+  })
+
+  it('01 vypnutá = bez plôch a bez riadkov; bez stavu 01 chyba zdroja a výskyty plôch sa nevyrobia', () => {
+    const g = generujModul(vstupK17(k09(), zdroje(k01(), false)))
+    expect([riadok(g, 'd1:hl'), g.vyskyty.d1?.mnozstvo, g.vyskyty.d1?.plochy]).toEqual([undefined, '0', []])
+    const bez = generujModul(vstupK17(k09(), {}))
+    expect(bez.chyby).toEqual([{ kod: 'chybaZdroj', dlazdica: 'dlazba', vyskyt: null, sprava: 'Chýba stav konfigurátora „stavba-praca“ – plochy z jeho prác sa nevyrátajú.' }])
+    expect(bez.vyskyty.d1).toBeUndefined()
+  })
+
+  it('závislosť: zdroje definície zahŕňajú plochy práce, materiál nie; zdroj, ktorý sám závisí, nedá plochy', () => {
+    expect(zdrojeDefinicie(definiciaK17())).toEqual(['stavba-praca'])
+    expect(zdrojeMaterialu(definiciaK17())).toEqual([])
+    const zavisly = { 'stavba-praca': { zapnuty: true, definicia: definiciaK17({ modulKod: 'stavba-praca' }), konfig: k01() } }
+    expect(generujModul(vstupK17(k09(), zavisly)).chyby.map((c) => c.kod)).toEqual(['zavislyZdroj'])
   })
 })

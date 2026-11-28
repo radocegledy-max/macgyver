@@ -25,7 +25,7 @@ import { najcastejsiaVyska } from './miestnosti'
 import { hodnotaParametra, hodnotyVyskytu, predvolenaHodnota, zvolenaVolba } from './podmienky'
 import type { PraceZdrojov } from './praca'
 import { platiVazba } from './zakazka'
-import { odporucanyVariant, pracaExistuje, praceZdrojov, praceZPrace, vyhovujucePrace } from './praca'
+import { odporucanyVariant, pracaExistuje, praceZdroja, praceZdrojov, praceZPrace, vyhovujucePrace } from './praca'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -454,6 +454,12 @@ export function konfigZRychlehoStartu(
     } else if (vs.plochy) {
       // plochy práce podľa prepojenia (U1): plochy skupiny, miestnosti výskytu ostávajú prázdne
       vyskyt.plochy = [...vs.plochy]
+    } else if (dl.mnozstvo.druh === 'plochyPrace') {
+      // plochy práce bez prepojenia vo výskyte štartu: voľné plochy pre voľbu karty (zdroj zo zdrojov, inak z `ine`)
+      const pevne = Object.fromEntries(Object.entries(vs.parametre).filter(([, h]) => typeof h !== 'object')) as Record<Id, HodnotaParametra>
+      const volba = dl.kartyVolieb ? volbaKarty(novy, dl, { parametre: { ...vyskyt.parametre, ...pevne } }) : null
+      const plochy = volba === null ? [] : plochyPreKartu(dl, volba, zdroje?.[dl.mnozstvo.modul] ? zdroje : ine, miestnosti, vypocet)
+      if (plochy.length > 0) vyskyt.plochy = plochy
     } else if (vs.kody) {
       vyskyt.miestnosti = [...vs.kody]
     } else if (vs.miestnosti) {
@@ -549,6 +555,7 @@ type VyskytStartuSKodmi = VyskytStartu & { kody?: string[]; rozmiestnenie?: Rozm
  */
 function pridajKartuStartu(definicia: DefiniciaKonfiguratora, dl: Dlazdica, konfig: Pick<KonfigModulu, 'dlazdice' | 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
   if (jeKartaVeci(dl)) return pridajKartuVeciStartu(dl, konfig, vyskyty, novy)
+  if (dl.mnozstvo.druh === 'plochyPrace') return pridajKartuPlochStartu(dl, konfig, vyskyty, novy)
   const sTymito = { ...konfig, dlazdice: { ...konfig.dlazdice, [dl.id]: { zapnuta: true, vyskyty: [...vyskyty] } } }
   const obsadene = dl.skupinaMiestnosti === null ? new Set<string>() : obsadeneMiestnosti(definicia, sTymito, dl.skupinaMiestnosti)
   const volne = novy.miestnosti.filter((kod) => !obsadene.has(kod))
@@ -584,6 +591,42 @@ function pridajKartuVeciStartu(dl: Dlazdica, konfig: Pick<KonfigModulu, 'vlastne
   const inde = d(pred.inde).gt(0) || !d(r.inde).gt(0) ? pred.inde : r.inde
   if (!zmena && inde === pred.inde) return vyskyty
   return vyskyty.map((v) => (v === ten ? { ...v, rozmiestnenie: { miestnosti, inde } } : v))
+}
+
+/**
+ * Výskyt štartu do karty z plôch práce (U1, iba pridáva): plochy, ktoré už má niektorý výskyt dlaždice, sa vynechajú
+ * (nič sa nepresúva); tá istá voľba dostane zvyšné plochy (vlastné množstvo zruší), nová voľba = nový výskyt, bez voľnej
+ * plochy nič. Bez zmeny vráti to isté pole.
+ */
+function pridajKartuPlochStartu(dl: Dlazdica, konfig: Pick<KonfigModulu, 'vlastneVolby'>, vyskyty: readonly Vyskyt[], novy: Vyskyt): readonly Vyskyt[] {
+  const obsadene = new Set(vyskyty.flatMap((v) => v.plochy ?? []))
+  const volne = (novy.plochy ?? []).filter((x) => !obsadene.has(x))
+  if (volne.length === 0) return vyskyty
+  const volba = volbaKarty(konfig, dl, novy)
+  const ten = vyskyty.find((v) => volbaKarty(konfig, dl, v) === volba)
+  if (!ten) return [...vyskyty, { ...novy, plochy: [...volne].sort() }]
+  return vyskyty.map((v) => (v === ten ? { ...v, vlastne: null, plochy: [...new Set([...(v.plochy ?? []), ...volne])].sort() } : v))
+}
+
+/**
+ * Voľné plochy pre kartu `volba` dlaždice z plôch práce (U1 – „pridajKartu dá voľné plochy“): výskyty práce zdroja,
+ * ktoré spĺňajú `ak`, pri prepojení iba plochy skupiny tejto voľby (`vyskytySPrepojenia`), bez plôch v `obsadene`
+ * (zoradené). `zdroje` = stav zdrojového konfigurátora (`KontextAkcie.zdroje` alebo `ine`); bez neho nič.
+ */
+export function plochyPreKartu(
+  dl: Dlazdica,
+  volba: Id,
+  zdroje: Readonly<Record<string, ZdrojPrac>> | undefined,
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+  obsadene: ReadonlySet<string> = new Set(),
+): string[] {
+  if (dl.mnozstvo.druh !== 'plochyPrace') return []
+  const z = zdroje?.[dl.mnozstvo.modul]
+  if (!z) return []
+  const platne = new Set(praceZPrace(dl.mnozstvo, new Map([[dl.mnozstvo.modul, praceZdroja(z, miestnosti, vypocet)]])).map((x) => x.vyskyt))
+  const kandidati = dl.prepojenie ? (vyskytySPrepojenia(dl, zdroje, miestnosti).find((g) => g.volba === volba)?.plochy ?? []) : [...platne]
+  return kandidati.filter((x) => platne.has(x) && !obsadene.has(x)).sort()
 }
 
 /** Akú miestnosť vec potrebuje, keď ju štart nemal kam dať: podľa návrhu s oknom / s dverami, inak vhodnú. */
@@ -734,7 +777,7 @@ function pridajDoKariet(
     for (const v of stav.vyskyty) {
       const dalsie = pridajKartuStartu(definicia, dl, konfig, vyskyty, v)
       // nový výskyt bez voľnej miestnosti nič nepridá (karta veci to rozhodne sama – výskyt bez kusu sa nepridá)
-      vyskyty = dalsie.length > vyskyty.length && (dalsie.at(-1) as Vyskyt).miestnosti.length === 0 && !jeKartaVeci(dl) ? vyskyty : dalsie
+      vyskyty = dalsie.length > vyskyty.length && (dalsie.at(-1) as Vyskyt).miestnosti.length === 0 && !jeKartaVeci(dl) && dl.mnozstvo.druh !== 'plochyPrace' ? vyskyty : dalsie
     }
     if (vyskyty === pred.vyskyty) continue
     out.push([id, { ...pred, vyskyty: [...vyskyty] }])

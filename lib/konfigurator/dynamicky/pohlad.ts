@@ -55,6 +55,7 @@ import {
   vyskytySPrepojenia,
   zdrojCeny,
   zdrojeDefinicie,
+  zdrojeMaterialu,
   zvolenaVolba,
   zvycajnyPocet,
   zvysokNavrhu,
@@ -905,7 +906,7 @@ export type PasPracPohladu = {
 export function pasPrac(z: ZakladPohladu, prace: PraceZdrojov | null): PasPracPohladu[] {
   if (prace === null) return []
   const skupiny = dlazdiceModulu(z.definicia, { vlastneDlazdice: [] }).map((x) => x.dlazdica)
-  return zdrojeDefinicie(z.definicia).map((kod) => {
+  return zdrojeMaterialu(z.definicia).map((kod) => {
     const zdroj = z.zdroje?.[kod]
     const pady = padyZdroja(kod)
     const praceZdroja = prace.get(kod) ?? new Map()
@@ -955,7 +956,7 @@ export function vetaStisenejSkupiny(z: Pick<ZakladPohladu, 'zdroje'>, dl: Dlazdi
 
 /** Veta prázdneho kroku materiálu („V Stavbe – práca nie sú práce, ku ktorým by sem patril materiál.“) a odkaz na 01. */
 export function prazdnyKrokMaterialu(definicia: DefiniciaKonfiguratora): { text: string; upravit: string } | null {
-  const kod = zdrojeDefinicie(definicia)[0]
+  const kod = zdrojeMaterialu(definicia)[0]
   if (kod === undefined) return null
   return { text: `${velkym(padyZdroja(kod).lokal)} nie sú práce, ku ktorým by sem patril materiál.`, upravit: adresaSkladania(kod) }
 }
