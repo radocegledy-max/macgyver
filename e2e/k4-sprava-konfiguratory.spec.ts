@@ -65,7 +65,7 @@ test.describe('Admin', () => {
     const polozkyOkien = (await sDatabazou((db) => db.execute<{ n: number }>(sql`select count(*)::int as n from katalog_polozka where modul_kod = 'okna' and aktivna`))).rows[0]!.n
     await expect(okna.locator('td').first()).toHaveText('07')
     await expect(okna.getByRole('link')).toHaveText(/^Okná/)
-    await expect(okna).toContainText(new RegExp(`${polozkyOkien}\\spoložk(a|y|iek) · \\d+\\szost`))
+    await expect(okna).toContainText(new RegExp(`${polozkyOkien}\\spolož(ka|ky|iek) · \\d+\\szost`))
     if (!jeMobil(page)) {
       await expect(tabulkaKonfiguratorov(page).getByRole('columnheader')).toContainText(['Č.', 'Konfigurátor', 'Položky', 'Zostavy', 'Prirážka', 'Predvybraný v novej zákazke'])
       await expect(okna.locator('td').nth(3)).toHaveText(String(polozkyOkien))
@@ -86,7 +86,7 @@ test.describe('Admin', () => {
     // Položky a ceny = ten istý cenník, iba tohto konfigurátora (bez výberu konfigurátora)
     await expect(panelZalozky(page).getByRole('table', { name: 'Položky cenníka podľa konfigurátora a sekcie' })).toBeVisible()
     await expect(panelZalozky(page).getByLabel('Konfigurátor', { exact: true })).toHaveCount(0)
-    await expect(panelZalozky(page).locator('[data-rz="rozsah-cennika"]')).toHaveText(new RegExp(`^${polozkyOkien}\\spoložk(a|y|iek)$`))
+    await expect(panelZalozky(page).locator('[data-rz="rozsah-cennika"]')).toHaveText(new RegExp(`^${polozkyOkien}\\spolož(ka|ky|iek)$`))
 
     if (test.info().project.name === 'desk-1440') {
       // klávesnica: šípky presúvajú focus, Enter záložku vyberie; Home / End
