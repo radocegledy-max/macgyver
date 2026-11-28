@@ -27,7 +27,9 @@
  * - **dynamický konfigurátor 01** (`definicie-seed.ts`): definícia (revízia 1, iba ak 01 nemá žiadnu), 16 položiek
  *   cenníka s cenou „príklad“, značky a rozmery šablón miestností, 7 miestností vzoru (iba ak vzor nemá žiadnu);
  *   **konfigurátor 02 Stavba – materiál** nad aktívnou 01 (revízia 1, iba ak 02 nemá žiadnu): 5 nových položiek,
- *   ceny „príklad“ iba položkám bez ceny.
+ *   ceny „príklad“ iba položkám bez ceny; 03 – 05 rovnako (`definicie-seed.ts`).
+ * - **konfigurátory 06 – 18** z registra naplnení (`naplnenie/register.ts`, spoločný pomocník `naplnenie/pomocnik.ts`)
+ *   po 01 – 05: iba moduly bez revízie, krížové odkazy dvojprechodom.
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -44,6 +46,9 @@ import { MODULY } from '@/lib/moduly'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { rozpocetZRiadkov } from './prevod'
 import { naplnDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type VysledokDefinicii } from './definicie-seed'
+import { naplnModuly, popisModulov } from './naplnenie/pomocnik'
+import { REGISTER_NAPLNENI } from './naplnenie/register'
+import type { NaplnenieModulu, VysledokModulov } from './naplnenie/typy'
 import { naplnUvodneZostavy } from './uvodne-zostavy'
 import { nacitajRiadkyVerzii } from './riadky'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
@@ -98,6 +103,8 @@ export type VysledokNaplnenia = {
   zostavy: { nove: number; vynechanePolozky: number }
   /** dynamický konfigurátor 01: definícia, nové položky cenníka, šablóny miestností, miestnosti vzoru (definicie-seed.ts) */
   definicie: VysledokDefinicii
+  /** konfigurátory 06 – 18 z registra naplnení: iba moduly, ktorým sa založila revízia 1 (naplnenie/pomocnik.ts) */
+  moduly: VysledokModulov
 }
 
 /** Polia predvolených textov konfigurátora (názvy ako v AuditLogu) a kľúče vo výsledku. */
@@ -127,9 +134,13 @@ export function porovnajKodyMiestnosti(a: string, b: string): number {
 
 const jePrazdny = (o: Record<string, string>) => Object.keys(o).length === 0
 
-/** Naplní Správu zo vzorovej zákazky (jedna transakcia). `ktoId` = kto spustil (skript: null = systém). */
-export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string | null } = {}): Promise<VysledokNaplnenia> {
+/**
+ * Naplní Správu zo vzorovej zákazky (jedna transakcia). `ktoId` = kto spustil (skript: null = systém); `register` =
+ * naplnenia konfigurátorov 06 – 18 (predvolene `REGISTER_NAPLNENI`; testy pomocníka dajú vlastný).
+ */
+export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string | null; register?: readonly NaplnenieModulu[] } = {}): Promise<VysledokNaplnenia> {
   const ktoId = moznosti.ktoId ?? null
+  const register = moznosti.register ?? REGISTER_NAPLNENI
   return databaza.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${ZAMOK_NAPLNENIA})`)
     const audit: ZaznamAuditu[] = []
@@ -157,6 +168,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       predvoleneTexty: { moduly: 0, poznamky: 0, terminy: 0, platby: 0 },
       zostavy: { nove: 0, vynechanePolozky: 0 },
       definicie: prazdnyVysledokDefinicii(),
+      moduly: {},
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
@@ -173,6 +185,9 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     if (vzor) await naplnPredvoleneTexty(tx, vzor, vysledok, audit, zaznam, ktoId)
     if (vzor) vysledok.zostavy = await naplnUvodneZostavy(tx, audit, zaznam, ktoId)
     vysledok.definicie = await naplnDefinicie(tx, audit, zaznam, ktoId)
+    vysledok.moduly = await naplnModuly(tx, register, audit, zaznam, ktoId)
+    // MJ nových položiek konfigurátorov 06 – 18 hneď do číselníka (inak by ich doplnilo až ďalšie naplnenie)
+    if (Object.keys(vysledok.moduly).length > 0) await naplnMerneJednotky(tx, vysledok, audit, zaznam, ktoId)
     await zapisAudit(tx, audit)
     return vysledok
   })
@@ -377,7 +392,7 @@ async function naplnMerneJednotky(
     .values(nove.map((j) => ({ ...j, zmenilId: ktoId })))
     .onConflictDoNothing()
     .returning({ znacka: mernaJednotka.znacka, nazov: mernaJednotka.nazov, poradie: mernaJednotka.poradie })
-  vysledok.merneJednotky = vlozene.length
+  vysledok.merneJednotky += vlozene.length
   for (const v of vlozene) audit.push(zaznam('merna_jednotka', v.znacka, null, null, { znacka: v.znacka, nazov: v.nazov, poradie: v.poradie, aktivna: true }))
 }
 
@@ -483,10 +498,11 @@ export function popisNaplnenia(v: VysledokNaplnenia): string[] {
   if (v.zostavy.nove > 0) riadky.push(`úvodné zostavy konfigurátorov: ${v.zostavy.nove}`)
   if (v.zostavy.vynechanePolozky > 0) riadky.push(`položky úvodných zostáv, ktoré cenník nemá (vynechané): ${v.zostavy.vynechanePolozky}`)
   riadky.push(...popisDefinicii(v.definicie))
+  riadky.push(...popisModulov(v.moduly))
   const d = v.definicie
   const definicie =
     Number(d.definicia) + d.sablonyMiestnosti.nove + d.sablonyMiestnosti.doplnene + d.miestnostiVzoru + d.chybajucePolozky.length + Number(d.material.definicia) + d.material.chybajucePolozky.length
-  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove + definicie
+  const doplnene = v.cennik.polozky + v.odkazy + v.sablonySekcii.nove + v.merneJednotky + v.sablonyMiestnosti + v.nastaveniaModulov + t.moduly + v.zostavy.nove + definicie + Object.keys(v.moduly).length
   if (doplnene === 0) riadky.push('Nič nebolo treba doplniť.')
   return riadky
 }
