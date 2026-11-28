@@ -51,6 +51,12 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   // vlastné karty (05 – „Korok“, kolo k16): skript ich v inej zákazke nemá ako založiť
   const karty = n.flatMap((x) => x.vlastneKarty ?? [])
   if (karty.length > 0) casti.push(`${karty.length === 1 ? 'vlastná karta' : 'vlastné karty'} ${zoznam(karty.map((x) => `„${x}“`))} (${karty.length === 1 ? 'uložte ju' : 'uložte ich'} do Správy – potom ${karty.length === 1 ? 'ju' : 'ich'} skript pridá)`)
+  // vlastné výrobky veci (kolo k17 – „Šatník podľa výkresu 06“): skript ich v inej zákazke nemá ako založiť
+  const vlastneVeci = n.flatMap((x) => x.vlastneVeci ?? [])
+  if (vlastneVeci.length > 0) casti.push(`${vlastneVeci.length === 1 ? 'vlastný výrobok' : 'vlastné výrobky'} ${zoznam(vlastneVeci.map((x) => `„${x}“`))} (${vlastneVeci.length === 1 ? 'uložte ho' : 'uložte ich'} do Správy – potom ${vlastneVeci.length === 1 ? 'ho' : 'ich'} skript pridá)`)
+  // texty do ponuky (kolo k17 – dekor) patria iba tejto zákazke
+  const texty = [...new Set(n.flatMap((x) => x.texty ?? []))]
+  if (texty.length > 0) casti.push(`texty do ponuky (${zoznam(texty.map((x) => x.toLocaleLowerCase('sk')))}) – patria iba tejto zákazke`)
   const veci = n.reduce((s, x) => s + (x.upravyVeci ?? 0), 0)
   const zvycajne = n.reduce((s, x) => s + (x.upravyZvycajne ?? 0), 0)
   // pomenované úpravy (vynechané miestnosti, vypnutý riadok, čísla pravidiel – kolo k16) ich rečou
@@ -66,7 +72,11 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   if (pomenovane.length > 0) casti.push(`úpravy, ktoré skript spraví podľa definície: ${zoznam(pomenovane)}`)
   const opakovane = n.reduce((s, x) => s + x.opakovane, 0)
   if (opakovane > 0) casti.push(`${plural(opakovane, 'opakovaná položka', 'opakované položky', 'opakovaných položiek')} (do skriptu ide raz)`)
-  return casti.length > 0 ? `Do skriptu sa nedostanú ${zoznam(casti)}.` : null
+  const veta = casti.length > 0 ? `Do skriptu sa nedostanú ${zoznam(casti)}.` : null
+  // konfigurátor so štartom „Podľa zákazky“, ktorého voľby nie sú tým štartom (kolo k17): uloží sa, ako je
+  const bezZakazky = n.filter((x) => x.bezZakazky).map((x) => nazov(x.modul))
+  const vetaZakazky = bezZakazky.length > 0 ? `${zoznam(bezZakazky)} sa ${bezZakazky.length === 1 ? 'uloží' : 'uložia'} tak, ako ${bezZakazky.length === 1 ? 'je' : 'sú'} teraz – v inej zákazke sa podľa jej obsahu neprispôsobí.` : null
+  return [veta, vetaZakazky].filter((x): x is string => x !== null).join(' ') || null
 }
 
 function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuProps) {

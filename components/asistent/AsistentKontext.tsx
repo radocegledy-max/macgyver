@@ -14,7 +14,7 @@ import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
-import { praceSuvislosti, suvislostiPrepojenia, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { praceSuvislosti, suvislostiModulu, type CinSuvislosti, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
 import {
   naOverenie,
   navrhCenyPolozky,
@@ -81,6 +81,11 @@ export type HodnotaAsistenta = {
   prepojenia: SuvislostPrepojenia[]
   /** tlačidlo súvislosti prepojenia – ako pás návrhu (panel Agent: jedna dávka, veta s Vrátiť); false = nedá sa */
   pridajPrepojenie: (dlazdica: string) => boolean
+  /**
+   * čin súvislosti (kolo k17): pás prepojenia, „Odobrať“ dlaždicu bez obsahu zákazky, „Doplniť“ podľa zákazky – cez panel
+   * Agent (jedna dávka, veta s Vrátiť); false = nedá sa
+   */
+  vykonajCin: (cin: CinSuvislosti) => boolean
 
   upozornenia: PolozkaUpozornenia[]
   /** počet na tlačidle (R30) */
@@ -179,6 +184,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const definiciaIdPrac = praceAgenta?.definiciaId ?? null
   const pridajPracuAgenta = agent?.pridajPracu
   const pridajPrepojenieAgenta = agent?.pridajPrepojenie
+  const cinAgenta = agent?.vykonajCinSuvislosti
   const { definicie: definicieZakazky } = useKonfiguratoryZakazky()
   const zavri = useCallback((m?: { fokus?: boolean }) => zavriAgenta?.(m), [zavriAgenta])
 
@@ -248,8 +254,9 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
     [kontrolySuvislosti, prace],
   )
 
-  // súvislosti prepojenia po miestnostiach (kolo k16): bez servera a bez AI, nad stavom obchodu
-  const prepojenia = useMemo(() => (modul ? suvislostiPrepojenia(rozpocet, definicieZakazky, kod) : []), [modul, rozpocet, definicieZakazky, kod])
+  // súvislosti prepojenia po miestnostiach (kolo k16) a kolo k17 celá rodina (veci, plochy, zhoda počtov, zákazka):
+  // bez servera a bez AI, nad stavom obchodu
+  const prepojenia = useMemo(() => (modul ? suvislostiModulu(rozpocet, definicieZakazky, kod) : []), [modul, rozpocet, definicieZakazky, kod])
   const upozornenia = useMemo(
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
@@ -550,10 +557,23 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       if (!upravy || !pridajPrepojenieAgenta) return false
       setChybaSuvislosti(null)
       if (pridajPrepojenieAgenta(dlazdica)) return true
-      setChybaSuvislosti('Podlahy sa nepodarilo pridať. Skúste to znova.')
+      setChybaSuvislosti('Nepodarilo sa to pridať. Skúste to znova.')
       return false
     },
     [upravy, pridajPrepojenieAgenta],
+  )
+
+  /** Čin súvislosti (kolo k17): pás, „Odobrať“, „Doplniť“ cez panel Agent – veta s Vrátiť vo výsledku panela. */
+  const vykonajCin = useCallback(
+    (cin: CinSuvislosti): boolean => {
+      if (cin.druh === 'prepojenie') return pridajPrepojenie(cin.dlazdica)
+      if (!upravy || !cinAgenta) return false
+      setChybaSuvislosti(null)
+      if (cinAgenta(cin)) return true
+      setChybaSuvislosti('Nepodarilo sa to zmeniť. Skúste to znova.')
+      return false
+    },
+    [upravy, cinAgenta, pridajPrepojenie],
   )
 
   // ------------------------------------------------------------------------------------------------- príkaz
@@ -649,6 +669,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       sPracami: praceAgenta !== null,
       prepojenia,
       pridajPrepojenie,
+      vykonajCin,
       upozornenia,
       pocet,
       skocNa,
@@ -677,6 +698,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       praceAgenta,
       prepojenia,
       pridajPrepojenie,
+      vykonajCin,
       upozornenia,
       pocet,
       skocNa,

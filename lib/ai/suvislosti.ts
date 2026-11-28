@@ -9,7 +9,8 @@
  *   a vypínačov → rámček a montáž · Podlaha: laminát → podložka, soklová lišta a pokládka (v Stavbe – práca) ·
  *   Svietidlá → montáž a zapojenie (v Elektroinštalácii) · Dvere → zárubňa alebo púzdro, kovanie a osadenie
  *   (v Stavbe – práca) · drez → batéria (Drez a batéria, Vstavaný nábytok) · Vstavaný nábytok → montáž a doprava ·
- *   Elektrospotrebiče a Mobiliár → doprava.
+ *   Elektrospotrebiče a Mobiliár → doprava. Kolo k17 (dátami): kuchynská linka → drez (v Drez, batéria a vybavenie
+ *   kuchyne) · Čalúnenie → doprava · Klimatizácie: potrubie v drážke → drážkovanie (v Elektroinštalácii / Stavbe – práca).
  *
  * Vyhodnotenie nad položkami modulu, hľadanie bez diakritiky a veľkosti písmen; vzor je **začiatok slova** alebo
  * slovného spojenia („montaz“ nesedí na „demontáž“, „sifon“ nesedí na „polsifón“):
@@ -324,6 +325,35 @@ export const PRAVIDLA: readonly Pravidlo[] = [
     },
     poziadavky: [{ kod: 'doprava', nazov: 'dopravu', nominativ: 'Doprava', ...DOPRAVA, novaPolozka: 'Doprava nábytku' }],
     textSplnene: 'Mobiliár má dopravu',
+  },
+
+  // --- Kolo k17 – súvislosti dátami (docs/KONFIGURATOR-VYROBKY.md A-4, docs/KONFIGURATOR-KLIMATIZACIE.md §2.7) --------
+  {
+    // drez, batéria a kôš sa rátajú v konfigurátore Drez, batéria a vybavenie kuchyne – tichý riadok bez tlačidla
+    kod: 'linka-drez',
+    moduly: ['vstavany-nabytok'],
+    podmet: 'Kuchynská linka',
+    spustac: { vzory: ['kuchynsk'], aj: ['link'], vylucit: ['montaz', 'doprav', 'vynask'] },
+    poziadavky: [{ kod: 'drez', nazov: 'drez', nominativ: 'Drez', vzory: ['drez'], moduly: ['drez-bateria-a-vybavenie-kuchyne'], novaPolozka: 'Drez' }],
+    textSplnene: 'Kuchynská linka má drez',
+  },
+  {
+    // „Pridať prácu“ zapne dlaždicu dopravy čalúnnika (ručné km) – overí sa nasucho
+    kod: 'calunenie-doprava',
+    moduly: ['calunenie'],
+    podmet: 'Čalúnenie',
+    spustac: { vzory: ['calun', 'postel', 'lavic'], vylucit: ['doprav', 'vynask'] },
+    poziadavky: [{ kod: 'doprava', nazov: 'dopravu', nominativ: 'Doprava', ...DOPRAVA, novaPolozka: 'Doprava' }],
+    textSplnene: 'Čalúnenie má dopravu',
+  },
+  {
+    // potrubie v drážke (podomietková škatuľa) – drážkovanie patrí do Elektroinštalácie alebo Stavby – práca
+    kod: 'klimatizacia-drazka',
+    moduly: ['klimatizacie'],
+    podmet: 'Potrubie klimatizácie v drážke',
+    spustac: { vzory: ['podomietkov'] },
+    poziadavky: [{ kod: 'drazkovanie', nazov: 'drážkovanie', nominativ: 'Drážkovanie', vzory: ['drazk'], moduly: ['elektroinstalacia', STAVBA], novaPolozka: 'Drážkovanie' }],
+    textSplnene: 'Potrubie klimatizácie v drážke má drážkovanie',
   },
 ]
 

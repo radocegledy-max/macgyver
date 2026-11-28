@@ -16,6 +16,8 @@ import { dlazdiceModulu, jeVecVMriezke, sucetKusov } from '@/lib/kalkulacia/konf
 import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, MiestoKusu, Parameter, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { podmienkaSlovami, popisVyskytu } from '@/lib/konfigurator/dynamicky/prace'
 
+import { MODULY } from '@/lib/moduly'
+
 import { normalizuj } from './text'
 
 /**
@@ -313,9 +315,13 @@ const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> 
   kusyVMiestnostiach: 'kusy po miestnostiach',
 }
 
-/** Miesto prvého kusu veci krátko: „wc>kupelna>inde“ (značka miestnosti, okno = s oknom, kazda = ktorákoľvek). */
+/**
+ * Miesto prvého kusu veci krátko: „wc>kupelna>inde“ (značka miestnosti, okno = s oknom, kazda = ktorákoľvek); kolo k17
+ * (N5 A-3) so značkou „okrem“: „izba okrem mokra kuchyna>kazda>inde“ (03 – 05 také miesto nemajú – bajtovo bez zmeny).
+ */
 function textMiesta(predvolene: readonly MiestoKusu[]): string {
-  return [...predvolene.map((k) => ('znacka' in k ? k.znacka : 'okno' in k ? 'okno' : 'kazda')), 'inde'].join('>')
+  const miesto = (k: MiestoKusu) => ('znacka' in k ? (k.okrem && k.okrem.length > 0 ? `${k.znacka} okrem ${k.okrem.join(' ')}` : k.znacka) : 'okno' in k ? 'okno' : 'kazda')
+  return [...predvolene.map(miesto), 'inde'].join('>')
 }
 
 /**
@@ -355,6 +361,26 @@ const VETA_MRIEZKY =
 const VETA_KARIET =
   'Dlaždica s „jedenVyskytNaVolbu“: každá voľba toho parametra má najviac jeden výskyt – tá istá voľba pridá miestnosti k nemu (nie nový výskyt); miestnosti treba zadať; miestnosť iného výskytu sa nepresúva.'
 
+/**
+ * Karty veci (10 Svietidlá, kolo k17 – U10): jedna veta do bloku konfigurátora, ktorý má vec s kartami (01 – 05 ju
+ * nemajú – ich blok sa nemení ani o bajt): voľba karty = karta, kusy po miestnostiach ako pri veciach.
+ */
+const VETA_KARIET_VECI = 'Vec s „karta“: voľba toho parametra je karta – tá istá voľba pridá kusy do svojej karty, iná voľba = nová karta; kusy a miestnosti ako pri veciach.'
+
+/**
+ * Plochy práce iného konfigurátora (09, kolo k17 – U1): jedna veta do bloku konfigurátora, ktorý má dlaždicu z plôch
+ * práce (01 – 05 ju nemajú): m² sa berú z plôch tej práce, miestnosti vyberú plochy.
+ */
+const VETA_PLOCH =
+  'Dlaždica s „plochy“: m² sa berú z plôch práce iného konfigurátora (každý výskyt tej práce je plocha); miestnosti = plochy, ktoré majú niektorú z tých miestností, vynechané = všetky voľné plochy; kusy, rozmer ani množstvo sa nezadávajú.'
+
+/**
+ * Voľba podľa plochy (17, kolo k17 – U7): jedna veta do bloku konfigurátora, ktorého vec má parameter s pásmami podľa
+ * plochy miestnosti (01 – 05 ho nemajú).
+ */
+const VETA_PODLA_PLOCHY =
+  'Parameter s „podlaPlochy“: keď ho príkaz nepovie, voľba sa vyberie podľa podlahovej plochy každej miestnosti (pásma do m²) a miestnosti s inou voľbou dostanú vlastný výskyt – zadaj ho iba, keď ho príkaz povie.'
+
 /** Parameter dlaždice v kontexte: voľby [id, názov], predvolená, kedy sa uplatní. Farba (vzorka) iba v rozhraní – vynechá sa. */
 function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> | null {
   const prazdny: KonfigModulu = { definiciaId: '', dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
@@ -376,6 +402,8 @@ function parameterKontextu(dl: Dlazdica, p: Parameter): Record<string, unknown> 
         predvolena: p.predvolena ?? p.volby[0]?.id ?? null,
         // rezerva s vlastným percentom (05, kolo k16) – aj číslo; 02 a ostatné bez zmeny
         ...(p.typ === 'rezerva' && p.vlastna !== undefined ? { vlastna: 'číslo v %' } : {}),
+        // voľba podľa plochy miestnosti (17, kolo k17): pásma [do m², voľba] – posledné bez hornej hranice
+        ...((p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy ? { podlaPlochy: p.podlaPlochy.pasma.map((x) => [x.do, x.volba]) } : {}),
         ...kedy,
       }
   }
@@ -403,6 +431,8 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
       ...(dl.skupinaMiestnosti ? { miestnostNajviacVJednej: dl.skupinaMiestnosti } : {}),
       // karty volieb (05, kolo k16): jedna voľba parametra kariet = jeden výskyt (veta `karty` pri module)
       ...(dl.kartyVolieb ? { jedenVyskytNaVolbu: dl.kartyVolieb.parameter } : {}),
+      // plochy práce iného konfigurátora (09, kolo k17): veta `plochy` pri module
+      ...(z.druh === 'plochyPrace' ? { plochy: true } : {}),
       ...(detail ? { ibaPri: detail } : {}),
       ...(dl.parametre.length > 0 ? { parametre: dl.parametre.flatMap((p) => parameterKontextu(dl, p) ?? []) } : {}),
       ...(dl.sucasti.length > 0 ? { sucasti: dl.sucasti.map((s) => [s.id, s.nazov, s.zapnuta ? 'zapnutá' : 'vypnutá']) } : {}),
@@ -414,8 +444,13 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
     ...(maVeci(k.definicia) ? { veci: vetaVeci(k.definicia) } : {}),
     // krok s mriežkou miestností (kolo k15): veta a príznak pri kroku – 01 / 03 bez zmeny
     ...(k.definicia.kroky.some((x) => x.zobrazenie === 'mriezka') ? { mriezka: VETA_MRIEZKY } : {}),
-    // dlaždica s kartami volieb (kolo k16): veta pri module – 01 – 04 bez zmeny
-    ...(k.definicia.kroky.some((x) => [...x.dlazdice, ...(x.detaily?.dlazdice ?? [])].some((dl) => !dl.skryta && dl.kartyVolieb)) ? { karty: VETA_KARIET } : {}),
+    // dlaždica s kartami volieb (kolo k16): veta pri module – 01 – 04 bez zmeny; kolo k17: iba karty z miestností
+    // a plôch (karty veci majú vlastnú vetu)
+    ...(ponukane(k.definicia).some((dl) => dl.kartyVolieb && dl.mnozstvo.druh !== 'kusyVMiestnostiach') ? { karty: VETA_KARIET } : {}),
+    // kolo k17: karty veci (10), plochy práce (09), voľba podľa plochy (17) – vety iba pri definícii, ktorá ich má
+    ...(ponukane(k.definicia).some((dl) => dl.kartyVolieb && dl.mnozstvo.druh === 'kusyVMiestnostiach') ? { kartyVeci: VETA_KARIET_VECI } : {}),
+    ...(ponukane(k.definicia).some((dl) => dl.mnozstvo.druh === 'plochyPrace') ? { plochy: VETA_PLOCH } : {}),
+    ...(ponukane(k.definicia).some((dl) => dl.parametre.some((p) => (p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy)) ? { podlaPlochy: VETA_PODLA_PLOCHY } : {}),
     kroky: k.definicia.kroky.map((krok) => {
       const m = krok.zobrazenie === 'mriezka'
       return {
@@ -429,6 +464,37 @@ export function textKonfiguratorovPrac(konfiguratory: readonly KonfiguratorPrac[
     }),
   }))
   return `<konfiguratory_prac>${JSON.stringify(moduly)}</konfiguratory_prac>`
+}
+
+/**
+ * Predpona agenta mimo konfigurátora (docs/KOLO-K17.md K2): celé bloky dostanú iba konfigurátory 01 – 05 (číslo
+ * v katalógu `MODULY` do tohto čísla – ich blok ostáva bajtovo rovnaký a zaradený ako pred kolom k17); ostatné zapnuté
+ * dynamické konfigurátory zastupuje krátky zoznam dlaždíc (`textDalsichKonfiguratorov`). Poradca v Skladaní dostáva
+ * celý blok otvoreného konfigurátora ako doteraz.
+ */
+export const CISLO_PLNYCH_BLOKOV = 5
+
+/** Konfigurátor má v predpone agenta celý blok (01 – 05, neznámy kód tiež – ako pred kolom k17). */
+export function plnyBlokAgenta(kod: string): boolean {
+  const cislo = MODULY.find((m) => m.kod === kod)?.cislo
+  return cislo === undefined || cislo <= CISLO_PLNYCH_BLOKOV
+}
+
+const VETA_DALSICH =
+  'Ďalšie zapnuté konfigurátory s dlaždicami (iba id a názov, voľby sú v konfigurátore): navrhni_prace v nich pridá dlaždicu ako klik – s predvolenými voľbami a predvoleným miestom; voľbu zadaj iba, keď ju rozpočtár povedal – nesprávnu nástroj odmietne s tým, čo je na výber.'
+
+/**
+ * Krátky zoznam ďalších konfigurátorov pre predponu agenta (K2): modul, názov a dlaždice [id, názov] bez parametrov
+ * a volieb – JSON bez medzier v poradí definície (rovnaký vstup = bajtovo rovnaký text, stabilná predpona kvôli cache).
+ */
+export function textDalsichKonfiguratorov(konfiguratory: readonly KonfiguratorPrac[]): string {
+  const moduly = konfiguratory.map((k) => ({ modul: k.kod, nazov: k.nazov, dlazdice: ponukane(k.definicia).map((dl) => [dl.id, dl.nazov]) }))
+  return `<dalsie_konfiguratory>${VETA_DALSICH}${JSON.stringify(moduly)}</dalsie_konfiguratory>`
+}
+
+/** Ponúkané dlaždice definície (bez skrytých), aj v detailoch. */
+function ponukane(definicia: DefiniciaKonfiguratora): Dlazdica[] {
+  return definicia.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).filter((dl) => !dl.skryta)
 }
 
 /** Definícia má aspoň jednu vec (zdroj kusy po miestnostiach) medzi ponúkanými dlaždicami. */
@@ -456,6 +522,8 @@ function dlazdicaVeci(dl: Dlazdica, detail: string | null, mriezka = false): Rec
     ...(z.druh === 'kusyVMiestnostiach' ? kde : { mj: dl.mj, mnozstvo: MNOZSTVO_DLAZDICE[z.druh] }),
     ...(mriezka && dl.zvycajne ? { zvycajne: true } : {}),
     ...(z.druh === 'kusyVMiestnostiach' && dl.navrhMnozstva ? { navrh: dl.navrhMnozstva.text } : {}),
+    // karta veci (10, kolo k17): parameter, ktorého voľba je karta (veta `kartyVeci` pri module)
+    ...(z.druh === 'kusyVMiestnostiach' && dl.kartyVolieb ? { karta: dl.kartyVolieb.parameter } : {}),
     // v mriežke je ďalší výskyt ďalší stĺpec – povie to veta mriežky (kratší blok)
     ...(dl.opakovanie && !mriezka ? { viacVyskytov: true } : {}),
     ...(detail ? { ibaPri: detail } : {}),

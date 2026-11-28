@@ -14,7 +14,7 @@ import { aplikujDavku, rozdielDavky } from '@/lib/operacie'
 
 import { novyKontextBehu } from './beh'
 import { bezAiAgenta, HLASKY, hlaskaNerozpoznany } from './hlasky'
-import { kodyPrac, textKonfiguratorovPrac, textKontextu, textPracZakazky } from './kontext'
+import { kodyPrac, plnyBlokAgenta, textDalsichKonfiguratorov, textKonfiguratorovPrac, textKontextu, textPracZakazky } from './kontext'
 import { ulozNavrh } from './navrhy'
 import { NASTROJE, type NastrojAi } from './nastroje'
 import { navrhniMiestnosti, navrhniPrace, type PodkladyPrac } from './prace'
@@ -30,6 +30,16 @@ export const NASTROJE_AGENTA: readonly NastrojAi[] = [...NASTROJE.filter((n) => 
 
 /** Nástroje agenta, keď zákazka má zapnutý dynamický konfigurátor (kolo k11): + práce z dlaždíc, na konci (cache). */
 export const NASTROJE_AGENTA_PRACE: readonly NastrojAi[] = [...NASTROJE_AGENTA, navrhniPrace]
+
+/**
+ * Blok konfigurátorov v predpone agenta (docs/KOLO-K17.md K2): celé bloky 01 – 05 ako doteraz (bajtovo rovnako),
+ * ďalšie konfigurátory (06 – 18) iba krátkym zoznamom dlaždíc – predpona nerastie úmerne počtu zapnutých modulov.
+ */
+export function textKonfiguratorovAgenta(prace: readonly Parameters<typeof textKonfiguratorovPrac>[0][number][]): string {
+  const plne = prace.filter((x) => plnyBlokAgenta(x.kod))
+  const dalsie = prace.filter((x) => !plnyBlokAgenta(x.kod))
+  return [...(plne.length > 0 ? [textKonfiguratorovPrac(plne)] : []), ...(dalsie.length > 0 ? [textDalsichKonfiguratorov(dalsie)] : [])].join('\n')
+}
 
 function skratText(t: string, max = 600): string {
   const s = t.replace(/\s+/g, ' ').trim()
@@ -87,7 +97,7 @@ export async function vykonajPrikazAgenta(k: KontextPoziadavky, obrazovka: strin
     ...beh,
     nastroje: dyn.length > 0 ? NASTROJE_AGENTA_PRACE : NASTROJE_AGENTA,
     kontext,
-    ...(dyn.length > 0 ? { konfiguratory: textKonfiguratorovPrac(prace), kody: kodyPrac(prace) } : {}),
+    ...(dyn.length > 0 ? { konfiguratory: textKonfiguratorovAgenta(prace), kody: kodyPrac(prace) } : {}),
     sprava: `${POKYNY.agent(obr)}${dyn.length > 0 ? ` ${POKYNY.prace}` : ''}\n\n${textKontextu(r, null)}${dyn.length > 0 ? `\n${textPracZakazky(r, prace)}` : ''}\n\n<prikaz>${text.trim().slice(0, 2000)}</prikaz>`,
   })
   if (vysledok.stav === 'odmietnute') return { stav: 'chyba', sprava: vysledok.sprava }

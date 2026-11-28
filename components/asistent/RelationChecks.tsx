@@ -25,9 +25,13 @@ const ikona = (ok: boolean) =>
  * Kolo k16 (prepojenie 05 Podlaha na pokládku v 01): pod pravidlami riadky po miestnostiach – podlaha bez pokládky
  * s odkazom „Otvoriť Stavbu – práca“ (krok podláh) a pokládka bez podlahy s tlačidlom pásu návrhu („Laminát do tých
  * istých miestností“ – ako pás, veta s Vrátiť vo výsledku panela).
+ *
+ * Kolo k17 (celá rodina súvislostí – `suvislostiModulu`): aj veci a plochy práce z iného konfigurátora, zhoda počtov
+ * („Okná – tu 4, v Stavbe – práca 2.“ + odkaz) a súvislosti zákazky („Odobrať“, „Doplniť“ – cez panel Agent, veta
+ * s Vrátiť). Nič z toho neblokuje PDF ani odoslanie.
  */
 export function RelationChecks() {
-  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, sPracami, prepojenia, pridajPrepojenie } = useAsistent()
+  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, sPracami, prepojenia, vykonajCin } = useAsistent()
   const zoznam = useRef<HTMLUListElement>(null)
   // bez pravidiel pre konfigurátor sa časť neukáže (pokojný panel)
   if (suvislosti.length === 0 && prepojenia.length === 0 && !chybaSuvislosti) return null
@@ -96,7 +100,7 @@ export function RelationChecks() {
                 </ButtonLink>
               ) : (
                 upravy && (
-                  <Button variant="secondary" size="sm" onClick={() => pridajPrepojenie(cin.dlazdica)} disabled={pridava !== null} className="max-w-full whitespace-normal text-left">
+                  <Button variant="secondary" size="sm" onClick={() => vykonajCin(cin)} disabled={pridava !== null} className="max-w-full whitespace-normal text-left">
                     {cin.text}
                   </Button>
                 )

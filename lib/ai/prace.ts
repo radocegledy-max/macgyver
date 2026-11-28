@@ -12,7 +12,7 @@ import { z } from '@/lib/zod'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { norm, parseNum } from '@/lib/kalkulacia/format'
-import { generujModul, kodyVoVolbach, najdiDlazdicu } from '@/lib/kalkulacia/konfigurator'
+import { generujModul, kodyVoVolbach, modulyNaCitanie, modulyVazieb, najdiDlazdicu, obsahDefinicie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
 import { ChybaPrace, popisVyskytu, pridajPrace, type MiestnostiPrace, type VstupPrace, type ZmenaPoctu } from '@/lib/konfigurator/dynamicky/prace'
@@ -214,7 +214,14 @@ export const navrhniPrace: NastrojAi = {
     if (!m) throw new ChybaNastroja(`Konfigurátor „${v.modul}“ v zákazke nie je.`)
     const konfig = konfigModulu(m, dyn.definiciaId)
     if (konfig.definiciaId !== dyn.definiciaId) throw new ChybaNastroja('Zákazka má inú podobu konfigurátora – práce navrhni v jej konfigurátore.')
-    const kontext: KontextAkcie = { definicia: dyn.definicia, miestnosti: k.pracovny.miestnosti, vypocet: k.pracovny.vypocetMiestnosti, noveId: k.noveId }
+    // kolo k17: stav zdrojov plôch práce (09 ← 01), konfigurátorov, ktoré definícia číta (prepojenie), a obsah zákazky
+    // (väzby) – ako kontext obrazovky; definícia bez nich dostane ten istý kontext ako doteraz
+    const vsetkyDef = { ...(k.definicie ?? {}), [dyn.definiciaId]: dyn.definicia }
+    const zdroje = zdrojeDefinicie(dyn.definicia).length > 0 ? zdrojeGenerovania(k.pracovny, vsetkyDef, dyn.definicia) : undefined
+    const naCitanie = modulyNaCitanie(dyn.definicia)
+    const ine = naCitanie.length > 0 ? zdrojeGenerovania(k.pracovny, vsetkyDef, dyn.definicia, naCitanie) : undefined
+    const obsah = modulyVazieb(dyn.definicia).length > 0 ? obsahDefinicie(k.pracovny, dyn.definicia) : undefined
+    const kontext: KontextAkcie = { definicia: dyn.definicia, miestnosti: k.pracovny.miestnosti, vypocet: k.pracovny.vypocetMiestnosti, noveId: k.noveId, ...(zdroje ? { zdroje } : {}), ...(ine ? { ine } : {}), ...(obsah ? { obsah } : {}) }
     const prace: VstupPrace[] = v.prace.map((p) => ({
       dlazdica: p.dlazdica,
       ...(p.miestnosti !== undefined ? { miestnosti: miestnostiNastroja(p.miestnosti) } : {}),
@@ -253,7 +260,7 @@ export const navrhniPrace: NastrojAi = {
     // voľby tak, ako ich návrh uloží – so snímkou cien nových volieb (bez nej by každá nová práca vyšla „bez ceny“)
     const ulozeny = a.rozpocet.moduly.find((x) => x.kod === v.modul)?.konfig ?? vysledok.konfig
     // poradca dostane iba definície bez skupín materiálu (02 do `dynamicke` nepatrí – integrácia) – zdroje netreba
-    const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti, zdroje: {} })
+    const gen = generujModul({ definicia: dyn.definicia, konfig: ulozeny, miestnosti: a.rozpocet.miestnosti, vypocet: a.rozpocet.vypocetMiestnosti, zdroje: zdroje ? zdrojeGenerovania(a.rozpocet, definicie, dyn.definicia) : {} })
     const vysledokPo = vypocitajZakazku(a.rozpocet)
     const po = vysledokPo.moduly[v.modul]?.predaj.zaokruhlene ?? '0.00'
     // „bez ceny“ pri dlaždici bez hlavného riadku (vec) podľa jej riadkov z enginu – cena hlavného riadku tam nie je;
