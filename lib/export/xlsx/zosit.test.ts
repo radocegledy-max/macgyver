@@ -9,7 +9,9 @@ import { centy, cislo, d } from '@/lib/kalkulacia/desatinne'
 import { importujExcel, nacitajZositExcel, type Harok } from '@/lib/import'
 import { citajSubor, zlateSucty } from '@/lib/testy/data'
 import { vzorZExcelu } from '@/lib/testy/ponuka'
-import { odkaz, rozsahy, vytvorXlsx } from '.'
+import ExcelJS from 'exceljs'
+import { odkaz, rozlozenieModulu, rozsahy, vytvorXlsx } from '.'
+import { riadkyTextu } from './zosit'
 
 // vzorová zákazka ako v databáze (seed z Excelu) – vrátane internej poznámky opravy E2
 const VZOR = await vzorZExcelu()
@@ -225,6 +227,55 @@ describe('interný XLSX export', () => {
     expect(String(zh.bunka('G', 4).hodnota)).toContain('Prenesenie daňovej povinnosti')
     expect(zh.bunka('B', 12).hodnota).toBe('Okná – vypnutý, nezapočítava sa')
     expect(cislo(d(String(zh.bunka('C', 23).hodnota)))).toBe(cislo(d(vypocitajZakazku(r).bezRezie.predaj.presne)))
+  })
+
+  it('riadky 06 – 18 (kolo k18 R6): dlhý názov a popis sa zalomia a riadok dostane výšku; bez ceny „—“ namiesto 0,00 €', async () => {
+    const dlhy = 'PVC Hadica 16mm na odvod kondenzátu pre vnútorné nástenné jednotky bez čerpadielka – Obývačka, Spálňa'
+    const popis = 'Šírka 9.00cm\nVýška 11.00cm\nFarba čierna\nMateriál ABS, lakovaná oceľ'
+    const r: Rozpocet = {
+      ...VZOR,
+      moduly: VZOR.moduly.map((m) =>
+        m.kod === 'svietidla'
+          ? {
+              ...m,
+              polozky: m.polozky.map((p, i) =>
+                i === 0 ? { ...p, predmet: dlhy, udaje: { ...p.udaje, popis } } : i === 1 ? { ...p, rezim: 'inherit' as const, nakupMj: null, pevnaCena: null, cennikovaCena: null } : p,
+              ),
+            }
+          : m,
+      ),
+    }
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await vytvorXlsx(r)) as unknown as Parameters<typeof wb.xlsx.load>[0])
+    const ws = wb.getWorksheet('Svietidlá') as ExcelJS.Worksheet
+    const riadok = (text: string) => {
+      let n = 0
+      ws.eachRow((row, i) => {
+        if (n === 0 && row.getCell('B').value === text) n = i
+      })
+      return ws.getRow(n)
+    }
+    const prvy = riadok(dlhy)
+    expect(prvy.getCell('B').alignment).toMatchObject({ wrapText: true, vertical: 'top' })
+    // popis svietidla má 4 riadky textu – riadok hárku 4 × 15 pt
+    expect(prvy.height).toBe(60)
+    const s = rozlozenieModulu(r.moduly.find((m) => m.kod === 'svietidla') as Modul).rola
+    const ceny = [s.nakupMj, s.nakupCelkom, s.predajMj, s.predajCelkom] as string[]
+    const sv = r.moduly.find((m) => m.kod === 'svietidla') as Modul
+    const bez = riadok(sv.polozky[1]!.predmet)
+    expect(ceny.map((x) => bez.getCell(x).numFmt.endsWith(';"—"'))).toEqual([true, true, true, true])
+    // riadok s cenou nulu neskrýva
+    expect(riadok(sv.polozky[2]!.predmet).getCell(s.predajCelkom as string).numFmt.endsWith(';"—"')).toBe(false)
+    // import to načíta späť (formát bunky nemení vzorce)
+    const spat = await importujExcel(await vytvorXlsx(r))
+    expect(spat.rozpocet.moduly.find((m) => m.kod === 'svietidla')?.polozky[1]?.nakupMj).toBeNull()
+  })
+
+  it('odhad riadkov zalomeného textu: riadky textu a ~1,1 znaku na jednotku šírky', () => {
+    expect(riadkyTextu('krátky', 65)).toBe(1)
+    expect(riadkyTextu('x'.repeat(72), 65)).toBe(2)
+    expect(riadkyTextu('a\nb\n' + 'c'.repeat(40), 32)).toBe(4)
+    expect(riadkyTextu('', 0)).toBe(1)
   })
 
   it('pomôcky: rozsahy pre SUM a odkaz na hárok', () => {
