@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ClipboardEvent, type Ke
 import { Stranka } from '@/components/ram/Stranka'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { buttonClass } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { Polozka } from '@/lib/kalkulacia'
 import { pct } from '@/lib/kalkulacia/format'
@@ -181,8 +182,15 @@ export function TabulkaKonfiguratora() {
             <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
           </h1>
           <p className="mt-1.5 text-base font-medium text-ink-2">
-            Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.
-            {sGenerovanymi && ' Riadky z konfigurátora meníte voľbou v konfigurátore, tu im dopíšete výkres a poznámky.'}
+            {upravy ? (
+              <>
+                Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.
+                {sGenerovanymi && ' Riadky z konfigurátora meníte voľbou v konfigurátore, tu im dopíšete výkres a poznámky.'}
+              </>
+            ) : (
+              // iba na čítanie (Čitateľ, odoslaná verzia) – bez sľubu úprav (kolo k19 C8)
+              'Tabuľka všetkých riadkov konfigurátora – Enter a šípky sa posúvajú po bunkách.'
+            )}
           </p>
         </div>
       </HlavickaRamu>
@@ -193,7 +201,8 @@ export function TabulkaKonfiguratora() {
       <h2 className="sr-only">Sekcie a položky</h2>
       {rozlozenie.length > 0 ? (
         <>
-          <div className="mt-6 flex flex-col gap-3.5" onKeyDown={naKlaves} onPaste={naVlozenie}>
+          {/* bez úprav (Čitateľ, odoslaná verzia): bunky tichou plochou bez rámika ako polia iba na čítanie inde – kolo k19 C8 */}
+          <div className={cx('mt-6 flex flex-col gap-3.5', !upravy && '[&_input:read-only]:bg-card-2 [&_input:read-only]:shadow-none')} onKeyDown={naKlaves} onPaste={naVlozenie}>
             {rozlozenie.map(({ sekcia, polozky }, i) => (
               <SectionCard
                 key={sekcia.sekciaId}
