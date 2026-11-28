@@ -37,6 +37,7 @@ import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozeni
 import { MODULY } from '@/lib/moduly'
 import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { chybaEditora, textChyby } from '@/lib/sprava/definicia/chyby'
+import { polozkyZhod } from '@/lib/sprava/definicia/k17'
 import { nahladNazvu, nazovPolozkySucasti, nazovPolozkyVolby } from '@/lib/sprava/definicia/sablona'
 import {
   dlazdicaKariet,
@@ -251,7 +252,8 @@ export async function nacitajDefiniciuSpravyDb(tx: DbAleboTransakcia, kod: strin
   const v = definiciaSchema.safeParse(r.dokument)
   if (!v.success || v.data.modulKod !== kod) throw new ChybaDat('neplatne', 'Uložená podoba konfigurátora sa nedá načítať. Napíšte správcovi aplikácie.')
   const mena = await menaPouzivatelov(tx, [r.zmenilId])
-  const { polozky, ceny } = await polozkyDefinicieDb(tx, katalogyDefinicie(v.data), prirazka, v.data.predajZCennika === true)
+  // položky zhôd počtov (k17) nie sú v `katalogyDefinicie` – editor potrebuje ich názvy
+  const { polozky, ceny } = await polozkyDefinicieDb(tx, [...katalogyDefinicie(v.data), ...polozkyZhod(v.data)], prirazka, v.data.predajZCennika === true)
   return {
     ...zaklad,
     definicia: v.data,
@@ -300,7 +302,11 @@ export function castiDefinicie(def: DefiniciaKonfiguratora | null): Map<string, 
     predajZCennika: def.predajZCennika === true,
     ...(def.rozpocetPoSekciach === true ? { rozpocetPoSekciach: true } : {}),
     ...(def.udajeDoRiadku === true ? { udajeDoRiadku: true } : {}),
+    // k17 (J-N6-5): súčty v MJ – iba keď sú (časť 01 – 05 má tvar ako doteraz)
+    ...(def.sucetMnozstva ? { sucetMnozstva: def.sucetMnozstva } : {}),
   })
+  // k17 (J-N3-2): zhody počtov s iným konfigurátorom – vlastná časť, iba keď sú
+  if (def.zhodyPoctov) m.set('zhodyPoctov', def.zhodyPoctov)
   m.set('poradie', { kroky: def.kroky.map((k) => k.id), rychleStarty: def.rychleStarty.map((r) => r.id) })
   for (const k of def.kroky) {
     m.set(`krok:${k.id}`, { ...k, dlazdice: k.dlazdice.map((d) => d.id), detaily: k.detaily ? { ...k.detaily, dlazdice: k.detaily.dlazdice.map((d) => d.id) } : null })
@@ -361,6 +367,18 @@ async function overNaServeri(tx: DbAleboTransakcia, kod: string, dokument: unkno
     if (riadky.length !== ids.length) throw new ChybaDat('neplatne', 'Niektorá vybraná položka cenníka už neexistuje – vyberte ju znova.')
     for (const r of riadky.sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))) {
       if (!r.aktivna) varovania.push(`Položka „${r.nazov}“ je v cenníku archivovaná – voľba ju ďalej používa.`)
+    }
+  }
+  // položky zhôd počtov (k17, U19) – v `katalogyDefinicie` nie sú (do snímky cien nepatria); musia existovať a patriť
+  // konfigurátoru, s ktorým sa porovnáva
+  for (const z of def.zhodyPoctov ?? []) {
+    if (z.polozky.length === 0) continue
+    const riadky = await tx.select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, modulKod: katalogPolozka.modulKod }).from(katalogPolozka).where(inArray(katalogPolozka.id, z.polozky))
+    if (riadky.length !== new Set(z.polozky).size) throw new ChybaDat('neplatne', `Porovnanie „${z.nazov}“: niektorá položka cenníka už neexistuje – vyberte ju znova.`)
+    const ina = riadky.find((r) => r.modulKod !== null && r.modulKod !== z.modul)
+    if (ina) {
+      const nazov = MODULY.find((m) => m.kod === z.modul)?.nazov ?? z.modul
+      throw new ChybaDat('neplatne', `Porovnanie „${z.nazov}“: položka „${ina.nazov}“ nie je v cenníku konfigurátora ${nazov} – vyberte položku z neho.`)
     }
   }
   const mj = mjDefinicie(def)

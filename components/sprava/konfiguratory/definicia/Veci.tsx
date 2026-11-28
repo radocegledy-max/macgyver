@@ -8,6 +8,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { miestoKusu } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, MiestoKusu, PravidloSucasti, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { dalsieMiesto, druhMiesta, duplicitneMiesta, miestoDruhu, nastavDelitel, nastavPlochuDlazdic, nastavTvaryVeci, nastavZRiadkov, sucastiSoZnackouRiadku, znackyRiadkovDefinicie, type DruhMiesta } from '@/lib/sprava/definicia/formular'
+import { nastavOkremMiesta } from '@/lib/sprava/definicia/k17'
 import { MIESTA_KUSU, textMiestaKusu } from '@/lib/sprava/definicia/texty'
 import { dlazdiceSoZnackou, posunVZozname, znackyDlazdic } from '@/lib/sprava/definicia/upravy'
 import { mjL } from '@/lib/kalkulacia/format'
@@ -36,6 +37,7 @@ export function KamIdePrvyKus({
   znacky,
   sablona,
   inde,
+  sOkrem = false,
 }: {
   predvolene: readonly MiestoKusu[]
   onZmen: (p: MiestoKusu[]) => void
@@ -43,6 +45,8 @@ export function KamIdePrvyKus({
   znacky: readonly string[]
   sablona: readonly SablonaMiestnosti[]
   inde: string
+  /** pri značke aj „okrem miestností so značkou …“ (k17, J-N2-3 = J-N5-2); ukáže sa aj vtedy, keď ho miesto už má */
+  sOkrem?: boolean
 }) {
   const dalsie = dalsieMiesto(predvolene, znacky)
   const dvakrat = duplicitneMiesta(predvolene)
@@ -79,13 +83,25 @@ export function KamIdePrvyKus({
                   ))}
                 </VyberPola>
                 {'znacka' in k && (
-                  <VyberPola popis="Značka miestnosti" value={k.znacka} onChange={(e) => zmen(i, { znacka: e.currentTarget.value })} className="min-w-0 flex-1 basis-44">
+                  <VyberPola popis="Značka miestnosti" value={k.znacka} onChange={(e) => zmen(i, nastavOkremMiesta({ znacka: e.currentTarget.value }, k.okrem ?? []))} className="min-w-0 flex-1 basis-44">
                     {zoznam.map((z) => (
                       <option key={z} value={z}>
                         {popisZnacky(z, sablona)}
                       </option>
                     ))}
                   </VyberPola>
+                )}
+                {'znacka' in k && (sOkrem || k.okrem !== undefined) && (
+                  <div className="basis-full">
+                    <PoleZnaciek
+                      popis="Okrem miestností so značkou"
+                      znacky={k.okrem ?? []}
+                      navrhy={zoznam.filter((z) => z !== k.znacka)}
+                      onZmen={(z) => zmen(i, nastavOkremMiesta(k, z))}
+                      napoveda="Napríklad šatník do izby, ale nie do obývačky: izba okrem obyvacka."
+                      rz="okrem-miesta"
+                    />
+                  </div>
                 )}
                 <TlacidlaRiadku
                   nazov={`${i + 1}. miesto`}

@@ -10,6 +10,7 @@ import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type C
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
 import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
@@ -117,8 +118,12 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const bezHlavneho = dl.bezHlavnehoRiadku === true
   // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 body 6 – 8): návrhy „Naraz:“, prepojenie a vety v bloku – dlaždica z miestností
   // s kartami alebo s niečím z toho (01 – 04 záložku nemajú)
+  // k17 (U4, U15, U22): aj veci a plochy práce – prepojenie a vety v bloku; v definícii kola k17 aj dlaždica z miestností
+  const k17 = maPoliaK17(novaDef)
+  const druh = dl.mnozstvo.druh
+  const maNavrhy = dl.kartyVolieb !== undefined || dl.navrhyMiestnosti !== undefined || dl.prepojenie !== undefined || dl.poznamky !== undefined
   const navrhy =
-    dl.mnozstvo.druh === 'miestnosti' && (dl.kartyVolieb !== undefined || dl.navrhyMiestnosti !== undefined || dl.prepojenie !== undefined || dl.poznamky !== undefined)
+    (druh === 'miestnosti' && (maNavrhy || k17)) || ((druh === 'kusyVMiestnostiach' || druh === 'plochyPrace') && (maNavrhy || k17))
       ? [{ kluc: 'navrhy' as const, nazov: 'Návrhy' }]
       : []
   const zalozky = skupina
@@ -132,6 +137,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           { kluc: 'zaklad' as const, nazov: 'Základ' },
           { kluc: 'parametre' as const, nazov: 'Parametre' },
           { kluc: 'sucasti' as const, nazov: 'Z čoho sa skladá' },
+          ...navrhy,
           ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
         ]
       : [

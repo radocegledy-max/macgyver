@@ -47,6 +47,9 @@ const CASTI: Record<string, { cast: CastDlazdice; text: string }> = {
   navrhyMiestnosti: { cast: 'navrhy', text: 'návrhy „Naraz:“' },
   prepojenie: { cast: 'navrhy', text: 'návrh z iného konfigurátora' },
   poznamky: { cast: 'navrhy', text: 'vety v bloku' },
+  // kolo k17 (docs/KOLO-K17.md U11, U18)
+  kZakazke: { cast: 'zaklad', text: 'kedy sa hodí k zákazke' },
+  frazy: { cast: 'zaklad', text: 'ďalšie mená pre agenta' },
 }
 
 /** Vety overenia pri veciach, ktoré editor povie konkrétnejšie (kde to Admin opraví). */
@@ -71,6 +74,12 @@ const VETY_VECI: readonly [RegExp, string][] = [
   [/^Dlaždica „([^“]+)“ so značkou „([^“]+)“ sa neráta na kusy – počet kusov z nej nevznikne\.$/, 'Dlaždica „$1“ sa ráta z plochy miestností – doplňte „Jedno vystačí na“ (napríklad 15 m² v balení), inak z nej počet nevznikne.'],
   [/^„O koľko menej“ patrí iba k počtu miestností\.$/, '„O koľko menej“ patrí iba k počtu miestností – pri obvode ho vymažte.'],
   [/^Prepojenie musí odkazovať na iný konfigurátor\.$/, 'Návrh z iného konfigurátora musí brať iný konfigurátor než tento.'],
+  // kolo k17 – kde to Admin opraví
+  [/^Dlaždica „([^“]+)“ z plôch práce potrebuje karty volieb\.$/, 'Výrobok na plochy práce potrebuje karty výrobkov – zapnite ich v Základe › Viac výskytov › Ako sa ukážu výskyty.'],
+  [/^Plochy práce nemajú návrh množstva\.$/, 'Výrobok na plochy práce nemá návrh množstva – vypnite ho v Základe.'],
+  [/^Prepojenie dlaždice z plôch práce musí ísť na tú istú prácu, z ktorej sa berú plochy\.$/, 'Návrh z iného konfigurátora musí ísť na tú istú prácu, z ktorej plôch sa výrobok ráta – vyberte ju v záložke Návrhy.'],
+  [/^Cena celého kusu pri čipe potrebuje „pri čipoch ukázať cenu“\.$/, '„Pri čipe ukázať cenu celého výrobku“ potrebuje aj „Pri voľbách ukázať cenu“.'],
+  [/^Štart „Podľa zákazky“ potrebuje aspoň jednu dlaždicu s väzbou na zákazku\.$/, 'Štart „Podľa zákazky“ potrebuje aspoň jednu dlaždicu, ktorá sa hodí k zákazke (Základ › Kedy sa hodí k zákazke).'],
 ]
 
 /**
@@ -194,6 +203,11 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
     miesto.push('texty v názvoch')
   } else if (casti[0] === 'zlucitRiadky') {
     miesto.push('rovnaké položky v jednom riadku')
+  } else if (casti[0] === 'sucetMnozstva') {
+    miesto.push('súčty v jednotkách')
+  } else if (casti[0] === 'zhodyPoctov') {
+    const z = casti[1] !== undefined ? def.zhodyPoctov?.[Number(casti[1])] : undefined
+    miesto.push(z ? `porovnanie ${z.nazov}` : 'porovnanie počtov')
   }
   out.miesto = miesto.join(' › ')
   const veta = VETY_VECI.find(([re]) => re.test(c.sprava))
