@@ -11,6 +11,12 @@ import { definiciaK17, KATALOG_K17, snimkaK17 } from '@/lib/testy/jadro-k17'
 import { definicia01 } from '@/lib/testy/konfigurator'
 import { definicia05 } from '@/lib/testy/podlaha'
 import { definicia03 } from '@/lib/testy/zdravotechnika'
+import { definicia10 } from '@/lib/testy/svietidla'
+import { definicia12 } from '@/lib/testy/drez'
+import { definicia14 } from '@/lib/testy/elektrospotrebice'
+import { definicia18 } from '@/lib/testy/rezia'
+import { definiciaVyrobkov, KODY_VYROBKOV } from '@/lib/testy/vyrobky'
+import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { DlazdiceAVolby } from './DlazdiceAVolby'
 import { KartyVyrobkov, PanelKarty } from './KartyVyrobkov'
 import { PoskytovatelEditora, type KontextEditora } from './kontext'
@@ -219,6 +225,31 @@ describe('01 – 05 polia kola k17 nevidia', () => {
       }
       const s = renderToStaticMarkup(<DlazdiceAVolby data={{ ...data(d), modulKod: d.modulKod }} nazovModulu="X" />)
       for (const rz of ['sucet-mnozstva', 'mj-vlastnej', 'zhody-poctov']) expect(s).not.toContain(`data-rz="${rz}"`)
+    })
+  }
+})
+
+/**
+ * Skutočné definície konfigurátorov 06 – 18 (zlúčené definičné balíky): každá má tvar kola k17, každá dlaždica sa
+ * vykreslí vo všetkých záložkách (aj rozbalené súčasti), celá stránka Dlaždice a voľby aj panel každého rýchleho štartu.
+ */
+const SKUTOCNE: [string, () => DefiniciaKonfiguratora][] = [
+  ['10 Svietidlá', definicia10],
+  ['12 Drez', definicia12],
+  ['14 Elektrospotrebiče', definicia14],
+  ['18 Réžia', definicia18],
+  ...KODY_VYROBKOV.map((k): [string, () => DefiniciaKonfiguratora] => [k, () => definiciaVyrobkov(k)]),
+]
+
+describe('skutočné definície 06 – 18 v editore', () => {
+  for (const [nazov, f] of SKUTOCNE) {
+    it(`${nazov}: tvar k17, všetky dlaždice, stránka a rýchle štarty`, () => {
+      const d = f()
+      expect(maPoliaK17(d)).toBe(true)
+      for (const { dlazdica, krok } of vsetkyDlazdice(d)) expect(html(d, dlazdica, krok.id)).toContain(dlazdica.nazov)
+      const stranka = renderToStaticMarkup(<DlazdiceAVolby data={{ ...data(d), modulKod: d.modulKod }} nazovModulu={nazov} />)
+      for (const k of d.kroky) expect(stranka).toContain(k.nazov)
+      for (const r of d.rychleStarty) expect(sEditorom(d, <PanelRychlehoStartu id={r.id} onZavri={() => undefined} />)).toContain(r.nazov)
     })
   }
 })

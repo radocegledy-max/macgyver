@@ -82,7 +82,7 @@ import {
 } from './k17'
 import { cenaDlazdice, kartyNahladu, zavisiOdPrac, zavisiOdZakazky } from './nahlad'
 import { NAVRHY_MNOZSTVA, textMiestaKusu, textPravidla, textZdroja, VELICINY_ODVODENE, ZDROJE_MNOZSTVA } from './texty'
-import { frazyZTextu, miestoDlazdice, nahradDlazdicu, ulozKartu, vsetkyDlazdice } from './upravy'
+import { frazyZTextu, miestoDlazdice, nahradDlazdicu, ulozKartu, ulozPravidloDoDefinicie, vsetkyDlazdice } from './upravy'
 import type { ZdrojDefinicieSpravy } from './zdroje'
 
 const SABLONA: SablonaMiestnosti[] = SABLONY_MIESTNOSTI_01.map((m, i) => ({ id: `s${i}`, kod: `${i + 1}`, nazov: m.nazov, poradie: i + 1, dlzka: m.dlzka, sirka: m.sirka, dvere: m.dvere, okna: m.okna, znacky: [...(ZNACKY_MIESTNOSTI[m.nazov] ?? [])], vNovejZakazke: false }))
@@ -303,6 +303,14 @@ describe('U6 – násobok číselným parametrom', () => {
     // kusová dlaždica (nie vec): 2 ks × číslo
     const kusy = novaDlazdicaK17({ id: 'k', nazov: 'K', mj: 'ks', parametre: [{ typ: 'cislo', id: 'd', nazov: 'Dĺžka', podmienka: null, jednotka: 'm', predvolene: '3', popis: '' }], sucasti: [sucastK17('s', 'S', null, { mj: 'm', mnozstvo: { druh: 'hlavne', zParametra: 'd' } })] })
     expect(nahladZParametra(kusy, 's', def.texty)).toBe('2 kusy × 3 m (dĺžka) = 6 m')
+  })
+
+  it('„Uložiť do Správy“ – číslo s násobkom do pravidla: násobok aj ostatné polia ostávajú', () => {
+    const v = ulozPravidloDoDefinicie(def, { dlazdica: 'klima', sucast: 'rura', krat: '1.5', delitel: null })
+    if ('chyba' in v) throw new Error(v.chyba)
+    expect(dl('klima', v.definicia).sucasti[1]!.mnozstvo).toEqual({ druh: 'hlavne', zParametra: 'trasa', krat: '1.5' })
+    const s = ulozPravidloDoDefinicie(v.definicia, { dlazdica: 'klima', sucast: 'rura', krat: '1', delitel: null })
+    expect('definicia' in s && dl('klima', s.definicia).sucasti[1]!.mnozstvo).toEqual({ druh: 'hlavne', zParametra: 'trasa' })
   })
 
   it('„Uložiť do Správy“ – veta čísla s násobkom', () => {
