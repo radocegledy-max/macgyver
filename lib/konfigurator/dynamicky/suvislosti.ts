@@ -35,16 +35,20 @@ import {
   navrhPrepojenia,
   obsahDefinicie,
   platiVazba,
+  modulyNaCitanie,
+  platiStav,
   polozkaZRiadku,
+  pridajZoStartu,
+  startZOdporucania,
   volbyParametra,
   zdrojeGenerovania,
   type DlazdicaVKroku,
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
 import { vyhodnotVymery } from '@/lib/kalkulacia/vymery'
-import type { DefiniciaKonfiguratora, Dlazdica, GenerovanyRiadok, Id, KonfigModulu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
-import { adresaKroku } from '@/lib/konfigurator/ciel'
-import { jeZapnuta, konfigModulu, type KontextAkcie } from './akcie'
+import type { DefiniciaKonfiguratora, Dlazdica, GenerovanyRiadok, Id, KonfigModulu, PodmienkaStavu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import { adresaKroku, definiciaModulu, type KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
+import { jeZapnuta, konfigModulu, prazdnyKonfig, type KontextAkcie } from './akcie'
 import { zapniDlazdice } from './prace'
 import type { Definicie } from './zosuladenie'
 
@@ -445,4 +449,83 @@ export function suvislostiZakazky(r: Rozpocet, definicie: Definicie, modulKod: s
  */
 export function suvislostiModulu(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
   return [...suvislostiPrepojenia(r, definicie, modulKod), ...suvislostiZhody(r, definicie, modulKod), ...suvislostiZakazky(r, definicie, modulKod)]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spätná súvislosť prepojenia (kolo k18, R2 – docs/KOLO-K18.md)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Dlaždice, ktoré podmienka chce mať pridané (bez tých pod „nie“). */
+function dlazdicePodmienky(p: PodmienkaStavu): Id[] {
+  if ('dlazdica' in p) return [p.dlazdica]
+  if ('vsetky' in p) return p.vsetky.flatMap(dlazdicePodmienky)
+  if ('niektora' in p) return p.niektora.flatMap(dlazdicePodmienky)
+  return []
+}
+
+/** Názov v strede vety malým (skratka „WC“ ostane). */
+const malymNazov = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? malym(t) : t)
+
+/**
+ * Spätná súvislosť prepojenia v paneli **zdrojového** konfigurátora (kolo k18, R2): iný zapnutý konfigurátor zákazky má
+ * z tohto čo navrhnúť a nič z toho ešte nemá – prepojenie dlaždice (`Dlazdica.prepojenie` na tento konfigurátor: pás
+ * návrhu tam by niečo pridal, dlaždica tam nie je zapnutá) alebo odporúčanie z iného konfigurátora
+ * (`Odporucanie.zKonfiguratora`: podmienka tu platí, odporúčanie sa tam ukáže a niečo pridá). Najviac jedna veta za cieľový
+ * konfigurátor, z dát definícií: „V konfigurátore Podlaha ešte chýba: podlaha – podľa toho, čo je tu (Plávajúca podlaha).“ + odkaz
+ * „Otvoriť konfigurátor Podlaha“ na krok prvej takej dlaždice (tam čaká pás návrhu alebo odporúčanie). **Iba panel
+ * Agent** – Kontrola pred odoslaním a PDF ju nemajú (`suvislostiModulu` ju nevolá). Čistá funkcia nad rozpočtom.
+ */
+export function suvislostiSpatne(r: Rozpocet, konfiguratory: KonfiguratoryZakazky, modulKod: string): SuvislostPrepojenia[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const def = m ? definiciaModulu(m, konfiguratory) : null
+  if (!m?.zapnuty || !m.konfig || !def) return []
+  const konfig = m.konfig
+  const aktivne = aktivneDlazdice(def, konfig)
+  if (aktivne.size === 0) return []
+  const out: SuvislostPrepojenia[] = []
+  for (const c of [...r.moduly].sort((a, b) => a.poradie - b.poradie)) {
+    if (c.kod === modulKod || !c.zapnuty) continue
+    const defC = definiciaModulu(c, konfiguratory)
+    if (!defC) continue
+    const konfigC = c.konfig ?? prazdnyKonfig(konfiguratory.aktivne[c.kod] ?? '')
+    const zdroje: Id[] = []
+    const ciele: { dlazdica: Dlazdica; krok: Id }[] = []
+    const pridaj = (z: readonly Id[], dl: Dlazdica, krok: Id) => {
+      for (const id of z) if (!zdroje.includes(id)) zdroje.push(id)
+      if (!ciele.some((x) => x.dlazdica.id === dl.id)) ciele.push({ dlazdica: dl, krok })
+    }
+    // prepojenie dlaždice tam na tento konfigurátor: pás návrhu by pridal a dlaždica tam nič nemá
+    const tam = dlazdiceModulu(defC, konfigC)
+    for (const { dlazdica: dl, krok } of tam) {
+      const p = dl.prepojenie
+      if (!p || p.modul !== modulKod || !aktivne.has(p.dlazdica) || jeZapnuta(konfigC, dl.id) || dl.skryta === true) continue
+      if (navrhPrepojenia(defC, konfigC, dl, zdrojeGenerovania(r, konfiguratory.definicie, defC, [modulKod]), r.miestnosti).length === 0) continue
+      pridaj([p.dlazdica], dl, krok.id)
+    }
+    // odporúčanie tam z tohto konfigurátora: ukáže sa (podmienky tu aj tam) a niečo pridá
+    for (const krok of defC.kroky) {
+      for (const o of krok.odporucania) {
+        const z = o.zKonfiguratora
+        const dl = tam.find((x) => x.dlazdica.id === o.dlazdica)?.dlazdica
+        if (z?.modul !== modulKod || !dl || dl.skryta === true || jeZapnuta(konfigC, o.dlazdica)) continue
+        if (!platiStav(def, konfig, z.podmienka) || !platiStav(defC, konfigC, o.podmienka)) continue
+        if (o.vyskyt || o.aj) {
+          const p = pridajZoStartu(defC, startZOdporucania(o), konfigC, r.miestnosti, r.vypocetMiestnosti, idNasucho(), zdrojeGenerovania(r, konfiguratory.definicie, defC), zdrojeGenerovania(r, konfiguratory.definicie, defC, modulyNaCitanie(defC)))
+          if (p.pridane.length === 0) continue
+        }
+        pridaj(dlazdicePodmienky(z.podmienka).filter((id) => aktivne.has(id)), dl, krok.id)
+      }
+    }
+    const prva = ciele[0]
+    if (!prva || zdroje.length === 0) continue
+    // bez zhody v čísle (názvy z dát môžu byť v množnom – „Parapety“): „… ešte chýba: …“, „čo je tu (…)“
+    const nazvyTu = zdroje.flatMap((id) => najdiDlazdicu(def, id)?.nazov ?? [])
+    const nazvyTam = [...new Set(ciele.map((x) => malymNazov(x.dlazdica.nazov)))]
+    out.push({
+      kod: `spatne:${c.kod}`,
+      text: `${velkym(vKonfiguratore(c.nazov))} ešte chýba: ${zoznam(nazvyTam)} – podľa toho, čo je tu (${zoznam(nazvyTu)}).`,
+      cin: { druh: 'odkaz', href: adresaKroku(c.kod, defC, prva.krok), text: otvorit(c.nazov) },
+    })
+  }
+  return out
 }

@@ -14,7 +14,7 @@ import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
 import { UKAZKOVY_PRIKAZ_STAVBY, ukazkovyPrikaz } from '@/lib/ai/ukazka'
 import type { CenaMimoRozsahu, ChybaAi, NavrhAi, StavAi, VysledokNavrhovCien, VysledokPrikazu } from '@/lib/ai/typy'
 import { odoberajPamat, pamatAsistenta, zmenPamat } from '@/lib/asistent/pamat'
-import { praceSuvislosti, suvislostiModulu, type CinSuvislosti, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { praceSuvislosti, suvislostiModulu, suvislostiSpatne, type CinSuvislosti, type SuvislostPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
 import {
   naOverenie,
   navrhCenyPolozky,
@@ -185,7 +185,8 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   const pridajPracuAgenta = agent?.pridajPracu
   const pridajPrepojenieAgenta = agent?.pridajPrepojenie
   const cinAgenta = agent?.vykonajCinSuvislosti
-  const { definicie: definicieZakazky } = useKonfiguratoryZakazky()
+  const konfiguratoryZakazky = useKonfiguratoryZakazky()
+  const definicieZakazky = konfiguratoryZakazky.definicie
   const zavri = useCallback((m?: { fokus?: boolean }) => zavriAgenta?.(m), [zavriAgenta])
 
   const [stavAi, setStavAi] = useState<StavAi | null>(null)
@@ -259,9 +260,11 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   // doplnenie podľa zákazky (kolo k17 U11) ukazuje obrazovka konfigurátora ako pás nad krokom – v paneli vedľa nej by
   // bolo to isté dvakrát (aj s počtom na tlačidle Agent); v paneli ostáva iba pri Tabuľke a bez práva meniť
   const pasDoplnenia = upravy && pohlad !== 'tabulka'
+  // kolo k18 (R2): spätná súvislosť prepojenia – iný konfigurátor má z tohto čo navrhnúť a nič z toho ešte nemá; iba
+  // v paneli (Kontrola pred odoslaním ju nemá)
   const prepojenia = useMemo(
-    () => (modul ? suvislostiModulu(rozpocet, definicieZakazky, kod).filter((x) => !(pasDoplnenia && x.cin.druh === 'doplnit')) : []),
-    [modul, rozpocet, definicieZakazky, kod, pasDoplnenia],
+    () => (modul ? [...suvislostiModulu(rozpocet, definicieZakazky, kod).filter((x) => !(pasDoplnenia && x.cin.druh === 'doplnit')), ...suvislostiSpatne(rozpocet, konfiguratoryZakazky, kod)] : []),
+    [modul, rozpocet, definicieZakazky, konfiguratoryZakazky, kod, pasDoplnenia],
   )
   const upozornenia = useMemo(
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),

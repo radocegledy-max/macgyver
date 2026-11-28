@@ -1,0 +1,574 @@
+/**
+ * Odobratie a zmena z príkazu agenta bez AI (kolo k18, R1 – docs/KOLO-K18.md): „odober radiátor zo spálne“, „odober
+ * 2 zásuvky z kuchyne“, „vypni sušičku“, „zruš búracie práce“, „zmeň batériu v kúpeľni na podomietkovú“, „laminát
+ * v obývačke zmeň na vinyl“, „dohľad nastav na 5 hodín“. Čisté funkcie nad voľbami dynamického konfigurátora – nový
+ * stav sa skladá iba prechodmi z `lib/konfigurator/dynamicky/akcie.ts`, tými istými, ktoré robí klik na obrazovke:
+ * hlavička dlaždice (vypne, pamätá si voľby), ✕ výskytu / karty, „−“ a bunka mriežky (`nastavKusyVMiestnosti`), čip
+ * miestnosti a plochy (`prepniMiestnost`, `prepniPlochu`), voľba parametra (`zvolParameter`), počítadlo a pole množstva;
+ * zmena iba v niektorých miestnostiach presunie ich miesta do výskytu s novou voľbou (`presunDoVyskytu`). Volajúci
+ * (panel Agent) dá výsledok do jednej zmeny volieb – jedna dávka, jedno Vrátiť.
+ *
+ * Rozhoduje tvar definície (vec = kusy po miestnostiach, výskyt z miestností, plochy práce, karty, kusy, ručné
+ * množstvo), nikde kód modulu. **Nič sa nehádá:** vec na viacerých miestach bez miestnosti v príkaze = otázka čipmi
+ * miestností, kde je (+ „Všade“); čo v rozpočte nie je, povie veta; nejasná voľba = čipy volieb.
+ */
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo, NB } from '@/lib/kalkulacia/format'
+import {
+  dlazdiceModulu,
+  hodnotaParametra,
+  jeParameterSVolbami,
+  kusyVyskytu,
+  parameterKariet,
+  volbaKarty,
+  volbyParametra,
+  zdrojPlochVolieb,
+} from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, ParameterSVolbami, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
+import {
+  dlazdicaKonfigu,
+  jeZapnuta,
+  nastavKusy,
+  nastavKusyVMiestnosti,
+  nastavVlastneMnozstvo,
+  odoberVyskyt,
+  prepniDlazdicu,
+  prepniMiestnost,
+  prepniPlochu,
+  presunDoVyskytu,
+  zvolParameter,
+  type KontextAkcie,
+} from '@/lib/konfigurator/dynamicky/akcie'
+import { jednotkaPrikazu } from '@/lib/konfigurator/dynamicky/prace'
+import type { CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
+import { pocetVeci, zoznam } from './texty'
+
+// ---------------------------------------------------------------------------------------------------------------
+// Parametre pre rozpoznanie „zmeň … na …“
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Parametre dlaždíc pre „zmeň … na …“ (`KontextPrikazu.zmeny`): voľby každého parametra s voľbami (aj vlastné voľby
+ * zákazky, aj parameter kariet), číselné parametre s jednotkou, ktorú príkaz pozná, a MJ dlaždice na kusy / s ručným
+ * množstvom („nastav na 5 hodín“). Vlastné práce zákazky sa nemenia (nemajú parametre).
+ */
+export function zmenyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu): DlazdicaZmenyPrikazu[] {
+  return dlazdiceModulu(definicia, konfig).flatMap((x) => {
+    if (x.vlastna) return []
+    const dl = x.dlazdica
+    const parametre = dl.parametre.flatMap((p): ParameterZmenyPrikazu[] => {
+      if (jeParameterSVolbami(p)) return [{ id: p.id, nazov: p.nazov, volby: volbyParametra(konfig, dl.id, p).map((o) => ({ id: o.id, nazov: o.nazov, kratko: o.kratko })) }]
+      return p.typ === 'cislo' && jednotkaPrikazu(p.jednotka) !== null ? [{ id: p.id, nazov: p.nazov, jednotka: p.jednotka }] : []
+    })
+    const mj = (dl.mnozstvo.druh === 'kusy' || dl.mnozstvo.druh === 'rucne') && jednotkaPrikazu(dl.mj) !== null ? { mj: dl.mj } : {}
+    return [{ id: dl.id, parametre, ...mj }]
+  })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spoločné
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Otázka čipmi (miesta, voľby): čip príkaz zopakuje tak, aby pravidlom prešiel (overí panel). */
+export type OtazkaUpravy = { text: string; volby: { kluc: string; nazov: string; popis?: string; prikaz: string }[] }
+
+/** Výsledok odobratia / zmeny: nové voľby (tie isté = nič), vety, otázka čipmi a výskyt, ktorý obrazovka ukáže. */
+export type VysledokUpravy = {
+  konfig: KonfigModulu
+  vety: string[]
+  otazka: OtazkaUpravy | null
+  ukaz: { dlazdica: string; vyskyt: string; rozbalit?: false } | null
+}
+
+/** Miesta výskytu: miestnosti zákazky (v poradí), kusy v nich a pod „Inde“ (vec), plochy s ich miestnosťami. */
+type MiestaVyskytu = { druh: 'vec' | 'miestnosti' | 'plochy' | 'ziadne'; kody: string[]; kusy: Map<string, number>; inde: number; plochy: Map<string, string[]> }
+
+const malym = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLocaleLowerCase('sk') + t.slice(1) : t)
+
+/** Číslo a jednotka v názve voľby ostanú v riadku spolu („do 5 kW“, „LED 10 W“). */
+const vRiadku = (t: string) => t.replace(/(\d) (?=\p{L})/gu, `$1${NB}`)
+
+/** „v miestnosti Kuchyňa“ / „v miestnostiach Kuchyňa a Chodba“ (názvy miestností sa neskloňujú). */
+const vMiestnostiach = (nazvy: readonly string[]) => `v ${nazvy.length === 1 ? 'miestnosti' : 'miestnostiach'} ${zoznam(nazvy)}`
+
+/** Zoznam „A, B alebo C“. */
+const aleboZoznam = (x: readonly string[]) => (x.length <= 1 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} alebo ${x.at(-1)}`)
+
+function miestaVyskytu(k: KontextAkcie, dl: Dlazdica, v: Vyskyt): MiestaVyskytu {
+  const poradie = [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.kod)
+  const prazdne: MiestaVyskytu = { druh: 'ziadne', kody: [], kusy: new Map(), inde: 0, plochy: new Map() }
+  const z = dl.mnozstvo
+  if (z.druh === 'kusyVMiestnostiach') {
+    const x = kusyVyskytu(v, k.miestnosti)
+    return { ...prazdne, druh: 'vec', kody: x.podla.map(([kod]) => kod), kusy: new Map(x.podla.map(([kod, n]) => [kod, Number(n)])), inde: Number(x.inde) }
+  }
+  if (z.druh === 'miestnosti') return { ...prazdne, druh: 'miestnosti', kody: v.vlastne === null ? poradie.filter((kod) => v.miestnosti.includes(kod)) : [] }
+  if (z.druh === 'plochyPrace') {
+    // plocha = výskyt práce iného konfigurátora; jej miestnosti sú miestnosti toho výskytu (vlastné množstvo = žiadne)
+    const zdroj = zdrojPlochVolieb(z.modul, k.zdroje, k.ine)?.[z.modul]
+    const vyskytyZdroja = zdroj?.konfig?.dlazdice[z.dlazdica]?.vyskyty ?? []
+    const plochy = new Map((v.plochy ?? []).map((p) => {
+      const w = vyskytyZdroja.find((y) => y.id === p)
+      return [p, w && w.vlastne === null ? poradie.filter((kod) => w.miestnosti.includes(kod)) : []] as [string, string[]]
+    }))
+    return { ...prazdne, druh: 'plochy', kody: poradie.filter((kod) => [...plochy.values()].some((x) => x.includes(kod))), plochy }
+  }
+  return prazdne
+}
+
+/** Výskyt sedí na voľbu z príkazu (karta, voľba parametra); bez voľby každý. */
+function sediVolba(konfig: KonfigModulu, dl: Dlazdica, v: Vyskyt, volba: VolbaCasti | null): boolean {
+  if (volba === null) return true
+  if ('karta' in volba) return volbaKarty(konfig, dl, v) === volba.karta
+  const p = dl.parametre.find((x) => x.id === volba.parameter)
+  if (!p) return false
+  const h = hodnotaParametra(konfig, dl.id, p, v)
+  return h.typ === 'volba' && h.volba?.id === volba.volba
+}
+
+/** Názov voľby parametra (aj vlastnej voľby zákazky). */
+function nazovVolby(konfig: KonfigModulu, dl: Dlazdica, parameter: Id, volba: Id): string | null {
+  const p = dl.parametre.find((x) => x.id === parameter)
+  return p && jeParameterSVolbami(p) ? (volbyParametra(konfig, dl.id, p).find((o) => o.id === volba)?.nazov ?? null) : null
+}
+
+/** Názov toho, čo príkaz menuje: karta („Laminát HOME Classic“), vec s voľbou („Drez (nerezový jednodrez …)“), dlaždica. */
+function nazovCasti(konfig: KonfigModulu, dl: Dlazdica, volba: VolbaCasti | null): string {
+  if (volba === null) return dl.nazov
+  if ('karta' in volba) {
+    const p = parameterKariet(dl)
+    return (p && nazovVolby(konfig, dl, p.id, volba.karta)) ?? dl.nazov
+  }
+  const o = nazovVolby(konfig, dl, volba.parameter, volba.volba)
+  return o ? `${dl.nazov} (${malym(o)})` : dl.nazov
+}
+
+/** Miesta v poradí miestností a „Inde“ na konci (null). */
+function poradieMiest(k: KontextAkcie, miesta: Iterable<MiestaVyskytu>): (string | null)[] {
+  const kody = new Set<string>()
+  let inde = false
+  for (const m of miesta) {
+    m.kody.forEach((kod) => kody.add(kod))
+    if (m.inde > 0) inde = true
+  }
+  const poradie = [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.kod)
+  return [...poradie.filter((kod) => kody.has(kod)), ...(inde ? [null] : [])]
+}
+
+function nazovMiesta(k: KontextAkcie, kod: string | null): string {
+  return kod === null ? (k.definicia.texty.inde ?? 'Inde') : (k.miestnosti.find((m) => m.kod === kod)?.nazov ?? kod)
+}
+
+/** Koncovka príkazu čipu pre miesta („ z miestnosti Kuchyňa“, „ všade“; null = žiadna). */
+function koncovka(k: KontextAkcie, m: MiestaUpravy, predlozka: 'z' | 'v'): string {
+  if (m === null) return ''
+  if (m === 'vsetky') return ' všade'
+  return ` ${predlozka} miestnosti ${zoznam(m.map((kod) => nazovMiesta(k, kod)))}`
+}
+
+/** Miesta „– Kuchyňa, Obývačka“ do vety (bez „Inde“ v zákazke bez miestností). */
+function kdeVety(k: KontextAkcie, miesta: readonly (string | null)[]): string {
+  const m = k.miestnosti.length === 0 ? miesta.filter((x) => x !== null) : miesta
+  return m.length > 0 ? ` – ${m.map((x) => nazovMiesta(k, x)).join(', ')}` : ''
+}
+
+/** Veta, že miestnosť z príkazu zákazka nemá (nič sa nehádá). */
+function vetaBezMiestnosti(k: KontextAkcie, text: string): string {
+  const nazvy = [...k.miestnosti].sort((a, b) => a.poradie - b.poradie).map((m) => m.nazov)
+  return `Miestnosť „${text}“ v zákazke nie je.${nazvy.length > 0 ? ` Miestnosti zákazky: ${zoznam(nazvy)}.` : ' Zákazka zatiaľ nemá miestnosti.'}`
+}
+
+const nieJe = (nazov: string) => `${nazov} v rozpočte nie je.`
+
+/** Prvý výskyt z `ids`, ktorý po zmene ešte je (zapnutá dlaždica) – obrazovka prejde na jeho krok. */
+function ukazanie(c: KonfigModulu, dl: Id, ids: readonly string[], rozbalit: boolean): VysledokUpravy['ukaz'] {
+  if (!jeZapnuta(c, dl)) return null
+  const v = (c.dlazdice[dl]?.vyskyty ?? []).find((x) => ids.includes(x.id))
+  return v ? { dlazdica: dl, vyskyt: v.id, ...(rozbalit ? {} : { rozbalit: false as const }) } : null
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Odobratie
+// ---------------------------------------------------------------------------------------------------------------
+
+/** „zostáva 1“, „zostávajú 3“, „zostáva 5“. */
+const zostava = (n: number) => `${n >= 2 && n <= 4 ? 'zostávajú' : 'zostáva'} ${n}`
+
+/**
+ * „odober …“ (kolo k18): pre každú časť príkazu výskyty dlaždice (zúžené kartou alebo voľbou z príkazu) a ich miesta.
+ * Bez miestnosti v príkaze: vec na jednom mieste (aj bez miest – kusy, hodiny) sa odoberie celá, na viacerých otázka čipmi
+ * miestností, kde je, + „Všade“. Celá dlaždica = klik na hlavičku (vypne, pamätá si voľby); časť výskytov = ✕ výskytu;
+ * miestnosti = kusy v nich na 0 (vec – ako „−“ a bunka mriežky), čip miestnosti / plochy (výskyt bez miesta sa odoberie);
+ * počet = o toľko menej (väčší počet odoberie všetky a povie to). Jedna zmena volieb.
+ */
+export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'odobrat' }>): VysledokUpravy {
+  const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
+  if (r.bezMiestnosti !== undefined) {
+    out.vety.push(vetaBezMiestnosti(k, r.bezMiestnosti))
+    return out
+  }
+  let c = konfig
+  const nazovDlazdice = (id: Id) => dlazdicaKonfigu(k.definicia, c, id)?.dlazdica.nazov ?? id
+  const jediny = r.casti.length + r.nejasne.length === 1 && r.mimo.length + r.nenajdene.length === 0
+  for (const n of r.nejasne) {
+    const nazvy = n.ids.map(nazovDlazdice)
+    if (jediny) {
+      out.otazka = { text: `Čo mám odobrať pri „${n.cast}“?`, volby: n.ids.map((id) => ({ kluc: id, nazov: nazovDlazdice(id), prikaz: `odober ${nazovDlazdice(id)}${koncovka(k, r.miestnosti, 'z')}` })) }
+      return out
+    }
+    out.vety.push(`Pri „${n.cast}“ neviem, čo myslíte: ${aleboZoznam(nazvy)} – napíšte celý názov.`)
+  }
+  for (const x of r.casti) {
+    const dk = dlazdicaKonfigu(k.definicia, c, x.id)
+    if (!dk) continue
+    const dl = dk.dlazdica
+    const nazov = nazovCasti(c, dl, x.volba)
+    if (!jeZapnuta(c, dl.id)) {
+      out.vety.push(nieJe(nazov))
+      continue
+    }
+    const vsetky = c.dlazdice[dl.id]?.vyskyty ?? []
+    const vyskyty = vsetky.filter((v) => sediVolba(c, dl, v, x.volba))
+    if (vyskyty.length === 0) {
+      out.vety.push(nieJe(nazov))
+      continue
+    }
+    const miesta = new Map(vyskyty.map((v) => [v.id, miestaVyskytu(k, dl, v)]))
+    const kde = poradieMiest(k, miesta.values())
+    let ciel: (string | null)[] | 'vsade'
+    if (r.miestnosti === null || r.miestnosti === 'vsetky') {
+      if (kde.length > 1 && (r.miestnosti === null || x.pocet !== null)) {
+        // viac miest bez miestnosti v príkaze (alebo počet „všade“): nič sa nehádá – otázka čipmi miestností, kde vec je
+        if (jediny) {
+          out.otazka = {
+            text: `Odkiaľ mám odobrať ${x.cast}?`,
+            volby: [
+              ...kde.flatMap((kod) => {
+                if (kod === null) return []
+                const pocet = [...miesta.values()].reduce((s, m) => s + (m.kusy.get(kod) ?? 0), 0)
+                // počet kusov na čipe („Spálňa · 2 ks“, ako „Kuchyňa · vinyl“ pri kartách)
+                return [{ kluc: kod, nazov: pocet > 0 ? `${nazovMiesta(k, kod)} · ${pocet}${NB}ks` : nazovMiesta(k, kod), prikaz: `odober ${x.cast}${koncovka(k, [kod], 'z')}` }]
+              }),
+              ...(x.pocet === null ? [{ kluc: 'vsade', nazov: 'Všade', prikaz: `odober ${x.cast} všade` }] : []),
+            ],
+          }
+          return out
+        }
+        const prva = kde.find((y) => y !== null)
+        out.vety.push(`Pri „${x.cast}“ napíšte, odkiaľ${prva ? ` – napríklad „odober ${x.cast}${koncovka(k, [prva], 'z')}“` : ''}.`)
+        continue
+      }
+      ciel = x.pocet !== null && kde.length === 1 ? kde : 'vsade'
+    } else ciel = [...r.miestnosti]
+    const druh = (miesta.values().next().value as MiestaVyskytu).druh
+
+    if (ciel === 'vsade') {
+      if (x.pocet !== null) {
+        // kusová dlaždica (hodiny, kusy) s počtom: o toľko menej; inde sa počet nepoužije
+        if (dl.mnozstvo.druh === 'kusy' && vyskyty.length === 1) {
+          const v = vyskyty[0] as Vyskyt
+          const pred = Number(v.kusy ?? dl.mnozstvo.predvolene)
+          if (x.pocet >= pred) {
+            c = vyskyty.length === vsetky.length ? prepniDlazdicu(k, c, dl.id).konfig : odoberVyskyt(c, dl.id, v.id)
+            out.vety.push(`Odobraté: ${nazov}.`)
+          } else {
+            c = nastavKusy(c, dl.id, v.id, String(pred - x.pocet))
+            out.vety.push(`${nazov}: ${fcislo(String(pred), 0, 2)}${NB}→${NB}${fcislo(String(pred - x.pocet), 0, 2)}${NB}${dl.mj}.`)
+            out.ukaz = ukazanie(c, dl.id, [v.id], false)
+          }
+          continue
+        }
+        out.vety.push(`Počet pri „${nazov}“ som nepoužil – množstvo sa tam ráta inak než na kusy.`)
+        continue
+      }
+      c = vyskyty.length === vsetky.length ? prepniDlazdicu(k, c, dl.id).konfig : vyskyty.reduce((s, v) => odoberVyskyt(s, dl.id, v.id), c)
+      out.vety.push(`Odobraté: ${nazov}${kdeVety(k, kde)}.`)
+      continue
+    }
+
+    // miestnosti z príkazu: iba tie, kde vec je; ostatné povie veta
+    const tu = ciel.filter((kod) => [...miesta.values()].some((m) => (kod === null ? m.inde > 0 : m.kody.includes(kod))))
+    const chyba = ciel.filter((kod) => !tu.includes(kod))
+    if (tu.length === 0) {
+      const je = kde.map((kod) => nazovMiesta(k, kod))
+      out.vety.push(`${nazov} ${vMiestnostiach(chyba.map((kod) => nazovMiesta(k, kod)))} nie je.${je.length > 0 && kde.some((y) => y !== null) ? ` Je ${vMiestnostiach(je)}.` : ''}`)
+      continue
+    }
+    if (druh === 'ziadne') {
+      out.vety.push(`${nazov} sa neráta po miestnostiach – napíšte „odober ${x.cast}“.`)
+      continue
+    }
+    if (x.pocet !== null) {
+      if (druh !== 'vec') {
+        out.vety.push(`Počet pri „${nazov}“ som nepoužil – množstvo sa tam ráta inak než na kusy.`)
+        continue
+      }
+      const kazda = tu.length <= 1 ? x.pocet : x.pocet % tu.length === 0 ? x.pocet / tu.length : null
+      if (kazda === null) {
+        out.vety.push(`${x.pocet} ks „${nazov}“ neviem rovnako rozdeliť do ${tu.length} miestností – napíšte počet pre každú miestnosť zvlášť.`)
+        continue
+      }
+      const casti: string[] = []
+      const dalsie: string[] = []
+      for (const kod of tu) {
+        const s = vyskyty.flatMap((v) => {
+          const m = miesta.get(v.id) as MiestaVyskytu
+          const n = kod === null ? m.inde : (m.kusy.get(kod) ?? 0)
+          return n > 0 ? [{ v, n }] : []
+        })
+        const spolu = s.reduce((a, b) => a + b.n, 0)
+        const miesto = nazovMiesta(k, kod)
+        if (s.length > 1 && kazda < spolu) {
+          dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} je ${malym(nazov)} vo viacerých výskytoch – počet zmeníte v konfigurátore.`)
+          continue
+        }
+        const odobrat = Math.min(kazda, spolu)
+        for (const y of s) c = nastavKusyVMiestnosti(k, c, dl.id, y.v.id, kod, Math.max(0, y.n - odobrat)).konfig
+        casti.push(`${pocetVeci(odobrat, nazov, dl.tvary ?? null)} – ${miesto}${spolu > odobrat ? ` (${zostava(spolu - odobrat)})` : ''}`)
+        if (kazda > spolu) dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} ${spolu === 1 ? 'bol iba jeden – je odobratý' : `boli iba ${spolu} – odobraté sú všetky`}.`)
+      }
+      if (casti.length > 0) out.vety.push(`Odobraté: ${casti.join('; ')}.`)
+      out.vety.push(...dalsie)
+      out.ukaz ??= ukazanie(c, dl.id, vyskyty.map((v) => v.id), false)
+      continue
+    }
+    // celá dlaždica by ostala prázdna → klik na hlavičku (pamätá si voľby aj miesta)
+    const vsetkyMiesta = vsetky.map((v) => miestaVyskytu(k, dl, v))
+    const nicNeostane =
+      vyskyty.length === vsetky.length &&
+      vsetkyMiesta.every((m) => m.kody.every((kod) => tu.includes(kod)) && (m.inde === 0 || tu.includes(null)) && [...m.plochy.values()].every((kody) => kody.length > 0 && kody.every((kod) => tu.includes(kod))))
+    const ciastocne: string[] = []
+    if (nicNeostane) c = prepniDlazdicu(k, c, dl.id).konfig
+    else {
+      for (const v of vyskyty) {
+        const m = miesta.get(v.id) as MiestaVyskytu
+        if (druh === 'vec') {
+          for (const kod of tu) if ((kod === null ? m.inde : (m.kusy.get(kod) ?? 0)) > 0) c = nastavKusyVMiestnosti(k, c, dl.id, v.id, kod, 0).konfig
+          continue
+        }
+        if (druh === 'miestnosti') {
+          const prec = m.kody.filter((kod) => tu.includes(kod))
+          if (prec.length === 0) continue
+          if (prec.length === m.kody.length && (c.dlazdice[dl.id]?.vyskyty.length ?? 0) > 1) c = odoberVyskyt(c, dl.id, v.id)
+          else for (const kod of prec) c = prepniMiestnost(k.definicia, c, dl.id, v.id, kod).konfig
+          continue
+        }
+        // plochy práce: plocha s inou miestnosťou navyše sa neodoberie (m² by zmizli aj tam)
+        const plochy = [...m.plochy].filter(([, kody]) => kody.length > 0 && kody.some((kod) => tu.includes(kod)))
+        const cele = plochy.filter(([, kody]) => kody.every((kod) => tu.includes(kod))).map(([p]) => p)
+        for (const [, kody] of plochy) if (!kody.every((kod) => tu.includes(kod))) ciastocne.push(zoznam(kody.map((kod) => nazovMiesta(k, kod))))
+        if (cele.length === 0) continue
+        if (cele.length === m.plochy.size && (c.dlazdice[dl.id]?.vyskyty.length ?? 0) > 1) c = odoberVyskyt(c, dl.id, v.id)
+        else for (const p of cele) c = prepniPlochu(c, dl.id, v.id, p).konfig
+      }
+    }
+    if (ciastocne.length > 0 && c === konfig) {
+      out.vety.push(`${nazov}: plocha ${[...new Set(ciastocne)].join('; ')} je spolu – odoberiete ju v konfigurátore.`)
+      continue
+    }
+    out.vety.push(`Odobraté: ${nazov}${kdeVety(k, tu)}.`)
+    if (ciastocne.length > 0) out.vety.push(`${nazov}: plocha ${[...new Set(ciastocne)].join('; ')} je spolu – odoberiete ju v konfigurátore.`)
+    if (chyba.length > 0) out.vety.push(`${nazov} ${vMiestnostiach(chyba.map((kod) => nazovMiesta(k, kod)))} nie je.`)
+    out.ukaz ??= ukazanie(c, dl.id, vyskyty.map((v) => v.id), false)
+  }
+  for (const id of r.mimo) out.vety.push(nieJe(nazovDlazdice(id)))
+  if (r.nenajdene.length > 0) out.vety.push(`Nenašiel som: ${zoznam(r.nenajdene.map((t) => `„${t}“`))}.`)
+  out.konfig = c
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zmena
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Hodnota parametra výskytu ako porovnateľný kľúč (voľba = id, číslo = kanonické číslo). */
+function kluc(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, v: Pick<Vyskyt, 'parametre'>): string {
+  const h = hodnotaParametra(konfig, dl.id, p, v)
+  return h.typ === 'volba' ? `v:${h.volba?.id ?? ''}` : h.typ === 'prepinac' ? `p:${h.hodnota}` : `${h.typ}:${h.hodnota}`
+}
+
+/** Text hodnoty parametra do vety („stojanková“, „5 m“). */
+function textHodnoty(konfig: KonfigModulu, dl: Dlazdica, p: Parameter, v: Pick<Vyskyt, 'parametre'>): string {
+  const h = hodnotaParametra(konfig, dl.id, p, v)
+  if (h.typ === 'volba') return h.volba ? vRiadku(malym(h.volba.nazov)) : '–'
+  if (h.typ === 'cislo') return `${fcislo(h.hodnota, 0, 2)}${NB}${p.typ === 'cislo' ? p.jednotka : ''}`.trim()
+  return String(h.hodnota)
+}
+
+/** Iný výskyt dlaždice s rovnakými voľbami, ako by mal `v` po zmene parametra (presun miest doň namiesto kópie). */
+function rovnakyVyskyt(konfig: KonfigModulu, dl: Dlazdica, v: Vyskyt, p: Parameter, hodnota: HodnotaParametra): Vyskyt | undefined {
+  const po = { parametre: { ...v.parametre, [p.id]: hodnota } }
+  return (konfig.dlazdice[dl.id]?.vyskyty ?? []).find((o) => o.id !== v.id && dl.parametre.every((x) => kluc(konfig, dl, x, o) === kluc(konfig, dl, x, po)))
+}
+
+/** Text cieľa do čipu a vety. */
+function textCiela(konfig: KonfigModulu, dl: Dlazdica, c: CielZmeny): string {
+  if (c.druh === 'volba') return nazovVolby(konfig, dl, c.parameter, c.volba) ?? c.volba
+  const p = c.parameter === null ? null : dl.parametre.find((x) => x.id === c.parameter)
+  return `${fcislo(c.hodnota, 0, 2)}${NB}${p?.typ === 'cislo' ? p.jednotka : dl.mj}`
+}
+
+/**
+ * „zmeň … na …“ (kolo k18): voľba parametra, karta alebo číslo existujúcich výskytov. Bez miestnosti v príkaze: jeden
+ * výskyt = ten (celý), viac výskytov = otázka čipmi miestností, kde sú, + „Všade“. S miestnosťou: výskyt, ktorého
+ * všetky miesta sú v nej, sa zmení celý; výskyt aj s inými miestami presunie tieto miesta do výskytu s novou voľbou
+ * (rovnaký už je – doň, inak kópia); karta = presun do karty s tou voľbou (ak je), inak zmena karty. Dlaždica bez
+ * opakovania sa po miestnostiach rozdeliť nedá – veta. Číslo MJ (hodiny, km) = počítadlo / pole množstva jediného výskytu.
+ */
+export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'zmenit' }>): VysledokUpravy {
+  const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
+  if (r.bezMiestnosti !== undefined) return { ...out, vety: [vetaBezMiestnosti(k, r.bezMiestnosti)] }
+  if (r.mimo !== null) return { ...out, vety: [nieJe(r.mimo)] }
+  const dlazdica = (id: Id) => dlazdicaKonfigu(k.definicia, konfig, id)?.dlazdica ?? null
+  /** dlaždica má niečo v miestnostiach príkazu (bez miestností = je zapnutá) */
+  const maTam = (id: Id) => {
+    const dl = dlazdica(id)
+    if (!dl || !jeZapnuta(konfig, id)) return false
+    if (r.miestnosti === null || r.miestnosti === 'vsetky') return true
+    const kody = r.miestnosti
+    return (konfig.dlazdice[id]?.vyskyty ?? []).some((v) => miestaVyskytu(k, dl, v).kody.some((kod) => kody.includes(kod)))
+  }
+  let ciel = r.ciel
+  if (ciel === null && r.moznosti.length > 1) {
+    const tam = r.moznosti.filter((m) => maTam(m.dlazdica))
+    if (tam.length === 1) ciel = tam[0] as CielZmeny
+    else {
+      const moznosti = tam.length > 0 ? tam : r.moznosti
+      out.otazka = {
+        text: `Na čo mám zmeniť ${r.cast}?`,
+        volby: moznosti.flatMap((m, i) => {
+          const dl = dlazdica(m.dlazdica)
+          if (!dl) return []
+          const p = m.parameter === null ? null : dl.parametre.find((x) => x.id === m.parameter)
+          const naco = textCiela(konfig, dl, m)
+          // čip pomenuje dlaždicu aj parameter – pravidlom prejde jednoznačne
+          return [{ kluc: `${i}`, nazov: `${dl.nazov} – ${malym(naco)}`, prikaz: `zmeň ${dl.nazov}${p ? ` ${malym(p.nazov)}` : ''}${koncovka(k, r.miestnosti, 'v')} na ${naco}` }]
+        }),
+      }
+      return out
+    }
+  }
+  if (ciel === null) {
+    const dl = r.dlazdice.length === 1 ? dlazdica(r.dlazdice[0] as Id) : null
+    if (!dl) return { ...out, vety: [`Voľbu „${r.na}“ som pri „${r.cast}“ nenašiel.`] }
+    const zdroj = r.zdroj
+    const par = dl.parametre.filter((p): p is ParameterSVolbami => jeParameterSVolbami(p) && (zdroj === null || 'karta' in zdroj || p.id === zdroj.parameter))
+    const naVyber = par.map((p) => `${malym(p.nazov)} – ${aleboZoznam(volbyParametra(konfig, dl.id, p).map((o) => malym(o.nazov)))}`)
+    return { ...out, vety: [`${dl.nazov} nemá voľbu „${r.na}“.${naVyber.length > 0 ? ` Na výber: ${naVyber.join('; ')}.` : ''}`] }
+  }
+  const dl = dlazdica(ciel.dlazdica)
+  if (!dl) return out
+  // voľba, ktorú vec povedala („laminát“), patrí k cieľu z rozpoznania; cieľ vybraný podľa miestností ju nemá
+  const zdroj = r.ciel ? r.zdroj : null
+  const nazov = nazovCasti(konfig, dl, zdroj)
+  if (!jeZapnuta(konfig, dl.id)) return { ...out, vety: [nieJe(nazov)] }
+  const vsetky = konfig.dlazdice[dl.id]?.vyskyty ?? []
+  const vyskyty = vsetky.filter((v) => sediVolba(konfig, dl, v, zdroj))
+  if (vyskyty.length === 0) return { ...out, vety: [nieJe(nazov)] }
+
+  // číslo MJ dlaždice („dohľad nastav na 5 hodín“): počítadlo / pole množstva jediného výskytu
+  if (ciel.druh === 'cislo' && ciel.parameter === null) {
+    if (vyskyty.length !== 1) return { ...out, vety: [`„${dl.nazov}“ je v zákazke viackrát – číslo zmeníte v konfigurátore.`] }
+    const v = vyskyty[0] as Vyskyt
+    const z = dl.mnozstvo
+    const pred = z.druh === 'kusy' ? (v.kusy ?? z.predvolene) : z.druh === 'rucne' ? (v.vlastne ?? z.predvolene) : null
+    if (pred === null) return out
+    const po = ciel.hodnota
+    const mj = (x: string) => `${fcislo(x, 0, 2)}${NB}${dl.mj}`
+    if (d(pred).eq(po)) return { ...out, vety: [`${dl.nazov} už má ${mj(po)}.`] }
+    if (z.druh === 'kusy' && !d(po).isInteger()) return { ...out, vety: [`${dl.nazov} sa ráta na celé ${dl.mj} – napíšte celé číslo.`] }
+    const c = z.druh === 'kusy' ? nastavKusy(konfig, dl.id, v.id, po) : nastavVlastneMnozstvo(konfig, dl.id, v.id, po)
+    return { konfig: c, vety: [`${dl.nazov}: ${fcislo(pred, 0, 2)}${NB}→${NB}${mj(po)}.`], otazka: null, ukaz: ukazanie(c, dl.id, [v.id], false) }
+  }
+
+  const par = dl.parametre.find((p) => p.id === ciel.parameter)
+  if (!par) return out
+  const hodnota: HodnotaParametra = ciel.druh === 'volba' ? ciel.volba : ciel.hodnota
+  const novy = { parametre: { [par.id]: hodnota } }
+  const poText = textHodnoty(konfig, dl, par, novy)
+  const karta = parameterKariet(dl)?.id === par.id
+  const miesta = new Map(vyskyty.map((v) => [v.id, miestaVyskytu(k, dl, v)]))
+  const naco = textCiela(konfig, dl, ciel)
+
+  // ktoré výskyty a či celé: bez miestnosti jeden výskyt (viac = otázka), „všade“ všetky, miestnosti = ich miesta
+  let ciele: { v: Vyskyt; kody: (string | null)[] | null }[]
+  if (r.miestnosti === null && vyskyty.length > 1) {
+    const kde = poradieMiest(k, miesta.values()).filter((x): x is string => x !== null)
+    if (kde.length === 0) return { ...out, vety: [`„${dl.nazov}“ je v zákazke viackrát – voľbu zmeníte v konfigurátore.`] }
+    out.otazka = {
+      text: `Kde mám zmeniť ${r.cast}?`,
+      volby: [...kde.map((kod) => ({ kluc: kod, nazov: nazovMiesta(k, kod), prikaz: `zmeň ${r.cast}${koncovka(k, [kod], 'v')} na ${r.na}` })), { kluc: 'vsade', nazov: 'Všade', prikaz: `zmeň ${r.cast} všade na ${r.na}` }],
+    }
+    return out
+  }
+  if (r.miestnosti === null || r.miestnosti === 'vsetky') ciele = vyskyty.map((v) => ({ v, kody: null }))
+  else {
+    const kody = r.miestnosti
+    ciele = vyskyty.flatMap((v) => {
+      const m = miesta.get(v.id) as MiestaVyskytu
+      // dlaždica bez miest (kusy, vypínač) sa mení celá – miestnosť jej nič nezúži
+      if (m.druh === 'ziadne') return [{ v, kody: null }]
+      const tu = m.kody.filter((kod) => kody.includes(kod))
+      if (tu.length === 0) return []
+      const cely = m.kody.every((kod) => kody.includes(kod)) && m.inde === 0
+      return [{ v, kody: cely ? null : tu }]
+    })
+    if (ciele.length === 0) {
+      const je = poradieMiest(k, miesta.values()).filter((x): x is string => x !== null)
+      return { ...out, vety: [`${nazov} ${vMiestnostiach(kody.map((kod) => nazovMiesta(k, kod)))} nie je.${je.length > 0 ? ` Je ${vMiestnostiach(je.map((kod) => nazovMiesta(k, kod)))}.` : ''}`] }
+    }
+  }
+
+  let c = konfig
+  const vety: string[] = []
+  const zmenene: string[] = []
+  for (const { v, kody } of ciele) {
+    const m = miesta.get(v.id) as MiestaVyskytu
+    const kde = kody ?? poradieMiest(k, [m])
+    const predText = textHodnoty(c, dl, par, v)
+    if (kluc(c, dl, par, v) === kluc(c, dl, par, novy)) {
+      vety.push(karta ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))} už ${kde.length === 1 ? 'má' : 'majú'} ${naco}.` : `${dl.nazov}${kdeVety(k, kde)}: ${malym(par.nazov)} už je ${poText}.`)
+      continue
+    }
+    // miesta, ktoré sa presúvajú (časť výskytu): miestnosti, pri plochách práce plochy s miestnosťami príkazu
+    const presun = kody === null ? null : m.druh === 'plochy' ? { plochy: [...m.plochy].filter(([, x]) => x.length > 0 && x.every((kod) => kody.includes(kod))).map(([p]) => p) } : { kody: kody.filter((x): x is string => x !== null) }
+    if (presun && m.druh === 'plochy' && (presun.plochy?.length ?? 0) === 0) {
+      vety.push(`${nazov}: plocha ${zoznam(m.kody.map((kod) => nazovMiesta(k, kod)))} je spolu – voľbu zmeníte v konfigurátore.`)
+      continue
+    }
+    if (karta) {
+      const ina = (c.dlazdice[dl.id]?.vyskyty ?? []).find((o) => o.id !== v.id && volbaKarty(c, dl, o) === hodnota)
+      if (presun === null) {
+        if (ina) {
+          const vsetkoPresun = m.druh === 'plochy' ? { plochy: [...m.plochy.keys()] } : { kody: m.kody }
+          c = odoberVyskyt(presunDoVyskytu(k, c, dl.id, v.id, vsetkoPresun, { vyskyt: ina.id }).konfig, dl.id, v.id)
+          zmenene.push(ina.id)
+        } else {
+          c = zvolParameter(c, dl.id, v.id, par.id, hodnota)
+          zmenene.push(v.id)
+        }
+      } else {
+        const p = presunDoVyskytu(k, c, dl.id, v.id, presun, ina ? { vyskyt: ina.id } : { parametre: { [par.id]: hodnota } })
+        c = p.konfig
+        if (p.vyskyt) zmenene.push(p.vyskyt)
+      }
+      // ako oznam presunu medzi kartami („Obývačka: z Laminát HOME Classic do Vinyl SPC, klik.“)
+      const predNazov = nazovVolby(konfig, dl, par.id, volbaKarty(konfig, dl, v) ?? '') ?? predText
+      vety.push(kde.length > 0 ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.` : `${dl.nazov}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.`)
+      continue
+    }
+    if (presun === null) c = zvolParameter(c, dl.id, v.id, par.id, hodnota)
+    else if (dl.opakovanie === null) {
+      vety.push(`${dl.nazov} je jeden pre ${zoznam(m.kody.map((kod) => nazovMiesta(k, kod)))} – voľbu zmeníte pre všetky naraz: „zmeň ${r.cast} všade na ${r.na}“.`)
+      continue
+    } else {
+      const rovnaky = rovnakyVyskyt(c, dl, v, par, hodnota)
+      const p = presunDoVyskytu(k, c, dl.id, v.id, presun, rovnaky ? { vyskyt: rovnaky.id } : { parametre: { [par.id]: hodnota } })
+      c = p.konfig
+      if (p.vyskyt) zmenene.push(p.vyskyt)
+    }
+    if (presun === null) zmenene.push(v.id)
+    vety.push(`${dl.nazov}${kdeVety(k, kde)}: ${malym(par.nazov)} ${predText} → ${poText}.`)
+  }
+  return { konfig: c, vety, otazka: null, ukaz: zmenene.length > 0 ? ukazanie(c, dl.id, zmenene.slice(-1), true) : null }
+}

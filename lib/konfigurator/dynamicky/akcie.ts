@@ -1310,3 +1310,71 @@ export function nastavCisloSucasti(
     }),
   )
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Presun miest do iného výskytu (agent – „zmeň batériu v kúpeľni na podomietkovú“, kolo k18 R1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Čo sa presúva: miestnosti (vec – všetky jej kusy v nich, inak kód miestnosti výskytu) a plochy práce. */
+export type MiestaPresunu = { kody?: readonly string[]; plochy?: readonly string[] }
+
+/** Kam: existujúci výskyt tej istej dlaždice, alebo nový – kópia výskytu s týmito parametrami navyše. */
+export type CielPresunu = { vyskyt: string } | { parametre: Readonly<Record<Id, HodnotaParametra>> }
+
+/**
+ * Presun miest výskytu do iného výskytu tej istej dlaždice (agent „zmeň batériu v kúpeľni na podomietkovú“, „laminát
+ * v obývačke zmeň na vinyl“, kolo k18 R1 – obrazovka ho robí dvoma klikmi: miesto preč tu, pridať tam). Vec: kusy
+ * v miestnostiach `kody` (zaniknuté miestnosti sa najprv zlúčia do „Inde“) sa pripočítajú v cieli; výskyt
+ * z miestností: kódy miestností (vlastné množstvo sa nepresúva); plochy práce: plochy `plochy`. Nový cieľ = kópia
+ * výskytu (parametre, súčasti) s `parametre` navyše a **iba** s presunutými miestami, za ostatnými výskytmi. Zdroj, ktorý
+ * po presune nemá nič, ostáva – odoberie ho volajúci, ak treba. Jedna zmena volieb; neznámy výskyt, neznámy cieľ alebo
+ * nič na presun = tie isté voľby (`vyskyt: null`).
+ */
+export function presunDoVyskytu(
+  k: Pick<KontextAkcie, 'miestnosti' | 'noveId'>,
+  konfig: KonfigModulu,
+  id: Id,
+  z: string,
+  miesta: MiestaPresunu,
+  ciel: CielPresunu,
+): { konfig: KonfigModulu; vyskyt: string | null } {
+  const stav = konfig.dlazdice[id]
+  const zdroj = stav?.vyskyty.find((v) => v.id === z)
+  if (!stav || !zdroj) return { konfig, vyskyt: null }
+  const kody = new Set(miesta.kody ?? [])
+  const plochy = new Set(miesta.plochy ?? [])
+  // čo z výskytu odíde: kusy po miestnostiach, kódy miestností, plochy
+  const src = zdroj.rozmiestnenie ? sRozmiestnenim(zdroj, k.miestnosti) : zdroj
+  const kusy = src.rozmiestnenie ? Object.entries(src.rozmiestnenie.miestnosti).filter(([kod, n]) => kody.has(kod) && d(n).gt(0)) : []
+  const miestnosti = src.vlastne === null ? src.miestnosti.filter((kod) => kody.has(kod)) : []
+  const ploch = (src.plochy ?? []).filter((p) => plochy.has(p))
+  if (kusy.length + miestnosti.length + ploch.length === 0) return { konfig, vyskyt: null }
+  const bez = (x: Vyskyt): Vyskyt => {
+    const out: Vyskyt = { ...x, miestnosti: x.miestnosti.filter((kod) => !miestnosti.includes(kod)) }
+    if (x.rozmiestnenie) out.rozmiestnenie = { miestnosti: Object.fromEntries(Object.entries(x.rozmiestnenie.miestnosti).filter(([kod]) => !kusy.some(([m]) => m === kod))), inde: x.rozmiestnenie.inde }
+    if (x.plochy) {
+      out.plochy = x.plochy.filter((p) => !ploch.includes(p))
+      if (out.plochy.length === 0) delete out.plochy
+    }
+    return out
+  }
+  const s: (x: Vyskyt) => Vyskyt = (x) => {
+    const zx = x.rozmiestnenie || kusy.length > 0 ? sRozmiestnenim(x, k.miestnosti) : x
+    let r = zx.rozmiestnenie
+    if (r) for (const [kod, n] of kusy) r = pripocitajKusy(r, kod, Number(n))
+    const out: Vyskyt = { ...zx, vlastne: miestnosti.length > 0 ? null : zx.vlastne, miestnosti: [...zx.miestnosti, ...miestnosti.filter((kod) => !zx.miestnosti.includes(kod))] }
+    if (r) out.rozmiestnenie = r
+    if (ploch.length > 0) out.plochy = [...new Set([...(zx.plochy ?? []), ...ploch])].sort()
+    return out
+  }
+  if ('vyskyt' in ciel) {
+    const t = stav.vyskyty.find((v) => v.id === ciel.vyskyt)
+    if (!t || t.id === z) return { konfig, vyskyt: null }
+    return { konfig: sDlazdicou(konfig, id, { ...stav, vyskyty: stav.vyskyty.map((v) => (v.id === z ? bez(src) : v.id === t.id ? s(v) : v)) }), vyskyt: t.id }
+  }
+  const prazdna: Vyskyt = { ...src, id: k.noveId(), parametre: { ...src.parametre, ...ciel.parametre }, miestnosti: [], vlastne: null }
+  if (src.rozmiestnenie) prazdna.rozmiestnenie = bezKusov()
+  delete prazdna.plochy
+  const kopia = s(prazdna)
+  return { konfig: sDlazdicou(konfig, id, { ...stav, vyskyty: [...stav.vyskyty.map((v) => (v.id === z ? bez(src) : v)), kopia] }), vyskyt: kopia.id }
+}
