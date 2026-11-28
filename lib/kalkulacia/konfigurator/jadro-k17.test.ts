@@ -1,0 +1,163 @@
+/**
+ * Schopnosti jadra kola k17 v generátore a pomocníkoch volieb (docs/KOLO-K17.md U2, U3, U6, U8, U9, U13, U14) nad
+ * malou testovacou definíciou `lib/testy/jadro-k17.ts`. Výstup 01 – 05 strážia snímky a zlaté sady (bez zmeny).
+ */
+import { describe, expect, it } from 'vitest'
+import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny, ParameterCislo, VolbaCeny } from './typy'
+import { generujModul } from './generuj'
+import { miestoKusu, rozdelenieNavrhu, splnaMiesto } from './kusy'
+import { konfigZRychlehoStartu, navrhMnozstva, pridajZoStartu } from './volby'
+import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
+import { definiciaK17, konfigK17, vecK17, vstupK17, vyskytK17 } from '@/lib/testy/jadro-k17'
+
+const M = miestnostiVzoru()
+const dl = (d: DefiniciaKonfiguratora, id: string) => d.kroky.flatMap((k) => k.dlazdice).find((x) => x.id === id) as Dlazdica
+const riadok = (g: ReturnType<typeof generujModul>, kluc: string) => g.riadky.find((r) => r.konfigKluc === kluc)
+
+/** Testovacia definícia, v ktorej dlažba a obklad rátajú m² z vlastných miestností (bez plôch práce 01). */
+function zMiestnosti(): DefiniciaKonfiguratora {
+  const d = definiciaK17()
+  for (const id of ['dlazba', 'obklad']) {
+    const x = dl(d, id)
+    x.mnozstvo = { druh: 'miestnosti', cleny: [{ id: 'plocha', velicina: 'podlaha', parameter: null, podmienka: null }], predvoleneMiestnosti: { druh: 'ziadne' }, odhadPriVlastnom: null }
+  }
+  return d
+}
+
+describe('U8 – „okrem“ pri mieste kusu a návrhu', () => {
+  it('miesto so značkou bez značiek „okrem“ (Obývačka áno, Kuchyňa a Kúpeľňa nie); bez „okrem“ ako doteraz', () => {
+    const k = { znacka: 'izba', okrem: ['mokra', 'kuchyna'] }
+    expect(M.filter((m) => splnaMiesto(k, m)).map((m) => m.nazov)).toEqual(['Obývačka', 'Spálňa', 'Detská izba'])
+    expect(M.filter((m) => splnaMiesto({ znacka: 'izba' }, m))).toHaveLength(6)
+    expect(miestoKusu([k, { kazda: true }], M)).toBe('m1')
+    expect(miestoKusu([k, { kazda: true }], M, new Set(['m1', 'm3', 'm4']))).toBe('m2')
+  })
+
+  it('návrh „Do každej izby“ bez kúpeľne, WC a kuchyne; bez „okrem“ šesť izieb', () => {
+    const navrh = dl(definiciaK17(), 'klima').navrhMnozstva!
+    expect(rozdelenieNavrhu(navrh, M)).toEqual({ m1: '1', m3: '1', m4: '1' })
+    expect(navrhMnozstva(navrh, M)).toBe(3)
+    expect(navrhMnozstva({ ...navrh, okrem: undefined }, M)).toBe(6)
+    expect(navrhMnozstva({ text: 'x', velicina: 'miestnostiSoZnackou', znacka: null }, M)).toBe(7)
+  })
+
+  it('štart „podľa návrhu“ dá kusy iba do izieb bez „okrem“; nový výskyt dá prvý kus do Obývačky', () => {
+    const d = definiciaK17({ rychleStarty: [{ id: 's', nazov: 'S', ikona: 'i', vyskyty: [{ dlazdica: 'klima', miestnosti: null, parametre: {}, mnozstvo: { druh: 'navrh' } }] }] })
+    const k = konfigZRychlehoStartu(d, d.rychleStarty[0]!, konfigK17(), M, vstupK17(konfigK17()).vypocet, idVyskytov())
+    expect(k.dlazdice.klima?.vyskyty[0]?.rozmiestnenie).toEqual({ miestnosti: { m1: '1', m3: '1', m4: '1' }, inde: '0' })
+    const s = konfigZRychlehoStartu(d, { ...d.rychleStarty[0]!, vyskyty: [{ dlazdica: 'klima', miestnosti: null, parametre: {}, mnozstvo: null }] }, konfigK17(), M, vstupK17(konfigK17()).vypocet, idVyskytov())
+    expect(s.dlazdice.klima?.vyskyty[0]?.rozmiestnenie).toEqual({ miestnosti: { m1: '1' }, inde: '0' })
+  })
+})
+
+describe('U9 – návrh do miestností s dverami', () => {
+  it('1 kus do každej miestnosti s dverami; Kuchyňa bez dverí nie; so značkou iba so značkou (Chodba s 5 dverami bez izby nie)', () => {
+    const m = M.map((x) => (x.nazov === 'Kuchyňa' ? { ...x, dvere: 0 } : x))
+    const navrh = { text: 'x', velicina: 'miestnostiSDverami' as const, znacka: null }
+    expect(rozdelenieNavrhu(navrh, m)).toEqual({ m1: '1', m3: '1', m4: '1', m5: '1', m6: '1', m7: '1' })
+    expect(navrhMnozstva(navrh, m)).toBe(6)
+    expect(rozdelenieNavrhu({ ...navrh, znacka: 'izba', okrem: ['mokra'] }, m)).toEqual({ m1: '1', m3: '1', m4: '1' })
+  })
+
+  it('štart „podľa návrhu“ bez miestnosti s dverami vec nepridá a povie „miestnosť s dverami“', () => {
+    const d = definiciaK17()
+    const start = { id: 's', nazov: 'S', ikona: 'i', vyskyty: [{ dlazdica: 'zarubna', miestnosti: null, parametre: {}, mnozstvo: { druh: 'navrh' as const } }] }
+    const bez = M.map((x) => ({ ...x, dvere: 0 }))
+    const r = pridajZoStartu(d, start, konfigK17(), bez, vstupK17(konfigK17()).vypocet, idVyskytov())
+    expect(r.pridane).toEqual([])
+    expect(r.preskocene).toEqual([{ dlazdica: dl(d, 'zarubna'), dovod: 'bezMiesta', miesto: 'sDverami' }])
+    const s = pridajZoStartu(d, start, konfigK17(), M, vstupK17(konfigK17()).vypocet, idVyskytov())
+    expect(Object.keys(s.konfig.dlazdice.zarubna?.vyskyty[0]?.rozmiestnenie?.miestnosti ?? {})).toHaveLength(7)
+  })
+})
+
+describe('U6 – násobok číselným parametrom výskytu', () => {
+  const klima = (x: Record<string, string>, kusy: Record<string, number> = { m1: 1 }) => generujModul(vstupK17(konfigK17({ klima: [vecK17('k1', kusy, 0, { parametre: x })] })))
+
+  it('rúry = kusy × dĺžka trasy (predvolená 5 m, zadaná 3,6 m); výsledok súčasti nesie parameter', () => {
+    expect(riadok(klima({}), 'k1:rura')?.mnozstvo).toBe('5')
+    const g = klima({ trasa: '3.6' }, { m1: 1, m3: 1 })
+    expect(riadok(g, 'k1:rura')?.mnozstvo).toBe('7.2')
+    expect(g.vyskyty.k1?.sucasti.find((s) => s.id === 'rura')?.zParametra).toEqual({ parameter: 'trasa', nazov: 'Dĺžka trasy', hodnota: '3.6', jednotka: 'm' })
+    expect(g.vyskyty.k1?.sucasti.find((s) => s.id === 'jednotka')?.zParametra).toBeUndefined()
+  })
+
+  it('s množstvom na kus a deliteľom: ⌈r2(kusy × krat × dĺžka × (1 + rezerva)) ÷ deliteľ⌉; 0 m = bez riadku', () => {
+    const d = definiciaK17()
+    const rura = dl(d, 'klima').sucasti[1]!
+    rura.mnozstvo = { druh: 'hlavne', zParametra: 'trasa', krat: '2', rezerva: '10', delitel: '3' }
+    const g = generujModul(vstupK17(konfigK17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { trasa: '5' } })] }), undefined, d))
+    // 1 × 2 × 5 = 10 → + 10 % = 11 → ⌈11 ÷ 3⌉ = 4
+    expect(riadok(g, 'k1:rura')?.mnozstvo).toBe('4')
+    expect(g.vyskyty.k1?.sucasti.find((s) => s.id === 'rura')?.zHlavneho).toMatchObject({ zaklad: '10', sRezervou: '11' })
+    expect(riadok(klima({ trasa: '0' }), 'k1:rura')).toBeUndefined()
+  })
+
+  it('skrytý číselný parameter sa ráta svojou hodnotou; parameter, ktorý nie je číslo, dá 0', () => {
+    const d = definiciaK17()
+    const trasa = dl(d, 'klima').parametre[1] as ParameterCislo
+    trasa.podmienka = { parameter: 'vykon', je: ['k50'] }
+    expect(riadok(generujModul(vstupK17(konfigK17({ klima: [vecK17('k1', { m1: 1 }, 0, { parametre: { trasa: '4' } })] }), undefined, d)), 'k1:rura')?.mnozstvo).toBe('4')
+    const zla = definiciaK17()
+    ;(dl(zla, 'klima').sucasti[1]!.mnozstvo as { zParametra: string }).zParametra = 'vykon'
+    const g = generujModul(vstupK17(konfigK17({ klima: [vecK17('k1', { m1: 1 })] }), undefined, zla))
+    expect(riadok(g, 'k1:rura')).toBeUndefined()
+    expect(g.vyskyty.k1?.sucasti.find((s) => s.id === 'rura')?.zParametra).toBeUndefined()
+  })
+})
+
+describe('U3 – odvodené z viacerých dlaždíc a počet dverí', () => {
+  it('silikón = počet miestností dlažby aj obkladu (bez duplicít); lišta = súčet dverí miestností dlažby', () => {
+    const k = konfigK17({
+      dlazba: [vyskytK17('d1', { miestnosti: ['m5', 'm6'] })],
+      obklad: [vyskytK17('o1', { miestnosti: ['m5'] }), vyskytK17('o2', { miestnosti: ['m2'], vlastne: '3' })],
+      silikon: [vyskytK17('s1')],
+      lista: [vyskytK17('l1')],
+    })
+    const g = generujModul(vstupK17(k, undefined, zMiestnosti()))
+    expect(g.vyskyty.s1?.mnozstvo).toBe('2')
+    expect(g.vyskyty.s1?.miestnosti.map((m) => m.nazov)).toEqual(['Kúpeľňa', 'WC'])
+    expect(g.vyskyty.l1?.mnozstvo).toBe('2')
+    const chodba = generujModul(vstupK17({ ...k, dlazdice: { ...k.dlazdice, dlazba: { zapnuta: true, vyskyty: [vyskytK17('d1', { miestnosti: ['m7', 'm6'] })] } } }, undefined, zMiestnosti()))
+    expect(chodba.vyskyty.l1?.mnozstvo).toBe('6')
+    expect(chodba.vyskyty.l1?.miestnosti.map((m) => m.hodnota)).toEqual(['1', '5'])
+    expect(chodba.vyskyty.s1?.mnozstvo).toBe('3')
+  })
+})
+
+describe('U2 – balenie výskytu', () => {
+  const dlazba = (x: Partial<Parameters<typeof vyskytK17>[1]> = {}, konfig = {}) =>
+    generujModul(vstupK17(konfigK17({ dlazba: [vyskytK17('d1', { miestnosti: ['m5', 'm6'], parametre: { vyrobok: 'd60' }, ...x })] }, konfig), undefined, zMiestnosti()))
+
+  it('5,67 m² + 10 % = 6,24 → 6 balení po 1,08 = 6,48 m²; rezerva 0 % 5,67 → 6,48', () => {
+    const g = dlazba()
+    expect(riadok(g, 'd1:hl')?.mnozstvo).toBe('6.48')
+    expect(g.vyskyty.d1?.balenie).toEqual({ balenie: '1.08', pocet: '6', pred: '6.24' })
+    expect(g.vyskyty.d1?.rezerva).toEqual({ percento: '10', zaklad: '5.67' })
+    expect(riadok(dlazba({ parametre: { vyrobok: 'd60', rezerva: 'r0' } }), 'd1:hl')?.mnozstvo).toBe('6.48')
+  })
+
+  it('bez balenia m² na 2 miesta; vlastná voľba s balením 1,44; vlastné množstvo sa nebalí', () => {
+    const d = zMiestnosti()
+    delete ((dl(d, 'dlazba').parametre[0] as ParameterCeny).volby[0] as VolbaCeny).balenie
+    const bez = generujModul(vstupK17(konfigK17({ dlazba: [vyskytK17('d1', { miestnosti: ['m5', 'm6'] })] }), undefined, d))
+    expect(riadok(bez, 'd1:hl')?.mnozstvo).toBe('6.24')
+    expect(bez.vyskyty.d1?.balenie).toBeUndefined()
+    const vlastna: VolbaCeny = { id: 'x-1', nazov: 'Iná dlažba', kratko: null, nazovVRiadku: null, neutralna: false, znacky: [], katalog: null, rozmer: null, balenie: '1.44' }
+    const g = dlazba({ parametre: { vyrobok: 'x-1' } }, { vlastneVolby: { 'dlazba.vyrobok': [vlastna] } })
+    // 6,24 ÷ 1,44 = 4,33 → 5 balení → 7,20 m²
+    expect(riadok(g, 'd1:hl')?.mnozstvo).toBe('7.2')
+    expect(g.vyskyty.d1?.balenie).toEqual({ balenie: '1.44', pocet: '5', pred: '6.24' })
+    expect(riadok(dlazba({ vlastne: '6' }), 'd1:hl')?.mnozstvo).toBe('6')
+  })
+
+  it('škárovacia hmota ráta m² po baleniach (⌈(6,48 + 1,44) ÷ 15⌉ = 1)', () => {
+    const g = generujModul(
+      vstupK17(konfigK17({ dlazba: [vyskytK17('d1', { miestnosti: ['m5', 'm6'] })], obklad: [vyskytK17('o1', { miestnosti: ['m6'], parametre: { vyrobok: 'o120' } })], skarovacia: [vyskytK17('h1')] }), undefined, zMiestnosti()),
+    )
+    // obklad 1,35 + 10 % = 1,49 → 2 × 1,44 = 2,88; spolu 6,48 + 2,88 = 9,36 → 1 balenie
+    expect(g.vyskyty.o1?.mnozstvo).toBe('2.88')
+    expect(riadok(g, 'h1:hmota')?.mnozstvo).toBe('1')
+    expect(g.vyskyty.h1?.sucasti[0]?.zDlazdic?.pocet).toBe('9.36')
+  })
+})

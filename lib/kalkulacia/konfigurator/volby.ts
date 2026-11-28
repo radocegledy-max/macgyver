@@ -62,12 +62,15 @@ export function vyberMiestnosti(vyber: VyberMiestnosti, miestnosti: readonly Mie
   }
 }
 
-/** Návrh množstva (kusy): súčet okien, dverí, počet miestností s oknom alebo so značkou (bez značky všetky). */
+/**
+ * Návrh množstva (kusy): súčet okien, dverí, počet miestností s oknom, so značkou (bez značky všetky; bez značiek
+ * `okrem`) alebo s dverami – súčet `rozdelenieNavrhu`.
+ */
 export function navrhMnozstva(navrh: NavrhMnozstva, miestnosti: readonly Miestnost[]): number {
   if (navrh.velicina === 'okna') return miestnosti.reduce((s, m) => s + m.okna, 0)
   if (navrh.velicina === 'dvere') return miestnosti.reduce((s, m) => s + m.dvere, 0)
   if (navrh.velicina === 'miestnostiSOknom') return miestnosti.filter((m) => m.okna > 0).length
-  return miestnosti.filter((m) => navrh.znacka === null || m.znacky.includes(navrh.znacka)).length
+  return Object.keys(rozdelenieNavrhu(navrh, miestnosti)).length
 }
 
 /** Miestnosti obsadené inými výskytmi dlaždíc tej istej skupiny (napr. podlaha: miestnosť najviac v jednej podlahe). */
@@ -397,7 +400,7 @@ export type PreskocenieStartu = { dlazdica: Dlazdica; dovod: 'zapnuta' | 'bezPra
 function miestoVyskytuVeci(dl: Dlazdica, vs: VyskytStartu): MiestoVeci {
   // zvyčajné počty: zákazka nemá miestnosť, kde by vec zvyčajne bola – „vhodnú miestnosť“
   const v = vs.mnozstvo?.druh === 'navrh' ? dl.navrhMnozstva?.velicina : undefined
-  return v === 'okna' || v === 'miestnostiSOknom' ? 'sOknom' : v === 'dvere' ? 'sDverami' : 'vhodna'
+  return v === 'okna' || v === 'miestnostiSOknom' ? 'sOknom' : v === 'dvere' || v === 'miestnostiSDverami' ? 'sDverami' : 'vhodna'
 }
 
 export type VysledokPridaniaZoStartu = {

@@ -30,9 +30,14 @@ function kus(x: Cislo): Desatinne {
   return n.isNeg() ? NULA : n
 }
 
-/** Miestnosť spĺňa kritérium miesta (značka, okno, ktorákoľvek). */
+/** Miestnosť má značku a žiadnu z `okrem` (izba okrem obývačky – docs/KOLO-K17.md U8). */
+function maZnacku(m: Pick<Miestnost, 'znacky'>, znacka: string, okrem: readonly string[] | undefined): boolean {
+  return m.znacky.includes(znacka) && !(okrem ?? []).some((z) => m.znacky.includes(z))
+}
+
+/** Miestnosť spĺňa kritérium miesta (značka bez `okrem`, okno, ktorákoľvek). */
 export function splnaMiesto(k: MiestoKusu, m: Pick<Miestnost, 'okna' | 'znacky'>): boolean {
-  if ('znacka' in k) return m.znacky.includes(k.znacka)
+  if ('znacka' in k) return maZnacku(m, k.znacka, k.okrem)
   if ('okno' in k) return m.okna > 0
   return true
 }
@@ -54,16 +59,19 @@ export function miestoKusu(predvolene: readonly MiestoKusu[], miestnosti: readon
 /**
  * Návrh množstva rozdelený po miestnostiach (v poradí miestností, iba miestnosti s kladným počtom): okná a dvere
  * = ich počet v miestnosti, miestnosti s oknom = 1 v každej s oknom, miestnosti so značkou = 1 v každej (bez značky
- * v každej). Súčet = `navrhMnozstva` (lib/kalkulacia/konfigurator/volby.ts).
+ * v každej), miestnosti s dverami = 1 v každej s dverami (so značkou iba so značkou – J-N3-1); pri značke miestnosť
+ * bez žiadnej z `okrem` (J-N2-3). Súčet = `navrhMnozstva` (lib/kalkulacia/konfigurator/volby.ts).
  */
-export function rozdelenieNavrhu(navrh: Pick<NavrhMnozstva, 'velicina' | 'znacka'>, miestnosti: readonly MiestnostKusu[]): Record<string, Cislo> {
+export function rozdelenieNavrhu(navrh: Pick<NavrhMnozstva, 'velicina' | 'znacka'> & Partial<Pick<NavrhMnozstva, 'okrem'>>, miestnosti: readonly MiestnostKusu[]): Record<string, Cislo> {
   const out: Record<string, Cislo> = {}
+  const soZnackou = (m: MiestnostKusu) => navrh.znacka === null || maZnacku(m, navrh.znacka, navrh.okrem)
   for (const m of zoradene(miestnosti)) {
     let n: number
     if (navrh.velicina === 'okna') n = m.okna
     else if (navrh.velicina === 'dvere') n = m.dvere
     else if (navrh.velicina === 'miestnostiSOknom') n = m.okna > 0 ? 1 : 0
-    else n = navrh.znacka === null || m.znacky.includes(navrh.znacka) ? 1 : 0
+    else if (navrh.velicina === 'miestnostiSDverami') n = m.dvere > 0 && soZnackou(m) ? 1 : 0
+    else n = soZnackou(m) ? 1 : 0
     if (n > 0) out[m.kod] = String(n)
   }
   return out
