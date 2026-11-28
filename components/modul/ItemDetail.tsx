@@ -140,6 +140,7 @@ function DetailPolozky({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVyme
   const { kod, upravy, zapis, vykonaj, nove, prepniDetail, skocNaPolozku, korenRef, interne } = useKonfigurator()
   const data = useDataVyberu()
   const zoznamVymer = useRozpocet((s) => s.rozpocet.vymery)
+  const maMiestnosti = useRozpocet((s) => s.rozpocet.miestnosti.length > 0)
   const sekcie = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.sekcie)
   const [ciel, setCiel] = useState('')
   const id = useId()
@@ -279,7 +280,8 @@ function DetailPolozky({ polozka: p, vysledok, prirazkaModulu, vymery, nazovVyme
               </label>
             ) : (
               <p className="text-[13px] text-ink-2 md:col-span-2">
-                Zákazka zatiaľ nemá žiadne výmery. Pridáte ich na stránke{' '}
+                {/* zákazka s miestnosťami: tie isté slová ako Výmery (kolo k19 B5) – miestnosti nie sú výmerou na väzbu */}
+                {maMiestnosti ? 'Ďalšie výmery (mimo miestností) zatiaľ nie sú.' : 'Zákazka zatiaľ nemá žiadne výmery.'} Pridáte ich na stránke{' '}
                 <Link
                   href={TRASY.vymeryZKonfiguratora(kod, { polozka: p.id, mj: jednotkaNovejVymery(p.mj) })}
                   className="font-bold text-accent-ink underline-offset-2 hover:underline"
