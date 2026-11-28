@@ -214,6 +214,20 @@ export function prazdnaCena(dnes: string, rezim: RezimCennika = 'inherit', rabat
   return { druh: rezim === 'list' ? 'cennik' : 'nakup', nakupMj: '', cennikovaCena: '', rabat: rabat === null ? '' : prirazkaVPoli(rabat), platnostOd: dnes, zdrojPopis: '' }
 }
 
+/**
+ * Popis ceny „príklad“ zo seedu konfigurátorov (zdroj „ručne“) – rovnaký text ako `POPIS_PRIKLADU_CENY`
+ * (lib/data/jadro/definicie.ts, test stráži zhodu); tu bez importu servera (formulár beží v prehliadači).
+ */
+export const POPIS_CENY_PRIKLADU = 'Príklad z ukážky konfigurátora – overte'
+
+/**
+ * Cena je príklad (kolo k17 K4 – nové položky konfigurátorov 06 – 18 a položky bez ceny): štítok „príklad“ v cenníku,
+ * aby ju Admin overil a nahradil cenou firmy. Iná cena (aj neskoršia ručná) štítok nemá.
+ */
+export function jeCenaPrikladu(c: Pick<NonNullable<PolozkaCennika['cena']>, 'zdroj' | 'zdrojPopis'> | null): boolean {
+  return c !== null && c.zdroj === 'rucne' && c.zdrojPopis === POPIS_CENY_PRIKLADU
+}
+
 export function maCenu(f: FormularCeny): boolean {
   return (f.druh === 'nakup' ? f.nakupMj : f.cennikovaCena).trim() !== ''
 }

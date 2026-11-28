@@ -9,7 +9,7 @@ import { Pole, TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { parseNum } from '@/lib/kalkulacia/format'
-import { znackaZTextu } from '@/lib/sprava/definicia/upravy'
+import { frazyZTextu, znackaZTextu } from '@/lib/sprava/definicia/upravy'
 import { useHlasenieNeplatneho } from './kontext'
 
 /**
@@ -308,5 +308,51 @@ export function RozbalovaciRiadok({
         {otvoreny && children}
       </div>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Frázy a slová pre agenta
+// ---------------------------------------------------------------------------------------------------------------
+
+export type PoleFrazProps = {
+  popis: string
+  hodnota: readonly string[]
+  onZmen: (f: string[]) => void
+  napoveda: ReactNode
+  /** najviac znakov jednej frázy (slová 80) */
+  max?: number
+  /** najviac fráz (predvolene 10; dlaždica 20) */
+  pocet?: number
+  placeholder?: string
+  rz?: string
+}
+
+/**
+ * Slová alebo frázy pre agenta oddelené čiarkou – uložia sa normalizované (malé, bez diakritiky) po opustení poľa;
+ * Admin hneď vidí, ako ich agent porovnáva (k16 B2 bod 4).
+ */
+export function PoleFraz({ popis, hodnota, onZmen, napoveda, max = 120, pocet = 10, placeholder = 'napr. izby, izieb', rz }: PoleFrazProps) {
+  const [text, setText] = useState(hodnota.join(', '))
+  const [posledna, setPosledna] = useState(hodnota)
+  if (posledna !== hodnota) {
+    setPosledna(hodnota)
+    if (frazyZTextu(text, max, pocet).join('|') !== hodnota.join('|')) setText(hodnota.join(', '))
+  }
+  return (
+    <Pole
+      popis={popis}
+      value={text}
+      maxLength={600}
+      placeholder={placeholder}
+      onChange={(e) => setText(e.currentTarget.value)}
+      onBlur={() => {
+        const f = frazyZTextu(text, max, pocet)
+        setText(f.join(', '))
+        onZmen(f)
+      }}
+      napoveda={napoveda}
+      data-rz={rz}
+    />
   )
 }

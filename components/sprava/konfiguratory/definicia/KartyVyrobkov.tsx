@@ -11,10 +11,12 @@ import { adresaObrazka } from '@/lib/cennik/obrazok'
 import type { Dlazdica, Id } from '@/lib/kalkulacia/konfigurator/typy'
 import { chybyDefinicie, textChyby, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import { kartyNahladu, type KartaNahladu } from '@/lib/sprava/definicia/nahlad'
+import { maBalenieVolieb, maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { dlazdicaKariet, miestoDlazdice, nastavZnacku, nazovKartyZPolozky, odstranKartu, ulozKartu, znackyPravidiel } from '@/lib/sprava/definicia/upravy'
+import { mjL } from '@/lib/kalkulacia/format'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
-import { Blok, Zaskrtni } from './prvky'
+import { Blok, IkonaDlazdice, PoleCisla, Zaskrtni } from './prvky'
 import { VyberPolozky } from './VyberPolozky'
 
 /**
@@ -27,9 +29,11 @@ export function KartyVyrobkov({ dl, onKarta }: { dl: Dlazdica; onKarta: (volba: 
   const { definicia, ceny, data, polozky } = useEditor()
   const m = dlazdicaKariet(definicia, dl.id)
   const karty = useMemo(
-    () => kartyNahladu(dl, { ceny, prirazka: data.prirazka, predajZCennika: definicia.predajZCennika === true, polozky, pravidla: znackyPravidiel(definicia, dl, dl.kartyVolieb?.parameter ?? '') }),
+    () => kartyNahladu(dl, { ceny, prirazka: data.prirazka, predajZCennika: definicia.predajZCennika === true, polozky, pravidla: znackyPravidiel(definicia, dl, dl.kartyVolieb?.parameter ?? ''), texty: definicia.texty }),
     [dl, ceny, data.prirazka, definicia, polozky],
   )
+  // „Ráta sa do …“ iba keď sa niektoré pravidlo pýta na značky kariet (05 podložka) – inak by veta mýlila
+  const sPravidlami = znackyPravidiel(definicia, dl, dl.kartyVolieb?.parameter ?? '').length > 0
   if (!m) return null
   const p = m.parameter
   return (
@@ -43,7 +47,7 @@ export function KartyVyrobkov({ dl, onKarta }: { dl: Dlazdica; onKarta: (volba: 
       <ul className="mt-3 grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]" aria-label={`Karty ${p.nazov.toLowerCase()}`}>
         {karty.map((k) => (
           <li key={k.volba} data-karta={k.nazov}>
-            <KartaVyrobku k={k} onClick={() => onKarta(k.volba)} />
+            <KartaVyrobku k={k} ikona={dl.ikona} sPravidlami={sPravidlami} onClick={() => onKarta(k.volba)} />
           </li>
         ))}
         <li>
@@ -81,8 +85,8 @@ export function KartyVyrobkov({ dl, onKarta }: { dl: Dlazdica; onKarta: (volba: 
   )
 }
 
-/** Vzorka karty: obrázok položky vpísaný na bielej ploche, inak pokojná plôška s ikonou podlahy (§10.1 bod 4). */
-function Vzorka({ obrazok }: { obrazok: string | null }) {
+/** Vzorka karty: obrázok položky vpísaný na bielej ploche, inak pokojná plôška s ikonou dlaždice (§10.1 bod 4). */
+function Vzorka({ obrazok, ikona }: { obrazok: string | null; ikona: string }) {
   if (obrazok) {
     return (
       <span className="block size-12 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-line" aria-hidden="true">
@@ -94,26 +98,31 @@ function Vzorka({ obrazok }: { obrazok: string | null }) {
   }
   return (
     <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-card-2 text-ink-2 ring-1 ring-line">
-      <Icon name="parkety" size={22} />
+      <IkonaDlazdice ikona={ikona} size={22} />
     </span>
   )
 }
 
-function KartaVyrobku({ k, onClick }: { k: KartaNahladu; onClick: () => void }) {
+function KartaVyrobku({ k, ikona, sPravidlami, onClick }: { k: KartaNahladu; ikona: string; sPravidlami: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={onClick} className="flex min-h-[84px] w-full items-start gap-3 rounded-card border border-line bg-card px-3.5 py-3 text-left transition-colors duration-150 hover:border-accent">
-      <Vzorka obrazok={k.obrazok} />
+      <Vzorka obrazok={k.obrazok} ikona={ikona} />
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-ink [overflow-wrap:anywhere]">
           <span className="sr-only">Upraviť kartu </span>
           {k.nazov}
         </span>
-        {k.udaje && <span className="block text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]">{k.udaje}</span>}
+        {/* dlhý popis položky (svietidlá – 6 riadkov) iba na dva riadky; celý je v cenníku a v bublinke */}
+        {k.udaje && (
+          <span className="line-clamp-2 text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]" title={k.udaje}>
+            {k.udaje}
+          </span>
+        )}
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-ink num" data-rz="cena-karty">
           {k.cena}
           {k.priklad && <Chip tone="estimate">príklad</Chip>}
         </span>
-        <span className="block text-[13px] font-medium text-ink-2">{k.ratasaDo.length > 0 ? `Ráta sa do: ${k.ratasaDo.join(', ')}` : 'Neráta sa do podložky ani iného pravidla'}</span>
+        {(sPravidlami || k.ratasaDo.length > 0) && <span className="block text-[13px] font-medium text-ink-2">{k.ratasaDo.length > 0 ? `Ráta sa do: ${k.ratasaDo.join(', ')}` : 'Neráta sa do podložky ani iného pravidla'}</span>}
       </span>
     </button>
   )
@@ -134,6 +143,9 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
   const [vlastnyNazov, setVlastnyNazov] = useState<string | null>(povodna?.nazov ?? null)
   const [kratko, setKratko] = useState(povodna?.kratko ?? '')
   const [znacky, setZnacky] = useState<string[]>(povodna ? [...povodna.znacky] : [])
+  // m² v balení (k17 U2) – karty z miestností alebo z plôch práce
+  const [balenie, setBalenie] = useState<string | null>(povodna?.balenie ?? null)
+  const sBalenim = m ? maBalenieVolieb(m.dlazdica) && (maPoliaK17(definicia) || povodna?.balenie !== undefined) : false
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   // „Vyberte položku cenníka …“ až po pokuse pridať kartu bez položky (nie hneď pri otvorení formulára)
   const [pokus, setPokus] = useState(false)
@@ -142,7 +154,7 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
   // názov karty z položky cenníka (bez prípony), kým ho Admin nezmenil – položka sa môže načítať až po výbere
   const nazov = vlastnyNazov ?? (vybrana ? nazovKartyZPolozky(vybrana.nazov) : '')
 
-  const vysledok = useMemo(() => (m && katalog ? ulozKartu(definicia, dlazdica, { katalog, nazov, kratko, znacky }, volba) : null), [m, katalog, definicia, dlazdica, nazov, kratko, znacky, volba])
+  const vysledok = useMemo(() => (m && katalog ? ulozKartu(definicia, dlazdica, { katalog, nazov, kratko, znacky, ...(sBalenim ? { balenie } : {}) }, volba) : null), [m, katalog, definicia, dlazdica, nazov, kratko, znacky, volba, sBalenim, balenie])
   const novaDef = vysledok && 'definicia' in vysledok ? vysledok.definicia : null
   const chyby = useMemo(() => {
     if (!m) return ['Dlaždica s kartami už v konfigurátore nie je – zavrite panel a načítajte stránku znova.']
@@ -153,14 +165,18 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
   const nahlad = useMemo(() => {
     if (!novaDef || !vysledok || !('volba' in vysledok)) return null
     const d = dlazdicaKariet(novaDef, dlazdica)?.dlazdica
-    return d ? (kartyNahladu(d, { ceny, prirazka: data.prirazka, predajZCennika: definicia.predajZCennika === true, polozky, pravidla }).find((k) => k.volba === vysledok.volba) ?? null) : null
-  }, [novaDef, vysledok, dlazdica, ceny, data.prirazka, definicia.predajZCennika, polozky, pravidla])
+    return d ? (kartyNahladu(d, { ceny, prirazka: data.prirazka, predajZCennika: definicia.predajZCennika === true, polozky, pravidla, texty: definicia.texty }).find((k) => k.volba === vysledok.volba) ?? null) : null
+  }, [novaDef, vysledok, dlazdica, ceny, data.prirazka, definicia.predajZCennika, definicia.texty, polozky, pravidla])
   // nová karta: „Neuložené zmeny“ až keď je vybraná položka (aj odkazom z cenníka) alebo niečo napísané – prázdny
   // formulár sa zavrie bez otázky; úprava karty: zmena oproti uloženej
   const zmenene =
     volba === null
-      ? katalog !== null || vlastnyNazov !== null || kratko !== '' || znacky.length > 0
-      : katalog !== (povodna?.katalog ?? null) || nazov !== povodna?.nazov || (kratko || null) !== (povodna?.kratko ?? null) || JSON.stringify([...znacky].sort()) !== JSON.stringify([...(povodna?.znacky ?? [])].sort())
+      ? katalog !== null || vlastnyNazov !== null || kratko !== '' || znacky.length > 0 || balenie !== null
+      : katalog !== (povodna?.katalog ?? null) ||
+        nazov !== povodna?.nazov ||
+        (kratko || null) !== (povodna?.kratko ?? null) ||
+        JSON.stringify([...znacky].sort()) !== JSON.stringify([...(povodna?.znacky ?? [])].sort()) ||
+        balenie !== (povodna?.balenie ?? null)
   if (!m) return null
   const p = m.parameter
   const novaKarta = volba === null
@@ -208,7 +224,7 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
       <Blok nadpis="Takto ju uvidí rozpočtár">
         {nahlad ? (
           <div className="pointer-events-none" data-rz="nahlad-karty">
-            <KartaVyrobku k={nahlad} onClick={() => undefined} />
+            <KartaVyrobku k={nahlad} ikona={m.dlazdica.ikona} sPravidlami={pravidla.length > 0} onClick={() => undefined} />
           </div>
         ) : (
           <p className="rounded-xl bg-card-2 px-3 py-2.5 text-sm font-medium text-ink-2" data-rz="nahlad-karty">
@@ -245,9 +261,22 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
             maxLength={60}
             placeholder="napr. laminát"
             onChange={(e) => setKratko(e.currentTarget.value)}
-            napoveda="Do popisu podlahy a pre agenta – „pridaj laminát do obývačky“."
+            napoveda={`Do popisu výskytu a pre agenta – „pridaj ${(kratko || 'laminát').toLowerCase()} do obývačky“.`}
             className="sm:max-w-sm"
           />
+          {sBalenim && (
+            <PoleCisla
+              popis="V balení (nepovinné)"
+              hodnota={balenie}
+              prazdne
+              placeholder="bez balenia"
+              jednotka={mjL(m.dlazdica.mj)}
+              onZmen={setBalenie}
+              napoveda="Množstvo sa zaokrúhli nahor na celé balenia – 6,24 m² pri 1,08 m² v balení = 6 balení (6,48 m²)."
+              className="[&>.relative]:max-w-40"
+              rz="balenie-karty"
+            />
+          )}
           {pravidla.map((r) => (
             <Zaskrtni
               key={r.znacka}

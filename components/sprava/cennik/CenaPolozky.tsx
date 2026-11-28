@@ -15,6 +15,7 @@ import {
   chybaPrirazky,
   chybyCeny,
   formularPrirazky,
+  jeCenaPrikladu,
   maVlastnuPrirazku,
   nahladCeny,
   podielPrirazky,
@@ -62,9 +63,17 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
                 ? `Predaj / MJ – vlastná prirážka ${textPrirazky(p.vlastnaPrirazka)}`
                 : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}
           </p>
-          <p className="mt-0.5 text-[28px] font-extrabold leading-9 tracking-[-0.01em] num">
-            {cenaMj(p.predajMj)}
-            <span className="ml-1 text-base font-semibold text-ink-2">/ {mjL(p.mj)}</span>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[28px] font-extrabold leading-9 tracking-[-0.01em] num">
+            <span>
+              {cenaMj(p.predajMj)}
+              <span className="ml-1 text-base font-semibold text-ink-2">/ {mjL(p.mj)}</span>
+            </span>
+            {/* cena z ukážky konfigurátora (kolo k17 K4) – Admin ju má overiť */}
+            {jeCenaPrikladu(p.cena) && (
+              <Chip tone="estimate" className="tracking-normal" data-rz="stitok-priklad">
+                príklad – overte
+              </Chip>
+            )}
           </p>
         </div>
         <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-[13px]">

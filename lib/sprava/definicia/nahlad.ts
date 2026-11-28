@@ -43,7 +43,7 @@ import type {
   ZdrojPrac,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
-import { cenaZaKus, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaJednehoKusu, cenaZaKus, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { nazovZdroja } from './texty'
 import { miestoDlazdice, vsetkyDlazdice } from './upravy'
 import type { ZdrojDefinicieSpravy } from './zdroje'
@@ -77,6 +77,24 @@ export function cenaDlazdice(dl: Dlazdica, k: { ceny: Record<string, SnimkaCeny>
     rychleStarty: [],
     // predaj z cenníka (04): položka s vlastnou prirážkou má na karte svoj predaj ako v zákazke
     ...(k.predajZCennika ? { predajZCennika: true } : {}),
+  }
+  // výrobok na plochy práce (k17 J-N1-1): plochy sú až v zákazke – cena karty za MJ ako pri kartách („od 38,40 € / m²“)
+  if (dl.mnozstvo.druh === 'plochyPrace') {
+    const p = dl.parametre.find((x): x is ParameterCeny => x.typ === 'cena' && x.id === dl.kartyVolieb?.parameter) ?? dl.parametre.find((x): x is ParameterCeny => x.typ === 'cena')
+    const ceny = (p?.volby ?? []).flatMap((v) => {
+      const predaj = predajKatalogu(v.katalog, k.ceny, k.prirazka, k.predajZCennika === true)
+      return predaj === null ? [] : [{ predaj, priklad: v.katalog !== null && k.ceny[v.katalog]?.priklad === true }]
+    })
+    if (ceny.length === 0) return { text: 'bez ceny', priklad: false, bezCeny: true }
+    const najnizsia = ceny.reduce((a, b) => (d(b.predaj).lt(d(a.predaj)) ? b : a))
+    const rozne = ceny.some((c) => !d(c.predaj).eq(d(najnizsia.predaj)))
+    return { text: `${rozne ? 'od ' : ''}${eur(najnizsia.predaj)} / ${mjL(dl.mj)}`, priklad: ceny.some((c) => c.priklad), bezCeny: false }
+  }
+  // karty veci s hlavným riadkom (k17 U10 – svietidlá): cena za kus ako v zákazke
+  if (dl.mnozstvo.druh === 'kusyVMiestnostiach' && dl.kartyVolieb !== undefined && !dl.bezHlavnehoRiadku) {
+    const z = { definicia: def, konfig: prazdnyKonfig(k.ceny), miestnosti: [], vypocet: VYCHODZI_VYPOCET_MIESTNOSTI, prirazka: k.prirazka, cenyDefinicie: k.ceny }
+    const kus = cenaZaKus(z, dl)
+    return { text: kus.text, priklad: false, bezCeny: kus.bezCeny }
   }
   // dlaždica bez hlavného riadku: riadky sú súčasti s vlastnými položkami cenníka; vec ukáže to isté ako vypnutá vec
   // v zákazke („od 141,57 € za kus“ – `cenaZaKus` cez kombinácie volieb) a počet riadkov, Rozvody „Áno / nie · 2 riadky“;
@@ -248,7 +266,16 @@ export function nahladZvycajnych(krok: Pick<Krok, 'dlazdice'>, sablona: readonly
  * v Správe nevieme ukázať, karta povie „Závisí od prác v zákazke“.
  */
 export function zavisiOdPrac(def: DefiniciaKonfiguratora, start: RychlyStart): boolean {
-  return start.vsetkyZPrace !== undefined || start.vyskyty.some((v) => miestoDlazdice(def, v.dlazdica)?.dlazdica.mnozstvo.druh === 'zPrace')
+  // k17: výrobok na plochy práce iného konfigurátora (J-N1-1) tiež – plochy sú až v zákazke
+  return start.vsetkyZPrace !== undefined || start.vyskyty.some((v) => {
+    const druh = miestoDlazdice(def, v.dlazdica)?.dlazdica.mnozstvo.druh
+    return druh === 'zPrace' || druh === 'plochyPrace'
+  })
+}
+
+/** Rýchly štart „Podľa zákazky“ (k17 J-N6-2): pridá dlaždice podľa obsahu zákazky – v Správe sa neráta. */
+export function zavisiOdZakazky(start: RychlyStart): boolean {
+  return start.podlaZakazky === true
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -374,19 +401,35 @@ export function kartyNahladu(
     predajZCennika: boolean
     polozky: Readonly<Record<string, { udaje?: Record<string, string>; obrazok?: string | null }>>
     pravidla: readonly { znacka: string; dlazdica: string }[]
+    /** texty definície (karty veci – názvy riadkov kusu); chýba = prázdne */
+    texty?: TextyDefinicie
   },
 ): KartaNahladu[] {
   const p = dl.kartyVolieb ? dl.parametre.find((x): x is ParameterCeny => x.id === dl.kartyVolieb?.parameter && x.typ === 'cena') : undefined
   if (!p) return []
+  // karty veci (k17 U10, docs/KONFIGURATOR-SVIETIDLA-KUCHYNA.md §3.8 bod 3): cena karty za kus – všetky riadky kusu
+  // s touto voľbou (ten istý vzorec ako pohľad zákazky, `cenaJednehoKusu`)
+  const vec = dl.mnozstvo.druh === 'kusyVMiestnostiach'
+  const z = vec
+    ? {
+        definicia: { format: 1 as const, modulKod: 'nahlad', texty: k.texty ?? { vsetkyMiestnosti: '', vlastneMnozstvo: '', bezMiestnosti: '' }, kroky: [{ id: 'k', nazov: 'Náhľad', otazka: 'Náhľad', sekcia: 'Náhľad', dlazdice: [dl], detaily: null, odporucania: [], vlastnaPraca: false }], rychleStarty: [], ...(k.predajZCennika ? { predajZCennika: true } : {}) },
+        konfig: prazdnyKonfig({ ...k.ceny }),
+        miestnosti: [],
+        vypocet: VYCHODZI_VYPOCET_MIESTNOSTI,
+        prirazka: k.prirazka,
+        cenyDefinicie: { ...k.ceny },
+      }
+    : null
   return p.volby.map((v) => {
-    const predaj = predajKatalogu(v.katalog, k.ceny, k.prirazka, k.predajZCennika)
+    const kus = z ? cenaJednehoKusu(z, dl, { id: ID_VYSKYTU, parametre: { [p.id]: v.id }, sucasti: {} }) : null
+    const predaj = z ? (kus?.zaokruhlene ?? null) : predajKatalogu(v.katalog, k.ceny, k.prirazka, k.predajZCennika)
     const polozka = v.katalog ? k.polozky[v.katalog] : undefined
     return {
       volba: v.id,
       nazov: v.nazov,
       katalog: v.katalog,
       udaje: textUdajovKarty(polozka?.udaje),
-      cena: predaj === null ? 'bez ceny' : `${eur(predaj)} / ${mjL(dl.mj)}`,
+      cena: predaj === null ? 'bez ceny' : z ? `${eur(predaj)} za kus` : `${eur(predaj)} / ${mjL(dl.mj)}`,
       priklad: v.katalog !== null && k.ceny[v.katalog]?.priklad === true,
       bezCeny: predaj === null,
       ratasaDo: k.pravidla.filter((x) => v.znacky.includes(x.znacka)).map((x) => x.dlazdica),

@@ -14,6 +14,7 @@ import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozeni
 import type { VysledokUlozeniaDoSpravy } from '@/lib/data/sprava/definicie'
 import { RE_KLUC_POLOZKY } from '@/lib/operacie'
 import { ulozVolbuDoSpravy } from '@/lib/sprava/akcie-definicie'
+import { textKratZParametra } from '@/lib/sprava/definicia/k17'
 import { textDelitela, textDelitelaPlochy, textNaKus } from '@/lib/sprava/definicia/texty'
 import { miestoDlazdice, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 
@@ -44,6 +45,9 @@ function textPravidlaZoZakazky(v: Extract<VstupUlozeniaDoSpravy, { druh: 'pravid
     }
     return `${s.nazov} – ${casti.join(' a ')}:`
   }
+  // k17 (J-N2-1 = J-N5-3): „Rúry – 1,5 m na 1 m (dĺžka trasy):“ – číslo pravidla s násobkom parametrom
+  const zParametra = v.krat !== null && dl && s ? textKratZParametra(dl, s, v.krat) : null
+  if (zParametra) return zParametra
   if (v.krat !== null) {
     const mj = s?.mj ?? dl?.mj ?? null
     if (dl?.mnozstvo.druh === 'vypinac') return `${fcislo(v.krat, 0, 3)} ${mjL(mj ?? 'ks')}`

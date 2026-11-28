@@ -7,6 +7,7 @@ import { cx } from '@/components/ui/cx'
 import { NahladObrazka } from '@/components/ui/Obrazok'
 import { fd, mjL } from '@/lib/kalkulacia/format'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
+import { jeCenaPrikladu } from './formular'
 import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, skupinyStrany, textPrirazky, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
 
 export type ZoznamCennikaProps = {
@@ -45,12 +46,17 @@ function pocetSkupiny(s: SkupinaStrany<PolozkaCennika>, pocty: Readonly<Record<s
   return pocty[klucSkupiny(s.modulKod, s.sekcia)] ?? s.polozky.length
 }
 
-/** Štítky stavu pri názve: archivovaná, bez ceny. */
+/** Štítky stavu pri názve: archivovaná, bez ceny, príklad (cena z ukážky konfigurátora – overte). */
 function Stitky({ p }: { p: PolozkaCennika }) {
   return (
     <>
       {!p.aktivna && <Chip tone="neutral">archivovaná</Chip>}
       {p.rezim === 'bezCeny' && <Chip tone="upozornenie">bez ceny</Chip>}
+      {p.rezim !== 'bezCeny' && jeCenaPrikladu(p.cena) && (
+        <Chip tone="estimate" data-rz="stitok-priklad">
+          príklad
+        </Chip>
+      )}
     </>
   )
 }

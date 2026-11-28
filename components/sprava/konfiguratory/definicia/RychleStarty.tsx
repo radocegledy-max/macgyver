@@ -14,7 +14,8 @@ import { fcislo, plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import { kdeMiestnostiStartu, kdeStartu, kusyStartu, nastavAkVyskytu, nastavBezMiesta, nastavKusyStartu, zmenKdeMiestnosti, zmenKdeStartu, type KdeMiestnosti, type KdeStartu } from '@/lib/sprava/definicia/formular'
-import { ineNahladu, miestnostiNahladu, nahladStartu, nahladVyskytuStartu, textPredpokladu, uvodNahladu, zavisiOdPrac, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { ineNahladu, miestnostiNahladu, nahladStartu, nahladVyskytuStartu, textPredpokladu, uvodNahladu, zavisiOdPrac, zavisiOdZakazky, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { textInde, textKamIdePrvyKus, textVyberu } from '@/lib/sprava/definicia/texty'
 import { bezPoli, maKarty, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maSkupiny } from '@/lib/sprava/definicia/zdroje'
@@ -22,7 +23,7 @@ import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
 import { Segmented } from '@/components/ui/Segmented'
 import { PodmienkaStavuEditor } from './Podmienka'
-import { Blok, IkonaDlazdice, ikonyNaVyber, PoleCisla, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
+import { Blok, IkonaDlazdice, ikonyNaVyber, PoleCisla, PoleFraz, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
 import { VyberMiestnostiEditor, zname } from './ZakladDlazdice'
 
 /** „30 položiek · 11 479 €“ (ako karta v zákazke). */
@@ -32,6 +33,8 @@ export function textNahladu(n: NahladStartu): string {
 
 /** Materiál k práci: počet a suma závisia od prác zákazky – v Správe sa neukážu. */
 const ZAVISI = 'Závisí od prác v zákazke'
+/** Štart „Podľa zákazky“ (k17): pridá dlaždice podľa toho, čo zákazka má – v Správe sa neráta. */
+const ZAVISI_ZAKAZKA = 'Závisí od zákazky – v náhľade sa neráta'
 
 /**
  * Rýchle štarty (Správa → Dlaždice a voľby): karty ako „Začnite jedným klikom“ v zákazke s počtom riadkov a sumou na
@@ -43,7 +46,7 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
   // výskyt „ako v prepojení“ (05): predpokladá prácu iného konfigurátora v jej predvolených miestnostiach
   const ine = useMemo(() => ineNahladu(definicia, data.ine, miestnosti, data.vypocet), [definicia, data.ine, miestnosti, data.vypocet])
   const nahlady = useMemo(
-    () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, zavisiOdPrac(definicia, r) ? null : nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet, ine: ine.ine })])),
+    () => Object.fromEntries(definicia.rychleStarty.map((r) => [r.id, zavisiOdPrac(definicia, r) || zavisiOdZakazky(r) ? null : nahladStartu(definicia, r, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet, ine: ine.ine })])),
     [definicia, ceny, data.prirazka, data.vypocet, miestnosti, ine],
   )
   const plocha = miestnosti.length
@@ -74,7 +77,7 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
                       {r.nazov}
                     </span>
                     <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
-                      {n ? textNahladu(n) : ZAVISI}
+                      {n ? textNahladu(n) : zavisiOdZakazky(r) ? ZAVISI_ZAKAZKA : ZAVISI}
                       {n && n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
                     </span>
                   </span>
@@ -203,8 +206,12 @@ export function TeloVyskytuStartu({
   const podlahove = dl.mnozstvo.druh === 'miestnosti' && (dl.prepojenie !== undefined || maKarty(def) || v.podlaPrepojenia === true)
   const kdeM = kdeMiestnostiStartu(v)
   const ina = dl.prepojenie ? data.ine.find((x) => x.kod === dl.prepojenie?.modul) : undefined
-  const napovedaKde =
-    kde === 'predvolene' && kusyV
+  // vec „ako v inom konfigurátore“ (k17 U4 – svietidlá podľa elektroinštalácie, umývadlá podľa zdravotechniky): kusy
+  // a miestnosti z prepojenia dlaždice
+  const vecZPrepojenia = kusyV !== null && v.podlaPrepojenia === true
+  const napovedaKde = vecZPrepojenia
+    ? `Kusy a miestnosti podľa ${ina ? `konfigurátora ${ina.nazov}` : 'iného konfigurátora'} – kde je tam vec, tam sa pridá aj tu. V zákazke bez nej sa nepridá nič (veta, keď štart nemá kam).`
+    : kde === 'predvolene' && kusyV
       ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti)}.`
       : kde === 'navrh'
         ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.'
@@ -245,21 +252,25 @@ export function TeloVyskytuStartu({
         <div className="grid gap-2" data-rz="kde-vyskytu">
           <VyberPola
             popis="Kde"
-            value={kde}
+            value={vecZPrepojenia ? 'prepojenie' : kde}
             onChange={(e) => {
+              const x = e.currentTarget.value
+              if (x === 'prepojenie') return onZmen({ ...zmenKdeMiestnosti(v, 'prepojenie', dl, navrhy), mnozstvo: null })
               // vybrané miestnosti začnú značkou, kam ide prvý kus (WC → wc), inak prvou známou
               const prve = kusyV.predvolene.flatMap((k) => ('znacka' in k ? [k.znacka] : []))
-              onZmen(zmenKdeStartu(v, e.currentTarget.value as KdeStartu, [...prve, ...navrhy]))
+              onZmen(zmenKdeStartu(bezPoli(v, 'podlaPrepojenia'), x as KdeStartu, [...prve, ...navrhy]))
             }}
             napoveda={napovedaKde}
+            data-rz="kde-vyskytu-veci"
           >
             <option value="predvolene">Ako pri dlaždici (kam ide prvý kus)</option>
             {(dl.navrhMnozstva || kde === 'navrh') && <option value="navrh">Podľa návrhu – {dl.navrhMnozstva?.text ?? 'dlaždica návrh nemá'}</option>}
             <option value="vybrane">Vybrané miestnosti</option>
             {zvycajne && <option value="zvycajne">Podľa zvyčajných počtov</option>}
+            {(dl.prepojenie || vecZPrepojenia) && <option value="prepojenie">Ako v {ina ? `konfigurátore ${ina.nazov}` : 'inom konfigurátore'}</option>}
           </VyberPola>
-          {kde === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
-          {kde === 'zvycajne' && (
+          {!vecZPrepojenia && kde === 'vybrane' && v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
+          {!vecZPrepojenia && kde === 'zvycajne' && (
             <div className="grid gap-2" data-rz="zvycajne-kde">
               <Segmented
                 label="V ktorých miestnostiach"
@@ -274,7 +285,7 @@ export function TeloVyskytuStartu({
               {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
             </div>
           )}
-          {kde !== 'navrh' && kde !== 'zvycajne' && (
+          {!vecZPrepojenia && kde !== 'navrh' && kde !== 'zvycajne' && (
             <PoleCisla
               popis={kde === 'vybrane' ? 'Kusov v každej' : 'Koľko kusov'}
               hodnota={kusyStartu(v)}
@@ -284,7 +295,7 @@ export function TeloVyskytuStartu({
               rz="kusy-vyskytu"
             />
           )}
-          {nahlad && (
+          {nahlad && !vecZPrepojenia && (
             <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-vyskytu">
               {nahlad.kusy !== null ? (
                 <>
@@ -297,7 +308,7 @@ export function TeloVyskytuStartu({
           )}
         </div>
       )}
-      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => onZmen({ ...v, parametre })} bezParametra={kdeM === 'prepojenie' && dl.mnozstvo.druh === 'miestnosti' ? dl.prepojenie?.parameter : undefined} />
+      <ParametreVyskytu dl={dl} hodnoty={v.parametre} onZmen={(parametre) => onZmen({ ...v, parametre })} bezParametra={(kdeM === 'prepojenie' && dl.mnozstvo.druh === 'miestnosti') || vecZPrepojenia ? dl.prepojenie?.parameter : undefined} />
       {dl.mnozstvo.druh === 'kusy' && (
         <div className="flex flex-wrap items-end gap-2">
           <VyberPola
@@ -330,6 +341,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const [novy, setNovy] = useState(!existujuci)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const novaDef = useMemo(() => (novy ? pridajRychlyStart(definicia, start) : nahradRychlyStart(definicia, start)), [definicia, start, novy])
+  const dlazdice = vsetkyDlazdice(definicia)
   const chyby = useMemo(() => chybyDefinicie(novaDef, definicia, zdrojeOverenia(data)).map(textChyby), [novaDef, definicia, data])
   const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, zdrojeOverenia(data)).map(textChyby), [novaDef, definicia, data])
   // „Pridať iba keď …“ a „Veta, keď štart nemá kam“ – definícia s mriežkou (04) alebo štart, ktorý ich už má / vkladá
@@ -338,14 +350,17 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const sVetouBezMiesta = start.bezMiesta !== undefined || start.vyskyty.some((v) => v.miestnosti !== null || v.mnozstvo?.druh === 'zvycajne' || v.podlaPrepojenia === true)
   const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, definicia), [data.sablonaMiestnosti, definicia])
   const zavisi = zavisiOdPrac(novaDef, start)
+  const podlaZakazky = zavisiOdZakazky(start)
+  // k17 (U11, U18): frázy štartu a „Podľa zákazky“ – podľa tvaru definície (dlaždica s väzbou na zákazku)
+  const k17 = maPoliaK17(novaDef)
+  const sVazbou = dlazdice.some((x) => x.dlazdica.kZakazke !== undefined)
   const ine = useMemo(() => ineNahladu(novaDef, data.ine, miestnosti, data.vypocet), [novaDef, data.ine, miestnosti, data.vypocet])
   const podlaPrepojenia = start.vyskyty.some((v) => v.podlaPrepojenia === true)
   const nahlad = useMemo(
-    () => (chyby.length || zavisi ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet, ine: ine.ine })),
-    [chyby.length, zavisi, novaDef, start, ceny, data.prirazka, data.vypocet, miestnosti, ine],
+    () => (chyby.length || zavisi || podlaZakazky ? null : nahladStartu(novaDef, start, { ceny, prirazka: data.prirazka, miestnosti, vypocet: data.vypocet, ine: ine.ine })),
+    [chyby.length, zavisi, podlaZakazky, novaDef, start, ceny, data.prirazka, data.vypocet, miestnosti, ine],
   )
   const kVsetkym = start.vsetkyZPrace !== undefined
-  const dlazdice = vsetkyDlazdice(definicia)
   const zmenene = novy || JSON.stringify(start) !== JSON.stringify(povodny)
   const zmenVyskyt = (i: number, v: VyskytStartu) => setStart({ ...start, vyskyty: start.vyskyty.map((x, j) => (j === i ? v : x)) })
 
@@ -362,7 +377,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   return (
     <PanelEditora
       nadpis={novy ? 'Nový rýchly štart' : povodny.nazov}
-      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : 'Rýchly štart pridá v zákazke tieto výskyty – ponúka sa, kým v konfigurátore nič nie je.'}
+      podnadpis={kVsetkym ? 'Rýchly štart pridá v zákazke materiál k prácam, ktoré v nej sú.' : podlaZakazky ? 'Rýchly štart pridá v zákazke dlaždice, ktoré sa hodia k tomu, čo zákazka má.' : 'Rýchly štart pridá v zákazke tieto výskyty – ponúka sa, kým v konfigurátore nič nie je.'}
       tlacidlo={novy ? 'Pridať rýchly štart' : 'Uložiť rýchly štart'}
       zmenene={zmenene}
       chyby={chyby}
@@ -396,9 +411,13 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
               {podlaPrepojenia && ine.predpoklady.length > 0 && <span className="mt-1 block" data-rz="predpoklad-startu">{ine.predpoklady.map(textPredpokladu).join(' ')}</span>}
               {podlaPrepojenia && ine.predpoklady.length === 0 && <span className="mt-1 block">Iný konfigurátor, z ktorého sa navrhuje, v Správe nie je – štart by nepridal nič.</span>}
             </>
+          ) : podlaZakazky ? (
+            <>
+              <strong className="font-bold text-ink">{ZAVISI_ZAKAZKA}</strong> – štart pridá dlaždice, ktoré sa hodia k tomu, čo zákazka má (Kedy sa hodí k zákazke pri dlaždici).
+            </>
           ) : zavisi ? (
             <>
-              <strong className="font-bold text-ink">{ZAVISI}</strong> – materiál sa pridá k prácam, ktoré v nej sú, s cenami z cenníka.
+              <strong className="font-bold text-ink">{ZAVISI}</strong> – {start.vyskyty.some((v) => miestoDlazdice(definicia, v.dlazdica)?.dlazdica.mnozstvo.druh === 'plochyPrace') ? 'výrobok sa pridá na plochy práce, ktoré v nej sú' : 'materiál sa pridá k prácam, ktoré v nej sú'}, s cenami z cenníka.
             </>
           ) : (
             'Náhľad sa ukáže po oprave chýb.'
@@ -420,8 +439,29 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
               data-rz="veta-bez-miesta"
             />
           )}
+          {(k17 || start.frazy !== undefined) && (
+            <PoleFraz
+              popis="Frázy pre agenta (nepovinné)"
+              hodnota={start.frazy ?? []}
+              onZmen={(f) => setStart(f.length > 0 ? { ...start, frazy: f } : bezPoli(start, 'frazy'))}
+              placeholder="napr. kúpeľňa so sprchou"
+              napoveda="Keď rozpočtár agentovi napíše túto frázu, spraví sa to isté ako klik na štart. Oddeľte čiarkou; agent porovnáva bez diakritiky."
+              rz="frazy-startu"
+            />
+          )}
         </div>
       </Blok>
+      {(sVazbou || podlaZakazky) && (
+        <Blok nadpis="Podľa zákazky" rz="podla-zakazky">
+          <Zaskrtni
+            popis="Pridať, čo sa hodí k zákazke"
+            napoveda="Štart nemá vlastné výskyty – pridá každú dlaždicu, ktorá sa hodí k tomu, čo zákazka má (pri dlaždici „Kedy sa hodí k zákazke“). Napríklad réžia podľa toho, či sú v zákazke okná a obklady."
+            checked={podlaZakazky}
+            onZmen={(x) => setStart(x ? { ...bezPoli(start, 'vsetkyZPrace'), vyskyty: [], podlaZakazky: true } : bezPoli(start, 'podlaZakazky'))}
+            rz="podla-zakazky-zaskrtnutie"
+          />
+        </Blok>
+      )}
       {(maSkupiny(definicia) || kVsetkym) && (
         <Blok nadpis="Materiál ku všetkým prácam" rz="k-vsetkym-pracam">
           <Zaskrtni
@@ -445,7 +485,7 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
           )}
         </Blok>
       )}
-      {!kVsetkym && (
+      {!kVsetkym && !podlaZakazky && (
         <Blok nadpis={`Výskyty (${start.vyskyty.length})`} popis="Každý výskyt zapne dlaždicu s miestnosťami a voľbami – dlaždica môže byť aj viackrát (dve maľby)." rz="vyskyty-startu">
           <ol className="grid gap-2" aria-label="Výskyty rýchleho štartu">
             {start.vyskyty.map((v, i) => {

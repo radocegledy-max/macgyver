@@ -844,8 +844,11 @@ export function nastavZnacku(znacky: readonly string[], znacka: string, ano: boo
   return ano ? [...bez, znacka] : bez
 }
 
-/** Vstup „+ Podlaha z cenníka“: položka cenníka, názov karty, krátky názov (agent, popis) a značky (podložka). */
-export type NovaKarta = { katalog: Uuid; nazov: string; kratko: string | null; znacky: readonly string[] }
+/**
+ * Vstup „+ Podlaha z cenníka“: položka cenníka, názov karty, krátky názov (agent, popis) a značky (podložka); `balenie`
+ * = m² v balení (k17 U2 – null = bez balenia, chýba = bez zmeny).
+ */
+export type NovaKarta = { katalog: Uuid; nazov: string; kratko: string | null; znacky: readonly string[]; balenie?: Cislo | null }
 
 /** Dlaždica s kartami a jej parameter kariet (cenový); inak null. */
 export function dlazdicaKariet(def: DefiniciaKonfiguratora, id?: Id): { dlazdica: Dlazdica; parameter: ParameterCeny } | null {
@@ -876,9 +879,11 @@ export function ulozKartu(def: DefiniciaKonfiguratora, dlazdica: Id, k: NovaKart
   const kratko = k.kratko?.trim() ? k.kratko.trim().slice(0, 60) : null
   const povodna = upravit === null ? undefined : p.volby.find((v) => v.id === upravit)
   if (upravit !== null && !povodna) return { chyba: 'Táto karta už v konfigurátore nie je – načítajte stránku znova.' }
-  const volba: VolbaCeny = povodna
+  const zaklad: VolbaCeny = povodna
     ? { ...povodna, nazov: nazov.slice(0, 120), kratko, katalog: k.katalog, znacky: [...k.znacky] }
     : { id: idZNazvu(nazov, p.volby.map((v) => v.id), 'v'), nazov: nazov.slice(0, 120), kratko, nazovVRiadku: null, neutralna: false, znacky: [...k.znacky], katalog: k.katalog, rozmer: null }
+  // m² v balení (k17 U2): null = preč, chýba = ako bolo
+  const volba: VolbaCeny = k.balenie === undefined ? zaklad : k.balenie === null ? bezPoli(zaklad, 'balenie') : { ...zaklad, balenie: k.balenie }
   const volby = povodna ? p.volby.map((v) => (v.id === volba.id ? volba : v)) : [...p.volby, volba]
   return { definicia: nahradDlazdicu(def, nahradParameter(dl, { ...p, volby })), volba: volba.id }
 }
@@ -932,14 +937,17 @@ export function novaRezervaNaPrerez(dl: Pick<Dlazdica, 'parametre'>): ParameterR
   }
 }
 
-/** Frázy alebo slová pre agenta z textu (oddelené čiarkou alebo novým riadkom) – normalizované, bez opakovania, najviac 10. */
-export function frazyZTextu(text: string, max = 120): string[] {
+/**
+ * Frázy alebo slová pre agenta z textu (oddelené čiarkou alebo novým riadkom) – normalizované, bez opakovania, najviac
+ * `pocet` (predvolene 10; frázy dlaždice 20 – k17).
+ */
+export function frazyZTextu(text: string, max = 120, pocet = 10): string[] {
   const out: string[] = []
   for (const x of text.split(/[,\n]/)) {
     const f = norm(x).replace(/\s+/g, ' ').trim().slice(0, max)
     if (f && !out.includes(f)) out.push(f)
   }
-  return out.slice(0, 10)
+  return out.slice(0, pocet)
 }
 
 /** Pole frázy (prázdny zoznam = pole preč). */

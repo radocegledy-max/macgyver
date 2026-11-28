@@ -29,6 +29,10 @@ import { PanelDlazdice, type CielDlazdice } from './PanelDlazdice'
 import { PanelKroku, type CielKroku } from './PanelKroku'
 import { TlacidlaRiadku } from './prvky'
 import { PanelRychlehoStartu, RychleStartyEditora } from './RychleStarty'
+import { ZhodyPoctovEditor } from './ZhodyPoctov'
+import { dlazdiceNaKusy, maPoliaK17, mjDlazdic, nastavMjVlastnej, nastavSucetMnozstva, odkazyZInych } from '@/lib/sprava/definicia/k17'
+import { mjL } from '@/lib/kalkulacia/format'
+import { VyberPola } from '@/components/ui/Pole'
 
 type Panel =
   | { druh: 'krok'; ciel: CielKroku }
@@ -145,13 +149,15 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         <TeloBoxu>
           <p className="text-[15px] font-semibold text-ink">Tento konfigurátor sa skladá z cenníka (tabuľka).</p>
           <p className="mt-1 text-[13px] font-medium text-ink-2">
-            Dlaždice a voľby majú zatiaľ konfigurátory 01 Stavba – práca, 02 Stavba – materiál, 03 Zdravotechnika, 04 Elektroinštalácia a 05 Podlaha. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
+            Dlaždice a voľby zatiaľ nemá – rozpočtár v ňom vyberá položky z cenníka. Vytvorenie dlaždíc z cenníka príde v ďalšom vydaní.
           </p>
         </TeloBoxu>
       </BoxCasti>
     )
   }
   const def = stav.definicia
+  // k17 (docs/KOLO-K17.md U12, U19, U21): súčty v MJ, zhoda počtov, MJ vlastnej položky – podľa tvaru definície
+  const k17 = maPoliaK17(def)
   const kontext: KontextEditora = {
     kod: stav.modulKod,
     nazovModulu,
@@ -218,15 +224,18 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
           texty={def.texty}
           // „Inde“ iba pri veciach po miestnostiach (03, 04); 05 má veci iba podľa tvaru prepisu – miesto „Inde“ nemá
           sInde={vsetkyDlazdice(def).some((m) => m.dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') || def.texty.inde !== undefined}
+          // k17 (J-N6-7): predvolená MJ vlastnej položky – definícia kola k17 alebo tá, ktorá ju už má
+          jednotky={k17 || def.texty.mjVlastnej !== undefined ? stav.jednotky : null}
           uloz={(texty) => uloz({ ...def, texty })}
         />
-        {(maVeci(def) || def.prepisPodlaPolozky !== undefined) && (
+        {(maVeci(def) || def.prepisPodlaPolozky !== undefined || k17) && (
           <PrepisPodlaPolozky
-            key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}:${String(def.rozpocetPoSekciach)}:${String(def.udajeDoRiadku)}`}
+            key={`${String(def.prepisPodlaPolozky)}:${String(def.zlucitRiadky)}:${String(def.predajZCennika)}:${String(def.rozpocetPoSekciach)}:${String(def.udajeDoRiadku)}:${def.sucetMnozstva?.mj ?? ''}`}
             def={def}
             uloz={uloz}
           />
         )}
+        {((k17 && dlazdiceNaKusy(def).length > 0) || def.zhodyPoctov !== undefined) && <ZhodyPoctovEditor key={JSON.stringify(def.zhodyPoctov ?? [])} def={def} />}
 
         {panel?.druh === 'krok' && (
           <PanelKroku
@@ -399,7 +408,7 @@ function MriezkaDlazdic({
   nastavFokus: (selektor: string) => void
   setDefinicia: (d: DefiniciaKonfiguratora) => void
 }) {
-  const { kod, uloz } = useEditor()
+  const { kod, uloz, data } = useEditor()
   if (dlazdice.length === 0) return <p className="text-sm font-medium text-ink-2">Krok zatiaľ nemá dlaždice.</p>
   return (
     <ul className="grid gap-3 md:grid-cols-2" aria-label="Dlaždice" data-modul={kod}>
@@ -444,6 +453,9 @@ function MriezkaDlazdic({
   async function odstran(dl: Dlazdica) {
     const odkazy = odkazyNa(def, dl.id)
     if (odkazy.length > 0) return onOznam({ druh: 'chyba', text: `Dlaždicu „${dl.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
+    // k17: iný konfigurátor z nej ráta plochy, navrhuje alebo porovnáva počty
+    const zInych = odkazyZInych(data.ine, def.modulKod, dl.id)
+    if (zInych.length > 0) return onOznam({ druh: 'chyba', text: `Dlaždicu „${dl.nazov}“ používa iný konfigurátor: ${zInych.join(', ')} – najprv ju odoberte tam.` })
     await uloz(odstranDlazdicu(def, dl.id), { oznam: `Dlaždica „${dl.nazov}“ je odstránená.`, vratit: def })
   }
 }
@@ -452,7 +464,7 @@ function MriezkaDlazdic({
  * Voľby definície o cenách a riadkoch zákazky (prepis podľa položky, zlučovanie, predaj z cenníka; 05 rozpočet po
  * sekciách a údaje výrobku do ponuky – chýbajúce = ako doteraz).
  */
-type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean; poSekciach?: boolean; udaje?: boolean }
+type VolbyCien = { prepis: boolean; zlucit: boolean; predaj: boolean; poSekciach?: boolean; udaje?: boolean; /** k17: súčty aj v MJ („hod“); null = bez súčtu */ sucet?: string | null }
 
 /**
  * Definícia s voľbami z formulára: nezapnutá voľba = pole preč (01 – 03 ostávajú bez nových polí). Zlučovanie riadkov
@@ -464,7 +476,9 @@ export function definiciaSVolbamiCien(def: DefiniciaKonfiguratora, v: VolbyCien)
   const out: DefiniciaKonfiguratora = { ...zaklad, ...(v.prepis ? { prepisPodlaPolozky: true } : {}), ...(zlucit ? { zlucitRiadky: true } : {}), ...(v.predaj ? { predajZCennika: true } : {}) }
   // 05: rozpočet po sekciách a údaje výrobku do ponuky (nezapnuté = pole preč)
   const sekcie = v.poSekciach === undefined ? out : v.poSekciach ? { ...out, rozpocetPoSekciach: true } : bezPoli(out, 'rozpocetPoSekciach')
-  return v.udaje === undefined ? sekcie : v.udaje ? { ...sekcie, udajeDoRiadku: true } : bezPoli(sekcie, 'udajeDoRiadku')
+  const udaje = v.udaje === undefined ? sekcie : v.udaje ? { ...sekcie, udajeDoRiadku: true } : bezPoli(sekcie, 'udajeDoRiadku')
+  // k17 (J-N6-5): súčty aj v MJ
+  return v.sucet === undefined ? udaje : nastavSucetMnozstva(udaje, v.sucet)
 }
 
 /**
@@ -477,17 +491,21 @@ function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: 
   // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11): rozpočet po sekciách a údaje výrobku – definícia s kartami alebo
   // s niektorou z volieb (01 – 04 ich nevidia)
   const podlahove = maKarty(def) || def.rozpocetPoSekciach !== undefined || def.udajeDoRiadku !== undefined
+  // k17 (J-N6-5): „Súčty aj v …“ – definícia kola k17 alebo tá, ktorá súčet už má
+  const k17 = maPoliaK17(def)
   const povodne: VolbyCien = {
     prepis: def.prepisPodlaPolozky === true,
     zlucit: def.zlucitRiadky === true,
     predaj: def.predajZCennika === true,
     ...(podlahove ? { poSekciach: def.rozpocetPoSekciach === true, udaje: def.udajeDoRiadku === true } : {}),
+    ...(k17 ? { sucet: def.sucetMnozstva?.mj ?? null } : {}),
   }
   const [x, setX] = useState<VolbyCien>(povodne)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
-  const zmenene = x.prepis !== povodne.prepis || x.zlucit !== povodne.zlucit || x.predaj !== povodne.predaj || x.poSekciach !== povodne.poSekciach || x.udaje !== povodne.udaje
-  // zlučovanie a predaj z cenníka podľa tvaru definície (04 – mriežka alebo voľba už je), nie podľa kódu
-  const rozsirene = def.zlucitRiadky !== undefined || def.predajZCennika !== undefined || def.kroky.some((k) => k.zobrazenie === 'mriezka')
+  const zmenene = x.prepis !== povodne.prepis || x.zlucit !== povodne.zlucit || x.predaj !== povodne.predaj || x.poSekciach !== povodne.poSekciach || x.udaje !== povodne.udaje || x.sucet !== povodne.sucet
+  // zlučovanie a predaj z cenníka podľa tvaru definície (04 – mriežka alebo voľba už je; k17), nie podľa kódu
+  const rozsirene = def.zlucitRiadky !== undefined || def.predajZCennika !== undefined || def.kroky.some((k) => k.zobrazenie === 'mriezka') || k17
+  const mj = mjDlazdic(def).filter((m) => m !== 'ks')
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
@@ -536,6 +554,34 @@ function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: 
               </label>
             </>
           )}
+          {k17 && (
+            <div className="py-2" data-rz="sucet-mnozstva">
+              <label className="flex min-h-11 items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={x.sucet !== null && x.sucet !== undefined}
+                  onChange={(e) => setX({ ...x, sucet: e.currentTarget.checked ? (def.sucetMnozstva?.mj ?? mj[0] ?? 'hod') : null })}
+                  className="mt-0.5 shrink-0"
+                  data-rz="sucet-mnozstva-zaskrtnutie"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Súčty aj v jednotkách</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-ink-2">
+                    Hlavičky krokov, rozpočet naživo a spodná lišta ukážu aj súčet množstva – napríklad „52 hod · 1 820,00 €“ pri réžii. Rátajú sa dlaždice v tej jednotke.
+                  </span>
+                </span>
+              </label>
+              {x.sucet !== null && x.sucet !== undefined && (
+                <VyberPola popis="Jednotka súčtu" value={x.sucet} onChange={(e) => setX({ ...x, sucet: e.currentTarget.value })} className="mt-2 sm:max-w-xs">
+                  {[...new Set([x.sucet, ...mj])].map((z) => (
+                    <option key={z} value={z}>
+                      {mjL(z)}
+                    </option>
+                  ))}
+                </VyberPola>
+              )}
+            </div>
+          )}
           {podlahove && (
             <>
               <label className="flex min-h-11 items-start gap-3 py-2">
@@ -570,7 +616,7 @@ function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: 
  * („Vlastný materiál“; prázdne = „Vlastná práca“); pri veciach aj názov miesta bez miestnosti („Inde“) – formulár
  * v boxe s pätkou.
  */
-function TextyDefinicie({ texty, sInde, uloz }: { texty: TextyDefinicie; sInde: boolean; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
+function TextyDefinicie({ texty, sInde, jednotky, uloz }: { texty: TextyDefinicie; sInde: boolean; jednotky: DataDefinicieSpravy['jednotky'] | null; uloz: (t: TextyDefinicie) => Promise<VysledokUlozenia> }) {
   const [f, setF] = useState<TextyDefinicie>(texty)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const zmenene = JSON.stringify(f) !== JSON.stringify(texty)
@@ -579,8 +625,8 @@ function TextyDefinicie({ texty, sInde, uloz }: { texty: TextyDefinicie; sInde: 
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
     if ([f.vsetkyMiestnosti, f.vlastneMnozstvo, f.bezMiestnosti].some((x) => !x.trim())) return setHlasenie({ druh: 'chyba', text: 'Vyplňte všetky tri texty v názvoch riadkov.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
-    const { vlastnaPraca, inde, ...zvysok } = f
-    const v = await uloz({ ...zvysok, ...(vlastnaPraca?.trim() ? { vlastnaPraca: vlastnaPraca.trim() } : {}), ...(inde?.trim() ? { inde: inde.trim() } : {}) })
+    const { vlastnaPraca, inde, mjVlastnej, ...zvysok } = f
+    const v = await uloz(nastavMjVlastnej({ ...zvysok, ...(vlastnaPraca?.trim() ? { vlastnaPraca: vlastnaPraca.trim() } : {}), ...(inde?.trim() ? { inde: inde.trim() } : {}) }, mjVlastnej ?? null))
     setHlasenie(v.ok ? { druh: 'ok', text: 'Texty sú uložené.' } : { druh: 'chyba', text: v.sprava })
   }
   return (
@@ -609,6 +655,24 @@ function TextyDefinicie({ texty, sInde, uloz }: { texty: TextyDefinicie; sInde: 
               napoveda="kus veci bez miestnosti – čip aj názov riadku („WC, Inde 2×“)"
               data-rz="nazov-inde"
             />
+          )}
+          {jednotky && (
+            <VyberPola
+              popis="Jednotka vlastnej položky"
+              value={f.mjVlastnej ?? ''}
+              onChange={(e) => setF(nastavMjVlastnej(f, e.currentTarget.value || null))}
+              napoveda="predvolená vo formulári vlastnej dlaždice – napríklad hod pri réžii"
+              data-rz="mj-vlastnej"
+            >
+              <option value="">ks (predvolene)</option>
+              {jednotky
+                .filter((j) => (j.aktivna && j.znacka !== 'ks') || j.znacka === f.mjVlastnej)
+                .map((j) => (
+                  <option key={j.znacka} value={j.znacka}>
+                    {mjL(j.znacka)}
+                  </option>
+                ))}
+            </VyberPola>
           )}
         </TeloBoxu>
         <PataFormulara tlacidlo="Uložiť texty" hlasenie={hlasenie} zmenene={zmenene} />

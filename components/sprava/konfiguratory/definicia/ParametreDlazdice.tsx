@@ -11,7 +11,7 @@ import { hodnotyVyskytu, pasmoPravidla, platiPodmienkaVyskytu, predvolenaHodnota
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { mjL, plural } from '@/lib/kalkulacia/format'
-import type { Dlazdica, HodnotaParametra, Parameter, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
+import type { Dlazdica, HodnotaParametra, Parameter, ParameterCeny, ParameterRezervy, ParameterSVolbami, PravidloRozsahu, VlastnaVolbaDef, VolbaCeny, VolbaPriplatku, VolbaVysky } from '@/lib/kalkulacia/konfigurator/typy'
 import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPINY } from '@/lib/sprava/definicia/texty'
 import {
   bezPoli,
@@ -31,7 +31,9 @@ import {
   type ZnackaPravidla,
 } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { dlazdicaK17 as dlazdicaK17Tvar, hodnotaPredvolenejK17, maBalenieVolieb, maPoliaK17, nastavBalenieVolby, nastavCenuPriCipe, nastavPlaceholder, nastavPredvolenuK17, nastavUkazCenu, nastavVPrikaze } from '@/lib/sprava/definicia/k17'
 import { PravidloEditor } from './CenaEditor'
+import { PasmaPlochy, UdajTextu, VyrobokZCennika } from './ParametreK17'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { Blok, PoleCisla, PoleZnaciek, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
@@ -140,7 +142,7 @@ export function ParametreDlazdice({ dl, zmen, sekcia }: ParametreDlazdiceProps) 
                   />
                 }
               >
-                <ParameterEditor p={p} dl={dl} sekcia={sekcia} zmen={(np) => zmen(nahradParameter(dl, np))} onOdstranenaVolba={(text, vratit) => setOznam({ text, vratit })} rezervaVyskytu={rezervaVyskytu} />
+                <ParameterEditor p={p} dl={dl} sekcia={sekcia} zmen={(np) => zmen(nahradParameter(dl, np))} zmenDlazdicu={zmen} onOdstranenaVolba={(text, vratit) => setOznam({ text, vratit })} rezervaVyskytu={rezervaVyskytu} />
               </RozbalovaciRiadok>
             </li>
           ))}
@@ -218,6 +220,7 @@ function ParameterEditor({
   dl,
   sekcia,
   zmen,
+  zmenDlazdicu,
   onOdstranenaVolba,
   rezervaVyskytu,
 }: {
@@ -225,11 +228,17 @@ function ParameterEditor({
   dl: Dlazdica
   sekcia: string
   zmen: (p: Parameter) => void
+  /** zmena celej dlaždice („+ Výrobok z cenníka“ – voľba aj cena riadkov naraz) */
+  zmenDlazdicu: (dl: Dlazdica) => void
   onOdstranenaVolba: (text: string, vratit: () => void) => void
   rezervaVyskytu: boolean
 }) {
+  const { definicia } = useEditor()
   const skupina = dl.mnozstvo.druh === 'zPrace'
   const typy = typyNaVyber(dl, p.typ, rezervaVyskytu)
+  // k17 (U7, U13): voľba podľa plochy iba pri veci, text do údajov riadku – podľa tvaru definície
+  const k17 = maPoliaK17(definicia) || dlazdicaK17Tvar(dl)
+  const vec = dl.mnozstvo.druh === 'kusyVMiestnostiach'
   return (
     <div className="grid gap-3 pr-1" data-rz="parameter-editor">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -244,7 +253,8 @@ function ParameterEditor({
       </div>
       {(!skupina || p.podmienka !== null) && <PodmienkaVyskytuEditor popis="Zobraziť" vzdy="Vždy" hodnota={p.podmienka} onZmen={(podmienka) => zmen({ ...p, podmienka })} dlazdica={dl} bezParametra={p.id} />}
       {p.typ === 'rezerva' && <RezervaEditor p={p} zmen={zmen} vyskytu={!skupina} />}
-      {'volby' in p && p.typ !== 'rezerva' && <VolbyParametra p={p} dl={dl} sekcia={sekcia} zmen={zmen} onOdstranena={onOdstranenaVolba} />}
+      {'volby' in p && p.typ !== 'rezerva' && <VolbyParametra p={p} dl={dl} sekcia={sekcia} zmen={zmen} zmenDlazdicu={zmenDlazdicu} onOdstranena={onOdstranenaVolba} k17={k17} />}
+      {(p.typ === 'cena' || p.typ === 'info') && p.volby.length > 0 && ((k17 && vec) || p.podlaPlochy !== undefined) && <PasmaPlochy p={p} zmen={zmen} />}
       {p.typ === 'prepinac' && <Pole popis="Text v popise výskytu" value={p.kratko} maxLength={60} onChange={(e) => zmen({ ...p, kratko: e.currentTarget.value })} napoveda="Napríklad „aj stropy“." />}
       {p.typ === 'cislo' && (
         <div className="grid gap-3 sm:grid-cols-3">
@@ -254,6 +264,7 @@ function ParameterEditor({
         </div>
       )}
       {p.typ === 'text' && <Pole popis="Vzor v prázdnom poli" value={p.placeholder} maxLength={200} onChange={(e) => zmen({ ...p, placeholder: e.currentTarget.value })} />}
+      {p.typ === 'text' && (k17 || p.udaj !== undefined) && <UdajTextu p={p} dl={dl} zmen={zmen} />}
       {p.typ === 'farba' && (
         <label className={cx('grid gap-1.5', TRIEDA_STITKU)}>
           Predvolená farba
@@ -264,12 +275,32 @@ function ParameterEditor({
   )
 }
 
-function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVolbami; dl: Dlazdica; sekcia: string; zmen: (p: Parameter) => void; onOdstranena: (text: string, vratit: () => void) => void }) {
+function VolbyParametra({
+  p,
+  dl,
+  sekcia,
+  zmen,
+  zmenDlazdicu,
+  onOdstranena,
+  k17,
+}: {
+  p: ParameterSVolbami
+  dl: Dlazdica
+  sekcia: string
+  zmen: (p: Parameter) => void
+  zmenDlazdicu: (dl: Dlazdica) => void
+  onOdstranena: (text: string, vratit: () => void) => void
+  /** polia kola k17 (nič predoznačené, cena celého výrobku, voľby v príkaze, vzor vlastnej voľby, + Výrobok z cenníka) */
+  k17: boolean
+}) {
   const { data, definicia, polozky } = useEditor()
   const variant = dl.mnozstvo.druh === 'zPrace' && p.typ === 'cena'
   // vec bez hlavného riadku: cenu voľby nesie súčasť s cenou podľa voľby (teleso radiátora) – položka pri voľbe nie je
   const cenuNesieSucast = p.typ === 'cena' && dl.bezHlavnehoRiadku === true
-  const druhyVlastnej = variant ? VLASTNY_VARIANT : p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? DRUHY_VLASTNEJ[p.typ] : []
+  const vec = dl.mnozstvo.druh === 'kusyVMiestnostiach'
+  // karty z miestností alebo z plôch práce (k17 U2): vlastná voľba aj s balením (názov, balenie, cena)
+  const sBalenim = p.typ === 'cena' && !variant && maBalenieVolieb(dl) && dl.kartyVolieb?.parameter === p.id
+  const druhyVlastnej = variant ? VLASTNY_VARIANT : p.typ === 'cena' || p.typ === 'priplatok' || p.typ === 'vyska' ? [...DRUHY_VLASTNEJ[p.typ], ...(sBalenim && (k17 || p.vlastna?.druh === 'material') ? VLASTNY_VARIANT : [])] : []
   const [nova, setNova] = useState('')
   const navrhy = zname(definicia, data.sablonaMiestnosti)
   const zmenVolbu = (i: number, v: Volba) => zmen({ ...p, volby: p.volby.map((x, j) => (j === i ? v : x)) } as Parameter)
@@ -306,7 +337,9 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
                 }}
               />
             </div>
-            {p.typ === 'cena' && !variant && (!cenuNesieSucast || (v as VolbaCeny).katalog !== null) && <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: nazovPolozkyVolby(dl, definicia.texty, p.id, v.id), mj: dl.mj, sekcia }} />}
+            {p.typ === 'cena' && !variant && (!cenuNesieSucast || (v as VolbaCeny).katalog !== null) && (
+              <VolbaCenyPolia v={v as VolbaCeny} pravidlo={p.pravidlo} onZmen={(x) => zmenVolbu(i, x)} nova={{ nazov: nazovPolozkyVolby(dl, definicia.texty, p.id, v.id), mj: dl.mj, sekcia }} balenie={sBalenim ? dl.mj : null} />
+            )}
             {cenuNesieSucast && <p className="mt-1.5 text-[13px] font-medium text-ink-2" data-rz="cenu-nesie-sucast">{textCenyVolbyVeci(dl, p.id, v.id, polozky)}</p>}
             {variant && <VolbaVariantuPolia v={v as VolbaCeny} parameter={p.id} dl={dl} onZmen={(x) => zmenVolbu(i, x)} />}
             {p.typ === 'priplatok' && (
@@ -344,6 +377,7 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
           </li>
         ))}
       </ol>
+      {k17 && cenuNesieSucast && p.typ === 'cena' && <VyrobokZCennika p={p} dl={dl} zmen={zmenDlazdicu} sekcia={sekcia} />}
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <Pole
           popis={variant ? 'Nový variant' : 'Nová voľba'}
@@ -365,27 +399,64 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
         </Button>
       </div>
       <div className="mt-3 grid gap-3">
-        <VyberPola
-          popis={variant ? 'Predvolený variant' : 'Predvolená voľba'}
-          value={p.predvolena ?? ''}
-          onChange={(e) => zmen({ ...p, predvolena: e.currentTarget.value || null } as Parameter)}
-          napoveda={variant ? 'Vybraný, keď rozpočtár materiál pridá – ak práca neodporučí iný.' : 'Vybraná pri novom výskyte.'}
-        >
-          <option value="">{variant ? 'žiadny – vyberie rozpočtár' : 'žiadna – vyberie rozpočtár'}</option>
-          {p.volby.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.nazov}
-            </option>
-          ))}
-        </VyberPola>
+        {k17 && p.typ === 'cena' && !variant ? (
+          // k17 (N5 §2.4, O-5): nič predoznačené – rozpočtár vyberie sám; „prvá voľba“ = správanie bez predvolenej
+          <VyberPola
+            popis="Predvolená voľba"
+            value={hodnotaPredvolenejK17(p)}
+            onChange={(e) => zmen(nastavPredvolenuK17(p, e.currentTarget.value))}
+            napoveda={p.bezPredvolenej ? 'Nič nie je vybrané – kým rozpočtár nevyberie, riadok s cenou podľa tejto voľby je bez ceny.' : 'Vybraná pri novom výskyte.'}
+            data-rz="predvolena-k17"
+          >
+            <option value="">nič – vyberie rozpočtár</option>
+            {p.bezPredvolenej !== true && p.predvolena === null && <option value="-">prvá voľba v zozname</option>}
+            {p.volby.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nazov}
+              </option>
+            ))}
+          </VyberPola>
+        ) : (
+          <VyberPola
+            popis={variant ? 'Predvolený variant' : 'Predvolená voľba'}
+            value={p.predvolena ?? ''}
+            onChange={(e) => zmen({ ...p, predvolena: e.currentTarget.value || null } as Parameter)}
+            napoveda={variant ? 'Vybraný, keď rozpočtár materiál pridá – ak práca neodporučí iný.' : 'Vybraná pri novom výskyte.'}
+          >
+            <option value="">{variant ? 'žiadny – vyberie rozpočtár' : 'žiadna – vyberie rozpočtár'}</option>
+            {p.volby.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nazov}
+              </option>
+            ))}
+          </VyberPola>
+        )}
         {p.typ === 'cena' && !variant && (
           <>
             <Zaskrtni
               popis="Pri voľbách ukázať cenu"
               napoveda={cenuNesieSucast ? 'Napríklad „Doskový typ 21 175,89 €“ – cena riadku, ktorý sa voľbou riadi.' : 'Napríklad „Biela 3,60 €“ pri farbe.'}
               checked={p.ukazCenu}
-              onZmen={(ukazCenu) => zmen({ ...p, ukazCenu })}
+              onZmen={(ukazCenu) => zmen(nastavUkazCenu(p, ukazCenu))}
             />
+            {(k17 || p.cenaPriCipe !== undefined) && p.ukazCenu && (
+              <Zaskrtni
+                popis="Pri čipe ukázať cenu celého výrobku"
+                napoveda="Čip ukáže cenu celého kusu s touto voľbou (všetky jeho riadky) – „Odhad podľa dĺžky“ sa dá porovnať s hotovými výrobkami."
+                checked={p.cenaPriCipe === 'kus'}
+                onZmen={(x) => zmen(nastavCenuPriCipe(p, x))}
+                rz="cena-pri-cipe"
+              />
+            )}
+            {((k17 && vec) || p.vPrikaze !== undefined) && (
+              <Zaskrtni
+                popis="Voľby sa dajú povedať agentovi"
+                napoveda={`Rozpočtár napíše „pridaj ${(p.volby[0]?.kratko ?? p.volby[0]?.nazov ?? 'voľbu').toLowerCase()} ${dl.nazov.toLowerCase()} do kuchyne“ – agent vyberie túto voľbu.`}
+                checked={p.vPrikaze === true}
+                onZmen={(x) => zmen(nastavVPrikaze(p, x))}
+                rz="v-prikaze"
+              />
+            )}
             {(!cenuNesieSucast || p.pravidlo !== null) && <PravidloEditor pravidlo={p.pravidlo} onZmen={(pravidlo) => zmen({ ...p, pravidlo })} nova={{ nazov: dl.nazov, mj: dl.mj, sekcia }} />}
           </>
         )}
@@ -407,6 +478,18 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
                   ))}
                 </VyberPola>
                 <Pole popis="Text tlačidla za „+“" value={p.vlastna.text} maxLength={60} onChange={(e) => p.vlastna && zmen({ ...p, vlastna: { ...p.vlastna, text: e.currentTarget.value } } as Parameter)} />
+                {(k17 || p.vlastna.placeholder !== undefined) && (
+                  <Pole
+                    popis="Vzor v poli názvu (nepovinné)"
+                    value={p.vlastna.placeholder ?? ''}
+                    maxLength={80}
+                    placeholder="napr. Šatník podľa výkresu"
+                    onChange={(e) => zmen(nastavPlaceholder(p as ParameterCeny, e.currentTarget.value) as Parameter)}
+                    napoveda="Šedý text v prázdnom poli názvu, keď rozpočtár pridáva vlastnú voľbu."
+                    className="sm:col-span-2"
+                    data-rz="vzor-vlastnej"
+                  />
+                )}
                 {pravidla.length > 0 && (
                   <div className="sm:col-span-2">
                     <ZnackyPravidiel pravidla={pravidla} znacky={p.vlastna.znacky} onZmen={(znacky) => p.vlastna && zmen({ ...p, vlastna: { ...p.vlastna, znacky } } as Parameter)} vlastna />
@@ -429,7 +512,20 @@ function VolbyParametra({ p, dl, sekcia, zmen, onOdstranena }: { p: ParameterSVo
   )
 }
 
-function VolbaCenyPolia({ v, pravidlo, onZmen, nova }: { v: VolbaCeny; pravidlo: PravidloRozsahu | null; onZmen: (v: VolbaCeny) => void; nova: { nazov: string; mj: string; sekcia: string } }) {
+function VolbaCenyPolia({
+  v,
+  pravidlo,
+  onZmen,
+  nova,
+  balenie = null,
+}: {
+  v: VolbaCeny
+  pravidlo: PravidloRozsahu | null
+  onZmen: (v: VolbaCeny) => void
+  nova: { nazov: string; mj: string; sekcia: string }
+  /** MJ balenia výskytu (karty z miestností / z plôch práce – k17 U2); null = pole sa neukáže */
+  balenie?: string | null
+}) {
   const { polozky } = useEditor()
   const pasmo = pravidlo && v.rozmer ? pasmoPravidla(pravidlo, v.rozmer) : null
   const pPasma = pasmo?.katalog ? polozky[pasmo.katalog] : undefined
@@ -437,6 +533,19 @@ function VolbaCenyPolia({ v, pravidlo, onZmen, nova }: { v: VolbaCeny; pravidlo:
   return (
     <div className="mt-2 grid gap-2">
       <VyberPolozky popis="Položka cenníka" hodnota={v.katalog} onZmen={(katalog) => onZmen({ ...v, katalog })} nova={nova} bezPolozkyText={textPasma} />
+      {(balenie !== null || v.balenie !== undefined) && (
+        <PoleCisla
+          popis="V balení (nepovinné)"
+          hodnota={v.balenie ?? null}
+          prazdne
+          placeholder="bez balenia"
+          jednotka={mjL(balenie ?? 'm²')}
+          onZmen={(x) => onZmen(nastavBalenieVolby(v, x))}
+          napoveda="Množstvo sa zaokrúhli nahor na celé balenia – 6,24 m² pri 1,08 m² v balení = 6 balení (6,48 m²)."
+          className="[&>.relative]:max-w-40"
+          rz="balenie-volby"
+        />
+      )}
       <Zaskrtni popis="Rozmer (formát)" napoveda="Bez položky cenníka sa cena vezme z pásma podľa rozmeru." checked={v.rozmer !== null} onZmen={(x) => onZmen({ ...v, rozmer: x ? { a: '60', b: '60' } : null })} />
       {v.rozmer && (
         <div className="flex flex-wrap items-end gap-2" data-rz="rozmer-volby">

@@ -25,7 +25,7 @@ import type {
   ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import type { TypParametra } from './upravy'
-import { vsetkyDlazdice } from './upravy'
+import { bezPoli, vsetkyDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
 export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: string; popis: string }[] = [
@@ -37,6 +37,11 @@ export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: str
   { druh: 'rucne', nazov: 'Zadané číslo', popis: 'Množstvo, ktoré rozpočtár napíše (lišty, Jolly hrana).' },
   { druh: 'odvodene', nazov: 'Z inej dlaždice', popis: 'Obvod miestností, v ktorých je iná dlaždica (silikón pri obklade).' },
   { druh: 'zPrace', nazov: 'Materiál k práci', popis: 'Materiál sa počíta z práce iného konfigurátora – napríklad lepidlo z obkladu v Stavbe – práca.' },
+  {
+    druh: 'plochyPrace',
+    nazov: 'Plochy z iného konfigurátora',
+    popis: 'Výrobok na plochy práce iného konfigurátora – napríklad dlažba na pokládku dlažby v Stavbe – práca. Rozpočtár ťukne na plochy, množstvo sú ich m².',
+  },
 ]
 
 export const VELICINY: readonly { velicina: VelicinaMiestnosti; nazov: string; popis: string }[] = [
@@ -93,6 +98,7 @@ export const VELICINY_ODVODENE: readonly { velicina: Extract<ZdrojMnozstva, { dr
   { velicina: 'obvod', nazov: 'Obvod miestností', popis: 'Napríklad silikón okolo obkladu – obvod miestností, kde je tá dlaždica.' },
   { velicina: 'obvodBezDveri', nazov: 'Obvod miestností bez dverí', popis: 'Napríklad soklové lišty – obvod miestností s podlahou bez šírky dverí.' },
   { velicina: 'pocetMiestnosti', nazov: 'Počet miestností', popis: 'Napríklad prechodové lišty – koľko miestností má tú dlaždicu (s „o koľko menej“).' },
+  { velicina: 'dvere', nazov: 'Počet dverí', popis: 'Napríklad lišta pri dverách – koľko dverí majú miestnosti, kde je tá dlaždica.' },
 ]
 
 export const VYBERY_MIESTNOSTI: readonly { druh: VyberMiestnosti['druh']; nazov: string }[] = [
@@ -108,6 +114,7 @@ export const NAVRHY_MNOZSTVA: readonly { velicina: NavrhMnozstva['velicina']; na
   { velicina: 'dvere', nazov: 'Počet dverí' },
   { velicina: 'miestnostiSoZnackou', nazov: 'Počet miestností (so značkou)' },
   { velicina: 'miestnostiSOknom', nazov: 'Miestnosti s oknom' },
+  { velicina: 'miestnostiSDverami', nazov: 'Miestnosti s dverami' },
 ]
 
 /** Druhy kritéria „Kam ide prvý kus“ (zdroj Kusy po miestnostiach) – v poradí, v akom sa skúšajú. */
@@ -127,8 +134,10 @@ export const textInde = (texty: Pick<DefiniciaKonfiguratora['texty'], 'inde'>) =
 export function textMiestaKusu(k: MiestoKusu, sablona: readonly { nazov: string; znacky: readonly string[] }[] = []): string {
   if ('okno' in k) return 'miestnosť s oknom'
   if ('kazda' in k) return 'ktorákoľvek miestnosť'
-  const s = sablona.filter((x) => x.znacky.includes(k.znacka))
-  if (s.length !== 1) return `miestnosť so značkou ${k.znacka}`
+  // k17 (J-N2-3 = J-N5-2): „miestnosť so značkou izba okrem mokra, kuchyna“
+  const okrem = k.okrem?.length ? ` okrem ${k.okrem.join(', ')}` : ''
+  const s = sablona.filter((x) => x.znacky.includes(k.znacka) && !(k.okrem ?? []).some((z) => x.znacky.includes(z)))
+  if (s.length !== 1) return `miestnosť so značkou ${k.znacka}${okrem}`
   const n = s[0]!.nazov.trim()
   return n.length > 1 && n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)
 }
@@ -191,9 +200,11 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
     }
     case 'kusyVMiestnostiach':
       return `kusy po miestnostiach – ${textKamIdePrvyKus(m.predvolene, def ? textInde(def.texty) : 'Inde')}`
-    case 'plochyPrace':
-      // plochy práce iného konfigurátora (kolo k17, J-N1-1) – podrobný text doplní Správa
-      return 'plochy práce iného konfigurátora'
+    case 'plochyPrace': {
+      // plochy práce iného konfigurátora (kolo k17, J-N1-1): „plochy práce Dlažba (Stavba – práca)“
+      const p = pracaSkupiny(zdroje, m)
+      return p ? `plochy práce ${p.dlazdica.nazov} (${p.zdroj.nazov})${m.ak ? ' – iba niektoré' : ''}` : 'plochy práce, ktorá už nie je'
+    }
   }
 }
 
@@ -283,6 +294,13 @@ export function textDelitelaPlochy(delitel: Cislo, jednotka: string, text?: stri
   return `${text?.trim() || '1 na'} ${fcislo(delitel, 0, 3)} ${jednotka}`.trim()
 }
 
+/** „Dĺžka trasy na kus“ / „2 × Dĺžka trasy na kus“ – pravidlo s násobkom číselným parametrom (k17, J-N2-1 = J-N5-3). */
+export function textZParametra(p: Extract<PravidloSucasti, { druh: 'hlavne' }>, dl: Pick<Dlazdica, 'parametre'>): string {
+  const par = dl.parametre.find((x) => x.id === p.zParametra)
+  const krat = p.krat !== undefined && !d(p.krat).eq(1) ? `${fcislo(p.krat, 0, 3)} × ` : ''
+  return `${krat}${par?.nazov ?? 'číslo, ktoré už nie je'} na kus`
+}
+
 /** „+ 5 % · lišta má 2,4 m“ – rezerva a dĺžka kusu pravidla „Počet z množstva“ (05); bez nich prázdne. */
 export function textRezervyADlzky(p: Extract<PravidloSucasti, { druh: 'hlavne' }>, mjDlzky: string): string {
   const casti: string[] = []
@@ -298,6 +316,8 @@ export function textRezervyADlzky(p: Extract<PravidloSucasti, { druh: 'hlavne' }
 export function textPravidla(p: PravidloSucasti, dl: Dlazdica, mj: string | null = null, def?: DefiniciaKonfiguratora): string {
   switch (p.druh) {
     case 'hlavne':
+      // k17 (J-N2-1 = J-N5-3): „Dĺžka trasy na kus“, „2 × Dĺžka linky na kus · + 5 %“
+      if (p.zParametra !== undefined) return [textZParametra(p, dl), textRezervyADlzky(bezPoli(p, 'krat'), dl.mj)].filter(Boolean).join(' · ')
       // 05: „rovnaké ako hlavné množstvo + 5 % · lišta má 2,4 m“
       if (p.rezerva !== undefined || p.delitel !== undefined) return `${p.krat !== undefined && !d(p.krat).eq(1) ? `${fcislo(p.krat, 0, 3)} × hlavné množstvo` : 'rovnaké ako hlavné množstvo'} ${textRezervyADlzky(p, dl.mj)}`
       // kusy po miestnostiach (a počet na kus pri iných zdrojoch): „2 na kus“, „4 m na kus“

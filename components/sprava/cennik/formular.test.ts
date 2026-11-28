@@ -258,3 +258,15 @@ describe('vlastná prirážka položky (konfigurátor s predajom z cenníka – 
     expect(n.ok && n.priklad?.predajNovy).toBe('1.3324')
   })
 })
+
+describe('štítok „príklad“ (kolo k17 K4)', () => {
+  it('cena z ukážky konfigurátora je príklad; iná ručná cena ani cenník nie', async () => {
+    const { jeCenaPrikladu, POPIS_CENY_PRIKLADU } = await import('./formular')
+    const { POPIS_PRIKLADU_CENY } = await import('@/lib/data/jadro/definicie')
+    expect(POPIS_CENY_PRIKLADU).toBe(POPIS_PRIKLADU_CENY)
+    expect(jeCenaPrikladu({ zdroj: 'rucne', zdrojPopis: POPIS_PRIKLADU_CENY })).toBe(true)
+    expect(jeCenaPrikladu({ zdroj: 'rucne', zdrojPopis: 'cena firmy' })).toBe(false)
+    expect(jeCenaPrikladu({ zdroj: 'import', zdrojPopis: POPIS_PRIKLADU_CENY })).toBe(false)
+    expect(jeCenaPrikladu(null)).toBe(false)
+  })
+})

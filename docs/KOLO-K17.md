@@ -180,3 +180,29 @@ Spoločné súbory a ich jediní vlastníci: `lib/kalkulacia/konfigurator/typy.t
   tak beží v stave, pre ktorý bol napísaný. DB testy rušia definíciu iba okolo jedného očakávania.
 - **Testy, ktoré rátajú položky cenníka alebo definície, odrátajú prírastky registra** (`polozkyZNaplnenia`,
   `KODY_REGISTRA`, `bezRegistra`) – čísla 01 – 05 ostávajú napevno, 06 – 18 z dát.
+
+## Odchýlky pri stavbe – B-spr
+
+Správa → Konfigurátory → Dlaždice a voľby pre polia U1 – U22 (`lib/sprava/definicia/k17.ts`, komponenty
+`components/sprava/konfiguratory/definicia/*`), Správa → Cenník a „Uložiť do Správy“.
+
+| U | Čo | Prečo |
+|---|---|---|
+| – | Nové polia editor ponúka podľa tvaru definície: definícia, ktorá má aspoň jedno pole kola k17 (`maPoliaK17` – každá 06 – 18), vidí všetky nové polia aj nevyplnené; 01 – 05 žiadne (aj RTL test „01 – 05 polia kola k17 nevidia“). | Precedens k15 / k16 – staršie konfigurátory ostávajú pokojné, rozhoduje tvar, nie kód modulu. |
+| U1 | Zdroj „Plochy z iného konfigurátora“ sa ponúka v definícii k17 (nie iba pri dlaždici s kartami): prepnutie samo zapne karty (bez cenového parametra pribudne „Výrobok“), zruší skupinu miestností, odpočty a návrh, prepojenie na inú prácu zmizne. Náhľad plôch v Správe nie je (plochy sú až v zákazke) – karta dlaždice ukáže „od … € / m²“ najlacnejšej karty, štart s výrobkom „Závisí od prác v zákazke“. | Jedna akcia namiesto troch krokov (karty → zdroj → mazanie polí, ktoré overenie odmietne). |
+| U2 | „V balení (nepovinné)“ pri voľbe karty (Parametre aj „+ … z cenníka“), jednotka = MJ dlaždice; vlastná voľba „Názov, balenie a cena“ pri parametri kariet z miestností alebo z plôch. | – |
+| U4 | „Nenavrhovať“ sa zapíše ako `null` iba pri prepojení s „ostatnými“ (`inak` alebo podľa miestnosti), inak kľúč zmizne (ten istý výsledok – 05 ostáva bajtovo rovnaká). Nová voľba riadku „podľa miestnosti, inak ako ostatné“ = kľúč chýba. Vec bez voľby = „Čo sa navrhne tu: nič“. | Spätná zhoda 05 a jeho testov. |
+| U4 | Štart s vecou „ako v inom konfigurátore“ (`podlaPrepojenia` pri veci – 09, 10) má vo výbere „Kde“ vlastnú voľbu; bez nej editor ukazoval „Ako pri dlaždici“. | Chýbalo v k16 (tam iba dlaždica z miestností). |
+| U6 | „Rezerva a dĺžka kusu“ pri súčasti s násobkom číslom má jednotku toho čísla (m trasy) a príklad s konzolami; veta náhľadu „2 kusy × 5 m (dĺžka trasy) = 10 m“ počíta engine (`odhadVolieb`). | – |
+| U7 | Pásma „Navrhnúť podľa plochy miestnosti“ pri veci (parameter s cenou aj bez ceny); „+ Pásmo“ vloží pásmo pred „Väčšia miestnosť“ o 10 m² vyššie; náhľad nad pomenovanými šablónami s rozmermi (`volbaPodlaPlochy`, `plochaMiestnosti`). | – |
+| U11 | Slová väzby (`predmet`, `sekcia`, `okrem`) sa normalizujú ako frázy (malé, bez diakritiky – `frazyZTextu`), najviac 10; „Vo vete“ predvolene názov konfigurátora malými. | Rovnaké pole ako frázy agenta (k16 B2 bod 4). |
+| U12 | „Súčty aj v jednotkách“ (nie napevno „v hodinách“) s výberom MJ z dlaždíc definície; box „Ceny a riadky v zákazke“ sa ukáže pri každej definícii k17 aj so zlučovaním a predajom z cenníka. | Réžia 18 nemá veci ani prepis – box by sa inak neukázal. |
+| U15 | Vety v bloku pri veciach a výrobkoch z plôch sú v záložke „Návrhy“ (pri veci iba návrh z iného konfigurátora a vety, „Naraz:“ iba pri dlaždici z miestností); „Kedy: Vždy / Keď …“, „Odkaz na konfigurátor“ s textom. | Jedna záložka ako v 05. |
+| U18 | Frázy dlaždice „Ďalšie mená pre agenta“ v Základe (najviac 20), frázy štartu v paneli štartu, slová návrhu pod textom čipu, „Voľby sa dajú povedať agentovi“ pri parametri veci. | – |
+| U19 | Box „Porovnať počet s iným konfigurátorom“ s vlastným „Uložiť porovnania“; server overí položky (existujú, patria porovnávanému konfigurátoru alebo sú všeobecné) a editor dostane ich názvy (`polozkyZhod`). Zhoda bez položky – zod ju odmietne, editor to povie skôr. Súčty v MJ a zhody sú časťami auditu (`volby`, `zhodyPoctov`) – inak by sa samy neuložili. | A1: `katalogyDefinicie` ich nezahŕňa. |
+| bezPredvolenej | „Predvolená voľba“ parametra s cenou v definícii k17: „nič – vyberie rozpočtár“ = `bezPredvolenej`, „prvá voľba v zozname“ sa ukáže iba pri starom stave bez predvolenej. | Nič predoznačené (zásada zadávateľa). |
+| N5 S-7 | „+ Výrobok z cenníka“ je priamo pod voľbami parametra (nie panel): položka cenníka + „Ocení riadky“; nová voľba dostane značky, na ktoré sa pýtajú podmienky tých riadkov („kus“), a podmienky „je voľba …“ ju prijmú. | Zaškrtávačka „Celá suma za kus“ by duplikovala podmienku riadku. |
+| U10 | Karta veci v Správe má cenu „za kus“ (`cenaJednehoKusu` – všetky riadky s voľbou), dlhý popis položky na 2 riadky, ikona dlaždice namiesto parkiet, „Neráta sa do podložky…“ iba pri pravidle so značkou. | Svietidlá majú popisy na 6 riadkov. |
+| – | Dlaždicu, z ktorej iný konfigurátor ráta plochy, navrhuje alebo na ňu odkazuje zhoda počtov, nejde odstrániť (veta „používa iný konfigurátor: Sanita – výrobok Dlažba“); materiál k práci (02) ako doteraz – server uloží s varovaním. | D1: 01 bez dlažby by zhodil naplnenie 09. |
+| – | Cenník: štítok „príklad“ v zozname a „príklad – overte“ pri cene položky, keď je platná cena príklad z ukážky konfigurátora (zdroj „ručne“ s popisom `POPIS_PRIKLADU_CENY`; konštanta pre prehliadač je zdvojená, test stráži zhodu). Vlastná prirážka a údaje / obrázok položky fungujú pri 06 – 18 bez zmeny (podľa `predajZCennika` a hárku konfigurátora). | – |
+| – | „Uložiť do Správy“ čísla s násobkom: „Rúry – 1,5 m na 1 m (dĺžka trasy): uloží sa do Správy …“; server bez zmeny (`ulozPravidloDoDefinicie` násobok ponechá). Iné nové čísla pravidiel zákazka neposiela (trasa a pásma sa menia iba v Správe – N2). | – |

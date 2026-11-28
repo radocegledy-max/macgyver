@@ -10,6 +10,7 @@ import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type C
 import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
 import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
@@ -34,6 +35,17 @@ function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly Zd
   const maju = new Set(vsetkyDlazdice(def).flatMap((m) => (m.dlazdica.mnozstvo.druh === 'zPrace' ? [`${m.dlazdica.mnozstvo.modul}:${m.dlazdica.mnozstvo.dlazdica}`] : [])))
   const p = prace.find((x) => !maju.has(`${x.kod}:${x.dlazdica.id}`)) ?? prace[0]!
   return novaDlazdicaZPrace(def, p.kod, p.dlazdica)
+}
+
+/**
+ * Príklad názvu riadku veci pre vetu náhľadu: názov prvého riadku zo šablóny; keď šablóna bez zvolenej voľby dá iba
+ * príponu („ – Kúpeľňa“ – výrobok bez predvolenej voľby, k17), predsadí sa názov súčasti.
+ */
+function prikladRiadku(dl: Dlazdica, texty: DefiniciaKonfiguratora['texty']): string {
+  const s = dl.sucasti[0]!
+  const n = nahladNazvu(s.nazovRiadku, dl, texty)
+  if (!n.trim()) return s.nazov
+  return /^\s*[–-]/.test(n) ? `${s.nazov} ${n.trim()}` : n
 }
 
 /** Čo panel upravuje: existujúcu dlaždicu, alebo novú v kroku (dlaždice kroku alebo jeho detaily). */
@@ -102,6 +114,9 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     if (odkazy.length > 0) {
       return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ ešte používa ${odkazy.join(', ')} – najprv ju odtiaľ odoberte.` })
     }
+    // k17: iný konfigurátor z nej ráta plochy, navrhuje alebo porovnáva počty – bez nej by prestal platiť
+    const zInych = odkazyZInych(data.ine, definicia.modulKod, dl.id)
+    if (zInych.length > 0) return setHlasenie({ druh: 'chyba', text: `Dlaždicu „${povodna.nazov}“ používa iný konfigurátor: ${zInych.join(', ')} – najprv ju odoberte tam.` })
     const po = odstranDlazdicu(definicia, dl.id)
     const ch = chybyDefinicie(po, definicia, zdroje)
     if (ch.length > 0) return setHlasenie({ druh: 'chyba', text: textChyby(ch[0]!) })
@@ -117,8 +132,12 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const bezHlavneho = dl.bezHlavnehoRiadku === true
   // 05 (docs/KONFIGURATOR-PODLAHA.md §6.2 body 6 – 8): návrhy „Naraz:“, prepojenie a vety v bloku – dlaždica z miestností
   // s kartami alebo s niečím z toho (01 – 04 záložku nemajú)
+  // k17 (U4, U15, U22): aj veci a plochy práce – prepojenie a vety v bloku; v definícii kola k17 aj dlaždica z miestností
+  const k17 = maPoliaK17(novaDef)
+  const druh = dl.mnozstvo.druh
+  const maNavrhy = dl.kartyVolieb !== undefined || dl.navrhyMiestnosti !== undefined || dl.prepojenie !== undefined || dl.poznamky !== undefined
   const navrhy =
-    dl.mnozstvo.druh === 'miestnosti' && (dl.kartyVolieb !== undefined || dl.navrhyMiestnosti !== undefined || dl.prepojenie !== undefined || dl.poznamky !== undefined)
+    (druh === 'miestnosti' && (maNavrhy || k17)) || ((druh === 'kusyVMiestnostiach' || druh === 'plochyPrace') && (maNavrhy || k17))
       ? [{ kluc: 'navrhy' as const, nazov: 'Návrhy' }]
       : []
   const zalozky = skupina
@@ -132,6 +151,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           { kluc: 'zaklad' as const, nazov: 'Základ' },
           { kluc: 'parametre' as const, nazov: 'Parametre' },
           { kluc: 'sucasti' as const, nazov: 'Z čoho sa skladá' },
+          ...navrhy,
           ...(dl.mnozstvo.druh === 'miestnosti' ? [{ kluc: 'odpocty' as const, nazov: 'Odpočty' }] : []),
         ]
       : [
@@ -190,7 +210,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
             {dl.sucasti.length > 0 ? (
               <>
                 Riadky v rozpočte: <strong className="font-bold text-ink">{dl.sucasti.filter((x) => x.zapnuta).length}</strong> pri každom kuse
-                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{nahladNazvu(dl.sucasti[0]!.nazovRiadku, dl, definicia.texty) || dl.sucasti[0]!.nazov}“.
+                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{prikladRiadku(dl, definicia.texty)}“.
               </>
             ) : (
               'Vec zatiaľ nemá riadky – pridajte ich v záložke Z čoho sa skladá.'
