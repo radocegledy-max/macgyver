@@ -223,6 +223,12 @@ describe('editor definície – polia kola k17', () => {
     const v: VstupUlozeniaDoSpravy = { druh: 'pravidlo', modul: def.modulKod, verziaId: '00000000-0000-4000-8000-000000000001', dlazdica: 'klima', sucast: 'rura', krat: '1.5', delitel: null }
     expect(nb(vetaUlozenia(v, { definicia: def, ceny: snimkaK17() }))).toBe('Rúry – 1,5 m na 1 m (dĺžka trasy): uloží sa do Správy, nové zákazky to budú rátať takto.')
   })
+
+  it('„Uložiť do Správy“ – deliteľ súčasti s násobkom v jednotke čísla (17 žľab na trase: „žľab má 3 m“, nie „3 ks“)', () => {
+    const d17 = definicia17()
+    const v: VstupUlozeniaDoSpravy = { druh: 'pravidlo', modul: d17.modulKod, verziaId: '00000000-0000-4000-8000-000000000001', dlazdica: 'klima', sucast: 'zlab', krat: null, delitel: '3', rezerva: null }
+    expect(nb(vetaUlozenia(v, { definicia: d17, ceny: {} }))).toBe('Žľab – žľab má 3 m: uloží sa do Správy, nové zákazky to budú rátať takto.')
+  })
 })
 
 describe('01 – 05 polia kola k17 nevidia', () => {

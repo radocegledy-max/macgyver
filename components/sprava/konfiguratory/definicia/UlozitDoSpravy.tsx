@@ -38,7 +38,12 @@ function textPravidlaZoZakazky(v: Extract<VstupUlozeniaDoSpravy, { druh: 'pravid
   if (k && s && m && (rezerva !== null || (m.druh === 'hlavne' && m.delitel !== undefined && v.delitel !== null) || (m.druh === 'kusyDlazdic' && m.textDelitela !== undefined && v.delitel !== null))) {
     const casti: string[] = []
     if (rezerva !== null) casti.push(`rezerva ${fcislo(rezerva, 0, 3)} %`)
-    if (v.delitel !== null && m.druh === 'hlavne') casti.push(`${m.textDelitela?.trim() || 'jeden kus na'} ${fcislo(v.delitel, 0, 3)} ${mjL(dl!.mj)}`)
+    if (v.delitel !== null && m.druh === 'hlavne') {
+      // pri násobku číslom (kolo k17 – žľab na trase) je deliteľ v jednotke toho čísla („žľab má 3 m“), nie v MJ dlaždice
+      const par = m.zParametra !== undefined ? dl!.parametre.find((x) => x.id === m.zParametra) : undefined
+      const jednotka = par?.typ === 'cislo' && par.jednotka ? par.jednotka : mjL(dl!.mj)
+      casti.push(`${m.textDelitela?.trim() || 'jeden kus na'} ${fcislo(v.delitel, 0, 3)} ${jednotka}`)
+    }
     if (v.delitel !== null && m.druh === 'kusyDlazdic') {
       const zdroj = vsetkyDlazdice(k.definicia).find((x) => x.dlazdica.id !== dl!.id && (x.dlazdica.znacky ?? []).includes(m.znacka))?.dlazdica
       casti.push(textDelitelaPlochy(v.delitel, mjL(zdroj?.mj ?? m.tvary[2]), m.textDelitela))
