@@ -11,8 +11,8 @@ import { expect, test } from './priprava/test'
  * Agent, skripty a súvislosti pri konfigurátoroch 06 – 18 (kolo k17 / B-ag, docs/KOLO-K17.md U18 – U20, U27): pravidlá
  * bez AI z tvaru definície – „pridaj réžiu podľa zákazky“ (štart „Podľa zákazky“, jedno Vrátiť), „doplň réžiu“
  * (doplnenie), hodiny za názvom („… 3 hodiny“), „kúpeľňa so sprchou“ (fráza štartu), „pridaj radiátor“ v 09 (otvorený
- * konfigurátor nesúperí so svojimi dlaždicami); súvislosti zákazky v paneli Agent („Doplniť“, „Odobrať“) a v Kontrole
- * pred odoslaním (neblokujú); „Uložiť zákazku ako skript“ s réžiou podľa zákazky → v zákazke bez okien sa prispôsobí.
+ * konfigurátor nesúperí so svojimi dlaždicami); súvislosti zákazky – doplnenie pásom na obrazovke réžie (panel Agent
+ * ho vedľa neho neopakuje, fáza C), „Odobrať“ v paneli a v Kontrole pred odoslaním (neblokujú); „Uložiť zákazku ako skript“ s réžiou podľa zákazky → v zákazke bez okien sa prispôsobí.
  * Obrazovku 06 – 18 stavia iný balík – testy sa opierajú o panel Agent a stav uloženej zákazky. Desk 1 440 a mobil 390
  * pri pravidle; testy po sebe upracú.
  */
@@ -100,7 +100,7 @@ test('pravidlo bez AI: „pridaj réžiu podľa zákazky“ → Vrátiť; „dop
   await page.screenshot({ path: `${SNIMKY}/02-dopln-reziu-${testInfo.project.name}.png` })
 })
 
-test('súvislosti zákazky: „Doplniť“ a „Odobrať“ v paneli, nález v Kontrole pred odoslaním (neblokuje)', async ({ page }, testInfo) => {
+test('súvislosti zákazky: doplnenie pásom na obrazovke (v paneli nie dvakrát), „Odobrať“ v paneli, nález v Kontrole pred odoslaním (neblokuje)', async ({ page }, testInfo) => {
   iba1440()
   test.setTimeout(150_000)
   const id = await zakazkaSOknami(testInfo)
@@ -109,12 +109,13 @@ test('súvislosti zákazky: „Doplniť“ a „Odobrať“ v paneli, nález v K
   await otvorZakazku(page, id)
   await otvorDynamicky(page, undefined, KOD_18)
   await otvorPanel(page)
-  const doplnenie = suvislosti(page).filter({ hasText: 'Podľa zákazky ešte chýba' })
-  await expect(doplnenie).toContainText('Osádzanie okien (okná)')
+  // doplnenie ukazuje pás obrazovky réžie – panel vedľa neho to isté neopakuje (fáza C, šev B-obr × B-ag)
+  const pas = page.locator('[data-rz="pas-doplnenia"]')
+  await expect(pas.locator('[data-rz="veta-doplnenia"]')).toContainText('Osádzanie okien (okná)')
+  await expect(suvislosti(page).filter({ hasText: 'Podľa zákazky ešte chýba' })).toHaveCount(0)
   await page.screenshot({ path: `${SNIMKY}/03-suvislost-doplnit-${testInfo.project.name}.png` })
-  await doplnenie.getByRole('button', { name: 'Doplniť' }).click()
-  await expect(res(page)).toContainText(/Pridané: .*Osádzanie okien/)
-  await expect(doplnenie).toHaveCount(0)
+  await pas.getByRole('button', { name: /^Pridať/ }).click()
+  await expect(pas).toHaveCount(0)
   await cakajNaUlozenie(page)
   expect((await stavModulu(id, KOD_18)).dlazdice).toContain('okna')
 

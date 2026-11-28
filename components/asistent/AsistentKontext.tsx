@@ -158,7 +158,7 @@ const nazovNavrhuCeny = (n: NavrhAi) => n.vysvetlenie || n.nazov
 export function AsistentProvider({ children }: { children: ReactNode }) {
   const obchod = useObchod()
   const router = useRouter()
-  const { kod, nastavPrirazku } = useKonfigurator()
+  const { kod, nastavPrirazku, pohlad } = useKonfigurator()
   const skocNaCiel = useSkokNaCiel()
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
@@ -256,7 +256,13 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   // súvislosti prepojenia po miestnostiach (kolo k16) a kolo k17 celá rodina (veci, plochy, zhoda počtov, zákazka):
   // bez servera a bez AI, nad stavom obchodu
-  const prepojenia = useMemo(() => (modul ? suvislostiModulu(rozpocet, definicieZakazky, kod) : []), [modul, rozpocet, definicieZakazky, kod])
+  // doplnenie podľa zákazky (kolo k17 U11) ukazuje obrazovka konfigurátora ako pás nad krokom – v paneli vedľa nej by
+  // bolo to isté dvakrát (aj s počtom na tlačidle Agent); v paneli ostáva iba pri Tabuľke a bez práva meniť
+  const pasDoplnenia = upravy && pohlad !== 'tabulka'
+  const prepojenia = useMemo(
+    () => (modul ? suvislostiModulu(rozpocet, definicieZakazky, kod).filter((x) => !(pasDoplnenia && x.cin.druh === 'doplnit')) : []),
+    [modul, rozpocet, definicieZakazky, kod, pasDoplnenia],
+  )
   const upozornenia = useMemo(
     () => (modul && vysledok ? zoznamUpozorneni(modul, vysledok, cenyMimoRozsahu) : []),
     [modul, vysledok, cenyMimoRozsahu],
