@@ -25,6 +25,8 @@ import type {
   VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { normalizujSlovo } from '@/lib/kalkulacia/konfigurator/zakazka'
+import { MODULY } from '@/lib/moduly'
 import {
   delitelSchema,
   farbaSchema,
@@ -85,6 +87,13 @@ const vyberMiestnostiSchema = z.discriminatedUnion('druh', [
   z.strictObject({ druh: z.literal('prvaSoZnackou'), znacka: znackaSchema }),
 ])
 
+/** Miesto prvého kusu; `okrem` = miestnosť so značkou bez týchto značiek („izba“ okrem obývačky – J-N2-3 = J-N5-2). */
+const miestoKusuSchema = z.union([
+  z.strictObject({ znacka: znackaSchema, okrem: z.array(znackaSchema).min(1).max(20).optional() }),
+  z.strictObject({ okno: z.literal(true) }),
+  z.strictObject({ kazda: z.literal(true) }),
+])
+
 const velicinaSchema = z.enum(['podlaha', 'strop', 'obvod', 'steny', 'obvodBezDveri', 'obkladStien', 'jednaStena'])
 
 const clenSchema = z.strictObject({ id, velicina: velicinaSchema, parameter: id.nullable(), podmienka: podmienkaVyskytuSchema.nullable() })
@@ -102,19 +111,21 @@ const zdrojMnozstvaSchema = z.discriminatedUnion('druh', [
   }),
   z.strictObject({
     druh: z.literal('odvodene'),
-    velicina: z.enum(['obvod', 'obvodBezDveri', 'pocetMiestnosti']),
+    /** `dvere` = súčet dverí miestností (lišta pri dverách, J-N1-3) */
+    velicina: z.enum(['obvod', 'obvodBezDveri', 'pocetMiestnosti', 'dvere']),
     zDlazdice: id,
     /** počet miestností o `menej` menší (prechodové lišty: o jednu menej) */
     menej: cele(0, 99, 'Počet').optional(),
     /** vety pri návrhu („o jednu menej než miestností s novou podlahou“, „Jedna miestnosť – …“) */
     popis: text(160).optional(),
     popisJedna: text(160).optional(),
+    /** ďalšie dlaždice do zjednotenia miestností (silikón z dlažby aj obkladu, J-N1-3) */
+    aj: z.array(id).min(1).max(10).optional(),
   }),
   z.strictObject({ druh: z.literal('zPrace'), modul: kodModuluSchema, dlazdica: id, ak: podmienkaPraceSchema.nullable() }),
-  z.strictObject({
-    druh: z.literal('kusyVMiestnostiach'),
-    predvolene: z.array(z.union([z.strictObject({ znacka: znackaSchema }), z.strictObject({ okno: z.literal(true) }), z.strictObject({ kazda: z.literal(true) })])).max(10),
-  }),
+  z.strictObject({ druh: z.literal('kusyVMiestnostiach'), predvolene: z.array(miestoKusuSchema).max(10) }),
+  /** plochy práce iného konfigurátora (dlažba 09 nad pokládkou 01, J-N1-1) */
+  z.strictObject({ druh: z.literal('plochyPrace'), modul: kodModuluSchema, dlazdica: id, ak: podmienkaPraceSchema.nullable() }),
 ])
 
 const pravidloRozsahuSchema = z.strictObject({
@@ -126,7 +137,18 @@ const vlastnaVolbaDefSchema = z.strictObject({
   druh: z.enum(['nazovCena', 'rozmer', 'percento', 'vyska', 'material']),
   text: neprazdny(60),
   znacky: z.array(znackaSchema).max(20),
+  /** vzor v poli názvu („napr. Šatník podľa výkresu“, J-N5-8) */
+  placeholder: text(80).optional(),
 })
+
+/** Voľba podľa plochy miestnosti pri kladení kusov veci (výkon klimatizácie, J-N2-2). */
+const volbaPodlaPlochySchema = z.strictObject({
+  velicina: z.literal('podlaha'),
+  pasma: z.array(z.strictObject({ do: cislo.nullable(), volba: id })).min(1).max(10),
+})
+
+/** Polia údajov riadku, do ktorých smie ísť text výskytu (J-N5-1) – polia cenníka bez miestnosti. */
+const POLIA_UDAJA = ['vyrobca', 'popis', 'typ', 'orientacia', 'rozmer', 'kodProduktu', 'profesia'] as const
 
 const zakladParametra = { id, nazov: neprazdny(120), podmienka: podmienkaVyskytuSchema.nullable() }
 
@@ -139,6 +161,12 @@ const parameterSchema = z.discriminatedUnion('typ', [
     pravidlo: pravidloRozsahuSchema.nullable(),
     ukazCenu: z.boolean(),
     vlastna: vlastnaVolbaDefSchema.nullable(),
+    /** voľba podľa plochy miestnosti pri kladení kusov */
+    podlaPlochy: volbaPodlaPlochySchema.optional(),
+    /** cena čipu = cena celého kusu s touto voľbou (J-N5-7) */
+    cenaPriCipe: z.literal('kus').optional(),
+    /** voľby sa dajú povedať agentovi (J-N3-6) */
+    vPrikaze: z.literal(true).optional(),
   }),
   z.strictObject({
     ...zakladParametra,
@@ -154,10 +182,23 @@ const parameterSchema = z.discriminatedUnion('typ', [
     predvolena: id.nullable(),
     vlastna: vlastnaVolbaDefSchema.nullable(),
   }),
-  z.strictObject({ ...zakladParametra, typ: z.literal('info'), volby: z.array(volbaInfoSchema).max(50), predvolena: id.nullable() }),
+  z.strictObject({
+    ...zakladParametra,
+    typ: z.literal('info'),
+    volby: z.array(volbaInfoSchema).max(50),
+    predvolena: id.nullable(),
+    /** voľba podľa plochy miestnosti pri kladení kusov */
+    podlaPlochy: volbaPodlaPlochySchema.optional(),
+  }),
   z.strictObject({ ...zakladParametra, typ: z.literal('prepinac'), kratko: neprazdny(60) }),
   z.strictObject({ ...zakladParametra, typ: z.literal('cislo'), jednotka: text(20), predvolene: cislo, popis: text(200) }),
-  z.strictObject({ ...zakladParametra, typ: z.literal('text'), placeholder: text(200) }),
+  z.strictObject({
+    ...zakladParametra,
+    typ: z.literal('text'),
+    placeholder: text(200),
+    /** text výskytu do údajov riadkov (dekor do „Materiál / popis“, J-N5-1) */
+    udaj: z.strictObject({ pole: z.enum(POLIA_UDAJA), sucasti: z.array(id).min(1).max(20).optional() }).optional(),
+  }),
   z.strictObject({ ...zakladParametra, typ: z.literal('farba'), predvolena: farbaSchema }),
   z.strictObject({
     ...zakladParametra,
@@ -204,6 +245,8 @@ const pravidloSucastiSchema = z.discriminatedUnion('druh', [
     delitel: delitelSchema.optional(),
     /** „lišta má“ */
     textDelitela: neprazdny(60).optional(),
+    /** ešte × hodnota číselného parametra dlaždice (dĺžka trasy na kus, dĺžka linky – J-N2-1 = J-N5-3) */
+    zParametra: id.optional(),
   }),
   z.strictObject({ druh: z.literal('cleny'), cleny: z.array(id).min(1).max(20) }),
   z.strictObject({
@@ -306,13 +349,29 @@ const navrhMiestnostiSchema = z.strictObject({
 const prepojenieSchema = z.strictObject({
   modul: kodModuluSchema,
   dlazdica: id,
-  podla: id,
-  parameter: id,
-  volby: z.record(id, id),
+  /** parameter s voľbami tam; chýba = voľba tam sa neberie (iba s `parameter`) */
+  podla: id.optional(),
+  /** parameter tu; chýba = vec bez voľby (mapovanie prázdne) */
+  parameter: id.optional(),
+  /** voľba tam → voľba tu; null = nenavrhovať */
+  volby: z.record(id, id.nullable()),
+  /** voľba tu podľa značky miestnosti pre voľby tam bez mapovania (J-N4-2) */
+  podlaMiestnosti: z.array(z.strictObject({ znacka: znackaSchema, volba: id })).min(1).max(20).optional(),
   inak: id.nullable(),
+  /** pevné parametre navrhnutého výskytu tu (J-N1-4) */
+  parametre: z.record(id, hodnotaParametraSchema).optional(),
   veta: neprazdny(200),
   tlacidlo: neprazdny(80),
   frazy: z.array(neprazdny(120)).max(10).optional(),
+})
+
+/** Čo z iného konfigurátora stačí, aby sa dlaždica hodila (J-N6-1) – začiatky slov predmetu / sekcie. */
+const obsahModuluSchema = z.strictObject({
+  modul: kodModuluSchema,
+  predmet: z.array(neprazdny(40)).min(1).max(10).optional(),
+  sekcia: z.array(neprazdny(40)).min(1).max(10).optional(),
+  okrem: z.array(neprazdny(40)).min(1).max(10).optional(),
+  co: neprazdny(60),
 })
 
 const dlazdicaSchema = z.strictObject({
@@ -331,7 +390,15 @@ const dlazdicaSchema = z.strictObject({
   skupinaMiestnosti: id.nullable(),
   odpocty: z.array(odpocetSchema).max(20),
   navrhMnozstva: z
-    .strictObject({ text: neprazdny(60), velicina: z.enum(['okna', 'dvere', 'miestnostiSoZnackou', 'miestnostiSOknom']), znacka: znackaSchema.nullable() })
+    .strictObject({
+      text: neprazdny(60),
+      velicina: z.enum(['okna', 'dvere', 'miestnostiSoZnackou', 'miestnostiSOknom', 'miestnostiSDverami']),
+      znacka: znackaSchema.nullable(),
+      /** pri návrhu so značkou: miestnosti bez týchto značiek (J-N2-3) */
+      okrem: z.array(znackaSchema).min(1).max(20).optional(),
+      /** koncovky príkazu pre agenta („do kazdej izby“, J-N3-4) */
+      slova: z.array(neprazdny(80)).max(10).optional(),
+    })
     .nullable(),
   novyVyskyt: z.record(id, hodnotaParametraSchema),
   /** skrytá v Správe – nová zákazka ju neponúka (chýba = zobrazená) */
@@ -355,8 +422,22 @@ const dlazdicaSchema = z.strictObject({
   navrhyMiestnosti: z.array(navrhMiestnostiSchema).max(10).optional(),
   /** návrh výskytov z iného konfigurátora */
   prepojenie: prepojenieSchema.optional(),
-  /** tiché vety v bloku výskytu podľa jeho voľby */
-  poznamky: z.array(z.strictObject({ ak: podmienkaVyskytuSchema, text: neprazdny(200), kym: podmienkaStavuSchema.optional() })).max(10).optional(),
+  /** tiché vety v bloku výskytu podľa jeho voľby (bez `ak` vždy), s odkazom na iný konfigurátor (J-N5-5) */
+  poznamky: z
+    .array(
+      z.strictObject({
+        ak: podmienkaVyskytuSchema.optional(),
+        text: neprazdny(200),
+        kym: podmienkaStavuSchema.optional(),
+        odkaz: z.strictObject({ modul: kodModuluSchema, text: neprazdny(80) }).optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  /** väzba na obsah zákazky (J-N6-1) */
+  kZakazke: z.union([z.strictObject({ vzdy: z.literal(true) }), z.strictObject({ obsah: z.array(obsahModuluSchema).min(1).max(10) })]).optional(),
+  /** ďalšie mená dlaždice pre agenta (synonymá a frázy, J-N5-6 + J-N6-6) */
+  frazy: z.array(neprazdny(120)).max(20).optional(),
 })
 
 export const vyskytStartuSchema = z.strictObject({
@@ -415,6 +496,8 @@ export const definiciaSchema = z
       bezMiestnosti: neprazdny(60),
       vlastnaPraca: neprazdny(60).optional(),
       inde: neprazdny(30).optional(),
+      /** predvolená MJ vlastnej práce (J-N6-7) */
+      mjVlastnej: neprazdny(20).optional(),
     }),
     kroky: z.array(krokSchema).max(20),
     rychleStarty: z
@@ -427,6 +510,10 @@ export const definiciaSchema = z
           vsetkyZPrace: z.strictObject({ znacka: znackaSchema.nullable() }).optional(),
           /** veta stíšenej karty, keď štart nemá čo pridať pre chýbajúce miestnosti */
           bezMiesta: neprazdny(120).optional(),
+          /** „Podľa zákazky“ – dlaždice s platnou väzbou na zákazku (J-N6-2) */
+          podlaZakazky: z.literal(true).optional(),
+          /** frázy agenta (J-N1-6 = J-N3-3 = J-N4-5) */
+          frazy: z.array(neprazdny(120)).max(10).optional(),
         }),
       )
       .max(20),
@@ -440,6 +527,22 @@ export const definiciaSchema = z
     rozpocetPoSekciach: z.boolean().optional(),
     /** údaje položky cenníka (výrobca, dekor, rozmer, kód) do generovaného riadku */
     udajeDoRiadku: z.boolean().optional(),
+    /** súčty v MJ („52 hod“, J-N6-5) */
+    sucetMnozstva: z.strictObject({ mj: neprazdny(20) }).optional(),
+    /** zhoda počtov s iným konfigurátorom (J-N3-2) */
+    zhodyPoctov: z
+      .array(
+        z.strictObject({
+          id,
+          nazov: neprazdny(60),
+          dlazdice: z.array(id).min(1).max(10),
+          modul: kodModuluSchema,
+          polozky: z.array(uuidSchema).min(1).max(10),
+          dlazdicaTam: id.optional(),
+        }),
+      )
+      .max(10)
+      .optional(),
   })
   .describe('Definícia dynamického konfigurátora.')
 
@@ -520,6 +623,21 @@ export function mozuSaPrekryvat(dl: Dlazdica, a: PodmienkaVyskytu | null, b: Pod
   }
   return skus(0)
 }
+
+/** Pásma vzostupne s posledným „nad“ (cenové pravidlo rozsahu, voľba podľa plochy). */
+function overPasma(pasma: readonly { do: string | null }[], cesta: string, chyba: (cesta: string, sprava: string) => void): void {
+  const posledne = pasma[pasma.length - 1] as { do: string | null }
+  if (posledne.do !== null) chyba(cesta, 'Posledné pásmo musí byť „nad“ (bez hornej hranice).')
+  const hranice = pasma.slice(0, -1).map((x) => x.do)
+  if (hranice.some((x) => x === null)) chyba(cesta, 'Hornú hranicu môže vynechať iba posledné pásmo.')
+  const cisla = hranice.filter((x): x is string => x !== null).map(Number)
+  if (cisla.some((x, i) => i > 0 && x <= (cisla[i - 1] as number))) chyba(cesta, 'Pásma musia ísť vzostupne.')
+}
+
+/** Dlaždica počíta z iného konfigurátora (materiál z prác 02, plochy práce 09) – jej konfigurátor je závislý. */
+const jeZavisla = (dl: Dlazdica) => dl.mnozstvo.druh === 'zPrace' || dl.mnozstvo.druh === 'plochyPrace'
+
+const KODY_MODULOV: ReadonlySet<string> = new Set(MODULY.map((m) => m.kod))
 
 export type MoznostiOverenia = {
   /**
@@ -621,13 +739,7 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
   }
 
   const overPravidlo = (p: PravidloRozsahu | null, cesta: string) => {
-    if (!p) return
-    const posledne = p.pasma[p.pasma.length - 1] as PravidloRozsahu['pasma'][number]
-    if (posledne.do !== null) chyba(cesta, 'Posledné pásmo musí byť „nad“ (bez hornej hranice).')
-    const hranice = p.pasma.slice(0, -1).map((x) => x.do)
-    if (hranice.some((x) => x === null)) chyba(cesta, 'Hornú hranicu môže vynechať iba posledné pásmo.')
-    const cisla = hranice.filter((x): x is string => x !== null).map(Number)
-    if (cisla.some((x, i) => i > 0 && x <= (cisla[i - 1] as number))) chyba(cesta, 'Pásma musia ísť vzostupne.')
+    if (p) overPasma(p.pasma, cesta, chyba)
   }
 
   const overCenu = (dl: Dlazdica, c: Cena, cesta: string) => {
@@ -678,8 +790,15 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
       if (cl.velicina === 'jednaStena' && par?.typ !== 'cislo') chyba(c, 'Jedna stena potrebuje parameter typu číslo (dĺžka steny).')
     })
     if (dl.mnozstvo.druh === 'odvodene') {
-      const zdroj = podlaId.get(dl.mnozstvo.zDlazdice)
-      if (zdroj?.mnozstvo.druh !== 'miestnosti') chyba(`${cesta}.mnozstvo`, 'Odvodené množstvo musí odkazovať na dlaždicu s množstvom z miestností.')
+      // zdroj z miestností alebo z plôch práce (J-N1-3 – silikón z dlažby a obkladu 09); `aj` = ďalšie také dlaždice
+      const z = dl.mnozstvo
+      const zMiestnosti = (x: Dlazdica | undefined) => x?.mnozstvo.druh === 'miestnosti' || x?.mnozstvo.druh === 'plochyPrace'
+      if (!zMiestnosti(podlaId.get(z.zDlazdice))) chyba(`${cesta}.mnozstvo`, 'Odvodené množstvo musí odkazovať na dlaždicu s množstvom z miestností.')
+      jedinecne([z.zDlazdice, ...(z.aj ?? [])], `${cesta}.mnozstvo.aj`, 'Dlaždica odvodeného množstva')
+      for (const x of z.aj ?? []) {
+        if (!podlaId.has(x)) chyba(`${cesta}.mnozstvo.aj`, `Odvodené množstvo odkazuje na neznámu dlaždicu „${x}“.`)
+        else if (!zMiestnosti(podlaId.get(x))) chyba(`${cesta}.mnozstvo.aj`, `Dlaždica „${(podlaId.get(x) as Dlazdica).nazov}“ sa neráta z miestností – odvodené množstvo z nej nevznikne.`)
+      }
     }
     overCenu(dl, dl.cena, `${cesta}.cena`)
     overSablonu(dl, dl.nazovRiadku, `${cesta}.nazovRiadku`)
@@ -741,12 +860,13 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
     dl.parametre.forEach((p, pi) => {
       const c = `${cesta}.parametre.${pi}`
       if (p.typ === 'rezerva') {
-        // rezerva výskytu (05): aj dlaždica s množstvom z miestností (hlavné množstvo s rezervou)
-        if (!skupina && dl.mnozstvo.druh !== 'miestnosti') chyba(c, 'Rezerva patrí iba do materiálu k práci alebo k dlaždici z miestností.')
+        // rezerva výskytu (05): aj dlaždica s množstvom z miestností alebo z plôch práce (09) – hlavné množstvo s rezervou
+        if (!skupina && dl.mnozstvo.druh !== 'miestnosti' && dl.mnozstvo.druh !== 'plochyPrace') chyba(c, 'Rezerva patrí iba do materiálu k práci alebo k dlaždici z miestností.')
         if (p.volby.some((o) => d(o.percento).gt(100))) chyba(c, 'Rezerva smie byť najviac 100 %.')
       }
       if (p.typ === 'cena' && p.vlastna?.druh === 'material') {
-        const variant = dl.sucasti.some((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === p.id)
+        // variant materiálu (02) alebo parameter kariet (výrobok s balením – Iná dlažba 09, J-N1-2)
+        const variant = dl.sucasti.some((s) => s.mnozstvo.druh === 'spotreba' && s.mnozstvo.variant === p.id) || dl.kartyVolieb?.parameter === p.id
         if (!variant) chyba(`${c}.vlastna`, 'Vlastný materiál sa dá pridať iba pri variante materiálu.')
       }
     })
@@ -784,7 +904,7 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
       chyba(`${cesta}.mnozstvo`, `Konfigurátor „${skupina.modul}“ nemá dlaždice – materiál nemá z čoho počítať.`)
       continue
     }
-    if (dlazdiceSCestou(zdrojovaDef).some((x) => x.dl.mnozstvo.druh === 'zPrace')) {
+    if (dlazdiceSCestou(zdrojovaDef).some((x) => jeZavisla(x.dl))) {
       chyba(`${cesta}.mnozstvo`, `Konfigurátor „${skupina.modul}“ sám počíta z iného konfigurátora – materiál z neho počítať nemôže.`)
     }
     const zdroj = dlazdicaDefinicie(zdrojovaDef, skupina.dlazdica)
@@ -851,7 +971,8 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
   const soZnackou = new Map<string, Dlazdica[]>()
   for (const { dl } of dlazdice) for (const z of new Set(dl.znacky ?? [])) soZnackou.set(z, [...(soZnackou.get(z) ?? []), dl])
   const NA_KUSY = new Set<Dlazdica['mnozstvo']['druh']>(['kusy', 'kusyVMiestnostiach', 'vypinac'])
-  const textMiesta = (m: MiestoKusu) => ('znacka' in m ? `miestnosť so značkou ${m.znacka}` : 'okno' in m ? 'miestnosť s oknom' : 'ktorákoľvek miestnosť')
+  const textMiesta = (m: MiestoKusu) =>
+    'znacka' in m ? `miestnosť so značkou ${m.znacka}${m.okrem ? ` okrem ${m.okrem.join(', ')}` : ''}` : 'okno' in m ? 'miestnosť s oknom' : 'ktorákoľvek miestnosť'
   for (const { dl, cesta } of dlazdice) {
     // `k-<uuid>` je kľúč prepisu ceny položky cenníka – dlaždica s takým id by sa s ním zrazila
     if (RE_KLUC_POLOZKY.test(dl.id)) chyba(`${cesta}.id`, `Id dlaždice „${dl.id}“ má tvar kľúča ceny položky cenníka – zvoľte iné.`)
@@ -883,8 +1004,9 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
         if (oznacene.some((x) => x.id === dl.id)) chyba(`${c}.mnozstvo`, `Dlaždica „${dl.nazov}“ nesmie rátať kusy dlaždíc so svojou vlastnou značkou „${m.znacka}“.`)
         else if (oznacene.length === 0) chyba(`${c}.mnozstvo`, `Značku „${m.znacka}“ nemá žiadna dlaždica – nie je čo rátať.`)
         for (const x of oznacene) {
-          // plocha z miestností (podlahy pre podložku, 05) sa smie rátať iba s deliteľom („jedno vystačí na 15 m²“)
-          const plocha = x.mnozstvo.druh === 'miestnosti' && m.delitel !== undefined
+          // plocha z miestností (podlahy pre podložku, 05) alebo z plôch práce (dlažba a obklad pre škárovaciu hmotu, 09)
+          // sa smie rátať iba s deliteľom („jedno vystačí na 15 m²“)
+          const plocha = (x.mnozstvo.druh === 'miestnosti' || x.mnozstvo.druh === 'plochyPrace') && m.delitel !== undefined
           if (x.id !== dl.id && !NA_KUSY.has(x.mnozstvo.druh) && !plocha) chyba(`${c}.mnozstvo`, `Dlaždica „${x.nazov}“ so značkou „${m.znacka}“ sa neráta na kusy – počet kusov z nej nevznikne.`)
           if (x.id !== dl.id && m.ak !== undefined) overVyskytu(x, m.ak, `${c}.mnozstvo.ak`)
         }
@@ -999,19 +1121,36 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
       if (n.vyber.druh === 'podlaPrepojenia' && !dl.prepojenie) chyba(`${cesta}.navrhyMiestnosti.${ni}`, `Návrh „${n.text}“ podľa prepojenia potrebuje prepojenie dlaždice „${dl.nazov}“.`)
     })
     ;(dl.poznamky ?? []).forEach((p, pi) => {
-      overVyskytu(dl, p.ak, `${cesta}.poznamky.${pi}.ak`)
+      overVyskytu(dl, p.ak ?? null, `${cesta}.poznamky.${pi}.ak`)
       if (p.kym) overStav(p.kym, `${cesta}.poznamky.${pi}.kym`)
     })
     const pr = dl.prepojenie
     if (!pr) continue
     const c = `${cesta}.prepojenie`
     if (pr.modul === def.modulKod) chyba(c, 'Prepojenie musí odkazovať na iný konfigurátor.')
-    const tu = dl.parametre.find((p) => p.id === pr.parameter)
-    if (!tu || !('volby' in tu)) chyba(c, `Prepojenie odkazuje na neznámy parameter s voľbami „${pr.parameter}“.`)
-    else {
-      for (const v of [...Object.values(pr.volby), ...(pr.inak === null ? [] : [pr.inak])]) {
-        if (!tu.volby.some((o) => o.id === v)) chyba(c, `Parameter „${tu.nazov}“ nemá voľbu „${v}“.`)
+    if (dl.mnozstvo.druh !== 'miestnosti' && dl.mnozstvo.druh !== 'plochyPrace' && dl.mnozstvo.druh !== 'kusyVMiestnostiach') {
+      chyba(c, 'Prepojenie patrí k dlaždici z miestností alebo k veci po miestnostiach.')
+    }
+    if (pr.parameter === undefined) {
+      // vec bez voľby (vešiak 09 ← 01): navrhne sa každý výskyt tam, mapovanie nemá čo určiť (J-N1-4)
+      if (pr.podla !== undefined) chyba(c, 'Prepojenie podľa voľby tam potrebuje parameter tu.')
+      if (Object.keys(pr.volby).length > 0 || pr.inak !== null || pr.podlaMiestnosti !== undefined) chyba(c, 'Prepojenie bez parametra tu nemá mapovanie volieb.')
+    } else {
+      const tu = dl.parametre.find((p) => p.id === pr.parameter)
+      if (!tu || !('volby' in tu)) chyba(c, `Prepojenie odkazuje na neznámy parameter s voľbami „${pr.parameter}“.`)
+      else {
+        const ciele = [...Object.values(pr.volby), pr.inak, ...(pr.podlaMiestnosti ?? []).map((x) => x.volba)]
+        for (const v of ciele) if (v !== null && !tu.volby.some((o) => o.id === v)) chyba(c, `Parameter „${tu.nazov}“ nemá voľbu „${v}“.`)
       }
+      if (pr.podla === undefined && Object.keys(pr.volby).length > 0) chyba(c, 'Mapovanie volieb potrebuje parameter tam („podľa“).')
+    }
+    if (pr.podlaMiestnosti) jedinecne(pr.podlaMiestnosti.map((x) => x.znacka), `${c}.podlaMiestnosti`, 'Značka miestnosti')
+    if (pr.parametre) {
+      overHodnoty(dl, pr.parametre, `${c}.parametre`)
+      if (pr.parameter !== undefined && Object.hasOwn(pr.parametre, pr.parameter)) chyba(`${c}.parametre`, `Pevné parametre nesmú obsahovať „${pr.parameter}“ – ten určuje mapovanie.`)
+    }
+    if (dl.mnozstvo.druh === 'plochyPrace' && (pr.modul !== dl.mnozstvo.modul || pr.dlazdica !== dl.mnozstvo.dlazdica)) {
+      chyba(c, 'Prepojenie dlaždice z plôch práce musí ísť na tú istú prácu, z ktorej sa berú plochy.')
     }
     if (!moznosti.zdroje || pr.modul === def.modulKod) continue
     const ina = moznosti.zdroje[pr.modul]
@@ -1020,6 +1159,11 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
       chyba(c, `Konfigurátor „${pr.modul}“ nemá dlaždicu „${pr.dlazdica}“ – prepojenie by nič nenavrhlo.`)
       continue
     }
+    // tvar (J-N4-1): miestnosti s miestnosťami, kusy s kusmi
+    const tuKusy = dl.mnozstvo.druh === 'kusyVMiestnostiach'
+    const tamKusy = NA_KUSY.has(tam.mnozstvo.druh)
+    if (tuKusy !== tamKusy) chyba(c, `Prepojenie spája miestnosti s miestnosťami alebo kusy s kusmi – „${tam.nazov}“ sa ráta ${tamKusy ? 'na kusy' : 'z miestností'}.`)
+    if (pr.podla === undefined) continue
     const podla = tam.parametre.find((p) => p.id === pr.podla)
     if (!podla || !('volby' in podla)) chyba(c, `Dlaždica „${tam.nazov}“ v konfigurátore „${pr.modul}“ nemá parameter s voľbami „${pr.podla}“.`)
     else for (const v of Object.keys(pr.volby)) if (!podla.volby.some((o) => o.id === v)) chyba(c, `Parameter „${podla.nazov}“ v konfigurátore „${pr.modul}“ nemá voľbu „${v}“.`)
@@ -1038,8 +1182,169 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
     }),
   )
 
+  overK17(def, moznosti, { dlazdice, podlaId, chyba, jedinecne, overPrace })
+
   const u = upozornenia.length > 0 ? { upozornenia } : {}
   return chyby.length > 0 ? { ok: false, chyby, ...u } : { ok: true, definicia: def, ...u }
+}
+
+/** Pomocníci `overDefiniciu`, ktoré potrebujú kontroly kola k17 (`overK17`). */
+type PomocniciOverenia = {
+  dlazdice: readonly { dl: Dlazdica; cesta: string }[]
+  podlaId: ReadonlyMap<string, Dlazdica>
+  chyba: (cesta: string, sprava: string) => void
+  jedinecne: (ids: readonly string[], cesta: string, co: string) => void
+  overPrace: (zdroj: Dlazdica | undefined, p: PodmienkaPrace | null | undefined, cesta: string) => void
+}
+
+/**
+ * Kontroly polí kola k17 (konfigurátory 06 – 18, docs/KOLO-K17.md U1 – U21): plochy práce iného konfigurátora (iný
+ * modul, karty, bez skupiny miestností, odpočtov a návrhu; so `zdroje` práca z miestností v nezávislom konfigurátore),
+ * „okrem“ pri mieste kusu a návrhu (iba so značkou, bez prieniku), karty veci (bez zvyčajných počtov a „Naraz:“),
+ * voľba podľa plochy (iba vec, jeden parameter, pásma vzostupne, voľby existujú), cena celého kusu pri čipe (s cenou
+ * pri čipoch), voľby v príkaze (iba vec), text do údajov riadku (súčasti existujú, jedno pole raz), násobok parametrom
+ * (číselný parameter, nie v materiáli k práci), odkaz vety (iný konfigurátor), väzba na zákazku (iný konfigurátor,
+ * slová s písmenom), štart „Podľa zákazky“ (bez výskytov, nie „ku všetkým prácam“, aspoň jedna dlaždica s väzbou),
+ * jedinečné frázy, súčet v MJ (niektorá dlaždica má tú MJ) a zhoda počtov (dlaždice na kusy, iný konfigurátor; so
+ * `zdroje` aj dlaždica tam).
+ */
+function overK17(def: DefiniciaKonfiguratora, moznosti: MoznostiOverenia, h: PomocniciOverenia): void {
+  const { dlazdice, podlaId, chyba, jedinecne, overPrace } = h
+  const jeVec = (dl: Dlazdica) => dl.mnozstvo.druh === 'kusyVMiestnostiach'
+  const naKusy = (dl: Dlazdica) => dl.mnozstvo.druh === 'kusy' || dl.mnozstvo.druh === 'kusyVMiestnostiach' || dl.mnozstvo.druh === 'vypinac'
+  const inyModul = (kod: string, cesta: string, co: string) => {
+    if (kod === def.modulKod) chyba(cesta, `${co} musí odkazovať na iný konfigurátor.`)
+    else if (!KODY_MODULOV.has(kod)) chyba(cesta, `${co} odkazuje na neznámy konfigurátor „${kod}“.`)
+  }
+
+  for (const { dl, cesta } of dlazdice) {
+    const zdroj = dl.mnozstvo
+    // U1 – plochy práce iného konfigurátora (J-N1-1)
+    if (zdroj.druh === 'plochyPrace') {
+      const c = `${cesta}.mnozstvo`
+      if (zdroj.modul === def.modulKod) chyba(c, 'Plochy práce musia byť z iného konfigurátora.')
+      if (!dl.kartyVolieb) chyba(`${cesta}.kartyVolieb`, `Dlaždica „${dl.nazov}“ z plôch práce potrebuje karty volieb.`)
+      if (dl.skupinaMiestnosti !== null) chyba(`${cesta}.skupinaMiestnosti`, 'Plochy práce nemajú skupinu miestností – jednu plochu má najviac jeden výrobok.')
+      if (dl.odpocty.length > 0) chyba(`${cesta}.odpocty`, 'Plochy práce nemajú odpočty.')
+      if (dl.navrhMnozstva !== null) chyba(`${cesta}.navrhMnozstva`, 'Plochy práce nemajú návrh množstva.')
+      const ina = moznosti.zdroje && zdroj.modul !== def.modulKod ? moznosti.zdroje[zdroj.modul] : undefined
+      if (moznosti.zdroje && zdroj.modul !== def.modulKod && !ina) chyba(c, `Konfigurátor „${zdroj.modul}“ nemá dlaždice – plochy nie je z čoho vziať.`)
+      if (ina) {
+        if (dlazdiceSCestou(ina).some((x) => jeZavisla(x.dl))) chyba(c, `Konfigurátor „${zdroj.modul}“ sám počíta z iného konfigurátora – plochy z neho brať nemožno.`)
+        const tam = dlazdicaDefinicie(ina, zdroj.dlazdica)
+        if (!tam) chyba(c, `Konfigurátor „${zdroj.modul}“ nemá prácu „${zdroj.dlazdica}“.`)
+        else if (tam.mnozstvo.druh !== 'miestnosti') chyba(c, `Práca „${tam.nazov}“ sa nepočíta z miestností – plochy z nej nevzniknú.`)
+        else overPrace(tam, zdroj.ak, `${c}.ak`)
+      }
+    }
+    // U8 – „okrem“ pri mieste kusu (J-N2-3 = J-N5-2)
+    if (zdroj.druh === 'kusyVMiestnostiach') {
+      zdroj.predvolene.forEach((m, mi) => {
+        if ('znacka' in m && m.okrem?.includes(m.znacka)) chyba(`${cesta}.mnozstvo.predvolene.${mi}`, `Miesto kusu nesmie mať značku „${m.znacka}“ aj medzi „okrem“.`)
+      })
+    }
+    // U8, U18 – návrh množstva: „okrem“ iba so značkou, slová agenta jedinečné
+    const n = dl.navrhMnozstva
+    if (n?.okrem) {
+      if (n.znacka === null) chyba(`${cesta}.navrhMnozstva.okrem`, '„Okrem“ v návrhu potrebuje značku miestnosti.')
+      else if (n.okrem.includes(n.znacka)) chyba(`${cesta}.navrhMnozstva.okrem`, `Návrh nesmie mať značku „${n.znacka}“ aj medzi „okrem“.`)
+    }
+    if (n?.slova) jedinecne(n.slova, `${cesta}.navrhMnozstva.slova`, 'Slovo návrhu')
+    // U10 – karty veci (J-N4-3): zvyčajné počty sú po dlaždici, nie po karte; „Naraz:“ pri kartách veci odložené (K9)
+    if (dl.kartyVolieb && jeVec(dl)) {
+      if (dl.zvycajne) chyba(`${cesta}.zvycajne`, 'Karty s kusmi nemajú zvyčajné počty – kusy sa pridávajú na kartách.')
+      if ((dl.navrhyMiestnosti ?? []).length > 0) chyba(`${cesta}.navrhyMiestnosti`, 'Návrhy „Naraz:“ pri kartách s kusmi zatiaľ nie sú – kusy sa pridávajú na karte.')
+    }
+    // U7, U13, U16, U18 – parametre
+    if (dl.parametre.filter((p) => (p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy).length > 1) {
+      chyba(`${cesta}.parametre`, `Dlaždica „${dl.nazov}“ smie mať voľbu podľa plochy najviac v jednom parametri.`)
+    }
+    const udaje: { pole: string; sucasti: readonly string[] | null }[] = []
+    dl.parametre.forEach((p, pi) => {
+      const c = `${cesta}.parametre.${pi}`
+      if ((p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy) {
+        if (!jeVec(dl)) chyba(`${c}.podlaPlochy`, 'Voľba podľa plochy patrí iba k veci po miestnostiach.')
+        overPasma(p.podlaPlochy.pasma, `${c}.podlaPlochy`, chyba)
+        for (const x of p.podlaPlochy.pasma) if (!p.volby.some((o) => o.id === x.volba)) chyba(`${c}.podlaPlochy`, `Parameter „${p.nazov}“ nemá voľbu „${x.volba}“.`)
+      }
+      if (p.typ === 'cena' && p.cenaPriCipe === 'kus' && !p.ukazCenu) chyba(`${c}.cenaPriCipe`, 'Cena celého kusu pri čipe potrebuje „pri čipoch ukázať cenu“.')
+      if (p.typ === 'cena' && p.vPrikaze === true && !jeVec(dl)) chyba(`${c}.vPrikaze`, 'Voľby v príkaze agenta patria iba k veci po miestnostiach.')
+      if (p.typ === 'text' && p.udaj) {
+        for (const sid of p.udaj.sucasti ?? []) if (!dl.sucasti.some((s) => s.id === sid)) chyba(`${c}.udaj.sucasti`, `Údaj odkazuje na neznámu súčasť „${sid}“.`)
+        const sucasti = p.udaj.sucasti ?? null
+        const zrazka = udaje.some((u) => u.pole === (p.udaj as { pole: string }).pole && (u.sucasti === null || sucasti === null || u.sucasti.some((x) => sucasti.includes(x))))
+        if (zrazka) chyba(`${c}.udaj`, `Dva texty dlaždice „${dl.nazov}“ idú do toho istého údaja riadku „${p.udaj.pole}“.`)
+        udaje.push({ pole: p.udaj.pole, sucasti })
+      }
+    })
+    // U6 – násobok číselným parametrom (J-N2-1 = J-N5-3)
+    dl.sucasti.forEach((s, si) => {
+      const m = s.mnozstvo
+      if (m.druh !== 'hlavne' || m.zParametra === undefined) return
+      const c = `${cesta}.sucasti.${si}.mnozstvo`
+      if (zdroj.druh === 'zPrace') return void chyba(c, 'Násobok parametrom nepatrí do materiálu k práci.')
+      const par = dl.parametre.find((p) => p.id === m.zParametra)
+      if (par?.typ !== 'cislo') chyba(c, `Množstvo súčasti „${s.nazov}“ odkazuje na parameter „${m.zParametra}“, ktorý nie je číslo.`)
+    })
+    // U15 – veta s odkazom na iný konfigurátor (J-N5-5)
+    ;(dl.poznamky ?? []).forEach((p, pi) => {
+      if (p.odkaz) inyModul(p.odkaz.modul, `${cesta}.poznamky.${pi}.odkaz`, 'Odkaz vety')
+    })
+    // U11 – väzba na obsah zákazky (J-N6-1)
+    const vazba = dl.kZakazke
+    if (vazba && 'obsah' in vazba) {
+      vazba.obsah.forEach((o, oi) => {
+        const c = `${cesta}.kZakazke.obsah.${oi}`
+        inyModul(o.modul, `${c}.modul`, 'Väzba na zákazku')
+        for (const [pole, slova] of [
+          ['predmet', o.predmet],
+          ['sekcia', o.sekcia],
+          ['okrem', o.okrem],
+        ] as const) {
+          if (slova?.some((x) => normalizujSlovo(x) === '')) chyba(`${c}.${pole}`, 'Slovo väzby musí mať aspoň jedno písmeno alebo číslicu.')
+        }
+      })
+    }
+    // U18 – frázy agenta dlaždice
+    if (dl.frazy) jedinecne(dl.frazy, `${cesta}.frazy`, 'Fráza')
+  }
+
+  // U11, U18 – rýchle štarty: frázy, „Podľa zákazky“ (J-N6-2)
+  const sVazbou = dlazdice.some((x) => x.dl.kZakazke !== undefined)
+  def.rychleStarty.forEach((r, ri) => {
+    const c = `rychleStarty.${ri}`
+    if (r.frazy) jedinecne(r.frazy, `${c}.frazy`, 'Fráza')
+    if (r.podlaZakazky !== true) return
+    if (r.vyskyty.length > 0) chyba(`${c}.vyskyty`, 'Štart „Podľa zákazky“ nemá vlastné výskyty – pridá dlaždice s väzbou na zákazku.')
+    if (r.vsetkyZPrace) chyba(c, 'Štart „Podľa zákazky“ nemôže byť zároveň „ku všetkým prácam“.')
+    if (!sVazbou) chyba(c, 'Štart „Podľa zákazky“ potrebuje aspoň jednu dlaždicu s väzbou na zákazku.')
+  })
+
+  // U12 – súčty v MJ (J-N6-5)
+  const mj = def.sucetMnozstva?.mj
+  if (mj !== undefined && !dlazdice.some((x) => x.dl.mj === mj)) chyba('sucetMnozstva', `Žiadna dlaždica nemá MJ „${mj}“ – súčet v MJ by bol prázdny.`)
+
+  // U19 – zhoda počtov s iným konfigurátorom (J-N3-2)
+  const zhody = def.zhodyPoctov ?? []
+  jedinecne(
+    zhody.map((z) => z.id),
+    'zhodyPoctov',
+    'Zhoda počtov',
+  )
+  zhody.forEach((z, zi) => {
+    const c = `zhodyPoctov.${zi}`
+    inyModul(z.modul, `${c}.modul`, 'Zhoda počtov')
+    jedinecne(z.dlazdice, `${c}.dlazdice`, 'Dlaždica')
+    jedinecne(z.polozky, `${c}.polozky`, 'Položka')
+    for (const x of z.dlazdice) {
+      const dl = podlaId.get(x)
+      if (!dl) chyba(`${c}.dlazdice`, `Zhoda počtov odkazuje na neznámu dlaždicu „${x}“.`)
+      else if (!naKusy(dl)) chyba(`${c}.dlazdice`, `Dlaždica „${dl.nazov}“ sa neráta na kusy – počet sa nedá porovnať.`)
+    }
+    if (z.dlazdicaTam === undefined || !moznosti.zdroje || z.modul === def.modulKod) return
+    const ina = moznosti.zdroje[z.modul]
+    if (!ina || !dlazdicaDefinicie(ina, z.dlazdicaTam)) chyba(`${c}.dlazdicaTam`, `Konfigurátor „${z.modul}“ nemá dlaždicu „${z.dlazdicaTam}“ – odkaz by viedol nikam.`)
+  })
 }
 
 /** Položky cenníka, na ktoré definícia odkazuje (server overí, že existujú; čítanie pribalí ich ceny). */
@@ -1073,5 +1378,7 @@ export function mjDefinicie(def: DefiniciaKonfiguratora): string[] {
     out.add(dl.mj)
     dl.sucasti.forEach((s) => s.mj !== null && out.add(s.mj))
   }
+  // predvolená MJ vlastnej práce (J-N6-7)
+  if (def.texty.mjVlastnej !== undefined) out.add(def.texty.mjVlastnej)
   return [...out].sort()
 }

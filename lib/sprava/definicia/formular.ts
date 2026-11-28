@@ -691,6 +691,6 @@ export function zmenKdeMiestnosti(vs: VyskytStartu, kde: KdeMiestnosti, dl: Pick
   if (kde === 'predvolene') return { ...bez, miestnosti: null }
   if (kde === 'vybrane') return { ...bez, miestnosti: vs.miestnosti ?? (navrhy.includes('izba') ? { druh: 'soZnackou', znacky: ['izba'] } : { druh: 'vsetky' }) }
   const parametre = { ...vs.parametre }
-  if (dl.prepojenie) delete parametre[dl.prepojenie.parameter]
+  if (dl.prepojenie?.parameter !== undefined) delete parametre[dl.prepojenie.parameter]
   return { ...bez, miestnosti: null, parametre, podlaPrepojenia: true }
 }

@@ -190,8 +190,8 @@ export function vyskytySPrepojenia(
   const skupiny = new Map<Id, Set<string>>()
   for (const v of (z.konfig.dlazdice[zdroj.id] as StavDlazdice).vyskyty) {
     if (v.vlastne !== null) continue
-    const tam = zvolenaVolba(hodnotyVyskytu(z.konfig, zdroj, v), p.podla)?.id
-    const ciel = tam !== undefined && Object.hasOwn(p.volby, tam) ? (p.volby[tam] as Id) : p.inak
+    const tam = p.podla === undefined ? undefined : zvolenaVolba(hodnotyVyskytu(z.konfig, zdroj, v), p.podla)?.id
+    const ciel = tam !== undefined && Object.hasOwn(p.volby, tam) ? (p.volby[tam] as Id | null) : p.inak
     const kody = v.miestnosti.filter((kod) => poradie.has(kod))
     if (ciel === null || kody.length === 0) continue
     const sk = skupiny.get(ciel) ?? new Set<string>()
@@ -298,7 +298,7 @@ export function konfigZRychlehoStartu(
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
     const p = dl?.prepojenie
     if (!dl || !p) return []
-    return vyskytySPrepojenia(dl, ine, miestnosti).map((g) => ({ ...vs, parametre: { ...vs.parametre, [p.parameter]: g.volba }, kody: g.kody }))
+    return vyskytySPrepojenia(dl, ine, miestnosti).map((g) => ({ ...vs, parametre: { ...vs.parametre, ...(p.parameter === undefined ? {} : { [p.parameter]: g.volba }) }, kody: g.kody }))
   })
   for (const vs of poradie) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)

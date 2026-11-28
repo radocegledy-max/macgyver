@@ -32,6 +32,8 @@ export type TextyDefinicie = {
   vlastnaPraca?: string
   /** miesto bez miestnosti pri kusoch po miestnostiach („Inde“ – čip aj názov riadku); chýba = „Inde“ */
   inde?: string
+  /** predvolená MJ formulára „Vlastná práca“ („hod“ – réžia, docs/KONFIGURATOR-REZIA.md J-N6-7); chýba = „ks“ */
+  mjVlastnej?: string
 }
 
 export type DefiniciaKonfiguratora = {
@@ -67,7 +69,39 @@ export type DefiniciaKonfiguratora = {
    * údajov ako doteraz.
    */
   udajeDoRiadku?: boolean
+  /**
+   * súčty v MJ (docs/KONFIGURATOR-REZIA.md J-N6-5): dlaždice s touto MJ sa v hlavičkách, krokoch, rozpočte naživo a lište
+   * sčítajú v MJ („52 hod · 1 820 €“), nie iba v eurách. Chýba = texty ako doteraz.
+   */
+  sucetMnozstva?: { mj: string }
+  /**
+   * zhoda počtov s iným konfigurátorom (docs/KONFIGURATOR-OKNA-DVERE.md J-N3-2): súvislosť „tu 6, v Stavbe – práca 3“,
+   * keď sa počty vecí tu a riadkov položiek tam líšia. Iba na čítanie – riadky od nej nezávisia.
+   */
+  zhodyPoctov?: ZhodaPoctov[]
 }
+
+/**
+ * Porovnanie počtu kusov dlaždíc `dlazdice` tohto konfigurátora so súčtom množstiev riadkov položiek cenníka `polozky`
+ * konfigurátora `modul` („Osadenie dverí“); `dlazdicaTam` = kam vedie odkaz („Otvoriť …“), chýba = modul.
+ */
+export type ZhodaPoctov = { id: Id; nazov: string; dlazdice: Id[]; modul: string; polozky: Uuid[]; dlazdicaTam?: Id }
+
+// --- väzba na obsah zákazky (docs/KONFIGURATOR-REZIA.md §3.1, J-N6-1) -------------------------------------------------
+
+/**
+ * Čo z iného konfigurátora zákazky stačí, aby sa dlaždica hodila: modul je zapnutý a má aspoň jednu započítanú položku
+ * s kladným množstvom (generovanú aj ručnú); `predmet` / `sekcia` = začiatky slov (bez diakritiky), z ktorých aspoň
+ * jeden musí byť v predmete / názve sekcie položky (chýba = hocijaká položka), `okrem` = predmety s týmito začiatkami
+ * sa nerátajú; `co` = ako to povie veta („okná“, „dlažba alebo obklad“).
+ */
+export type ObsahModulu = { modul: string; predmet?: string[]; sekcia?: string[]; okrem?: string[]; co: string }
+/** Väzba dlaždice na zákazku: vždy, alebo keď sedí aspoň jeden obsah. Iba na čítanie – riadky od nej nezávisia. */
+export type VazbaNaZakazku = { vzdy: true } | { obsah: ObsahModulu[] }
+/** Obsah ostatných konfigurátorov zákazky (`obsahZakazky`): kód zapnutého modulu → názov a jeho položky s množstvom. */
+export type ObsahZakazky = Readonly<Record<string, { nazov: string; polozky: readonly { predmet: string; sekcia: string }[] }>>
+/** Vyhodnotená väzba (`platiVazba`): platí a ktoré obsahy ju splnili (vety pásu, súvislostí, karty štartu). */
+export type VysledokVazby = { plati: boolean; zdroje: { modul: string; co: string }[] }
 
 /**
  * Návrh „Naraz:“ v bloku výskytu (docs/KONFIGURATOR-PODLAHA.md §2.3): miestnosti podľa výberu alebo podľa prepojenia na
@@ -82,13 +116,29 @@ export type NavrhMiestnosti = { id: Id; text: string; vyber: VyberMiestnosti | {
 export type Prepojenie = {
   modul: string
   dlazdica: Id
-  /** parameter s voľbami tam (typ pokládky) */
-  podla: Id
-  /** parameter tu (výrobok, parameter kariet) */
-  parameter: Id
-  /** voľba tam → voľba tu; voľba tam bez mapovania → `inak` (null = výskyt sa nenavrhne) */
-  volby: Record<Id, Id>
+  /**
+   * parameter s voľbami tam (typ pokládky, batéria); chýba = voľba tam sa neberie – voľbu tu určí `podlaMiestnosti`,
+   * inak `inak` (docs/KONFIGURATOR-SANITA.md J-N1-4). Iba spolu s `parameter`.
+   */
+  podla?: Id
+  /**
+   * parameter tu (výrobok, parameter kariet, typ veci); chýba = vec bez voľby – navrhne sa každý výskyt tam (`volby` je
+   * prázdne, `inak` null, bez `podla` a `podlaMiestnosti`)
+   */
+  parameter?: Id
+  /**
+   * voľba tam → voľba tu; `null` = túto voľbu nenavrhovať („Bez montáže – iba vývod“); voľba tam bez kľúča →
+   * `podlaMiestnosti` → `inak` (null = výskyt sa nenavrhne)
+   */
+  volby: Record<Id, Id | null>
+  /**
+   * voľby tam bez mapovania: voľba tu podľa značky miestnosti (prvá zhoda v poradí, po miestnostiach – kúpeľňa nástenné,
+   * kuchyňa bodové), inak `inak` (docs/KONFIGURATOR-SVIETIDLA-KUCHYNA.md J-N4-2)
+   */
+  podlaMiestnosti?: { znacka: string; volba: Id }[]
   inak: Id | null
+  /** pevné parametre navrhnutého výskytu tu (WC závesné, radiátor s tyčou) – po voľbe z mapovania */
+  parametre?: Record<Id, HodnotaParametra>
   /** „V Stavbe – práca sa kladie plávajúca podlaha“ */
   veta: string
   /** „{volby} do tých istých miestností“ */
@@ -97,8 +147,11 @@ export type Prepojenie = {
   frazy?: string[]
 }
 
-/** Tichá veta v bloku výskytu podľa jeho voľby, voliteľne iba kým platí podmienka stavu („kým podložka nie je“). */
-export type PoznamkaVyskytu = { ak: PodmienkaVyskytu; text: string; kym?: PodmienkaStavu }
+/**
+ * Tichá veta v bloku výskytu podľa jeho voľby (`ak` chýba = vždy), voliteľne iba kým platí podmienka stavu („kým
+ * podložka nie je“); `odkaz` = odkaz na iný konfigurátor za vetou („Drez pridáte v … – Otvoriť“, J-N5-5).
+ */
+export type PoznamkaVyskytu = { ak?: PodmienkaVyskytu; text: string; kym?: PodmienkaStavu; odkaz?: { modul: string; text: string } }
 
 /** Číslo pravidla vo výsledku: použité, z definície a či je upravené v zákazke (vzor `naKus`, `zDlazdic.delitel`). */
 export type CisloPravidla = { hodnota: Cislo; povodne: Cislo; upravene: boolean }
@@ -190,10 +243,23 @@ export type Dlazdica = {
   prepojenie?: Prepojenie
   /** tiché vety v bloku výskytu podľa jeho voľby */
   poznamky?: PoznamkaVyskytu[]
+  /**
+   * väzba na obsah zákazky (docs/KONFIGURATOR-REZIA.md J-N6-1): dlaždica sa hodí, keď zákazka má niečo z iného
+   * konfigurátora – štart „Podľa zákazky“ (`RychlyStart.podlaZakazky`), pás doplnenia, súvislosti. Iba na čítanie.
+   */
+  kZakazke?: VazbaNaZakazku
+  /**
+   * ďalšie mená dlaždice pre agenta (synonymá aj frázy – „gauč“, „záclony“, „dohľad pri oknách“) – normalizované;
+   * príkaz s ním hľadá túto dlaždicu ako s jej názvom (J-N5-6 + J-N6-6)
+   */
+  frazy?: string[]
 }
 
-/** Kritérium miesta prvého kusu: miestnosť so značkou · miestnosť s oknom (okna > 0) · ktorákoľvek miestnosť. */
-export type MiestoKusu = { znacka: string } | { okno: true } | { kazda: true }
+/**
+ * Kritérium miesta prvého kusu: miestnosť so značkou (a bez žiadnej z `okrem` – „izba okrem obývačky“, J-N2-3 = J-N5-2)
+ * · miestnosť s oknom (okna > 0) · ktorákoľvek miestnosť.
+ */
+export type MiestoKusu = { znacka: string; okrem?: string[] } | { okno: true } | { kazda: true }
 
 /**
  * Kusy výskytu po miestnostiach (zdroj `kusyVMiestnostiach`): KÓD miestnosti → počet (celé ≥ 1) a „Inde“ (bez
@@ -219,7 +285,19 @@ export type ZdrojMnozstva =
    * `Vyskyt.vynechane`): obvod, obvod bez dverí (soklové lišty) alebo počet miestností − `menej` (prechodové lišty –
    * živý návrh `VysledokVyskytu.navrh`); `popis` / `popisJedna` = vety pri návrhu (docs/KONFIGURATOR-PODLAHA.md §2.3)
    */
-  | { druh: 'odvodene'; velicina: 'obvod' | 'obvodBezDveri' | 'pocetMiestnosti'; zDlazdice: Id; menej?: Cislo; popis?: string; popisJedna?: string }
+  /**
+   * `velicina: 'dvere'` = súčet dverí miestností (lišta pri dverách); `aj` = ďalšie dlaždice, ktorých miestnosti sa
+   * pridajú do zjednotenia (silikón z dlažby aj obkladu, J-N1-3); pri zdroji `plochyPrace` = miestnosti plôch
+   */
+  | {
+      druh: 'odvodene'
+      velicina: 'obvod' | 'obvodBezDveri' | 'pocetMiestnosti' | 'dvere'
+      zDlazdice: Id
+      menej?: Cislo
+      popis?: string
+      popisJedna?: string
+      aj?: Id[]
+    }
   /**
    * skupina materiálu (docs/KONFIGURATOR-MATERIAL.md §2.2): množstvo z výskytov dlaždice `dlazdica` zdrojového
    * konfigurátora `modul` (pripnutá revízia zákazky), ktoré spĺňajú `ak`; hlavný riadok nevznikne
@@ -230,6 +308,12 @@ export type ZdrojMnozstva =
    * do miestnosti podľa kritérií `predvolene` (prvé kritérium, ktoré spĺňa aspoň jedna miestnosť; žiadne = „Inde“)
    */
   | { druh: 'kusyVMiestnostiach'; predvolene: MiestoKusu[] }
+  /**
+   * plochy práce iného konfigurátora (docs/KONFIGURATOR-SANITA.md J-N1-1): množstvo výskytu = súčet m² vybraných
+   * výskytov (`Vyskyt.plochy`) dlaždice `dlazdica` zdrojového konfigurátora `modul`, ktoré spĺňajú `ak` (dlažba 09 nad
+   * pokládkou dlažby 01); miestnosti výskytu = miestnosti plôch. Iba dlaždica s kartami a opakovaním.
+   */
+  | { druh: 'plochyPrace'; modul: string; dlazdica: Id; ak: PodmienkaPrace | null }
 
 /** Hlavné množstvo výskytu z miestností = súčet členov, ktorých podmienka platí, cez vybrané miestnosti. */
 export type ClenPlochy = { id: Id; velicina: VelicinaMiestnosti; parameter: Id | null; podmienka: PodmienkaVyskytu | null }
@@ -260,8 +344,19 @@ export type VyberMiestnosti =
   /** iba v rýchlom štarte (obývačka na farebnú stenu); žiadna taká miestnosť = výskyt sa nevloží */
   | { druh: 'prvaSoZnackou'; znacka: string }
 
-/** Návrh množstva (čip „podľa okien: 4“); `miestnostiSOknom` = počet miestností s oknom („Do každej miestnosti s oknom“). */
-export type NavrhMnozstva = { text: string; velicina: 'okna' | 'dvere' | 'miestnostiSoZnackou' | 'miestnostiSOknom'; znacka: string | null }
+/**
+ * Návrh množstva (čip „podľa okien: 4“); `miestnostiSOknom` = počet miestností s oknom („Do každej miestnosti s oknom“),
+ * `miestnostiSDverami` = 1 kus do každej miestnosti s dverami (pri `znacka` iba so značkou – J-N3-1); `okrem` = pri
+ * návrhu so značkou miestnosti bez týchto značiek („Do každej izby“ bez kúpeľne – J-N2-3); `slova` = koncovky príkazu
+ * pre agenta („do kazdej izby“, „podla okien“ – J-N3-4), normalizované.
+ */
+export type NavrhMnozstva = {
+  text: string
+  velicina: 'okna' | 'dvere' | 'miestnostiSoZnackou' | 'miestnostiSOknom' | 'miestnostiSDverami'
+  znacka: string | null
+  okrem?: string[]
+  slova?: string[]
+}
 
 // --- parametre a voľby (§3.3) ----------------------------------------------------------------------------------
 
@@ -291,7 +386,13 @@ export type VolbaInfo = VolbaZaklad
  * „+ vlastný …“: aký formulár ponúkne a aké značky dostane nová voľba (vlastná farba je farebná). `material` =
  * vlastný variant materiálu (názov, balenie, cena) – iba pri variante skupiny materiálu.
  */
-export type VlastnaVolbaDef = { druh: 'nazovCena' | 'rozmer' | 'percento' | 'vyska' | 'material'; text: string; znacky: string[] }
+export type VlastnaVolbaDef = {
+  druh: 'nazovCena' | 'rozmer' | 'percento' | 'vyska' | 'material'
+  text: string
+  znacky: string[]
+  /** vzor v poli názvu („napr. Šatník podľa výkresu“ – J-N5-8); chýba = vzor podľa druhu */
+  placeholder?: string
+}
 
 /** Cenové pravidlo podľa parametra: pásmo podľa rozmeru voľby → položka cenníka (null = pásmo bez ceny). */
 export type PravidloRozsahu = {
@@ -302,6 +403,13 @@ export type PravidloRozsahu = {
 
 type ZakladParametra = { id: Id; nazov: string; podmienka: PodmienkaVyskytu | null }
 
+/**
+ * Voľba podľa plochy miestnosti (docs/KONFIGURATOR-KLIMATIZACIE.md J-N2-2): pri kladení kusov veci dostane výskyt voľbu
+ * pásma, do ktorého patrí podlaha miestnosti (≤ `do` vrátane; posledné `do: null` = „nad“); miestnosť bez rozmeru a
+ * „Inde“ = predvolená voľba. Iba vec (zdroj `kusyVMiestnostiach`), najviac jeden taký parameter v dlaždici.
+ */
+export type VolbaPodlaPlochy = { velicina: 'podlaha'; pasma: { do: Cislo | null; volba: Id }[] }
+
 export type ParameterCeny = ZakladParametra & {
   typ: 'cena'
   volby: VolbaCeny[]
@@ -310,6 +418,15 @@ export type ParameterCeny = ZakladParametra & {
   /** pri čipoch ukázať cenu voľby */
   ukazCenu: boolean
   vlastna: VlastnaVolbaDef | null
+  /** voľba podľa plochy miestnosti pri kladení kusov (výkon klimatizácie) */
+  podlaPlochy?: VolbaPodlaPlochy
+  /**
+   * `'kus'` = cena čipu je cena celého kusu výskytu s touto voľbou (všetky súčasti, čísla výskytu – „Odhad podľa dĺžky“
+   * vedľa hotových výrobkov, J-N5-7); chýba = cena položky voľby
+   */
+  cenaPriCipe?: 'kus'
+  /** voľby (názov, krátky názov) sa dajú povedať agentovi („pridaj 2-krídlové okno do kuchyne“, J-N3-6) */
+  vPrikaze?: true
 }
 export type ParameterPriplatku = ZakladParametra & {
   typ: 'priplatok'
@@ -318,13 +435,25 @@ export type ParameterPriplatku = ZakladParametra & {
   vlastna: VlastnaVolbaDef | null
 }
 export type ParameterVysky = ZakladParametra & { typ: 'vyska'; volby: VolbaVysky[]; predvolena: Id | null; vlastna: VlastnaVolbaDef | null }
-export type ParameterInfo = ZakladParametra & { typ: 'info'; volby: VolbaInfo[]; predvolena: Id | null }
+export type ParameterInfo = ZakladParametra & {
+  typ: 'info'
+  volby: VolbaInfo[]
+  predvolena: Id | null
+  /** voľba podľa plochy miestnosti pri kladení kusov (J-N2-2) */
+  podlaPlochy?: VolbaPodlaPlochy
+}
 /** „aj stropy“ */
 export type ParameterPrepinac = ZakladParametra & { typ: 'prepinac'; kratko: string }
 /** dĺžka steny */
 export type ParameterCislo = ZakladParametra & { typ: 'cislo'; jednotka: string; predvolene: Cislo; popis: string }
-/** odtieň */
-export type ParameterText = ZakladParametra & { typ: 'text'; placeholder: string }
+/** Pole údajov riadku (`polozka.udaje`, stĺpce ponuky „Výrobca“, „Materiál / popis“ …), do ktorého ide text výskytu. */
+export type PoleUdajaRiadku = 'vyrobca' | 'popis' | 'typ' | 'orientacia' | 'rozmer' | 'kodProduktu' | 'profesia'
+
+/**
+ * odtieň; `udaj` = neprázdny text výskytu ide do údajov riadkov výskytu (`udaj.pole` – dekor do „Materiál / popis“),
+ * pri `sucasti` iba riadkov týchto súčastí, a krátky popis výskytu ho vynechá (J-N5-1)
+ */
+export type ParameterText = ZakladParametra & { typ: 'text'; placeholder: string; udaj?: { pole: PoleUdajaRiadku; sucasti?: Id[] } }
 /** vzorka (#RRGGBB), iba rozhranie */
 export type ParameterFarba = ZakladParametra & { typ: 'farba'; predvolena: string }
 /**
@@ -407,7 +536,11 @@ export type PravidloSucasti =
    * `rezerva` (%) a `delitel` (desatinný) – q = ⌈r2(hlavné × krat × (1 + rezerva)) ÷ deliteľ⌉ (soklové lišty: obvod
    * + 5 %, lišta má 2,4 m – docs/KONFIGURATOR-PODLAHA.md §2.3); `textDelitela` = „lišta má“
    */
-  | { druh: 'hlavne'; krat?: Cislo; rezerva?: Cislo; delitel?: Cislo; textDelitela?: string }
+  /**
+   * `zParametra` = ešte × hodnota číselného parametra (`cislo`) tej istej dlaždice (dĺžka trasy na kus, dĺžka linky –
+   * J-N2-1 = J-N5-3): q = ⌈r2(hlavné × krat × hodnota × (1 + rezerva)) ÷ deliteľ⌉
+   */
+  | { druh: 'hlavne'; krat?: Cislo; rezerva?: Cislo; delitel?: Cislo; textDelitela?: string; zParametra?: Id }
   /**
    * súčet hlavných množstiev výskytov zapnutých dlaždíc toho istého modulu so značkou `znacka` (Rozvody „podľa počtu
    * pripojení“); `tvary` = „1 pripojenie / 2 pripojenia / 5 pripojení“ pre vetu. `delitel` = počet ⌈N ÷ delitel⌉
@@ -578,6 +711,13 @@ export type RychlyStart = {
   vsetkyZPrace?: { znacka: string | null }
   /** veta stíšenej karty, keď štart nemá čo pridať pre chýbajúce miestnosti („Zákazka nemá kuchyňu.“) */
   bezMiesta?: string
+  /**
+   * „Podľa zákazky“ (docs/KONFIGURATOR-REZIA.md J-N6-2): štart bez vlastných výskytov pridá každú dlaždicu s `kZakazke`,
+   * ktorej väzba platí nad obsahom zákazky (poradie krokov, nie skrytú, nie už pridanú)
+   */
+  podlaZakazky?: true
+  /** frázy agenta („kupelna so sprchou“, „vsetky spotrebice do kuchyne“) – normalizované; príkaz s frázou = klik na štart */
+  frazy?: string[]
 }
 
 /** Hodnota parametra vo výskyte: voľba | prepínač | číslo | text / farba. */
@@ -700,6 +840,11 @@ export type Vyskyt = {
   hlavnyVypnuty?: true
   /** odvodené množstvo: KÓDY miestností zjednotenia, ktoré sa nerátajú (Chodba bez líšt); prázdne = pole chýba */
   vynechane?: string[]
+  /**
+   * zdroj `plochyPrace`: id výskytov práce zdrojového konfigurátora, ktorých m² výskyt ráta (zoradené, bez duplicít);
+   * id, ktoré tam už nie je (zaniknutá plocha), sa neráta. Prázdne = pole chýba.
+   */
+  plochy?: string[]
 }
 
 export type StavDlazdice = { zapnuta: boolean; vyskyty: Vyskyt[] }
@@ -869,6 +1014,8 @@ export type SucastVyskytu = {
   }
   /** iba upraviteľná súčasť s `hlavne.krat`: použité množstvo na kus, definícia a či je upravené („4 m na kus“) */
   naKus?: { krat: Cislo; povodne: Cislo; upravene: boolean }
+  /** iba pravidlo `hlavne` so `zParametra`: číselný parameter výskytu, ktorým sa násobí („5 m trasy na kus“) */
+  zParametra?: { parameter: Id; nazov: string; hodnota: Cislo; jednotka: string }
   /**
    * iba pravidlo `hlavne` s rezervou alebo deliteľom: základ (hlavné × krat), dĺžka s rezervou (2 desatinné miesta) a
    * použité čísla pravidla („20 ks – obvod 43,60 m + [5] % · lišta má [2,4] m“)
@@ -916,6 +1063,17 @@ export type VysledokVyskytu = {
   vynechane?: RozpisMiestnosti[]
   /** hlavný riadok sa neráta (`Vyskyt.hlavnyVypnuty`) */
   hlavnyVypnuty?: true
+  /**
+   * iba zdroj `plochyPrace`: vybrané existujúce plochy (výskyty práce zdroja) v poradí zdroja – krátky popis a m² plochy,
+   * kódy jej miestností; `zanikle` = koľko vybraných plôch už v zdroji nie je (iba keď > 0)
+   */
+  plochy?: { vyskyt: string; kratko: string; mnozstvo: Cislo; mj: string; miestnosti: string[] }[]
+  zanikle?: number
+  /**
+   * iba víťazná voľba ceny s balením (`VolbaCeny.balenie`) pri zdroji `miestnosti` / `plochyPrace` (J-N1-2): veľkosť
+   * balenia, počet balení a množstvo pred zaokrúhlením na celé balenia
+   */
+  balenie?: { balenie: Cislo; pocet: Cislo; pred: Cislo }
 }
 
 export type ChybaGenerovania = {

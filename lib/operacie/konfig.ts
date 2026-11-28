@@ -61,6 +61,8 @@ export function normalizujVyskyt(v: Vyskyt): Vyskyt {
   // prázdne pole zanikne
   if (v.hlavnyVypnuty === true) out.hlavnyVypnuty = true
   if (v.vynechane !== undefined && v.vynechane.length > 0) out.vynechane = [...new Set(v.vynechane)].sort()
+  // plochy práce iného konfigurátora (docs/KONFIGURATOR-SANITA.md J-N1-1) – id zoradené, bez duplicít; prázdne pole zanikne
+  if (v.plochy !== undefined && v.plochy.length > 0) out.plochy = [...new Set(v.plochy)].sort()
   return out
 }
 

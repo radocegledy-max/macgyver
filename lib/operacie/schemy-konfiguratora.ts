@@ -235,6 +235,8 @@ export const vyskytSchema = z.strictObject({
   hlavnyVypnuty: z.literal(true).optional(),
   /** odvodené množstvo: kódy miestností, ktoré sa nerátajú (lišty bez Chodby) */
   vynechane: z.array(kodMiestnostiSchema).max(200).optional(),
+  /** zdroj `plochyPrace`: id výskytov práce zdrojového konfigurátora, ktorých m² výskyt ráta (docs/KONFIGURATOR-SANITA.md J-N1-1) */
+  plochy: z.array(idVyskytuSchema).max(200, { error: 'Výskyt smie mať najviac 200 plôch.' }).optional(),
 })
 
 const stavDlazdiceSchema = z.strictObject({

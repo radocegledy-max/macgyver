@@ -357,7 +357,7 @@ function PoznamkyEditor({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dlazdica) 
                 />
               </div>
               <div className="mt-2 grid gap-2">
-                <PodmienkaVyskytuEditor popis="Pri voľbe" hodnota={p.ak} onZmen={(ak) => ak && zmenPoznamku(i, { ...p, ak })} dlazdica={dl} povinna rz="podmienka-vety" />
+                <PodmienkaVyskytuEditor popis="Pri voľbe" hodnota={p.ak ?? null} onZmen={(ak) => ak && zmenPoznamku(i, { ...p, ak })} dlazdica={dl} povinna rz="podmienka-vety" />
                 {pravidla.length > 0 && (
                   <p className="text-[13px] font-medium text-ink-2">{pravidla.map((r) => `Značka ${r.znacka} = karty so zaškrtnutím „Ráta sa do ${r.dlazdica}“.`).join(' ')}</p>
                 )}

@@ -454,6 +454,9 @@ function mnozstvoVyskytu(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[
     }
     case 'odvodene':
       return { ...mnozstvoOdvodene(k, zdroj, p, vsetky), rozmer: null }
+    case 'plochyPrace':
+      // plochy práce iného konfigurátora (J-N1-1) – výpočet príde v míľniku 2
+      return { ...bez(d(v.vlastne ?? '0')), rozmer: null }
     case 'miestnosti': {
       if (v.vlastne === null) {
         // rezerva výskytu (05): hlavné množstvo r2(Σ × (1 + r)); rozpis po miestnostiach ostáva bez rezervy

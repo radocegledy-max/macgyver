@@ -58,6 +58,9 @@ function novyZdroj(druh: ZdrojMnozstva['druh'], dl: Dlazdica, def: DefiniciaKonf
     case 'kusyVMiestnostiach':
       // ZakladDlazdice prepína cez naKusyPoMiestnostiach (bez hlavného riadku); prvý kus do ktorejkoľvek miestnosti
       return { druh, predvolene: [{ kazda: true }] }
+    case 'plochyPrace':
+      // plochy práce iného konfigurátora (kolo k17, J-N1-1) – modul a prácu doplní formulár Správy
+      return { druh, modul: '', dlazdica: '', ak: null }
   }
 }
 
@@ -72,6 +75,8 @@ function textNavrhuVeci(v: NonNullable<Dlazdica['navrhMnozstva']>['velicina']): 
       return 'Klik dá do každej miestnosti toľko kusov, koľko má dverí.'
     case 'miestnostiSoZnackou':
       return 'Klik dá jeden kus do každej miestnosti so značkou (bez značky do každej miestnosti).'
+    case 'miestnostiSDverami':
+      return 'Klik dá jeden kus do každej miestnosti s dverami (so značkou iba do takých).'
   }
 }
 

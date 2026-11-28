@@ -2272,7 +2272,7 @@ export function hlavnyRiadok(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, vys
 /** Tiché vety bloku výskytu (`Dlazdica.poznamky`): podmienka nad voľbami výskytu a voliteľne stavom modulu („kým …“). */
 export function poznamkyVyskytu(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre'>): string[] {
   const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
-  return (dl.poznamky ?? []).filter((p) => platiPodmienkaVyskytu(p.ak, hodnoty) && (p.kym === undefined || platiStav(z.definicia, z.konfig, p.kym))).map((p) => p.text)
+  return (dl.poznamky ?? []).filter((p) => (p.ak === undefined || platiPodmienkaVyskytu(p.ak, hodnoty)) && (p.kym === undefined || platiStav(z.definicia, z.konfig, p.kym))).map((p) => p.text)
 }
 
 /**

@@ -308,6 +308,7 @@ const MNOZSTVO_DLAZDICE: Readonly<Record<Dlazdica['mnozstvo']['druh'], string>> 
   rucne: 'zadané množstvo',
   odvodene: 'odvodené z inej práce',
   zPrace: 'materiál z prác iného konfigurátora',
+  plochyPrace: 'plochy práce iného konfigurátora',
   // vec (kolo k14) má v kontexte namiesto množstva „kde“ – text pre úplnosť typu
   kusyVMiestnostiach: 'kusy po miestnostiach',
 }

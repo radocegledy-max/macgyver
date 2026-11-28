@@ -424,7 +424,7 @@ export function ineNahladu(
     out[pr.modul] = { zapnuty: true, definicia: ina.definicia, konfig: predosly ? { ...predosly, dlazdice: { ...predosly.dlazdice, ...konfig.dlazdice } } : konfig }
     const v = konfig.dlazdice[tam.id]?.vyskyty[0]
     const nazvy = new Map(miestnosti.map((m) => [m.kod, m.nazov || m.kod]))
-    const volba = v ? zvolenaVolba(hodnotyVyskytu(konfig, tam, v), pr.podla) : null
+    const volba = v && pr.podla !== undefined ? zvolenaVolba(hodnotyVyskytu(konfig, tam, v), pr.podla) : null
     predpoklady.push({ modul: pr.modul, nazovModulu: ina.nazov, dlazdica: tam.nazov, volba: volba?.nazov ?? null, miestnosti: (v?.miestnosti ?? []).map((kod) => nazvy.get(kod) ?? kod) })
   }
   return { ine: out, predpoklady }

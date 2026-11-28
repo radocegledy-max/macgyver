@@ -181,6 +181,7 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
       const zdroj = def ? vsetkyDlazdice(def).find((x) => x.dlazdica.id === m.zDlazdice)?.dlazdica.nazov : undefined
       const s = `s dlaždicou ${zdroj ?? 'inou'}`
       if (m.velicina === 'obvodBezDveri') return `obvod bez dverí miestností ${s}`
+      if (m.velicina === 'dvere') return `počet dverí miestností ${s}`
       if (m.velicina === 'pocetMiestnosti') return `počet miestností ${s}${m.menej !== undefined && !d(m.menej).isZero() ? ` − ${fcislo(m.menej, 0, 0)}` : ''}`
       return `obvod miestností ${s}`
     }
@@ -190,6 +191,9 @@ export function textZdroja(m: ZdrojMnozstva, def?: DefiniciaKonfiguratora, zdroj
     }
     case 'kusyVMiestnostiach':
       return `kusy po miestnostiach – ${textKamIdePrvyKus(m.predvolene, def ? textInde(def.texty) : 'Inde')}`
+    case 'plochyPrace':
+      // plochy práce iného konfigurátora (kolo k17, J-N1-1) – podrobný text doplní Správa
+      return 'plochy práce iného konfigurátora'
   }
 }
 
