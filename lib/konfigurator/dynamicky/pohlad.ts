@@ -1148,8 +1148,9 @@ export function pasPrac(z: ZakladPohladu, prace: PraceZdrojov | null): PasPracPo
 /**
  * Veta pásu prác bez práce s materiálom (kolo k19 A4) – pravdivá aj vtedy, keď zdroj má práce bez materiálu (Priečky)
  * alebo iba pôvodné položky: „V Stavbe – práca zatiaľ nie je zvolená práca, ku ktorej sa ráta materiál (napríklad
- * Stierkovanie, Obklad alebo Maľba). Materiál sa poskladá z prác, ktoré tam zvolíte – pôvodné ani ručne pridané položky
- * sa nerátajú.“ Príklady = prvé tri práce zdroja, ku ktorým má táto definícia skupinu (poradie zdroja).
+ * Stará omietka, Nové priečky alebo Sadrokartónový strop). Materiál sa poskladá z prác, ktoré tam zvolíte – pôvodné ani
+ * ručne pridané položky sa nerátajú.“ Príklady = prvé tri práce zdroja, ku ktorým má táto definícia skupinu (poradie
+ * zdroja).
  */
 function vetaBezPrac(lokal: string, poradie: readonly Dlazdica[], skupiny: readonly Dlazdica[], kod: string): string {
   const sMaterialom = poradie.filter((dl) => skupiny.some((s) => s.mnozstvo.druh === 'zPrace' && s.mnozstvo.modul === kod && s.mnozstvo.dlazdica === dl.id))

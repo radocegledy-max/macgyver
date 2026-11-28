@@ -231,7 +231,8 @@ test.describe('Čitateľ', () => {
 test('konfigurátor bez definície (Batérie / sanita) sa správa ako doteraz: „Pridať položku“ pridá ručné položky', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
   const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), MIESTNOSTI, ['stavba-praca', SANITA])
-  await pridajRucnuPolozku(id, SANITA, 'Umývadlo keramické 60 cm')
+  // s množstvom – spúšťač bez množstva súvislosť nespustí (kolo k19 C9)
+  await pridajRucnuPolozku(id, SANITA, 'Umývadlo keramické 60 cm', '1')
   await otvorZakazku(page, id)
   await otvorSkladanie(page, SANITA)
   await otvorPanel(page)
