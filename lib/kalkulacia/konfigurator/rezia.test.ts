@@ -21,6 +21,7 @@ import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
 import { odhadVolieb } from './odhad'
 import type { DefiniciaKonfiguratora, KonfigModulu } from './typy'
 import { konfigZRychlehoStartu, pridajZoStartu } from './volby'
+import { doplnPodlaZakazky, nastavKusy, odoberVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { modulyVazieb, obsahZakazky, platiVazba } from './zakazka'
 
 const def = definicia18()
@@ -195,6 +196,52 @@ describe('zlatá sada 18 (§2.4)', () => {
     const k = konfig18(g)
     expect([odhad(k).pocetRiadkov, hodiny(k), odhad(k).predaj.zaokruhlene]).toEqual([15, '35', '1225.00'])
     expect(odhad(konfig18(['okna'])).predaj.zaokruhlene).toBe('70.00')
+  })
+})
+
+describe('štart „Podľa zákazky“ a doplnenie (J-N6-2, J-N6-3)', () => {
+  const zakazka = def.rychleStarty.find((s) => s.id === 'zakazka')!
+  const obsahZ = (moduly: Rozpocet['moduly']) => obsahZakazky(rozpocetZModulov(moduly), modulyVazieb(def))
+  const start = (moduly: Rozpocet['moduly'], k = prazdnyKonfig18()) => pridajZoStartu(def, zakazka, k, [], V, idVyskytov('z'), undefined, undefined, obsahZ(moduly))
+
+  it('C nad 01 Kompletná + 03 + 04 + 05: štart pridá tých istých 14 činností = 33 hod · 1 155,00 €; zdroje „Podľa: …“ v poradí modulov', () => {
+    const c = start(zakazkaC())
+    expect(c.preskocene).toEqual([])
+    expect(Object.keys(c.konfig.dlazdice)).toEqual(podlaZakazky(zakazkaC()).map((x) => x.id))
+    expect([odhad(c.konfig).pocetRiadkov, hodiny(c.konfig), odhad(c.konfig).predaj.zaokruhlene]).toEqual([14, '33', '1155.00'])
+    expect([...new Set((c.zdroje ?? []).map((z) => z.modul))]).toEqual(['elektroinstalacia', 'zdravotechnika', 'stavba-praca', 'podlaha'])
+  })
+
+  it('D 385,00 € · F prázdna zákazka iba Odovzdanie stavby 35,00 € · bez obsahu nepridá nič', () => {
+    const d01 = modulSPolozkami('stavba-praca', riadkyStartu(definicia01(), prazdnyKonfig(), 'kupelna'))
+    const d03 = modulSPolozkami('zdravotechnika', riadkyStartu(definicia03(), prazdnyKonfig03(), 'kupelna'))
+    expect(odhad(start([d01, d03]).konfig).predaj.zaokruhlene).toBe('385.00')
+    expect(Object.keys(start([]).konfig.dlazdice)).toEqual(['odovzdanie'])
+    expect(odhad(start([]).konfig).predaj.zaokruhlene).toBe('35.00')
+    expect(Object.keys(pridajZoStartu(def, zakazka, prazdnyKonfig18(), [], V, idVyskytov('z')).konfig.dlazdice)).toEqual([])
+  })
+
+  it('iba pridáva: zapnutá činnosť s vlastnými hodinami ostane (Murárske 6 hod) – H po štarte 13 · 32 hod · 1 120,00 €', () => {
+    const k = { definicia: def, miestnosti: [], vypocet: V, noveId: idVyskytov('h'), obsah: obsahZ(zakazkaC()) }
+    const c = start(zakazkaC()).konfig
+    const mur = c.dlazdice.murovanie!.vyskyty[0]!.id
+    let h = nastavKusy(c, 'murovanie', mur, '6')
+    h = odoberVyskyt(h, 'bezpDvere', h.dlazdice.bezpDvere!.vyskyty[0]!.id)
+    expect([odhad(h).pocetRiadkov, hodiny(h), odhad(h).predaj.zaokruhlene]).toEqual([13, '32', '1120.00'])
+    // doplnenie odobratú činnosť nevráti (má stav); štart znova nič nezdvojí, murárske ostanú 6 hod – vráti iba
+    // odobraté Bezpečnostné dvere (štart pridá, čo v module nie je)
+    expect(doplnPodlaZakazky(k, h).pridane).toEqual([])
+    const znova = pridajZoStartu(def, zakazka, h, [], V, idVyskytov('y'), undefined, undefined, k.obsah).konfig
+    expect([znova.dlazdice.murovanie?.vyskyty.map((v) => v.kusy), hodiny(znova), odhad(znova).predaj.zaokruhlene]).toEqual([['6'], '35', '1225.00'])
+  })
+
+  it('G doplnenie po pridaní Okien: pribudne iba Osádzanie okien (2 hod · 70 €) → 15 · 35 hod · 1 225,00 €', () => {
+    const c = start(zakazkaC()).konfig
+    const obsah = obsahZ([...zakazkaC(), modulSPolozkami('okna', [], [{ predmet: 'Plastové okno 3-dielne DESIGN – 6 komorové s trojskolm', sekcia: 'Materiál a montáž', mnozstvo: '2' }])])
+    const g = doplnPodlaZakazky({ definicia: def, miestnosti: [], vypocet: V, noveId: idVyskytov('g'), obsah }, c)
+    expect(g.pridane).toEqual(['okna'])
+    expect([odhad(g.konfig).pocetRiadkov, hodiny(g.konfig), odhad(g.konfig).predaj.zaokruhlene]).toEqual([15, '35', '1225.00'])
+    expect(doplnPodlaZakazky({ definicia: def, miestnosti: [], vypocet: V, noveId: idVyskytov('g') }, c).pridane).toEqual([])
   })
 })
 

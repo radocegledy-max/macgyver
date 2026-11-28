@@ -9,13 +9,14 @@ import { describe, expect, it } from 'vitest'
 import { POLOZKY_10 } from '@/lib/data/jadro/definicie/svietidla'
 import { definiciaSchema, katalogyDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { vecTestu as vec, konfigTestu } from '@/lib/testy/cennik-modulu'
-import { definicia04, miestnostiSablony04 } from '@/lib/testy/elektroinstalacia'
-import { CENNIK_10, definicia10, prazdnyKonfig10, PRIRAZKA_10 } from '@/lib/testy/svietidla'
+import { definicia04, konfig04, miestnostiSablony04, miestnostiStarsie04, vec04 } from '@/lib/testy/elektroinstalacia'
+import { CENNIK_10, definicia10, ine04, prazdnyKonfig10, PRIRAZKA_10 } from '@/lib/testy/svietidla'
+import { pridajKartu, uberKus } from '@/lib/konfigurator/dynamicky/akcie'
 import type { Miestnost } from '../typy'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from './miestnosti'
 import { odhadVolieb } from './odhad'
 import type { KonfigModulu } from './typy'
-import { pridajZoStartu } from './volby'
+import { navrhPrepojenia, pridajZoStartu, vyskytySPrepojenia } from './volby'
 import { idVyskytov } from '@/lib/testy/konfigurator'
 
 const def = definicia10()
@@ -152,6 +153,74 @@ describe('zlatá sada 10 (§3.6) nad miestnosťami šablóny', () => {
     expect(odhad(k10({ ledpas: [vec('l', { m2: 1 })] })).predaj.zaokruhlene).toBe('66.00')
     expect(odhad(k10({ ledpas: [vec('l', { m2: 2 })] })).predaj.zaokruhlene).toBe('132.00')
     expect(odhad(k10({ ledpasKupelna: [vec('l', { m5: 1 })] })).predaj.zaokruhlene).toBe('64.50')
+  })
+})
+
+describe('zlatá sada 10 – štart „Podľa elektroinštalácie“ nad svetlami 04 (J-N4-1, J-N4-2)', () => {
+  const start = (id: string, mm: Miestnost[] = m(), ine = ine04(mm), k = prazdnyKonfig10()) => pridajZoStartu(def, def.rychleStarty.find((s) => s.id === id)!, k, mm, V, idVyskytov('a'), undefined, ine)
+
+  it('A nad štartom 04 „Kompletná“: plafoniéra 9 · bodové 3 · nástenné 4 = 526,21 € (presne 526,209) – „Stropné“ podľa značky miestnosti', () => {
+    const a = start('elektro')
+    expect(a.preskocene).toEqual([])
+    const o = odhad(a.konfig)
+    expect([o.pocetRiadkov, o.bezCeny, o.predaj.zaokruhlene, o.predaj.presne]).toEqual([3, 0, '526.21', '526.209'])
+    expect(a.konfig.dlazdice.svietidlo?.vyskyty.map((v) => [v.parametre.typ, v.rozmiestnenie])).toEqual([
+      ['plafon', { miestnosti: { m1: '2', m3: '2', m4: '2', m7: '3' }, inde: '0' }],
+      ['bodove', { miestnosti: { m2: '3' }, inde: '0' }],
+      ['nastenne', { miestnosti: { m5: '3', m6: '1' }, inde: '0' }],
+    ])
+  })
+
+  it('G zákazka bez WC = 495,54 €; H miestnosti staršej zákazky (Chodba bez značky → 04 dá 1 svetlo) = 453,70 €', () => {
+    const bezWc = m().filter((x) => x.nazov !== 'WC')
+    const g = odhad(start('elektro', bezWc).konfig, bezWc)
+    expect([g.pocetRiadkov, g.predaj.zaokruhlene, g.generovanie.riadky.map((r) => r.mnozstvo)]).toEqual([3, '495.54', ['9', '3', '3']])
+    const starsie = miestnostiStarsie04()
+    const h = odhad(start('elektro', starsie).konfig, starsie)
+    expect([h.pocetRiadkov, h.predaj.zaokruhlene, h.generovanie.riadky.map((r) => r.mnozstvo)]).toEqual([3, '453.70', ['7', '3', '4']])
+  })
+
+  it('E štart A, potom v Obývačke sada s tienidlami a plafoniéra 30 W namiesto 2 plafoniér a dva LED pásy = 974,36 €', () => {
+    const a = start('elektro').konfig
+    const sv = a.dlazdice.svietidlo!.vyskyty.map((v) => (v.parametre.typ === 'plafon' ? { ...v, rozmiestnenie: { miestnosti: { m3: '2', m4: '2', m7: '3' }, inde: '0' } } : v))
+    const e = {
+      ...a,
+      dlazdice: {
+        svietidlo: { zapnuta: true, vyskyty: [...sv, svietidlo('ti', 'tienidla', { m1: 1 }), svietidlo('p30', 'plafon30', { m1: 1 })] },
+        ledpas: { zapnuta: true, vyskyty: [vec('lk', { m2: 1 }, {}, 0, { sucasti: { pas: { krat: '2.4' } } })] },
+        ledpasKupelna: { zapnuta: true, vyskyty: [vec('lb', { m5: 1 })] },
+      },
+    }
+    expect([odhad(e).pocetRiadkov, odhad(e).predaj.zaokruhlene]).toEqual([11, '974.36'])
+  })
+
+  it('mapovanie: závesné zo 04 aj v kuchyni = Závesné Ø 33 cm (mapovanie pred značkou), „iba vývod“ sa nenavrhne, kusy „Inde“ tiež nie', () => {
+    const k04 = konfig04({ svetla: [vec04('z', { m2: 2 }, 0, { parametre: { svietidlo: 'zaves' } }), vec04('b', { m1: 2 }, 0, { parametre: { svietidlo: 'bez' } }), vec04('s', { m5: 1 }, 3, { parametre: { svietidlo: 'strop' } })] })
+    const dl = def.kroky[0]!.dlazdice[0]!
+    expect(vyskytySPrepojenia(dl, ine04(m(), k04), m())).toEqual([
+      { volba: 'zavesne', kody: ['m2'], rozmiestnenie: { miestnosti: { m2: '2' }, inde: '0' } },
+      { volba: 'nastenne', kody: ['m5'], rozmiestnenie: { miestnosti: { m5: '1' }, inde: '0' } },
+    ])
+    // 04 vypnutý alebo bez svetiel – štart stíšený, nič sa nepridá
+    const vyp = start('elektro', m(), ine04(m(), undefined, false))
+    expect([vyp.preskocene.map((x) => x.dovod), Object.keys(vyp.konfig.dlazdice)]).toEqual([['bezMiesta'], []])
+    // miestnosť, kde už svietidlo je, sa znova nenavrhne (iba pridáva)
+    const uz = k10({ svietidlo: [svietidlo('n', 'nastenne', { m5: 1 })] })
+    expect(navrhPrepojenia(def, uz, dl, ine04(), m()).find((x) => x.volba === 'nastenne')).toEqual({ volba: 'nastenne', kody: ['m6'], rozmiestnenie: { miestnosti: { m6: '1' }, inde: '0' } })
+  })
+
+  it('karta veci (J-N4-3): ťuk na kartu = svietidlo bez kusu (žiadny riadok); „−“ na poslednom kuse kartu nechá; štart do pridanej karty iba do prázdnych miestností', () => {
+    const k = { definicia: def, miestnosti: m(), vypocet: V, noveId: idVyskytov('k') }
+    const p = pridajKartu(k, prazdnyKonfig10(), 'svietidlo', 'plafon')
+    expect(p.konfig.dlazdice.svietidlo?.vyskyty.map((v) => [v.parametre.typ, v.rozmiestnenie])).toEqual([['plafon', { miestnosti: {}, inde: '0' }]])
+    expect(odhad(p.konfig).pocetRiadkov).toBe(0)
+    const jeden = k10({ svietidlo: [svietidlo('p', 'plafon', { m1: 1 })] })
+    expect(uberKus(k, jeden, 'svietidlo', 'p', 'm1').konfig.dlazdice.svietidlo?.vyskyty.map((v) => v.rozmiestnenie)).toEqual([{ miestnosti: {}, inde: '0' }])
+    const doKarty = pridajZoStartu(def, def.rychleStarty.find((s) => s.id === 'jedno')!, k10({ svietidlo: [svietidlo('p', 'plafon', { m1: 3 })] }), m(), V, idVyskytov('d'))
+    expect(doKarty.konfig.dlazdice.svietidlo?.vyskyty.map((v) => [v.parametre.typ, v.rozmiestnenie?.miestnosti])).toEqual([
+      ['plafon', { m1: '3', m2: '1', m3: '1', m4: '1', m7: '1' }],
+      ['nastenne', { m5: '1', m6: '1' }],
+    ])
   })
 })
 
