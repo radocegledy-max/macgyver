@@ -97,6 +97,8 @@ describe('B2, B3 – rozpočet naživo: cena MJ ako v PDF, položky bez množstv
     const { modul, vm } = sPovodnymi([
       { id: 'p-1', predmet: 'Nivelizácia', mnozstvo: '64.19', nakupMj: '6.493' },
       { id: 'p-2', predmet: 'Celé centy', mnozstvo: '2', nakupMj: '10' },
+      // fáza C: 120,8333 × 1,2 = 144,99996 – na 4 miesta ako PDF (145,0000) → „145,00 €“, nie „145,0000 €“
+      { id: 'p-5', predmet: 'Rozvod', mnozstvo: '3', nakupMj: '120.8333' },
       { id: 'p-3', predmet: 'Bez množstva', mnozstvo: null, nakupMj: '1' },
       { id: 'p-4', predmet: 'Tiež bez množstva', mnozstvo: null, nakupMj: '1' },
     ])
@@ -106,6 +108,7 @@ describe('B2, B3 – rozpočet naživo: cena MJ ako v PDF, položky bez množstv
     expect(riadky.map((r) => [r.predmet, t(r.cena ?? ''), t(r.suma)])).toEqual([
       ['Nivelizácia', '7,7916 €', '500,14 €'],
       ['Celé centy', '12,00 €', '24,00 €'],
+      ['Rozvod', '145,00 €', '435,00 €'],
       ['Bez množstva', '1,20 €', '—'],
       ['Tiež bez množstva', '1,20 €', '—'],
     ])

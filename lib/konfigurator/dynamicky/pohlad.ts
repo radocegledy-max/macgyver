@@ -5,7 +5,7 @@
  * (`sucetRiadkov`), odhady (`odhadVolieb`). Tu sa iba vyberá, zoskupuje a formátuje (`eur`, `fcislo` – bez `Intl`).
  */
 import { sucetRiadkov, vypocitajModul, vypocitajPolozku } from '@/lib/kalkulacia'
-import { cislo, cisloN, d } from '@/lib/kalkulacia/desatinne'
+import { cislo, cisloN, d, D } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, fpr, mjL, NB, plural, tvarBalenia } from '@/lib/kalkulacia/format'
 import type { Cislo, Miestnost, Polozka, Suma, VypocetMiestnosti, VysledokModulu, VysledokPolozky } from '@/lib/kalkulacia/typy'
 import {
@@ -906,8 +906,9 @@ function riadokRozpoctu(p: Polozka, vp: VysledokPolozky | undefined, vzorka: str
     konfigKluc: p.konfigKluc,
     predmet: p.predmet,
     mnozstvo: textMnozstvaRiadku(vp?.mnozstvo ?? p.mnozstvo ?? '0', p.mj),
-    // cena MJ ako v PDF a Tabuľke (2 – 4 desatinné miesta): „64,19 m² × 7,7916 €“ sedí na sumu riadku (kolo k19 B2)
-    cena: vp?.predajMj == null ? null : `${fpr(vp.predajMj)}${NB}€`,
+    // cena MJ ako v PDF (2 – 4 desatinné miesta): „64,19 m² × 7,7916 €“ sedí na sumu riadku (kolo k19 B2); na 4 miesta
+    // ako `cenaMj` objektu ponuky (lib/klient/zostav.ts) – inak by 145,00004 € bolo „145,0000 €“ (fáza C)
+    cena: vp?.predajMj == null ? null : `${fpr(cislo(d(vp.predajMj).toDecimalPlaces(4, D.ROUND_HALF_UP)))}${NB}€`,
     suma: vp?.predaj == null ? '—' : eur(vp.predaj),
     bezCeny: vp?.bezCeny ?? true,
     vzorka,
