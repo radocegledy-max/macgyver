@@ -178,7 +178,14 @@ function vetaBezMiestnosti(k: KontextAkcie, text: string): string {
   return `Miestnosť „${text}“ v zákazke nie je.${nazvy.length > 0 ? ` Miestnosti zákazky: ${zoznam(nazvy)}.` : ' Zákazka zatiaľ nemá miestnosti.'}`
 }
 
-const nieJe = (nazov: string) => `${nazov} v rozpočte nie je.`
+/**
+ * Vety bez zhody slovesa s názvom (fáza C kola k18): názov z definície môže byť v množnom čísle („Búracie práce“,
+ * „Zásuvky“) – názov ide za dvojbodku ako v oznamoch („Odobraté: …“), sloveso sa riadi miestom vety.
+ */
+const nieJe = (nazov: string) => `V rozpočte nie je: ${nazov}.`
+/** „V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach Obývačka a Spálňa.“ */
+const nieJeV = (nazov: string, chyba: readonly string[], je: readonly string[]) =>
+  `${vMiestnostiach(chyba).replace(/^v/, 'V')} nie je: ${nazov}.${je.length > 0 ? ` Nájdete ${vMiestnostiach(je)}.` : ''}`
 
 /** Prvý výskyt z `ids`, ktorý po zmene ešte je (zapnutá dlaždica) – obrazovka prejde na jeho krok. */
 function ukazanie(c: KonfigModulu, dl: Id, ids: readonly string[], rozbalit: boolean): VysledokUpravy['ukaz'] {
@@ -291,11 +298,11 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
     const chyba = ciel.filter((kod) => !tu.includes(kod))
     if (tu.length === 0) {
       const je = kde.map((kod) => nazovMiesta(k, kod))
-      out.vety.push(`${nazov} ${vMiestnostiach(chyba.map((kod) => nazovMiesta(k, kod)))} nie je.${je.length > 0 && kde.some((y) => y !== null) ? ` Je ${vMiestnostiach(je)}.` : ''}`)
+      out.vety.push(nieJeV(nazov, chyba.map((kod) => nazovMiesta(k, kod)), kde.some((y) => y !== null) ? je : []))
       continue
     }
     if (druh === 'ziadne') {
-      out.vety.push(`${nazov} sa neráta po miestnostiach – napíšte „odober ${x.cast}“.`)
+      out.vety.push(`Po miestnostiach sa neráta: ${nazov} – napíšte „odober ${x.cast}“.`)
       continue
     }
     if (x.pocet !== null) {
@@ -319,13 +326,14 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
         const spolu = s.reduce((a, b) => a + b.n, 0)
         const miesto = nazovMiesta(k, kod)
         if (s.length > 1 && kazda < spolu) {
-          dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} je ${malym(nazov)} vo viacerých výskytoch – počet zmeníte v konfigurátore.`)
+          dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} je vo viacerých výskytoch: ${nazov} – počet zmeníte v konfigurátore.`)
           continue
         }
         const odobrat = Math.min(kazda, spolu)
         for (const y of s) c = nastavKusyVMiestnosti(k, c, dl.id, y.v.id, kod, Math.max(0, y.n - odobrat)).konfig
         casti.push(`${pocetVeci(odobrat, nazov, dl.tvary ?? null)} – ${miesto}${spolu > odobrat ? ` (${zostava(spolu - odobrat)})` : ''}`)
-        if (kazda > spolu) dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} ${spolu === 1 ? 'bol iba jeden – je odobratý' : `boli iba ${spolu} – odobraté sú všetky`}.`)
+        // „kus“ nesie rod pri jednom (vec môže byť ženského rodu – „Klimatizácia“), od piatich „bolo“
+        if (kazda > spolu) dalsie.push(`${vMiestnostiach([miesto]).replace(/^v/, 'V')} ${spolu === 1 ? 'bol iba 1 kus – je odobratý' : `${spolu < 5 ? 'boli' : 'bolo'} iba ${spolu} – odobraté sú všetky`}.`)
       }
       if (casti.length > 0) out.vety.push(`Odobraté: ${casti.join('; ')}.`)
       out.vety.push(...dalsie)
@@ -368,7 +376,7 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
     }
     out.vety.push(`Odobraté: ${nazov}${kdeVety(k, tu)}.`)
     if (ciastocne.length > 0) out.vety.push(`${nazov}: plocha ${[...new Set(ciastocne)].join('; ')} je spolu – odoberiete ju v konfigurátore.`)
-    if (chyba.length > 0) out.vety.push(`${nazov} ${vMiestnostiach(chyba.map((kod) => nazovMiesta(k, kod)))} nie je.`)
+    if (chyba.length > 0) out.vety.push(nieJeV(nazov, chyba.map((kod) => nazovMiesta(k, kod)), []))
     out.ukaz ??= ukazanie(c, dl.id, vyskyty.map((v) => v.id), false)
   }
   for (const id of r.mimo) out.vety.push(nieJe(nazovDlazdice(id)))
@@ -435,7 +443,8 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
     else {
       const moznosti = tam.length > 0 ? tam : r.moznosti
       out.otazka = {
-        text: `Na čo mám zmeniť ${r.cast}?`,
+        // možnosti môžu byť rôzne veci aj rôzne voľby jednej veci – čip pomenuje oboje
+        text: 'Čo presne mám zmeniť?',
         volby: moznosti.flatMap((m, i) => {
           const dl = dlazdica(m.dlazdica)
           if (!dl) return []
@@ -515,7 +524,7 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
     })
     if (ciele.length === 0) {
       const je = poradieMiest(k, miesta.values()).filter((x): x is string => x !== null)
-      return { ...out, vety: [`${nazov} ${vMiestnostiach(kody.map((kod) => nazovMiesta(k, kod)))} nie je.${je.length > 0 ? ` Je ${vMiestnostiach(je.map((kod) => nazovMiesta(k, kod)))}.` : ''}`] }
+      return { ...out, vety: [nieJeV(nazov, kody.map((kod) => nazovMiesta(k, kod)), je.map((kod) => nazovMiesta(k, kod)))] }
     }
   }
 
@@ -559,7 +568,7 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
     }
     if (presun === null) c = zvolParameter(c, dl.id, v.id, par.id, hodnota)
     else if (dl.opakovanie === null) {
-      vety.push(`${dl.nazov} je jeden pre ${zoznam(m.kody.map((kod) => nazovMiesta(k, kod)))} – voľbu zmeníte pre všetky naraz: „zmeň ${r.cast} všade na ${r.na}“.`)
+      vety.push(`${dl.nazov}: ${zoznam(m.kody.map((kod) => nazovMiesta(k, kod)))} majú spoločnú voľbu – zmeníte ju pre všetky naraz: „zmeň ${r.cast} všade na ${r.na}“.`)
       continue
     } else {
       const rovnaky = rovnakyVyskyt(c, dl, v, par, hodnota)

@@ -112,8 +112,8 @@ describe('03 Zdravotechnika – vec po kusoch v miestnostiach', () => {
     expect(v.vety).toEqual(['Odobraté: Radiátor 2\u00a0ks – Spálňa.', 'V miestnosti Spálňa boli iba 2 – odobraté sú všetky.'])
   })
   it('čo v rozpočte nie je, povie veta; miestnosť bez veci tiež; miestnosť, ktorú zákazka nemá, sa nehádá', () => {
-    expect(t.vykonaj('odober práčku', c).vety).toEqual(['Práčka v rozpočte nie je.'])
-    expect(t.vykonaj('odober radiátor z kuchyne', c).vety).toEqual(['Radiátor v miestnosti Kuchyňa nie je. Je v miestnostiach Obývačka a Spálňa.'])
+    expect(t.vykonaj('odober práčku', c).vety).toEqual(['V rozpočte nie je: Práčka.'])
+    expect(t.vykonaj('odober radiátor z kuchyne', c).vety).toEqual(['V miestnosti Kuchyňa nie je: Radiátor. Nájdete v miestnostiach Obývačka a Spálňa.'])
     const v = t.vykonaj('odober radiátor z garáže', c)
     expect(v.konfig).toBe(c)
     expect(v.vety[0]).toMatch(/^Miestnosť „garáže“ v zákazke nie je\. Miestnosti zákazky: Obývačka, /)
@@ -207,7 +207,7 @@ describe('09 Batérie / sanita – voľba batérie, karty z plôch', () => {
   })
   it('„odober sprchový kút“ a čo nie je', () => {
     expect(jeZapnuta(t.vykonaj('odober sprchový kút', c).konfig, 'sprcha')).toBe(false)
-    expect(t.vykonaj('odober vaňu', c).vety).toEqual(['Vaňa v rozpočte nie je.'])
+    expect(t.vykonaj('odober vaňu', c).vety).toEqual(['V rozpočte nie je: Vaňa.'])
   })
 })
 
@@ -240,7 +240,7 @@ describe('14 Elektrospotrebiče – vypni spotrebič', () => {
     expect(jeZapnuta(v.konfig, 'susicka')).toBe(false)
     expect(v.vety).toEqual(['Odobraté: Sušička bielizne – Kúpeľňa.'])
     expect(t.rozpoznaj('vypni elektrospotrebiče', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['elektrospotrebice'] })
-    expect(t.vykonaj('odober mikrovlnku', c).vety).toEqual(['Mikrovlnná rúra v rozpočte nie je.'])
+    expect(t.vykonaj('odober mikrovlnku', c).vety).toEqual(['V rozpočte nie je: Mikrovlnná rúra.'])
   })
 })
 
