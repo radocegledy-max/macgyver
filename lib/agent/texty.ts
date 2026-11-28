@@ -7,6 +7,8 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
 import { TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
+import type { MiestoVeci } from '@/lib/kalkulacia/konfigurator/volby'
+import type { PridaneZPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
 import type { KartaPridana, VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import type { KrokSkriptu } from './kroky'
 import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
@@ -187,7 +189,7 @@ function kamPribudli(pridane: VysledokPrikazuPrac['veci'][number]['pridane'], mi
  * `inde` = názov miesta bez miestnosti z definície („Inde“).
  */
 export function vetyVeci(
-  v: Pick<VysledokPrikazuPrac, 'zapnute' | 'kusy' | 'veci' | 'nerozdelene' | 'chyby' | 'ponechane'>,
+  v: Pick<VysledokPrikazuPrac, 'zapnute' | 'kusy' | 'veci' | 'nerozdelene' | 'chyby' | 'ponechane'> & Partial<Pick<VysledokPrikazuPrac, 'nastavene' | 'nenastavene'>>,
   r: {
     uzZapnute: readonly string[]
     nenajdene: readonly string[]
@@ -203,7 +205,18 @@ export function vetyVeci(
   const sKrokom = (x: DlazdicaVety) => `${x.nazov} (${x.krok})`
   const casti: string[] = []
   if (v.veci.length > 0) {
-    casti.push(`Pridané: ${v.veci.map((x) => `${x.nazov} – ${kamPribudli(x.pridane, miestnosti, inde)}${x.novy ? '' : ` (spolu ${fcislo(x.spolu, 0, 0)}${NB}ks)`}`).join('; ')}.`)
+    casti.push(`Pridané: ${v.veci.map((x) => `${x.nazov} – ${kamPribudli(x.pridane, miestnosti, inde)}${x.popis ? ` · ${x.popis}` : ''}${x.novy ? '' : ` (spolu ${fcislo(x.spolu, 0, 0)}${NB}ks)`}`).join('; ')}.`)
+  }
+  // čísla s jednotkou MJ dlaždice (kolo k17 – „3 hodiny“): nová práca s číslom, zmena „2 → 3 hod“, rovnaké číslo
+  for (const x of v.nastavene ?? []) {
+    const mj = (n: Cislo) => `${fcislo(n, 0, 2)}${NB}${x.mj}`
+    if (x.pred === null) casti.push(`Pridaná práca: ${x.nazov} (${x.krok}) · ${mj(x.po)}.`)
+    else if (d(x.pred).eq(x.po)) casti.push(`${x.nazov} už má ${mj(x.po)}.`)
+    else casti.push(`${x.nazov}: ${fcislo(x.pred, 0, 2)}${NB}→${NB}${mj(x.po)}.`)
+  }
+  for (const id of v.nenastavene ?? []) {
+    const x = dl(id)
+    if (x) casti.push(`„${x.nazov}“ je v zákazke viackrát – číslo zmeníte v konfigurátore.`)
   }
   const prace = v.zapnute.flatMap((id) => {
     const x = dl(id)
@@ -221,7 +234,13 @@ export function vetyVeci(
   }
   for (const x of v.chyby) {
     const nazov = dl(x.id)?.nazov ?? x.id
-    casti.push(x.dovod === 'bezNavrhu' ? `„${nazov}“: v zákazke nie je miestnosť pre návrh – napíšte, do ktorej miestnosti.` : `„${nazov}“ sa nepodarilo pridať.`)
+    casti.push(
+      x.dovod === 'bezNavrhu'
+        ? `„${nazov}“: v zákazke nie je miestnosť pre návrh – napíšte, do ktorej miestnosti.`
+        : x.dovod === 'inaVolba'
+          ? `„${nazov}“ už v zákazke je s inou voľbou – zmeníte ju v konfigurátore.`
+          : `„${nazov}“ sa nepodarilo pridať.`,
+    )
   }
   if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)
   for (const n of r.nejasne) {
@@ -393,4 +412,56 @@ export function vetyOdporucania(pridane: readonly string[], uz: readonly string[
   if (uz.length > 0) casti.push(`Už ${uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam(uz)}.`)
   const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
   return { hlavna, dalsie, preskocene: [] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rýchly štart z príkazu (kolo k17, U18 – „kúpeľňa so sprchou“, „réžia podľa zákazky“)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Vety frázy rýchleho štartu: „Pridané: Umývadlo, Sprchový kút a WC.“ (dlaždica na kusy s MJ inou než ks aj s číslom
+ * – „Osádzanie okien (2 hod)“), pri štarte „Podľa zákazky“ odkiaľ („Podľa zákazky: okná a stavebné práce.“), čo už je
+ * („Už je v zákazke: …“) a čo nemalo kam ísť („Nepridané: Radiátor – zákazka nemá miestnosť s oknom.“). Nič na pridanie
+ * pri „Podľa zákazky“ = „Už je tu všetko, čo sa k zákazke hodí.“, inak „Nič sa nezmenilo.“
+ */
+export function vetyStartu(
+  v: { pridane: readonly { nazov: string; mnozstvo: string | null }[]; uz: readonly string[]; bezMiesta: readonly { nazov: string; miesto: MiestoVeci }[]; zdroje: readonly string[] },
+  podlaZakazky: boolean,
+): VetyVysledku {
+  const casti: string[] = []
+  if (v.pridane.length > 0) casti.push(`Pridané: ${zoznam(v.pridane.map((x) => (x.mnozstvo ? `${x.nazov} (${x.mnozstvo})` : x.nazov)))}.`)
+  if (v.pridane.length > 0 && v.zdroje.length > 0) casti.push(`Podľa zákazky: ${zoznam([...v.zdroje])}.`)
+  for (const miesto of [...new Set(v.bezMiesta.map((x) => x.miesto))]) {
+    casti.push(`Nepridané: ${zoznam(v.bezMiesta.filter((x) => x.miesto === miesto).map((x) => x.nazov))} – zákazka nemá ${TEXT_MIESTA_VECI[miesto]}.`)
+  }
+  if (v.uz.length > 0 && (v.pridane.length > 0 || !podlaZakazky)) casti.push(`Už ${v.uz.length === 1 ? 'je' : 'sú'} v zákazke: ${zoznam([...v.uz])}.`)
+  const [hlavna = podlaZakazky ? 'Už je tu všetko, čo sa k zákazke hodí.' : 'Nič sa nezmenilo.', ...dalsie] = casti
+  return { hlavna, dalsie, preskocene: [] }
+}
+
+/**
+ * Vety pásu prepojenia pri veciach (kolo k17, U4 – „predmety podľa zdravotechniky“, tlačidlo súvislosti): „Pridané:
+ * Umývadlo – Kúpeľňa; WC závesné – Kúpeľňa, WC 2×.“ (kusy po miestnostiach z prepojenia, „Inde“); nič na pridanie –
+ * iný konfigurátor nič nemá (`bezPrepojenia`), alebo tu už je všetko.
+ */
+export function vetyPrepojeniaVeci(
+  pridane: readonly { nazov: string; pridane: readonly PridaneZPrepojenia[] }[],
+  miestnosti: readonly { kod: string; nazov: string }[],
+  t: { bezPrepojenia: string; inde: string },
+  dovod: 'bezPrepojenia' | 'vsetkyMaju' | null,
+): VetyVysledku {
+  const vety = (hlavna: string): VetyVysledku => ({ hlavna, dalsie: [], preskocene: [] })
+  const kam = (p: PridaneZPrepojenia) => {
+    const r = p.rozmiestnenie
+    if (!r) return miestnostiVety(p.kody, miestnosti)
+    const casti = miestnosti.flatMap((m) => {
+      const n = r.miestnosti[m.kod]
+      return n === undefined ? [] : [d(n).gt(1) ? `${m.nazov} ${fcislo(n, 0, 0)}×` : m.nazov]
+    })
+    if (d(r.inde).gt(0)) casti.push(d(r.inde).gt(1) ? `${t.inde} ${fcislo(r.inde, 0, 0)}×` : t.inde)
+    return casti.join(', ')
+  }
+  const casti = pridane.flatMap((x) => x.pridane.map((p) => `${x.nazov} – ${kam(p)}`))
+  if (casti.length > 0) return vety(`Pridané: ${casti.join('; ')}.`)
+  return vety(dovod === 'vsetkyMaju' ? 'Čo je v druhom konfigurátore, tu už všetko je.' : t.bezPrepojenia)
 }

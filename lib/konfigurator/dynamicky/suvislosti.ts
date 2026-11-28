@@ -23,19 +23,26 @@
  */
 import { pravidlaModulu, stavPoziadaviek, zodpoveda, type Poziadavka, type Pravidlo } from '@/lib/ai/suvislosti'
 import type { Rozpocet } from '@/lib/kalkulacia'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { fcislo } from '@/lib/kalkulacia/format'
 import {
   aktivneDlazdice,
   dlazdiceModulu,
+  dlazdiceNaDoplnenie,
   generujModul,
+  kusyVyskytu,
   najdiDlazdicu,
   navrhPrepojenia,
+  obsahDefinicie,
+  platiVazba,
   polozkaZRiadku,
   volbyParametra,
   zdrojeGenerovania,
   type DlazdicaVKroku,
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, GenerovanyRiadok, Id, KonfigModulu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import { vyhodnotVymery } from '@/lib/kalkulacia/vymery'
+import type { DefiniciaKonfiguratora, Dlazdica, GenerovanyRiadok, Id, KonfigModulu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { adresaKroku } from '@/lib/konfigurator/ciel'
 import { jeZapnuta, konfigModulu, type KontextAkcie } from './akcie'
 import { zapniDlazdice } from './prace'
@@ -179,8 +186,19 @@ export function praceSuvislosti(vstup: VstupPracSuvislosti): VysledokPracSuvislo
 export type SuvislostPrepojenia = {
   kod: string
   text: string
-  cin: { druh: 'prepojenie'; dlazdica: Id; text: string } | { druh: 'odkaz'; href: string; text: string }
+  cin: CinSuvislosti
 }
+
+/**
+ * Čin súvislosti: pás návrhu z iného konfigurátora (`prepojenie`), odkaz na krok iného konfigurátora (`odkaz`), kolo
+ * k17 (súvislosti zákazky – J-N6-4): `odobrat` = vypnúť dlaždicu, ktorej sa zákazka už netýka (jedno Vrátiť),
+ * `doplnit` = pás doplnenia (dlaždice, ktoré zákazka potrebuje a konfigurátor ešte nemá).
+ */
+export type CinSuvislosti =
+  | { druh: 'prepojenie'; dlazdica: Id; text: string }
+  | { druh: 'odkaz'; href: string; text: string }
+  | { druh: 'odobrat'; dlazdica: Id; text: string }
+  | { druh: 'doplnit'; text: string }
 
 const malym = (t: string) => (t ? t.charAt(0).toLocaleLowerCase('sk') + t.slice(1) : t)
 const velkym = (t: string) => (t ? t.charAt(0).toLocaleUpperCase('sk') + t.slice(1) : t)
@@ -220,6 +238,11 @@ export function suvislostiPrepojenia(r: Rozpocet, definicie: Definicie, modulKod
     if (!zdroj?.zapnuty || !zdroj.konfig || !defZ || !dlZ) continue
     const aktivna = aktivneDlazdice(defZ, zdroj.konfig).has(dlZ.id)
     const vyskytyZ = aktivna ? (zdroj.konfig.dlazdice[dlZ.id]?.vyskyty ?? []) : []
+    // vec a plochy práce (kolo k17, J-N1-5) – vlastné vety; karty z miestností (05) ďalej ako v k16
+    if (dl.mnozstvo.druh === 'kusyVMiestnostiach' || dl.mnozstvo.druh === 'plochyPrace') {
+      out.push(...suvislostiVeciAPloch(r, definicie, def, konfig, dl, { kod: zdroj.kod, nazov: zdroj.nazov, definicia: defZ, konfig: zdroj.konfig }, dlZ, aktivna, nazvy))
+      continue
+    }
     const pokladka = new Set(vyskytyZ.flatMap((v) => (v.vlastne === null ? v.miestnosti : [])))
     const stav = konfig.dlazdice[dl.id]
     const podlahy = new Set(stav?.zapnuta ? stav.vyskyty.flatMap((v) => (v.vlastne === null ? v.miestnosti : [])) : [])
@@ -254,4 +277,172 @@ export function suvislostiPrepojenia(r: Rozpocet, definicie: Definicie, modulKod
     }
   }
   return out
+}
+
+/** Zdrojový konfigurátor prepojenia (zapnutý, s voľbami a definíciou). */
+type ZdrojSuvislosti = { kod: string; nazov: string; definicia: DefiniciaKonfiguratora; konfig: KonfigModulu }
+
+/** „ňu“ / „ne“ podľa počtu miestností. */
+const preNe = (n: readonly string[]) => (n.length === 1 ? 'ňu' : 'ne')
+
+/**
+ * Súvislosti prepojenia veci a plôch práce (kolo k17, J-N1-5) – obe strany z definície tohto konfigurátora:
+ * - **tam bez tu** (`navrhPrepojenia` – to isté ako pás návrhu): „V Zdravotechnike sa montuje umývadlo v miestnosti
+ *   Kúpeľňa, ale umývadlo pre ňu nie je.“, „V Stavbe – práca sa kladie dlažba v miestnosti Kuchyňa, ale dlažba pre ňu nie
+ *   je.“ – tlačidlo pásu (text z prepojenia); kusy iba pod „Inde“: „…, ale vešiak tu nie je.“;
+ * - **tu bez tam** (iba vec ↔ vec po miestnostiach): „V miestnosti Kúpeľňa je vaňa, ale v konfigurátore Zdravotechnika sa
+ *   tam vaňa neráta.“ – odkaz na krok zdroja (vec tu v miestnosti, kde zdroj nemá kus; „Inde“ sa nehlási; voľba
+ *   „nenavrhovať“ – napr. bez batérie – nevadí).
+ */
+function suvislostiVeciAPloch(
+  r: Rozpocet,
+  definicie: Definicie,
+  def: DefiniciaKonfiguratora,
+  konfig: KonfigModulu,
+  dl: Dlazdica,
+  zdroj: ZdrojSuvislosti,
+  dlZ: Dlazdica,
+  aktivna: boolean,
+  nazvy: (kody: ReadonlySet<string>) => string[],
+): SuvislostPrepojenia[] {
+  const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
+  const out: SuvislostPrepojenia[] = []
+  const ine = zdrojeGenerovania(r, definicie, def, [p.modul])
+  const navrh = navrhPrepojenia(def, konfig, dl, ine, r.miestnosti)
+  if (navrh.length > 0) {
+    const n = nazvy(new Set(navrh.flatMap((g) => g.kody)))
+    const par = p.parameter === undefined ? undefined : dl.parametre.find((x) => x.id === p.parameter)
+    const volby = par && 'volby' in par ? volbyParametra(konfig, dl.id, par) : []
+    const nazvyVolieb = [...new Set(navrh.map((g) => {
+      const o = volby.find((x) => x.id === g.volba)
+      return o ? malym(o.kratko ?? o.nazov) : malym(dl.nazov)
+    }))]
+    out.push({
+      kod: `prepojenie:${dl.id}:tamBezTu`,
+      text: n.length > 0 ? `${p.veta} v ${vMiestnostiach(n)}, ale ${malym(dl.nazov)} pre ${preNe(n)} nie je.` : `${p.veta}, ale ${malym(dl.nazov)} tu nie je.`,
+      cin: { druh: 'prepojenie', dlazdica: dl.id, text: p.tlacidlo.replace('{volby}', velkym(zoznam(nazvyVolieb))) },
+    })
+  }
+  // tu bez tam – iba vec ↔ vec (kusy po miestnostiach na oboch stranách)
+  if (dl.mnozstvo.druh !== 'kusyVMiestnostiach' || dlZ.mnozstvo.druh !== 'kusyVMiestnostiach') return out
+  const stav = konfig.dlazdice[dl.id]
+  const tu = new Set((stav?.zapnuta ? stav.vyskyty : []).flatMap((v) => kusyVyskytu(v, r.miestnosti).podla.map(([kod]) => kod)))
+  const tam = new Set((aktivna ? (zdroj.konfig.dlazdice[dlZ.id]?.vyskyty ?? []) : []).flatMap((v) => kusyVyskytu(v, r.miestnosti).podla.map(([kod]) => kod)))
+  const bez = nazvy(new Set([...tu].filter((kod) => !tam.has(kod))))
+  if (bez.length > 0) {
+    out.push({
+      kod: `prepojenie:${dl.id}:tuBezTam`,
+      text: `V ${vMiestnostiach(bez)} je ${malym(dl.nazov)}, ale ${vKonfiguratore(zdroj.nazov)} sa tam ${malym(dlZ.nazov)} neráta.`,
+      cin: { druh: 'odkaz', href: adresaKroku(zdroj.kod, zdroj.definicia, dlazdiceModulu(zdroj.definicia, zdroj.konfig).find((x) => x.dlazdica.id === dlZ.id)?.krok.id ?? null), text: otvorit(zdroj.nazov) },
+    })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zhoda počtov s iným konfigurátorom (kolo k17, U19 – docs/KONFIGURATOR-OKNA-DVERE.md J-N3-2)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Kusy dlaždice tu: vec = kusy po miestnostiach aj „Inde“, kusy = kusy výskytov, vypínač = 1 za výskyt; inak 0. */
+function kusyDlazdice(konfig: KonfigModulu, dl: Dlazdica, r: Rozpocet): ReturnType<typeof d> {
+  const stav = konfig.dlazdice[dl.id]
+  if (!stav?.zapnuta) return d('0')
+  return stav.vyskyty.reduce((n, v) => {
+    const z = dl.mnozstvo
+    if (z.druh === 'kusyVMiestnostiach') return n.plus(d(kusyVyskytu(v, r.miestnosti).spolu))
+    if (z.druh === 'kusy') return n.plus(d(v.kusy ?? z.predvolene))
+    if (z.druh === 'vypinac') return n.plus(1)
+    return n
+  }, d('0'))
+}
+
+/**
+ * Zhoda počtov (`DefiniciaKonfiguratora.zhodyPoctov`): kusy dlaždíc tu vs. množstvo položiek cenníka v inom
+ * konfigurátore (riadky podľa položky – aj ručné „Pôvodné položky“; množstvo naviazané na výmeru sa vyhodnotí). Iba
+ * keď sú oba počty kladné a líšia sa (chýbajúcu prácu hlásia pravidlá k12): „Okná – tu 4, v Stavbe – práca 2.“ +
+ * „Otvoriť Stavbu – práca“ (krok dlaždice tam, ak ju zhoda pomenuje). Iný konfigurátor vypnutý = nič.
+ */
+export function suvislostiZhody(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const konfig = m?.konfig ?? null
+  const def = konfig ? definicie[konfig.definiciaId] : undefined
+  if (!m?.zapnuty || !konfig || !def?.zhodyPoctov) return []
+  let vymery: ReturnType<typeof vyhodnotVymery> | null = null
+  const out: SuvislostPrepojenia[] = []
+  for (const z of def.zhodyPoctov) {
+    const tamModul = r.moduly.find((x) => x.kod === z.modul)
+    if (!tamModul?.zapnuty) continue
+    const tu = z.dlazdice.reduce((n, id) => {
+      const dl = najdiDlazdicu(def, id)
+      return dl ? n.plus(kusyDlazdice(konfig, dl, r)) : n
+    }, d('0'))
+    const polozky = new Set(z.polozky)
+    const tam = tamModul.polozky.reduce((n, p) => {
+      if (!p.zapocitana || p.katalogPolozkaId === null || !polozky.has(p.katalogPolozkaId)) return n
+      let q: string | null = p.mnozstvo
+      if (p.vazba !== null && !p.vazbaPrerusena) {
+        vymery ??= vyhodnotVymery(r.vymery)
+        const v = vymery.vymery[p.vazba]
+        q = v && !v.chyba ? v.hodnota : null
+      }
+      return q === null ? n : n.plus(d(q))
+    }, d('0'))
+    if (!tu.gt(0) || !tam.gt(0) || tu.eq(tam)) continue
+    const defTam = tamModul.konfig ? definicie[tamModul.konfig.definiciaId] : undefined
+    const krokTam = defTam && z.dlazdicaTam ? (dlazdiceModulu(defTam, tamModul.konfig as KonfigModulu).find((x) => x.dlazdica.id === z.dlazdicaTam)?.krok.id ?? null) : null
+    const tamText = vKonfiguratore(tamModul.nazov)
+    out.push({
+      kod: `zhoda:${z.id}`,
+      text: `${z.nazov} – tu ${fcislo(tu.toString(), 0, 2)}, ${tamText} ${fcislo(tam.toString(), 0, 2)}.`,
+      cin: { druh: 'odkaz', href: adresaKroku(tamModul.kod, defTam ?? null, krokTam), text: otvorit(tamModul.nazov) },
+    })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Súvislosti zákazky (kolo k17, U20 – docs/KONFIGURATOR-REZIA.md J-N6-4)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Súvislosti dlaždíc s väzbou na obsah zákazky (`Dlazdica.kZakazke`) – iba zapnutý konfigurátor, ktorý už niečo má:
+ * - zapnutá dlaždica, ktorej väzba neplatí: „Pri „Osádzanie okien“ v zákazke chýba, čoho sa to týka: okná.“ – čin
+ *   „Odobrať“ (vypne dlaždicu, jedno Vrátiť);
+ * - dlaždice, ktoré zákazka potrebuje a konfigurátor ešte nemá (pás doplnenia): „Podľa zákazky ešte chýba: Osádzanie
+ *   okien (okná).“ – čin „Doplniť“.
+ * Nič neblokuje (panel, Kontrola pred odoslaním). Väzba `vzdy` sa nehlási.
+ */
+export function suvislostiZakazky(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const konfig = m?.konfig ?? null
+  const def = konfig ? definicie[konfig.definiciaId] : undefined
+  if (!m?.zapnuty || !konfig || !def) return []
+  const zapnute = dlazdiceModulu(def, konfig).filter((x) => !x.vlastna && konfig.dlazdice[x.dlazdica.id]?.zapnuta === true && (konfig.dlazdice[x.dlazdica.id]?.vyskyty.length ?? 0) > 0)
+  if (zapnute.length === 0) return []
+  const obsah = obsahDefinicie(r, def)
+  const out: SuvislostPrepojenia[] = []
+  for (const { dlazdica: dl } of zapnute) {
+    const v = dl.kZakazke
+    if (!v || 'vzdy' in v || platiVazba(v, obsah).plati) continue
+    const co = [...new Set(v.obsah.map((o) => o.co))]
+    out.push({ kod: `zakazka:${dl.id}:bezObsahu`, text: `Pri „${dl.nazov}“ v zákazke chýba, čoho sa to týka: ${zoznam(co)}.`, cin: { druh: 'odobrat', dlazdica: dl.id, text: 'Odobrať' } })
+  }
+  const doplnit = dlazdiceNaDoplnenie(def, konfig, obsah)
+  if (doplnit.length > 0) {
+    const casti = doplnit.map((x) => {
+      const co = [...new Set(x.zdroje.map((z) => z.co))]
+      return co.length > 0 ? `${x.nazov} (${zoznam(co)})` : x.nazov
+    })
+    out.push({ kod: 'zakazka:doplnenie', text: `Podľa zákazky ešte chýba: ${casti.join(', ')}.`, cin: { druh: 'doplnit', text: 'Doplniť' } })
+  }
+  return out
+}
+
+/**
+ * Celá rodina súvislostí otvoreného dynamického konfigurátora (K7): prepojenie po miestnostiach (05, veci, plochy),
+ * zhoda počtov a súvislosti zákazky – v tomto poradí. Čistá funkcia nad rozpočtom (panel Agent, Kontrola pred
+ * odoslaním); nič neblokuje PDF ani odoslanie.
+ */
+export function suvislostiModulu(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
+  return [...suvislostiPrepojenia(r, definicie, modulKod), ...suvislostiZhody(r, definicie, modulKod), ...suvislostiZakazky(r, definicie, modulKod)]
 }

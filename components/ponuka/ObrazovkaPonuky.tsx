@@ -46,7 +46,7 @@ import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
 import { KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
-import { suvislostiPrepojenia } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { suvislostiModulu } from '@/lib/konfigurator/dynamicky/suvislosti'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
 import { Vypnute, ZoznamPonuky } from './ZoznamPonuky'
@@ -182,12 +182,13 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const veta = vetaStavuVerzie(verzia)
   const prazdna = obsah.vPonuke.length === 0
   const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie) : []
-  // súvislosti prepojenia po miestnostiach (kolo k16 – podlaha 05 a pokládka v 01): skok do konfigurátora, kde sa rieši
+  // súvislosti prepojenia po miestnostiach (kolo k16 – podlaha 05 a pokládka v 01) a kolo k17 celá rodina (veci,
+  // plochy, zhoda počtov, súvislosti zákazky): skok do konfigurátora, kde sa rieši; nič neblokuje PDF ani odoslanie
   const suvislosti = useMemo<NalezSuvislosti[]>(
     () =>
       smieOdoslatVerziu
         ? obsah.vPonuke.flatMap((r) =>
-            suvislostiPrepojenia(rozpocet, konfiguratory.definicie, r.kod).map((x) => ({ kluc: x.kod, text: x.text, oznacenie: oznacenieKonfiguratora(r), href: x.cin.druh === 'odkaz' ? x.cin.href : TRASY.modul(r.kod) })),
+            suvislostiModulu(rozpocet, konfiguratory.definicie, r.kod).map((x) => ({ kluc: x.kod, text: x.text, oznacenie: oznacenieKonfiguratora(r), href: x.cin.druh === 'odkaz' ? x.cin.href : TRASY.modul(r.kod) })),
           )
         : [],
     [smieOdoslatVerziu, obsah.vPonuke, rozpocet, konfiguratory.definicie],
@@ -199,7 +200,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const upozornuje = [
     obsah.brzdy.some((b) => b.ibaPriklad) && 'ceny označené „príklad“',
     nalezy.some((n) => n.kluc === 'icDph') && 'IČ DPH klienta pri prenesení daňovej povinnosti',
-    suvislosti.length > 0 && 'podlahy a ich pokládku',
+    // kolo k16 iba podlahy a pokládka; kolo k17 aj veci, zhody počtov a súvislosti zákazky – veta podľa toho, čo je
+    suvislosti.length > 0 && (suvislosti.every((x) => x.kluc.endsWith(':bezPokladky') || x.kluc.endsWith(':bezPodlahy')) ? 'podlahy a ich pokládku' : 'súvislosti medzi konfigurátormi'),
   ].filter((x): x is string => typeof x === 'string')
 
   useEffect(() => {
