@@ -12,6 +12,8 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { idVyskytov, miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { definicia17, konfig17, miestnosti17, odkazy17, prazdnyKonfig17, PRIRAZKA_17, vstup17 } from '@/lib/testy/klimatizacie'
 import { definiciaKlimatizacie, POLOZKY_17, SEKCIE_17 } from '@/lib/data/jadro/definicie/klimatizacie'
+import { pridajKusy, rozmiestniPodlaNavrhu, zmenPodlaPlochy, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { navrhPodlaPlochy } from './kusy'
 import { sucetRiadkov } from '../modul'
 import type { Miestnost } from '../typy'
 import { generujModul, platiStav } from './generuj'
@@ -253,5 +255,40 @@ describe('hraničné prípady 17 (§2.3)', () => {
     expect(riadky(k).map((r) => r[0])).toEqual(expect.arrayContaining([POLOZKY_17.roh, POLOZKY_17.uholL]))
     const g = generujModul(vstup17(konfig17({ klima: [jednotka('j', { m1: 1 }, { vedenie: 'drazka' })] })))
     expect(g.vyskyty.j?.sucasti.filter((s) => ['roh', 'uholL', 'uholP'].includes(s.id)).map((s) => s.uplatnena)).toEqual([false, false, false])
+  })
+})
+
+describe('výkon podľa plochy v akciách nad definíciou 17 (J-N2-2, J-N2-5 zúžené – K9)', () => {
+  const velka = () => miestnosti17().map((x) => (x.kod === 'm1' ? { ...x, dlzka: '7', sirka: '6' } : x))
+  const kontext = (m: Miestnost[] = miestnosti17()): KontextAkcie => ({ definicia: def, miestnosti: m, vypocet: V, noveId: idVyskytov('a') })
+  const vykony = (k: KonfigModulu) => k.dlazdice.klima!.vyskyty.map((v) => [v.parametre.vykon, Object.keys(v.rozmiestnenie!.miestnosti)])
+
+  it('návrh „Do každej izby · 3“ z kusu v Obývačke pridá Spálňu a Detskú izbu (nie kuchyňu ani mokré); pri 42 m² Obývačke ide 2,5 kW do vlastného výskytu', () => {
+    const k = konfig17({ klima: [jednotka('j1', { m1: 1 })] })
+    expect(vykony(rozmiestniPodlaNavrhu(kontext(), k, 'klima', 'j1'))).toEqual([['k25', ['m1', 'm3', 'm4']]])
+    const k5 = konfig17({ klima: [jednotka('j1', { m1: 1 }, { vykon: 'k5' })] })
+    expect(vykony(rozmiestniPodlaNavrhu(kontext(velka()), k5, 'klima', 'j1'))).toEqual([
+      ['k5', ['m1']],
+      ['k25', ['m3', 'm4']],
+    ])
+  })
+
+  it('„pridaj klimatizáciu“ do 3 miestností z 2 pásiem = 2 výskyty; so zadaným výkonom bez rozdelenia', () => {
+    const r = pridajKusy(kontext(velka()), prazdnyKonfig17(), 'klima', { miestnosti: ['m1', 'm3', 'm4'] })
+    expect(r.ok && vykony(r.konfig).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
+      ['k25', ['m3', 'm4']],
+      ['k5', ['m1']],
+    ])
+    const z = pridajKusy(kontext(velka()), prazdnyKonfig17(), 'klima', { miestnosti: ['m1', 'm3'], volby: { vykon: 'k35' } })
+    expect(z.ok && vykony(z.konfig)).toEqual([['k35', ['m1', 'm3']]])
+  })
+
+  it('nesúlad s plochou: veta a čip „Zmeniť na do 5 kW“ (všetky miestnosti výskytu v jednom inom pásme); zmiešané pásma bez čipu', () => {
+    const k = konfig17({ klima: [jednotka('j1', { m1: 1 })] })
+    const dl = def.kroky[0]!.dlazdice[0]!
+    expect(navrhPodlaPlochy(dl, k.dlazdice.klima!.vyskyty[0]!, velka(), V)).toEqual({ parameter: 'vykon', aktualna: 'k25', volba: 'k5', miestnosti: [{ kod: 'm1', nazov: 'Obývačka', plocha: '42' }] })
+    expect(vykony(zmenPodlaPlochy(kontext(velka()), k, 'klima', 'j1'))).toEqual([['k5', ['m1']]])
+    expect(navrhPodlaPlochy(dl, k.dlazdice.klima!.vyskyty[0]!, miestnosti17(), V)).toBeNull()
+    expect(navrhPodlaPlochy(dl, jednotka('j2', { m1: 1, m3: 1 }), velka(), V)).toBeNull()
   })
 })
