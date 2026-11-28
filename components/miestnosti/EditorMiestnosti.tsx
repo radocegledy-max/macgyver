@@ -115,7 +115,9 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
     const prvok = koren.current?.querySelector<HTMLElement>(ciel.selektor)
     if (!prvok) return
     fokusPo.current = null
-    prvok.focus()
+    // prvok s focusom (čip šablóny – nový riadok ho posunul nižšie) iba do výhľadu, inak focus (posunie sám)
+    if (document.activeElement === prvok) prvok.scrollIntoView({ block: 'nearest' })
+    else prvok.focus()
     if (ciel.oznacit && prvok instanceof HTMLInputElement) prvok.select()
   })
 
@@ -153,9 +155,11 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
   const ukazCipy = upravy && (pridavanie || prazdny)
 
   // čipy ostanú otvorené aj po pridaní (kolo k19 B9): ďalšia miestnosť zo šablóny je jeden klik, focus ostáva na čipe
+  // a čip ostane vo výhľade (na mobile ho nový riadok posunie pod spodnú lištu)
   const pridajZoSablony = (s: SablonaMiestnosti) => {
     onZmena([pridanieZoSablony(s, miestnosti, pouzite())])
     setPridavanie(true)
+    fokusPo.current = { selektor: `[data-rz="cipy-miestnosti"] [data-sablona="${s.kod}"]`, oznacit: false }
   }
   const pridajVlastnu = () => {
     const op = pridanieVlastnej(miestnosti, pouzite())
