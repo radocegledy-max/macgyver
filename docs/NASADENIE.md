@@ -164,6 +164,48 @@ novej premennej v `.env` a bez novej závislosti. Naplnenie Správy (`db:napln-s
 Návrat na vydanie pred k16: staršie vydanie má prísne schémy definície a nové polia definície Podlahy nepozná – návrat
 bez obnovy databázy som neoveroval; bezpečné je obnoviť databázu zo zálohy pred nasadením (časť 5).
 
+**Kolo k17 (konfigurátory 06 – 18 naraz, `docs/KOLO-K17.md`):** **bez migrácie** (posledná ostáva 0017), bez novej
+premennej v `.env` a bez novej závislosti. Naplnenie Správy (`db:napln-spravu`) pri prvom nasadení po 01 – 05 v tej
+istej transakcii naplní **register naplnení** (`lib/data/jadro/naplnenie/register.ts`) – 13 definícií, každú iba
+konfigurátoru, ktorý ešte **nemá žiadnu revíziu** definície:
+- **revízia 1** definície 06 Kamenárstvo, 07 Okná, 08 Kovovýroba, 09 Batérie / sanita / obklad / dlažba / radiátory,
+  10 Svietidlá, 11 Dvere, 12 Drez, batéria a vybavenie kuchyne, 13 Vstavaný nábytok, 14 Elektrospotrebiče,
+  15 Čalúnenie, 16 Mobiliár, 17 Klimatizácie, 18 Režijné náklady a `nastavenie_modulu.definicia_id`;
+- **nové položky cenníka** (nad testovacou DB so vzorom 44: 06 5 · 07 5 · 08 1 · 09 11 · 10 3 · 11 1 · 12 3 · 13 5 ·
+  14 3 · 15 2 · 17 5) s cenou **„príklad“** (48 cien vrátane existujúcich položiek bez záznamu ceny – 09 jolly
+  a revízne dvierka, 17 šesť prác) alebo s **cenou firmy** z Excelu (09: 4 obnovené položky, zdroj `import`); firma ich
+  má overiť (Kontrola pred odoslaním na „príklad“ upozorní, Cenník má štítok „príklad“);
+- **vlastnú prirážku** existujúcim položkám konfigurátorov s predajom z cenníka iba tam, kde je `null`, tak, aby predaj
+  ostal (nad vzorom 62: 07 5 · 08 1 · 09 36 · 10 4 · 11 7 · 13 1 · 14 4 · 15 1 · 16 3);
+- šablóne miestnosti **„Spálňa“ značku `spalna`** (iba pridá);
+- existujúce ceny, položky, názvy, MJ, údaje ani zákazky nemení (staré položky, ktoré nové nahrádzajú – 09 „Obklad“,
+  „Súprava kotviaca“, 10 „LED pás kúpeľňa / izba“ v ks – ostávajú aktívne); chybná definícia = celé naplnenie sa vráti
+  a nasadenie zastaví; krížový odkaz, ktorý so zdrojmi neprejde (napr. odporúčanie 12 z linky 13), sa vynechá s riadkom
+  „POZOR“ v logu. Druhé naplnenie: „Nič nebolo treba doplniť.“ Čísla na ostrej databáze sa môžu líšiť (iný cenník) –
+  generálka nad kópiou ostrej ich ukáže.
+
+Čo uvidí používateľ po nasadení:
+- V novej zákazke je všetkých 18 konfigurátorov dynamických: rýchle štarty, dlaždice, karty, veci po miestnostiach,
+  pásy návrhov z iných konfigurátorov (04 → 10, 03 → 09 / 12 / 14, 01 → 09 / 07 / 11, 13 → 06 / 12) a réžia
+  **„Podľa zákazky“** v hodinách. Nová zákazka zo šablón má značky `chodba`, `wc`, `spalna`; staršie zákazky nie (štarty
+  to povedia vetou alebo miestnosť vynechajú – K3).
+- Zákazka, ktorá mala v 06 – 18 ručné položky (vzorová, existujúce zákazky), ich má v rozpočte v skupine **Pôvodné
+  položky (N)** – suma zákazky sa nasadením nemení (K11; skorá generálka koordinátora: 66 314,76 € pred aj po štarte
+  a Vrátiť vo všetkých 13).
+- Zostavy 06 – 18 ostávajú v Správe, v Skladaní dynamického konfigurátora sa nepoužijú (ako 01 – 05).
+- Administrátor: Správa → Konfigurátory → <konfigurátor> → Dlaždice a voľby s poliami kola k17 (`docs/sprava-rozhranie.md`
+  „Kolo k17“); zo zákazky „Uložiť do Správy“ aj pri číslach s násobkom (žľab na trase).
+
+**Návrat na vydanie pred k17 (`a4cc3a3`, slot so starým vydaním):** staré vydanie má prísne schémy definície a **nové
+definície 06 – 18 neprečíta** (ako presne by zlyhalo, sa neoverovalo) – `scripts/navrat.sh <vydanie>` treba spojiť
+s **obnovou zálohy databázy pred nasadením** (`pred-nasadenim-…-<verzia k17>.dump`, časť 5: zastaviť sloty,
+`scripts/obnova.sh --naostro …`, spustiť aktívny slot). Zmeny zákaziek urobené po nasadení k17 sa tým stratia.
+
+Čo overiť po nasadení: v logu nasadenia 13 riadkov „definícia konfigurátora NN …: revízia 1 (…)“ a žiadny nečakaný
+„POZOR“; Správa → Konfigurátory – všetkých 18 otvorí Dlaždice a voľby; nová zákazka zo šablón – v každom 06 – 18 jeden
+rýchly štart a Vrátiť (lišta 0 položiek), PDF ponuky s riadkami 06 – 18; existujúca zákazka – suma rovnaká ako pred
+nasadením a moduly 06 – 18 s „Pôvodné položky (N)“; Cenník – štítok „príklad“ pri nových položkách.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

@@ -635,3 +635,52 @@ isté funkcie jadra (`pridajKartu`, `pridajMiestnosti`, `pridajPodlaPrepojenia`)
   a krok 2 obrazovky.
 - Skript nenesie vlastnú kartu (najprv „Uložiť do Správy“), vynechané miestnosti líšt ani prepísané čísla pravidiel
   (veta ich pomenuje).
+
+## 16. Kolo k17 – agent, AI, skripty a súvislosti pri konfigurátoroch 06 – 18
+
+Trinásť nových konfigurátorov (docs/KOLO-K17.md, návrhy skupín N1 – N6) stojí na tom istom jadre; agent sa rozhoduje
+podľa tvaru definície (frázy, slová, väzby na zákazku), nikde podľa kódu modulu. Rozpoznanie a jadro: `lib/agent/prikaz.ts`,
+`lib/konfigurator/dynamicky/prace.ts`, súvislosti `lib/konfigurator/dynamicky/suvislosti.ts`. Odchýlky: docs/KOLO-K17.md
+§7 „Odchýlky pri stavbe – B-ag“ a §9 „Fáza C“.
+
+**Vie bez AI:**
+
+- **Fráza rýchleho štartu** (`RychlyStart.frazy`) = klik na štart: „kúpeľňa so sprchou“, „ako zdravotechnika“, „vymeň
+  všetky okná“, „dvere v celom byte“, „svetlo do každej miestnosti“, „drez s batériou“, „všetky spotrebiče do kuchyne“,
+  „réžia podľa zákazky“ (aj bez úvodného slovesa); veta „Pridané: …“ a jedno Vrátiť.
+- **Réžia podľa zákazky (U11):** „pridaj réžiu podľa zákazky“ / „doplň réžiu“ – prázdny modul = štart „Podľa zákazky“,
+  modul s niečím = doplnenie („Pridané: Osádzanie okien (2 hod) … Podľa zákazky: okná.“, nič = „Už je tu všetko, čo sa
+  k zákazke hodí.“).
+- **Ďalšie mená dlaždice** (`Dlazdica.frazy`, iba so slovesom): „pridaj gauč do obývačky“, „pridaj vešiak do kúpeľne“,
+  „pridaj dohľad pri osádzaní okien“; slová návrhu (`NavrhMnozstva.slova` – „podľa okien“, „do každej izby“).
+- **Voľba veci v príkaze** (`ParameterCeny.vPrikaze`, K8 – postavené): „pridaj 2-krídlové okno do kuchyne“, „nerezový
+  drez“, „závesné umývadlo“; remízu volieb (aj kariet) rozhodne iba presný názov, inak čipy.
+- **Číslo s jednotkou** MJ dlaždice pred aj za názvom: „pridaj dohľad pri osádzaní okien 3 hodiny“, „pridaj dopravu
+  150 km“ (aj 03), „pridaj kuchynskú linku 3,6 m“ (prvý číselný parameter veci s tou jednotkou); desatinná čiarka príkaz
+  nedelí.
+- **Karta veci** (10): „pridaj plafoniéru do spálne“, „pridaj 3 bodové do kuchyne“, bez miestnosti otázka čipmi;
+  **karty z plôch práce** (09): „pridaj obklad do kúpeľne“ = plochy kúpeľne, bez miestnosti všetky voľné plochy.
+- **Otvorený konfigurátor nesúperí so svojimi dlaždicami** (J-N1-7): „pridaj radiátor / dlažbu“ v 09 je práca, nie otázka
+  „práca, alebo konfigurátor?“ (platí všeobecne, aj „zapni podlahy“ v otvorenej 05).
+- **Frázy prepojení** = pás za krok (`pridajPodlaPrepojeniaKroku`): „dlažba a obklad podľa stavby“, „predmety podľa
+  zdravotechniky“, „svetlá podľa elektriky“.
+
+**AI:** predpona agenta podľa K2 – celé bloky iba 01 – 05 (bajtovo ako doteraz), ostatné zapnuté dynamické krátkym
+zoznamom `<dalsie_konfiguratory>`; zákazka so 17 zapnutými ≈ +1,2 – 1,4 tis. tokenov (bez K2 by bolo ≈ +8,1 – 9,5 tis.).
+Poradca v Skladaní má celý blok otvoreného modulu (09 najväčší ≈ 1,3 – 1,5 tis.). `navrhni_prace` vie karty veci, plochy
+práce, číselné parametre, „okrem“ a pásma podľa plochy; schéma nástroja bajtovo rovnaká. **Evaluácie AI pre 06 – 18 nie
+sú** (iba testy `pridajPrace`); suchý beh doterajších evaluácií nad mockom s naplnenými 06 – 18 prešiel (fáza C).
+
+**Skripty:** „Uložiť zákazku ako skript“ – štart „Podľa zákazky“ sa uloží ako krok štartu (v inej zákazke sa prispôsobí
+jej obsahu), inak výskyty s vetou „… v inej zákazke sa podľa jej obsahu neprispôsobí“; text s `udaj` (dekor) a vlastný
+výrobok veci sa nezaradia (veta „uložte ho do Správy“); karta veci ako vec s voľbou karty; plochy ako prepojenie.
+
+**Súvislosti** (`suvislostiModulu` = prepojenie vecí a plôch, zhoda počtov, súvislosti zákazky): panel Agent pri
+otvorenom konfigurátore a Kontrola pred odoslaním; neblokujú PDF ani odoslanie. Pravidlá dátami `linka-drez`,
+`calunenie-doprava`, `klimatizacia-drazka`. **Fáza C:** doplnenie „Podľa zákazky ešte chýba: …“ ukazuje obrazovka
+konfigurátora pásom nad krokom – panel Agent vedľa nej ho neopakuje (ani v počte na tlačidle); v paneli ostáva iba
+v Tabuľke a bez práva meniť, v Kontrole pred odoslaním vždy.
+
+**Nevie (zámerne):** „Naraz:“ pri kartách veci a skript „návrh vo výbere“ (K9); pravidlá `drez-montaz`
+a `spotrebice-zapojenie` z návrhu N4 (zmenili by Kontrolu aj v starých zákazkách – otázka pre zadávateľa); evaluácie AI
+06 – 18 so skutočným modelom (koordinátor).

@@ -748,3 +748,8 @@ vzorová zákazka 21 pôvodných položiek 1 820,00 € bez zmeny.
 **Nad jadrom A1:** štart „Podľa zákazky“ (`pridajZoStartu(…, obsah)`) pridá presne dlaždice, ktorých väzba platí – C 14 ·
 1 155,00 €, D 385,00 €, F 35,00 €, nad vzorom v databáze 21 · 1 820,00 €; iba pridáva (Murárske 6 hod ostanú),
 `doplnPodlaZakazky` po pridaní Okien doplní iba Osádzanie okien (G 1 225,00 €) a odobratú činnosť nevráti.
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.

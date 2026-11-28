@@ -683,3 +683,44 @@ nové je v JSONB definície.
   náhľady návrhov „Naraz:“ a štartu „ako v Stavbe – práca“ nad šablónou (iba pomenované šablóny – oprava k15);
   `texty.ts` / `chyby.ts` – vety pravidiel („rovnaké ako hlavné množstvo + 5 % · lišta má 2,4 m“, „jedno vystačí na
   15 m² · plocha dlaždíc so značkou podlaha“) a hlášky §2.5 s miestom, kde to Admin opraví.
+
+## Kolo k17 – konfigurátory 06 – 18: nové polia definície v Správe (vetva `k17`, 28. 11. 2026)
+
+Záväzné: docs/KOLO-K17.md (U1 – U22, odchýlky B-spr). Bez migrácie a bez novej server action – všetko nové je v JSONB
+definície a v existujúcich akciách.
+
+- **Editor Dlaždice a voľby** ukazuje polia kola k17 iba definícii, ktorá aspoň jedno má (`maPoliaK17` v
+  `lib/sprava/definicia/k17.ts` – každá 06 – 18); 01 – 05 vyzerajú ako pred kolom. Čisté úpravy v `k17.ts`
+  (`naPlochyPrace`, `zdrojePloch`, `novePrepojenieK17`, `nastavMapovanieVolby`, `nastavPodlaMiestnosti`,
+  `nastavPevnyParameter`, `nastavZParametra` / `nahladZParametra`, `zapniPodlaPlochy` / `nastavPasmo` / `nahladPasiem`,
+  `nastavDruhVazby` / `textVazby`, `nastavSucetMnozstva`, `nastavUdaj`, `nastavOdkazVety`, `nastavPredvolenuK17`,
+  `novaZhoda` / `textZhody` / `polozkyZhod`, `pridajVyrobokZCennika`, `textKratZParametra`, `odkazyZInych`); komponenty
+  `VazbaNaZakazku`, `ZhodyPoctov`, `ParametreK17` (`PasmaPlochy`, `UdajTextu`, `VyrobokZCennika`), `PoleFraz`.
+- **Polia v editore** (kde ich Admin nájde): Základ – zdroj „Plochy z iného konfigurátora“ (sám zapne karty, zruší
+  skupinu miestností, odpočty a návrh), „Aj z miestností dlaždíc“ a veličina „Počet dverí“, „Kedy sa hodí k zákazke“,
+  „Ďalšie mená pre agenta“ (najviac 20, bez diakritiky), „Okrem miestností so značkou“; Parametre – „V balení
+  (nepovinné)“, „Navrhnúť podľa plochy miestnosti“ (pásma, „+ Pásmo“, náhľad nad šablónami), „Kam pôjde text“ (údaj
+  riadku ponuky), „Pri čipe ukázať cenu celého výrobku“, „Vzor v poli názvu“, „Voľby sa dajú povedať agentovi“,
+  „Predvolená voľba: nič – vyberie rozpočtár“ (`bezPredvolenej`), „+ Výrobok z cenníka“ pod voľbami; Z čoho sa skladá –
+  „Krát číslo pri veci“ s vetou „2 kusy × 5 m (dĺžka trasy) = 10 m“; Návrhy – návrh z iného konfigurátora pri veciach
+  a plochách (nenavrhovať, podľa miestnosti, pevné voľby), návrh „Miestnosti s dverami“, vety v bloku s odkazom na
+  konfigurátor; štart „Podľa zákazky“ a „Ako v konfigurátore …“ pri veciach, frázy štartu a odporúčaní; box „Ceny
+  a riadky v zákazke“ – „Súčty aj v jednotkách“; box „Porovnať počet s iným konfigurátorom“ (vlastné „Uložiť
+  porovnania“); Texty – „Jednotka vlastnej položky“.
+- **Server (`ulozDefiniciu` / `ulozDefiniciuDb`):** súčty v MJ (`sucetMnozstva`) a zhody počtov (`zhodyPoctov`) sú časti auditu
+  (inak by sa samy neuložili); položky zhôd sa overia (existujú, patria porovnávanému konfigurátoru alebo sú všeobecné –
+  inak veta) a `nacitajDefiniciuSpravyDb` pridá ich názvy (`polozkyDefinicieDb` aj nad `polozkyZhod`).
+- **Ochrana dlaždice:** dlaždicu, z ktorej iný konfigurátor ráta plochy, navrhuje alebo na ňu odkazuje zhoda počtov,
+  nejde odstrániť (veta „používa iný konfigurátor: Sanita – výrobok Dlažba“) – inak by naplnenie aj uloženie iného
+  konfigurátora zlyhali; materiál k práci (02) ako doteraz (server uloží s varovaním).
+- **`ulozVolbuDoSpravy` – `druh: 'pravidlo'`** (zo zákazky): číslo s násobkom parametrom sa uloží s násobkom
+  (`ulozPravidloDoDefinicie` ho ponechá); veta dialógu „Rúry – 1,5 m na 1 m (dĺžka trasy): …“, deliteľ na trase
+  v jednotke čísla „Žľab – žľab má 3 m: …“ (fáza C). Iné nové čísla (trasa, pásma) zákazka do Správy neposiela.
+- **Cenník:** štítok **„príklad“** v zozname a „príklad – overte“ pri cene, keď je platná cena príklad z ukážky
+  konfigurátora (zdroj `rucne` s popisom `POPIS_PRIKLADU_CENY`; `jeCenaPrikladu` v `components/sprava/cennik/formular.ts`
+  – konštanta pre prehliadač je zdvojená, test stráži zhodu). Vlastná prirážka, údaje a obrázok položky fungujú pri
+  06 – 18 bez zmeny (`predajZCennika` majú všetky).
+- **Naplnenie Správy** (`db:napln-spravu`): po 01 – 05 register naplnení 06 – 18 (`lib/data/jadro/naplnenie/register.ts`)
+  v tej istej transakcii; výsledok `VysledokNaplnenia.moduly[kod]` (nové položky, ceny „príklad“, ceny firmy, vlastné
+  prirážky, doplnené MJ, značky šablón, chýbajúce položky, vynechané krížové odkazy). Druhé naplnenie: „Nič nebolo
+  treba doplniť.“

@@ -1006,3 +1006,8 @@ bodové 3, nástenné 4), G bez WC 495,54 €, H nad miestnosťami vzoru 453,70 
 mapovanie „závesné“ pred značkou, „iba vývod“ a kusy „Inde“ sa nenavrhujú, obsadená miestnosť sa znova nenavrhne; karta
 bez kusu, „−“ na poslednom kuse kartu nechá, štart do pridanej karty iba do prázdnych miestností. Odtlačky týchto ciest
 sú v druhom teste `snimka-10.test.ts`.
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.

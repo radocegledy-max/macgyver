@@ -802,3 +802,8 @@ od registra (K6). Po zlúčení D2 upravil najmenšou zmenou ešte: `konfigurato
 vlastné prirážky iba pri 01 – 03 – 07 a 11 ich majú), `e2e/k4-sprava-cennik.spec.ts` (riadky „Plastové“ – balkónové
 dvere nie sú „Plastové okno“; počty „plast“ / „plastove“ z dát) a v oboch `e2e/k4-sprava-{cennik,konfiguratory}.spec.ts`
 regulárny výraz počtu („polož(ka|ky|iek)“ – Okná majú 7 položiek).
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.

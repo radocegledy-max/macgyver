@@ -181,7 +181,7 @@ Spoločné súbory a ich jediní vlastníci: `lib/kalkulacia/konfigurator/typy.t
 - **Testy, ktoré rátajú položky cenníka alebo definície, odrátajú prírastky registra** (`polozkyZNaplnenia`,
   `KODY_REGISTRA`, `bezRegistra`) – čísla 01 – 05 ostávajú napevno, 06 – 18 z dát.
 
-## Odchýlky pri stavbe – B-spr
+## 6. Odchýlky pri stavbe – B-spr
 
 Správa → Konfigurátory → Dlaždice a voľby pre polia U1 – U22 (`lib/sprava/definicia/k17.ts`, komponenty
 `components/sprava/konfiguratory/definicia/*`), Správa → Cenník a „Uložiť do Správy“.
@@ -207,7 +207,7 @@ Správa → Konfigurátory → Dlaždice a voľby pre polia U1 – U22 (`lib/spr
 | – | Cenník: štítok „príklad“ v zozname a „príklad – overte“ pri cene položky, keď je platná cena príklad z ukážky konfigurátora (zdroj „ručne“ s popisom `POPIS_PRIKLADU_CENY`; konštanta pre prehliadač je zdvojená, test stráži zhodu). Vlastná prirážka a údaje / obrázok položky fungujú pri 06 – 18 bez zmeny (podľa `predajZCennika` a hárku konfigurátora). | – |
 | – | „Uložiť do Správy“ čísla s násobkom: „Rúry – 1,5 m na 1 m (dĺžka trasy): uloží sa do Správy …“; server bez zmeny (`ulozPravidloDoDefinicie` násobok ponechá). Iné nové čísla pravidiel zákazka neposiela (trasa a pásma sa menia iba v Správe – N2). | – |
 
-## § Odchýlky pri stavbe – B-ag
+## 7. Odchýlky pri stavbe – B-ag
 
 Agent bez AI, AI, skripty a súvislosti (vetva `k17-ba`). Všetko sa rozhoduje podľa tvaru definície; zlaté reťazce
 blokov 01 – 05 a schéma nástrojov sú bajtovo rovnaké (`lib/ai/kontext.test.ts`).
@@ -231,7 +231,7 @@ blokov 01 – 05 a schéma nástrojov sú bajtovo rovnaké (`lib/ai/kontext.test
 | U27 | „Uložiť zákazku ako skript“: voľby presne ako štart „Podľa zákazky“ → krok štartu definície (názov kroku = názov štartu; v inej zákazke podľa jej obsahu); inak výskyty a veta „… sa uloží tak, ako je teraz – v inej zákazke sa podľa jej obsahu neprispôsobí“. Text s `udaj` sa nezaradí (veta „texty do ponuky (dekor) – patria iba tejto zákazke“); vlastný výrobok veci „uložte ho do Správy“ (v počte vlastných volieb sa už nepočíta); karta veci ako vec s voľbou karty; plochy presne ako prepojenie → výskyt „podľa prepojenia“, inak výskyt s voľbou karty a ručná úprava. Spustenie dáva štartu obsah zákazky. | N6 §2.7, N5 A-2, N1, N4. |
 | – | **Nepostavené / otvorené:** evaluácie AI pre 06 – 18 (`lib/ai/evaluacie`, scenáre mocku) – iba testy `pridajPrace`; J-N3-7 (K9); „Naraz:“ pri kartách veci (K9). | Čas; K9. |
 
-## 6. Odchýlky pri stavbe – B-obr
+## 8. Odchýlky pri stavbe – B-obr
 
 | U | Čo | Prečo |
 |---|---|---|
@@ -250,3 +250,23 @@ blokov 01 – 05 a schéma nástrojov sú bajtovo rovnaké (`lib/ai/kontext.test
 | O-1 | Výber miestností dlaždice bez hlavného riadku z miestností má popis „Miestnosti“ a vetu „Ťuknite na miestnosti, ktoré sa majú rátať.“; veta hlavného („3 rolky – steny 10,40 m² + [10] % · rolka vystačí na [5,3] m²“) je pod riadkom cez celú šírku. | Parameter tapiet sa volá „Kde“ (dva rovnaké popisy); veta s dvoma poľami sa do stĺpca 280 px nezmestí. |
 | – | Pás miestností ukáže plochy aj pri voľbe podľa plochy (17) a pri odvodenom obvode; pri odvodených počtoch (počet miestností, dverí – 09 silikón, lišta) nie. Kontext obrazovky má príznak `material` (iba `zdrojeMaterialu` – 02): 09 má práce zdroja, ale nie je materiál (vlastná položka, počty v páse krokov, pás prác). Vlastná položka pri definícii s vecami a plochami (16, 17) má pole Množstvo ako 03. Text s `udaj` má za poľom „ukáže sa v ponuke ako popis“. | N1 („rozmery treba iba 01“), N2 §2.5; 09 by inak dostal texty materiálu 02. |
 | – | `components/ui/Volba.tsx`: voliteľné `className` – čipy volieb v editore sa na mobile zalomia (`max-md:whitespace-normal max-w-full`), čip, ktorý sa zmestí, sa nemení. | Dlhé názvy výrobkov firmy (16 „Sedačka … – Sira“) pretekali kartu pri 390 px (D4). |
+
+## 9. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k17`) prešiel ako celok: brány, prechod všetkých 13 konfigurátorov očami pri 1 440 a 390 (svetlý
+aj tmavý) v zákazke so šablónami firmy aj v staršej zákazke, nový spec `e2e/k17-konfiguratory.spec.ts` a celá sada E2E
+pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev / nález | Čo | Prečo |
+|---|---|---|
+| U11 pás doplnenia (B-obr) × súvislosť „Doplniť“ (B-ag) | doplnenie „Podľa zákazky ešte chýba: …“ ukazuje iba **pás na obrazovke** konfigurátora; panel Agent ho vedľa nej neopakuje ani v počte na tlačidle (`AsistentKontext` – vynechá čin `doplnit`, keď je obrazovka dynamická a s právom meniť); v Tabuľke, bez práva meniť a v Kontrole pred odoslaním ostáva | pri 1 440 bol ten istý riadok s tlačidlom na obrazovke aj v paneli vedľa (+ „1“ na tlačidle Agent) – rušivo dvakrát; E2E `k17-agent` overuje doplnenie pásom a že panel ho nemá |
+| rozpočet naživo 17 (postreh koordinátora z generálky) | „odkiaľ“ zlúčeného riadku pri veci **mimo mriežky** = ako riadok výskytu na obrazovke („Obývačka, Spálňa · 2,5 kW“; kusy po miestnostiach „Obývačka 2×“), viac výskytov oddelí bodkočiarka; mriežka 04 („zásuvky 25 · vypínače 12“) bez zmeny | „klimatizácia – 2,5 kW 1“ – holé číslo bol počet kusov výskytu; ostatné veci 06 – 18 riadky nezlučujú a „odkiaľ“ nemajú (ako 03), okrem rezervy a balenia kariet (09 „15,19 m² + 10 %, balenie 1,08 m²“) |
+| „Uložiť do Správy“ pri súčasti s násobkom (B-spr × B-obr) | veta dialógu pri deliteli súčasti s `zParametra` v jednotke čísla („Žľab – žľab má 3 m“), nie v MJ dlaždice („3 ks“) | overené v prehliadači na 17 (žľab na trase); obrazovka posiela `delitel` správne, číslo `krat` s násobkom definície 06 – 18 nemajú (rúry 17 nie sú upraviteľné, linka 13 má ručné množstvo) |
+| lišta pri otvorenom paneli Agent | so súčtom v MJ („33 hod“) je tichý popis „V tomto konfigurátore“ iba pre čítačku | stav lišty réžie sa pri otvorenom paneli zalamoval na dva riadky |
+| kolízia UUID v testoch | `DEFINICIA_K17_ID` (A1) má iné UUID než `DEFINICIA_17_ID` (D2) | v spoločnom teste by sa definície prekryli |
+
+**Ostalo vedome (malé, so zmenou výstupu alebo 05):** škárovacia hmota v rozpočte „1 ks na 15 m²“ – MJ položky firmy je
+„ks“ a ten istý text skladá 05 („1 bal na 15 m²“), zmena by zmenila 05; „Lišta pri dverách“ po ručnej úprave bez čísla
+návrhu – jadro by muselo posielať `navrh` aj pri dverách, čo mení výstup generátora (odtlačky `snimka-09`); štart 17
+„Obývačka a spálňa“ v staršej zákazke (bez značky `spalna`) pridá iba Obývačku a nič nepovie – veta `bezMiesta` je iba
+pri prázdnom výsledku (otázka pre zadávateľa / definíciu).

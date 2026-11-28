@@ -714,3 +714,8 @@ registra; v zákazke po naplnení poradca ponúkne ceny „príklad“ šiestim 
 
 Kontrola Excelu sa neaplikuje (§2.4 – hárok nemá množstvá ani ceny prác); DB test overuje, že vzorová zákazka ostáva
 0,00 € s 36 pôvodnými položkami.
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.

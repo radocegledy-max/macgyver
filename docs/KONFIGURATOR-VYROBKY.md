@@ -996,3 +996,8 @@ kde sa volajú inak než v tomto návrhu, je to tu.
 Overené: zlaté sady všetkých piatich (`lib/kalkulacia/konfigurator/{kamenarstvo,kovovyroba,vstavany-nabytok,calunenie,
 mobiliar}.test.ts`) sedia na cent so `sumy.mjs`; kontrola Excelu aj proti pôvodným položkám vzorovej zákazky v DB
 (`lib/data/sprava/definicie-vyrobky.db.test.ts`); odtlačky výstupu `snimka-vyrobky.test.ts`.
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.

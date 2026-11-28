@@ -644,3 +644,8 @@ Definičný balík D1 (kolo k17, vetva `k17-d1`): definícia `lib/data/jadro/def
     C 1 700,29 / 15 · C2 2 373,64 / 18 · D 4 016,44 / 28 · E 4 234,95 / 26 · F 374,27 / 5 · X 5 633,89 / 35 (= 37 položiek
     vzoru na cent, nákup 4 696,13) · X2 5 691,49 / 37; navyše presun plochy obkladu na Mozaiku 5 617,71 / 23 a štart
     nad definíciou a cenníkom z DB 3 561,03 / 23.
+
+## § Stav po kole k17
+
+Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
+s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.
