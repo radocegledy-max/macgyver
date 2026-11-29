@@ -87,7 +87,7 @@ describe('skript: uloženie, panel, spustenie', () => {
     const pred = await nacitajAktivnyRozpocetAkJe()
     expect(pred?.zakazka.nazov).toBe('Skúška agenta')
     const v = ok(await spustiSkriptAkcia(s.skript.id, { obrazovka: 'konfiguratory', text: 'podlaha komplet' }))
-    expect(v.vety.hlavna).toMatch(/^Pridané 2 položky do Podlaha/)
+    expect(v.vety.hlavna).toMatch(/^Pridané 2 položky do konfigurátora Podlaha/)
     expect(v.vety.dalsie.join(' ')).toContain('Prirážka Podlaha')
     // klient dávku použije cez obchod – tu priamo uložením
     const a = aplikujDavku(pred!.rozpocet, v.operacie)
