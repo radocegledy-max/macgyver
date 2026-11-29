@@ -316,6 +316,21 @@ export function castiDefinicie(def: DefiniciaKonfiguratora | null): Map<string, 
   return m
 }
 
+/**
+ * Hodnota časti do AuditLogu (kolo k21 B10): poradie a krok nesú iba id krokov, štartov a dlaždíc – História zmien
+ * by z uloženého nezistila, ktorý krok sa posunul („posunutý krok Maľovanie“). Do zápisu (nie do porovnania častí)
+ * sa preto pridajú ich názvy z tej istej podoby: `nazvyKrokov`, `nazvyStartov`, `nazvyDlazdic`.
+ */
+export function castDoAuditu(pole: string, x: unknown, def: DefiniciaKonfiguratora | null): unknown {
+  if (x === null || typeof x !== 'object' || !def) return x
+  if (pole === 'poradie') {
+    return { ...x, nazvyKrokov: Object.fromEntries(def.kroky.map((k) => [k.id, k.nazov])), nazvyStartov: Object.fromEntries(def.rychleStarty.map((r) => [r.id, r.nazov])) }
+  }
+  const k = pole.startsWith('krok:') ? def.kroky.find((y) => `krok:${y.id}` === pole) : undefined
+  if (k) return { ...x, nazvyDlazdic: Object.fromEntries([...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].map((d) => [d.id, d.nazov])) }
+  return x
+}
+
 /** Zmenené časti: [pole, stará, nová] (pridaná = stará null, odstránená = nová null). */
 export function zmeneneCasti(stara: DefiniciaKonfiguratora | null, nova: DefiniciaKonfiguratora): [string, unknown, unknown][] {
   const a = castiDefinicie(stara)
@@ -449,7 +464,7 @@ async function zapisDefiniciuDb(
     audit.push(zaznamSpravy(k, 'konfigurator_definicia', id, null, null, { modulKod: kod, revizia, zdrojovaRevizia: aktivna?.revizia ?? null }))
     audit.push(zaznamSpravy(k, 'nastavenie_modulu', kod, 'definiciaId', n.definiciaId, id))
   }
-  for (const [pole, stara, nova] of zmeny) audit.push(zaznamSpravy(k, 'konfigurator_definicia', id, pole, stara, nova))
+  for (const [pole, stara, nova] of zmeny) audit.push(zaznamSpravy(k, 'konfigurator_definicia', id, pole, castDoAuditu(pole, stara, aktivna?.definicia ?? null), castDoAuditu(pole, nova, def)))
   const [u] = await tx
     .update(nastavenieModulu)
     .set({ definiciaId: id, zmenilId: k.ktoId })
