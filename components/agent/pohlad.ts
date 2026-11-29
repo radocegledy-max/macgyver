@@ -35,15 +35,28 @@ export function rezimSkriptov(o: ObrazovkaAgenta, rola: Rola): RezimSkriptov {
   return rola === 'admin' ? 'odkaz' : 'nic'
 }
 
-/** Veta prázdnej časti Skripty (firma ešte nemá skripty) – krátko, čo s tým. */
-export function vetaBezSkriptov(r: RezimSkriptov, mozeUlozit: boolean): string {
+/**
+ * Veta, keď firma skripty má, ale všetky sú vypnuté (kolo k20, C5): kto ich zapne – administrátor v Správe (Admin to
+ * urobí sám cez „Spravovať skripty“).
+ */
+export function vetaVypnutychSkriptov(vypnute: number, admin: boolean): string {
+  return `Skripty firmy sú vypnuté (${vypnute}) – ${admin ? 'zapnete ich v Správe' : 'zapne ich administrátor v Správe'}.`
+}
+
+/**
+ * Veta prázdnej časti Skripty – krátko, čo s tým. Firma ešte nemá skripty → uložiť zákazku ako skript; má iba vypnuté
+ * (`vypnute`, kolo k20 C5) → pravdivá veta, kto ich zapne.
+ */
+export function vetaBezSkriptov(r: RezimSkriptov, mozeUlozit: boolean, vypnute = 0, admin = false): string {
+  if (vypnute > 0) return vetaVypnutychSkriptov(vypnute, admin)
   if (r === 'spustit' && mozeUlozit) return 'Firma zatiaľ nemá skripty. Uložte túto zákazku ako skript – nabudúce ju zložíte jedným klikom.'
   return 'Firma zatiaľ nemá skripty. Uložte hotovú zákazku ako skript (v jej paneli Agent) – nabudúce ju zložíte jedným klikom.'
 }
 
-/** Veta časti Skripty v Správe a na Účte (skripty sa spúšťajú v zákazke). */
-export function vetaSkriptovMimoZakazky(pocet: number): string {
-  return pocet === 0 ? 'Firma zatiaľ nemá skripty.' : `Firma má ${plural(pocet, 'skript', 'skripty', 'skriptov')} – spúšťajú sa v otvorenej zákazke alebo pri novej zákazke.`
+/** Veta časti Skripty v Správe a na Účte (skripty sa spúšťajú v zákazke; iba Admin – `odkaz`). */
+export function vetaSkriptovMimoZakazky(pocet: number, vypnute = 0): string {
+  if (pocet === 0) return vypnute > 0 ? vetaVypnutychSkriptov(vypnute, true) : 'Firma zatiaľ nemá skripty.'
+  return `Firma má ${plural(pocet, 'skript', 'skripty', 'skriptov')} – spúšťajú sa v otvorenej zákazke alebo pri novej zákazke.`
 }
 
 /**
