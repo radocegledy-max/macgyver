@@ -14,7 +14,7 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { prepocitajZvyklosti, prijmiNavrh, vratRozhodnutie, zamietniNavrh, nastavPravidlo } from '@/lib/agent/akcie-zvyklosti'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
-import { textDokazu, type DruhNavrhu } from '@/lib/agent/zvyklosti'
+import { textDokazu, VETA_ZDROJA_ZVYKLOSTI, type DruhNavrhu } from '@/lib/agent/zvyklosti'
 import type { NavrhVSprave, PravidloVSprave, StavZvyklosti } from '@/lib/data/agent/zvyklosti'
 import { MODULY, TRASY } from '@/lib/moduly'
 import { plural } from '@/lib/kalkulacia/format'
@@ -120,25 +120,32 @@ export function ZvyklostiAgenta({ stav: zoServera, hlaska = null }: { stav: Stav
           {stav.navrhy.length === 0 ? (
             <div role="status">
               <p className="font-extrabold text-ink">{stav.vetaMalaPonuk ? 'Zatiaľ málo odoslaných ponúk' : 'Žiadny nový návrh'}</p>
-              <p className="mt-0.5 text-sm font-medium text-ink-2">
-                {stav.vetaMalaPonuk ?? 'Agent zatiaľ nenašiel nič nové, čo by sa v odoslaných ponukách opakovalo. Návrhy pribudnú samé po ďalších odoslaných ponukách.'}
+              <p className="mt-0.5 text-sm font-medium text-ink-2">{stav.vetaMalaPonuk ?? 'Agent zatiaľ nenašiel nič nové, čo by sa v odoslaných ponukách opakovalo.'}</p>
+              {/* k22 A5: pravda, z čoho sa učí – nie „návrhy pribudnú samé“ */}
+              <p className="mt-1 text-sm font-medium text-ink-2" data-rz="zdroj-zvyklosti">
+                {VETA_ZDROJA_ZVYKLOSTI}
               </p>
             </div>
           ) : (
-            <ul className="-mx-5 flex flex-col" aria-label="Návrhy">
-              {stav.navrhy.map((n) => (
-                <Navrh
-                  key={n.id}
-                  n={n}
-                  stav={stav}
-                  nazovKodu={nazovKodu}
-                  pracuje={pracuje === n.id}
-                  zablokovane={pracuje !== null}
-                  onPrijmi={() => void prijmi(n)}
-                  onZamietni={() => void zamietni(n)}
-                />
-              ))}
-            </ul>
+            <>
+              <p className="-mx-5 border-b border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2" data-rz="zdroj-zvyklosti">
+                {VETA_ZDROJA_ZVYKLOSTI}
+              </p>
+              <ul className="-mx-5 flex flex-col" aria-label="Návrhy">
+                {stav.navrhy.map((n) => (
+                  <Navrh
+                    key={n.id}
+                    n={n}
+                    stav={stav}
+                    nazovKodu={nazovKodu}
+                    pracuje={pracuje === n.id}
+                    zablokovane={pracuje !== null}
+                    onPrijmi={() => void prijmi(n)}
+                    onZamietni={() => void zamietni(n)}
+                  />
+                ))}
+              </ul>
+            </>
           )}
         </TeloBoxu>
         <p className="border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2" data-rz="cas-prepoctu">

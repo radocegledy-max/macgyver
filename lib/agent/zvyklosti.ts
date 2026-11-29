@@ -372,6 +372,13 @@ export function rozborZvyklosti(ponuky: readonly PonukaNaRozbor[], k: KontextRoz
   return [...skripty, ...zvycajne, ...predvolene, ...navrhyPrikazov(k)]
 }
 
+/**
+ * Z čoho sa skripty a „zvyčajne aj“ učia (kolo k22 A5, R5): iba z položiek cenníka pridaných mimo dlaždíc
+ * (`polozkyCennika` – riadky dlaždíc `generovana` sa nerátajú). Obrazovka Zvyklostí to povie pri prázdnom stave aj nad
+ * návrhmi; čo sa majú učiť z dlaždíc, je otázka pre zadávateľa (rozbor sa nemení).
+ */
+export const VETA_ZDROJA_ZVYKLOSTI = 'Skripty a „zvyčajne aj“ sa učia iba z položiek pridaných mimo dlaždíc – zo starších zákaziek a zákaziek zo vzoru. Práca zložená dlaždicami sa nepočíta.'
+
 /** Veta pri malom počte ponúk („Agent sa učí z odoslaných ponúk. Zatiaľ sú 2 – návrhy pribudnú od 3.“); dosť → null. */
 export function vetaMalaPonuk(pocet: number): string | null {
   if (pocet >= PRAHY.ponuk) return null
