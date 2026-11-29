@@ -9,6 +9,7 @@ import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { dovetokKam, kamPridane } from '@/lib/konfigurator/dynamicky/kam'
 import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, oznamPrvejDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
 import { useBezCenyVeci, useSumaVeci } from './EditorVeci'
@@ -21,7 +22,9 @@ import { VyskytDlazdice } from './VyskytDlazdice'
  * tlačidlo – vypnutá „od 141,57 € za kus“ a „+“ (klik pridá jeden kus na predvolené miesto a rozbalí editor), zapnutá
  * „2 ks · spolu 283,14 €“ a „✓“ (klik vec odoberie bez otázky – oznam s Vrátiť, výskyty si pamätá). Zapnutá je cez celý
  * riadok mriežky s výskytmi („Kúpeľňa · podomietková batéria · 1 ks · 111,10 €“) a „+ Pridať ďalšie …“. To isté telo
- * má dlaždica bez hlavného riadku (Rozvody – „spolu 580,00 €“). Čitateľ vidí iba zapnuté veci bez ovládania.
+ * má dlaždica bez hlavného riadku (Rozvody – „spolu 580,00 €“). Čitateľ vidí iba zapnuté veci bez ovládania. Kus na
+ * predvolenom mieste vedľa inej veci rovnakého druhu povie oznam s Vrátiť („Pridané: Kazetová klimatizácia, do miestnosti
+ * Obývačka – Obývačka už má klimatizáciu“ – kolo k22 B5).
  */
 export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
   const { z, konfig, zmen, akcia, upravy, gen, otvor, definicia } = useDynamicky()
@@ -51,8 +54,12 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
     const hlavicka = selDlazdice(dl.id)
     // prvá vec v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
     const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
+    // kus išiel do miestnosti, ktorá už má inú vec rovnakého druhu (kazetová vedľa nástennej – kolo k22 B5): oznam to
+    // povie s Vrátiť; miesto sa nemení
+    const kam = p.zapnuta ? kamPridane(definicia, konfig, p.konfig, akcia.miestnosti) : null
+    const oznam = kam && kam.uz.length > 0 ? `Pridané: ${dl.nazov}${dovetokKam(kam)}` : prva
     flushSync(() => {
-      if (!zmen(p.konfig, p.zapnuta ? (prva ? { oznam: prva, fokus: hlavicka } : undefined) : { oznam: `Odobraté: ${dl.nazov}`, fokus: hlavicka })) return
+      if (!zmen(p.konfig, p.zapnuta ? (oznam ? { oznam, fokus: hlavicka } : undefined) : { oznam: `Odobraté: ${dl.nazov}`, fokus: hlavicka })) return
       otvor(p.zapnuta ? p.vyskyt : null)
     })
   }

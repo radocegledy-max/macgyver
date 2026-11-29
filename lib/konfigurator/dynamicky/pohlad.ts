@@ -118,6 +118,7 @@ import type {
 import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, zapniDlazdicu, type KontextAkcie } from './akcie'
+import { dovetokKam, kamPridane, vetaKam } from './kam'
 import { nepridaneZoStartu, vetyNepridania } from './nepridane'
 
 /** Čo pohľad potrebuje zo zákazky a zo servera. */
@@ -724,6 +725,11 @@ export type OdporucaniePohladu = {
    * – návrh sa pridá k nim.“ (kolo k19 A2); inak chýba
    */
   povodne?: string
+  /**
+   * kam klik dá kusy vecí (kolo k22 B5 – `kamPridane`): `veta` pod textom („Do miestnosti Kúpeľňa – Kúpeľňa už má otočné
+   * dvere.“), `dovetok` za oznam po kliku („, do miestnosti Kúpeľňa – …“); odporúčanie bez kusov po miestnostiach ho nemá
+   */
+  miesto?: { veta: string; dovetok: string }
 }
 
 /** Výskyt odporúčania ako rýchly štart s jediným výskytom (`pridajZoStartu` – rozhranie aj odhad). */
@@ -786,6 +792,9 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
     const odp: OdporucaniePohladu = { kluc: String(i), dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
     // odporúčanie z iného konfigurátora o pôvodných položkách tohto nevie (okná vo VZOR) – povie, že sa pridá k nim
     if (o.zKonfiguratora && z.povodne) odp.povodne = VETA_NAVRHU_PRI_POVODNYCH
+    // kam pôjdu kusy vecí a čo rovnakého druhu tam už je (kolo k22 B5) – miesto sa nemení, iba sa povie
+    const kam = kamPridane(z.definicia, z.konfig, hypoteza, z.miestnosti)
+    if (kam) odp.miesto = { veta: vetaKam(kam), dovetok: dovetokKam(kam) }
     if (skor >= 0) {
       out[skor] = odp
       veci[skor] = pocet
