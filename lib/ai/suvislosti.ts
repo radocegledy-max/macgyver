@@ -365,6 +365,25 @@ export const PRAVIDLA: readonly Pravidlo[] = [
   },
 ]
 
+/**
+ * Kolo k22 (B6): čo tichá veta definície posiela do iného konfigurátora a podľa čoho sa to tam spozná – „Elektrický
+ * prívod ku klimatizácii (kábel a istič) sa ráta v Elektroinštalácii.“, „… podhľad sa ráta v Stavbe – práca.“. **Či a kde
+ * sa kontroluje, rozhodne veta** (menuje konfigurátor zákazky a platí pre výskyt – `suvislostiPoznamok`
+ * v `lib/konfigurator/dynamicky/suvislosti.ts`); tu je iba slovník vety a položky, nie kód modulu:
+ * - `veta` – začiatky slov vety, podľa ktorých sa potreba spozná;
+ * - `nazov` – potreba v 1. páde do vety súvislosti („… sa elektrický prívod neráta“);
+ * - `hladat` – položka cieľového konfigurátora, ktorá potrebu spĺňa (aj ručná alebo vlastná práca);
+ * - `vec` – položka musí menovať aj vec dlaždice (prívod ku klimatizácii, nie trojfázový prívod k varnej doske).
+ * Veta, ktorú tu nič nespozná, ostáva s „Otvoriť“ bez kontroly (žiadny falošný poplach).
+ */
+export type PotrebaPoznamky = { kod: string; veta: Vzor; nazov: string; hladat: Vzor; vec?: true }
+
+export const POTREBY_POZNAMOK: readonly PotrebaPoznamky[] = [
+  { kod: 'privod', veta: { vzory: ['privod'] }, nazov: 'elektrický prívod', hladat: { vzory: ['privod', 'kabel', 'istic', 'okruh', 'zapoj', 'pripoj'] }, vec: true },
+  // podhľad = sadrokartónový strop (01 „Sadrokartónový strop“ – „Montáž sádrokartónových stropov“)
+  { kod: 'podhlad', veta: { vzory: ['podhlad'] }, nazov: 'podhľad', hladat: { vzory: ['podhlad', 'sadrokarton', 'sdk'], aj: ['podhlad', 'strop'] } },
+]
+
 /** Pravidlá, ktoré platia v module (UI: či zobraziť sekciu „Kontrola súvislostí“). */
 export function pravidlaModulu(modulKod: string): Pravidlo[] {
   return PRAVIDLA.filter((p) => p.moduly.includes(modulKod))
