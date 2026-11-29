@@ -160,3 +160,49 @@ na chýbajúci materiál k prácam, vypnutie konfigurátora za 0 € z ponuky, z
 na rozhodnutie zadávateľa. Dáta firmy v ostrej (názov, adresa, IČO, logo → PDF „[NÁZOV FIRMY]“) doplní zadávateľ
 v Správe.
 
+
+## 5. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k19`, A + B1 + B2) prešiel ako celok: brány, šev balíkov v prehliadači nad vzorovou zákazkou
+VZOR (všetko pôvodné položky) a nad novou zákazkou založenou cez rozhranie (01, 02, 03, 04, 09, 17, 18; miestnosti
+čipmi šablón aj „Vlastný názov“), prechod očami pri 1 440, 1 024 (s panelom Agent) a 390 px, svetlý aj tmavý, Čitateľ,
+celá sada E2E pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev / nález | Čo | Prečo |
+|---|---|---|
+| S2 × prednosť konfigurátora (A, otázka §3) | **rozhodnutie koordinátora:** v otvorenom konfigurátore, keď slovo sedí na jeho dlaždicu aj na jeho názov a dlaždica v rozpočte nie je, „odober / zruš / odstráň / daj preč …“ ide cestou dlaždice (pôvodné položky S2, bez zhody veta „V konfigurátore nie je: …“); celý konfigurátor vypne „vypni …“, „vypni / odober konfigurátor …“ alebo príkaz, ktorý sedí na iný konfigurátor (k18 – „odober dlažbu“ v 01 vypne 09, keď dlažba v 01 nie je) | „odober klimatizáciu“ vo VZOR 17 vypínalo celý konfigurátor. Teraz odoberie jediný riadok so slovom „klimatizáciu“ – „Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu“ (S2: celé slová, jedna zhoda hneď) s vetou a Vrátiť. Test `povodne.test.ts` upravený iba v teste, ktorý overoval práve toto vypnutie; „vypni klimatizácie“ ostáva vypnutie (k18) |
+| A3 × panel (B1 × A) | `vykonajStart` pridá k „Už sú v zákazke“ zapnuté karty prepojenia (`NepridaneZoStartu.uz`): „Pridané: Vaňa. Už sú v zákazke: Škárovacia hmota, …, Dlažba a Obklad.“; aj keď štart nepridá nič (druhé „kúpeľňa s vaňou“) | panel hovoril menej než karta; E2E `k19-konfigurator` A3 to overuje |
+| A1 × panel (B1 × A) | štart z panela (fráza alebo názov) v module s pôvodnými položkami povie ten istý dovetok ako oznam po kliku: „Pridané: Plávajúca podlaha, Maľba, … Pôvodné položky (51 · 8 893,58 €) ostali – ak ich chcete nahradiť, odoberte ich.“ | štart agentom pridal práce k pôvodným položkám bez upozornenia – presne to, čo A1 rieši pri kliku |
+| B5 × detail položky | väzba na výmeru v zákazke s miestnosťami: „Ďalšie výmery (mimo miestností) zatiaľ nie sú. Pridáte ich na stránke Výmery zákazky.“ (bez miestností ostáva „Zákazka zatiaľ nemá žiadne výmery.“) | tá istá zavádzajúca veta ako B5 |
+| Pôvodné položky × štarty iných konfigurátorov (nové pri prechode) | VZOR: karta „Kúpeľňa so sprchou / s vaňou“ (09) „Nepridané: Dlažba a Obklad – v konfigurátore „Stavba – práca“ zatiaľ nie je nič“, „Ako zdravotechnika“ „V Zdravotechnike zatiaľ nie je nič …“, 05 „V Stavbe – práca sa podlaha nekladie.“, 10 „V Elektroinštalácii zatiaľ nie sú svetlá …“ a frázy prepojenia v paneli („dlažba a obklad podľa stavby“ → „V druhom konfigurátore zatiaľ nie je nič …“, „podlaha ako pokládka“, „svietidlá podľa elektroinštalácie“) – hoci 01, 03, 04 majú 51, 27, 63 pôvodných položiek. Zdroj bez tej veci, ale s pôvodnými položkami: „v konfigurátore „Stavba – práca“ nie je zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú“ (karta, oznam, panel – `VstupNepridania.povodneIne`, `vetaPrepojeniaPriPovodnych`) | ten istý druh nepravdivej vety ako A2 / A4 a generálka k18; v ostrej sú všetky zákazky firmy staršie. Zdroj s vecou alebo vypnutý – vety k18 bez zmeny |
+| „zmeň …“ × dva výskyty v jednej miestnosti (nové pri prechode) | „zmeň maľbu v obývačke na farebnú“ po štarte Kompletná rekonštrukcia (biela celý byt + farebná stena v obývačke): „farba biela → farebná.“ a hneď „farba už je farebná.“ → veta „už je“ iba keď sa nič nezmenilo, rovnaká veta raz | dve vety si odporovali (k18 R1) |
+| B2 × celá sada E2E (`k14-zdravotechnika`) | cena MJ v Rozpočte naživo sa pred formátom zaokrúhli na 4 miesta ako `cenaMj` objektu ponuky (PDF): „3 ks × 145,00 €“ namiesto „145,0000 €“ (engine 144,99996) | `fpr` nad nezaokrúhlenou cenou ukázal 4 nuly; Tabuľka má ten istý formát bez zaokrúhlenia ako pred kolom (nemení sa) |
+| A5 × celá sada E2E (`k7-skladanie`) | „miestnosť pridaná neskôr“ iba keď sú nové miestnosti v poradí zákazky za všetkými použitými a je ich menej ako ostatných | dlažba iba v Kúpeľni a WC (štart Kúpeľňa) ukazovala „celý byt okrem: Obývačka, Kuchyňa, Spálňa, Detská izba a Chodba“ a pás „… zatiaľ nie sú v: Dlažba“ – výber časti bytu |
+| C4 × šírka ≥ 768 px (B2) | „Ďalej: Skladanie“ v kroku 1 a 2 stálo „Ďalej : Skladanie“ – skrátené „Ďalej“ a zvyšok v jednom obale | tlačidlo je flex s medzerou medzi deťmi; prístupný názov sa nemení |
+
+**Overené bez zmeny:** pôvodné položky rovnakými slovami – veta nad štartmi a lišta „· 36 bez množstva“ (17), oznam po
+štarte, vety agenta („Odobraté z pôvodných položiek: …“, čipy + „Všetky (N)“, „V pôvodných položkách je aj: …“,
+„Pôvodné položky (36) agent nemení – …“ pri „zmeň výkon“), číslo na tlačidle (VZOR 01 „Agent 1“, 17 bez čísla); v paneli
+VZOR 01 ostáva „3 položky bez podkladu na cenu“ pod návrhmi a tie isté tri položky v Upozorneniach (rozhodnutie B7 –
+odkaz na riadok má iba upozornenie). História ako jeden krok: odobratie pôvodnej položky agentom → Ctrl Z mimo poľa ho
+vráti a skryje Vrátiť v paneli, Ctrl Shift Z ho zopakuje a Vrátiť sa vráti; v Tabuľke 17 po čipe pôvodnej položky
+Množstvo + Enter → Ctrl Z v poli (bez rozpísanej zmeny) vráti množstvo a Vrátiť v paneli sa ukáže, druhý Ctrl Z vráti
+krok agenta, dva Ctrl Shift Z oba zopakujú; rozpísaný text + Ctrl Z ostáva poľu; Ctrl Z v poli panela Agent vráti iba
+text poľa (dialóg – B4) a výsledok panela zmizne ako pri novom písaní. Pás „Komora zatiaľ nie je v: …“ po pridaní
+miestnosti čipom vo Výmerách aj cez „Upraviť miestnosti“ v konfigurátore („Komora a Chodba zatiaľ nie sú v: …“), Pridať
+= jedna zmena, Vrátiť z oznamu pás vráti, Vrátiť pridania Chodby pás zúži; oznam „Pridaná miestnosť“ zmizne po
+premenovaní (B6). Ponuka VZOR: riadky 64 311,20 € + Zaokrúhlenie 0,01 € = 64 311,21 € (moduly 1 – 17), Spolu bez DPH
+66 131,21 €, DPH 15 210,18 €, s DPH 81 341,39 € – rovnako ako PDF (Zaokrúhlenie 0,01 € pod modulmi); Rozpočet naživo
+„Nivelizácia do hr. 3 mm 36,64 m² × 7,7916 € = 285,48 €“ = PDF. Čitateľ: „Zákazku nemením – máte prístup len na čítanie.“,
+upozornenia bez „doplňte“. Zákazky bez pôvodných položiek (nová zákazka) bez viet o pôvodných položkách.
+
+**Merania** (build c20e420, podrobne `docs/ODCHYLKY.md` „Kolo k19“): Vitest 309 súborov, 3 271 testov, prahy pokrytia 100 % prešli
+(nad zlúčeným a051d2c pred fázou C 309 súborov / 3 267 testov); E2E celá sada desk-1440 466 / 6 / 0, lap-1024
+208 / 264 / 0, mobil-390 280 / 192 / 0 (prešlo / preskočené / zlyhalo; `k4-sprava-historia` raz nestály v behu
+na medzistave); axe 14 behov, 0 porušení; `db:napln-spravu` „Nič nebolo treba doplniť.“
+
+**Ostalo vedome:** „odober klimatizáciu“ vo VZOR 17 odoberie škatulu „… pod klimatizáciu“ (pravidlo S2 – ak to
+zadávateľ nechce, zmena by bola v zhode celých slov, napr. iba hlavné slovo názvu); „3 položky bez podkladu na cenu“ pod
+návrhmi a tie isté položky v Upozorneniach (B7); v Tabuľke (`?pohlad=tabulka`) pravidlá dlaždíc neplatia – „odober žľab“
+ide AI ako doteraz; C6 PDF „Moduly 1 – 17 spolu“; otázky pre zadávateľa z §3 (štart nahrádza pôvodné?, „celý byt“ rastie
+sám?) a §4.

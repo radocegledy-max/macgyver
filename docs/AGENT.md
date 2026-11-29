@@ -127,9 +127,14 @@ názov, zapnutý), názvy šablón miestností zo Správy a ciele prechodov pod�
    sprievodca s predvyplneným popisom) · v Ponuke texty („text ponuky“, „e-mail klientovi“, „zhrnutie zmien“ –
    rozpozná pravidlo, text ponuky a e-mail píše `/api/ai/generuj`, zhrnutie zmien je bez AI) · prechody („ponuka“,
    „výmery“, „cenník“, „skripty“ …, aj „choď na / otvor …“; kroky zákazky iba v kroku 1 – 4) · „otvor <číslo alebo
-   časť názvu>“ / „nájdi zákazku …“ (hľadá sa iba v aplikácii) · „zapni / pridaj / vypni / odober <konfigurátory>“
-   (viac naraz – čiarka, „a“, „aj“, „+“; začiatky slov; vyhrá najsilnejšia zhoda, rovnako silná na viac
-   konfigurátorov = `nejasne`) · „pridaj / zapni <práca>“ (kolo k11, iba Skladanie dynamického konfigurátora
+   časť názvu>“ / „nájdi zákazku …“ (hľadá sa iba v aplikácii) · v Skladaní dynamického konfigurátora: „vyplň
+   zvyčajné počty“ (k15, §14) · frázy z definície – prepojenie, odporúčanie kroku, rýchly štart (`frazy` – k16, k17
+   U18) · **názov rýchleho štartu** (k19 S1, §18) · „odober všetky pôvodné položky“ (k19 S2, §18) · „zapni / pridaj /
+   vypni / odober <konfigurátory>“ (viac naraz – čiarka, „a“, „aj“, „+“; začiatky slov; vyhrá najsilnejšia zhoda,
+   rovnako silná na viac konfigurátorov = `nejasne`), v Skladaní súperí s odobratím „odober / zruš / vypni / daj preč
+   <vec>“ (k18 R1, pôvodné položky k19 – §17, §18: otvorený konfigurátor nesúperí so svojou dlaždicou v rozpočte;
+   dlaždica mimo rozpočtu – „vypni …“ vypne konfigurátor, „odober / zruš / daj preč …“ ide cestou dlaždice) · zmena
+   „zmeň / nastav … na …“ (k18 R1) · „pridaj / zapni <práca>“ (kolo k11, iba Skladanie dynamického konfigurátora
    a až keď príkaz nesedí na konfigurátor – §10.3) · miestnosti („obývačka 4x5, kúpeľňa 2 × 2,5, výška 2,6“, aj „WC 1x1,5x2,4“; prvé
    slovo názvu musí sedieť so šablónou miestností alebo príkaz začína „miestnosť“; rozmer nad 0 a najviac 50 m;
    okrem miestností a výšky nič iné) · časť názvu skriptu (1 – 3 slová po aspoň 4 znaky) → `vyberSkriptu` (sám sa
@@ -736,4 +741,66 @@ Iba panel – Kontrola pred odoslaním, PDF ani staré zákazky ju nemajú; **do
 „m na kus“, dĺžky líšt; presun kusu medzi miestnosťami; počet pri viacerých výskytoch v tej istej miestnosti a plochu
 práce spoločnú pre viac miestností (09) – veta, zmení sa v konfigurátore; rozdelenie dlaždice bez opakovania po
 miestnostiach („…: Obývačka a Spálňa majú spoločnú voľbu – zmeníte ju pre všetky naraz: „zmeň … všade na …““); zmenu
-vlastnej práce zákazky (iba ju odoberie). Frázu majú iba štarty s `RychlyStart.frazy` (07, 09, 10, 11, 12, 14, 18).
+vlastnej práce zákazky (iba ju odoberie). Veta kola k18 „frázu majú iba štarty s `RychlyStart.frazy`“ od kola k19
+neplatí – každý štart sa spustí aj celým názvom z karty (§18, S1).
+
+## 18. Kolo k19 – štart aj podľa názvu, agent a pôvodné položky
+
+Dorobky agenta po prechode očami nad dátami firmy (docs/KOLO-K19.md S1, S2, nálezy B7, B8, C2, C7; odchýlky „§3
+Odchýlky pri stavbe – A“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení** (schéma
+nástrojov, predpona a zlaté reťazce bajtovo rovnaké). Rozpoznanie `lib/agent/prikaz.ts`, slová `lib/agent/slova.ts`,
+vykonanie `lib/agent/upravy.ts`, panel `components/agent/AgentKontext.tsx` a `AgentPanel.tsx`.
+
+**Štart aj podľa názvu (S1, `startPodlaNazvu`):** celý názov štartu z karty je aj jeho fráza – „obývačka a spálňa“
+(17), „Háčiky do chodby a kúpeľne“ (08), „kuchyňa, skrine a montáž“ (13), voliteľne s „spusti / daj / štart / rýchly
+štart“ na začiatku. Rovnajú sa **významné slová** (bez spojok a predložiek) v tom istom poradí, každé to isté alebo
+s inou koncovkou (`rovnakyTvar` – dĺžka ±2 znaky, slová do 4 znakov ±1, nikdy iba začiatok slova): „obývačku
+a spálňu“ áno, „obývačka“ ani „obývačka a kuchyňa“ nie. Odpoveď a výsledok sú presne ako pri fráze (tá istá veta ako
+karta vrátane „čo štart nepridá“, jedno Vrátiť, editor sa neotvorí). Prednosť: fráza z definície > názov štartu >
+ostatné pravidlá; štart s názvom rovnakým ako dlaždica alebo konfigurátor sa názvom nespustí (v dátach 01 – 18 taký
+nie je), dva štarty s rovnakým názvom = nič. 46 zo 47 štartov 01 – 18 sa spustí názvom; 10 „Svietidlá podľa
+elektroinštalácie“ je zároveň fráza prepojenia – výsledok rovnaký. Po štarte „podľa prepojenia“ panel povie aj
+zapnuté karty z plôch práce, ktorým štart nič nepridal („Už sú v zákazke: … Dlažba a Obklad.“ – `NepridaneZoStartu.uz`,
+aj keď štart nepridá nič), a v module s pôvodnými položkami dovetok oznamu „Pôvodné položky (51 · 8 893,58 €) ostali –
+ak ich chcete nahradiť, odoberte ich.“ (fáza C).
+
+**Pôvodné položky (S2)** – riadky modulu bez `konfigKluc` (zákazky spred dynamického konfigurátora, položky z AI;
+`KontextPrikazu.povodne` z `povodnePolozky`):
+
+- „odober / vypni / zruš / daj preč <vec>“, keď vec v konfigurátore nie je a názov pôvodnej položky ju obsahuje
+  **celými slovami** (`zhodyPovodnych` – „klíma“ ≠ „klimatizácia“): jedna zhoda → odoberie ju hneď tou istou operáciou
+  ako ✕ v zozname Pôvodné položky (`odobratVsetky`, jedno Vrátiť), veta „Odobraté z pôvodných položiek: <názov>.“; viac
+  zhôd → otázka čipmi (názov skrátený na 44 znakov, množstvo ako v zozname) + „Všetky (N)“, čip odoberie podľa id.
+- Vec v konfigurátore aj v pôvodných → odoberie sa z konfigurátora, veta „V pôvodných položkách je aj: … – upravíte ich
+  v zozname Pôvodné položky.“. Bez zhody: „Nenašiel som to ani medzi pôvodnými položkami (N) – upravíte ich v zozname
+  Pôvodné položky.“. Miestnosť v príkaze, ktorú riadky nemenujú: „Pôvodné položky nie sú rozdelené po miestnostiach – …“
+  (nič sa nehádá).
+- „odober všetky pôvodné položky“ = tlačidlo „Odobrať všetky“ (`odobratPovodne`); „zmeň …“ pôvodné nemení (veta k18
+  „Pôvodné položky (N) agent nemení – …“); Čitateľ nič neodoberie.
+- **Prednosť pred vypnutím otvoreného konfigurátora (fáza C, rozhodnutie koordinátora):** slovo, ktoré sedí na dlaždicu
+  otvoreného konfigurátora aj na jeho názov („odober klimatizáciu“ v 17 iba s pôvodnými položkami), ide pri „odober /
+  zruš / odstráň / daj preč“ cestou dlaždice (pôvodné položky ako vyššie, bez zhody veta „V konfigurátore nie je:
+  Klimatizácia.“); celý konfigurátor vypne „vypni <konfigurátor>“, „vypni / odober konfigurátor …“ alebo príkaz, ktorý sedí na
+  iný konfigurátor než otvorený (k18 – „odober dlažbu“ v 01 vypne 09, keď dlažba v 01 nie je).
+- Viac častí: pôvodné sa odoberú jednou dávkou iba bez zmeny volieb v tom istom príkaze (jeden príkaz = jeden krok).
+- **Iný konfigurátor s pôvodnými položkami (fáza C):** fráza prepojenia alebo štart „ako v inom konfigurátore“, ktoré nič
+  nepridali, keď zdroj tú vec nemá, ale má pôvodné položky („dlažba a obklad podľa stavby“, „podlaha ako pokládka“,
+  „svietidlá podľa elektroinštalácie“, „ako zdravotechnika“ vo VZOR): „V konfigurátore „Stavba – práca“ nie je zvolené
+  nič, z čoho by sa to navrhlo – pôvodné položky sa nerátajú.“ (tá istá veta ako karta štartu; `vetaPrepojeniaPriPovodnych`,
+  `VstupNepridania.povodneIne`) namiesto „V druhom konfigurátore zatiaľ nie je nič …“ a viet definície.
+
+**Ďalšie (nálezy prechodu očami):** C7 – „zmeň výkon na 5 kW“, keď vec v rozpočte nie je: „Voľba „výkon“ patrí
+k veciam, ktoré v konfigurátore nie sú: Klimatizácia a Kazetová klimatizácia.“; C2 – príklad „zapni …“ pod poľom
+nenavrhne už zapnutý konfigurátor (náhrada „zapni kamenárstvo“, overená rozpoznaním); B8 – odpoveď AI bez zmeny po
+navrhovacom nástroji: „V rozpočte sa nič nezmenilo.“ a veta modelu pod ňou; B7 – **číslo na tlačidle Agent**
+(`pocetNaTlacidleAgenta` v `lib/asistent/pohlad.ts`) nerátá položky iba „bez ceny“ / „bez množstva“ ani návrhy cien
+pre ne (ukazuje ich spodná lišta), návrhy bez ceny sú jedna tichá veta a položka s návrhom ceny sa medzi upozorneniami
+neopakuje; server a Kontrola pred odoslaním rátajú ako doteraz.
+
+**Zmena (k18 R1) – fáza C:** výskyt, ktorý voľbu už má, povie „… už je …“ iba keď sa nič nezmenilo („zmeň maľbu
+v obývačke na farebnú“ pri bielej maľbe celého bytu a farebnej stene v obývačke = jedna veta „farba biela → farebná.“);
+rovnaká veta pri dvoch výskytoch sa povie raz.
+
+**Nevie (zámerne):** pôvodnú položku zmeniť („zmeň …“), rozdeliť po miestnostiach, ani ju previesť na dlaždicu;
+„odober klimatizáciu“ v 17 vzoru odoberie jediný riadok, ktorý slovo obsahuje („Podomietkova inštalačná PVC škatula
+na prípravu pod klimatizáciu“) – rovnaké pravidlo celých slov ako pri iných veciach, s vetou a Vrátiť (fáza C).

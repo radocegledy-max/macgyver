@@ -232,6 +232,38 @@ v Klimatizáciách alebo Zdravotechnike príkaz „odober …“ z panela Agent 
 pri šírke okna ~1 024 px otvorený panel Agent vedľa obsahu (bočný panel skrytý, Späť / Ďalej viditeľné); export XLSX
 otvoriť v Exceli (výška riadkov s dlhým popisom – v Exceli neoverené).
 
+**Kolo k19 (prechod očami nad dátami firmy, štart podľa názvu, agent a pôvodné položky, `docs/KOLO-K19.md`):** **bez
+migrácie** (posledná ostáva 0017), bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** –
+`db:napln-spravu` nad naplnenou databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou
+po celej sade E2E). Kód dát sa nezmenil (`lib/operacie`, `lib/db`, `lib/data`, `lib/sprava`, `lib/store`; `lib/kalkulacia`
+iba o čistú funkciu `zaokruhlenieSuctu` pre riadok „Zaokrúhlenie“ na obrazovke Ponuka); agent aj pás novej miestnosti
+menia zákazku tými istými operáciami ako klik (✕ / „Odobrať všetky“ v zozname Pôvodné položky, výskyty s doplnenou
+miestnosťou). PDF ani XLSX sa nemenia.
+
+Čo uvidí používateľ po nasadení (všetky zákazky firmy sú staršie – majú pôvodné položky):
+- Nad štartmi konfigurátora veta „V tomto konfigurátore sú pôvodné položky (N · suma). Štart sa pridá k nim – ak ich
+  chcete nahradiť, najprv ich odoberte.“, po štarte dovetok v ozname aj v paneli Agent; vety o iných konfigurátoroch
+  netvrdia „chýba / zatiaľ nie je nič“, keď tam sú pôvodné položky; lišta „· 36 bez množstva“; Ponuka s riadkom
+  „Zaokrúhlenie 0,01 €“.
+- Agent spustí štart aj celým názvom z karty („obývačka a spálňa“) a „odober …“ odoberie aj pôvodnú položku (jedna
+  zhoda hneď, viac = čipy + „Všetky (N)“); „odober klimatizáciu“ v Klimatizáciách so samými pôvodnými položkami už
+  nevypne celý konfigurátor (vypne ho „vypni klimatizácie“); číslo na tlačidle Agent nerátá „bez ceny“ / „bez
+  množstva“.
+- Miestnosť pridaná po štarte: pás „Komora zatiaľ nie je v: … · Pridať“; Ctrl Z po Enter / Tab v poli vráti zmenu
+  zákazky; čipy šablón miestností ostanú otvorené; na mobile „1 z 10“ a „Ďalej“.
+
+**Návrat na vydanie pred k19 (`20261128-200607-c81b26c`):** `scripts/navrat.sh 20261128-200607-c81b26c` **bez obnovy
+databázy** – k19 nemá migráciu ani nové polia definícií, volieb či položiek; zákazky upravené po nasadení (aj príkazmi
+agenta, pásom novej miestnosti) majú tvar, ktorý c81b26c číta (overené porovnaním kódu dát a schém medzi c81b26c
+a k19 – zmenené sú iba obrazovky, `lib/agent`, `lib/asistent`, `lib/konfigurator/dynamicky`, `lib/ai/suvislosti.ts`
+a pohľad Ponuky; staré vydanie nad novými dátami spustené nebolo).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; v zákazke firmy 2026-001 –
+01 Stavba – práca veta nad štartmi s počtom a sumou pôvodných položiek, 09 karty „Kúpeľňa so sprchou / s vaňou“ bez
+„zatiaľ nie je nič“, 17 lišta „· 36 bez množstva“ a tlačidlo Agent bez čísla, v paneli Agent „odober hadicu“ → čipy +
+„Všetky (4)“ (nič neodoberať, alebo odobrať a Vrátiť – suma späť); Ponuka 2026-001 – riadok „Zaokrúhlenie“ a súčet
+riadkov = Spolu bez DPH; v novej zákazke pridať miestnosť po štarte 01 a pás „… zatiaľ nie je v: …“ s Pridať a Vrátiť.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

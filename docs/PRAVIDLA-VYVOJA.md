@@ -15,6 +15,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` | **návrh a stav konfigurátora 03 Zdravotechnika** (veci po miestnostiach: kusy, „Inde“, riadky montáže, prepis ceny podľa položky, odporúčanie z iného konfigurátora, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` | **návrh a stav konfigurátora 04 Elektroinštalácia** (mriežka miestnosti × veci, zvyčajné počty, číslo pravidla v zákazke, deliteľ, zlúčené riadky, predaj podľa cenníka s vlastnou prirážkou položky – migrácia 0017; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-PODLAHA.md` | **návrh a stav konfigurátora 05 Podlaha** (karty výrobkov z cenníka, rezerva výskytu, podložka v baleniach, lišty z obvodu, prepojenie na pokládku v 01, údaje výrobku do ponuky, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
+| `docs/KOLO-K19.md` | **kolo k19**: prechod očami nad dátami firmy (23 nálezov, §4) a dorobky agenta – štart aj podľa názvu (S1), agent a pôvodné položky (S2); §3 odchýlky balíkov, §5 fáza C |
 | `docs/KOLO-K18.md` | **dorobky kola k18**: agent odoberie a zmení bez AI, spätná súvislosť prepojení, štarty povedia, čo nepridajú, „Vrátiť“ z oznamu = krok späť, panel Agent pri 768 – 1 279 px, XLSX 06 – 18; §4 fáza C |
 | `docs/KOLO-K17.md` | **konfigurátory 06 – 18 (kolo k17)**: rozhodnutia K1 – K11, zjednotené schopnosti jadra U1 – U28, odchýlky pri stavbe po balíkoch; návrhy skupín `docs/KONFIGURATOR-SANITA.md` (09), `-KLIMATIZACIE.md` (17), `-OKNA-DVERE.md` (07, 11), `-SVIETIDLA-KUCHYNA.md` (10, 12, 14), `-VYROBKY.md` (06, 08, 13, 15, 16), `-REZIA.md` (18) |
 | `docs/dizajn/koncept-3/navrh-sprievodca.dc.html` | schválená predloha postupu a textov (vzhľad nahradil smer B) |
@@ -60,14 +61,18 @@ app/            layout, globals.css (tokeny Vzhľadu B), pisma (Manrope), not-fo
 components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, prvý riadok obsahu, spodná lišta) · zakazky
                 · vyber-konfiguratorov (krok 1)
                 · vymery (krok 2) · miestnosti (editor miestností zákazky – krok 2 aj konfigurátor)
-                · modul (krok 3 skladanie a tabuľka; modul/dynamicky = dynamický konfigurátor) · ponuka (krok 4)
+                · modul (krok 3 skladanie a tabuľka; modul/dynamicky = dynamický konfigurátor – kolo k19: veta
+                  o pôvodných položkách pri štartoch, `PasNovejMiestnosti`, „bez množstva“ v lište a Rozpočte naživo) · ponuka (krok 4;
+                  k19 riadok „Zaokrúhlenie“ a Čitateľ „Ukázať“) · miestnosti (k19: čipy šablón ostanú otvorené,
+                  oznam „Pridaná miestnosť“ iba kým je jeho krok posledný)
                 · agent (panel Agent) · asistent (časti Skladania v paneli Agent)
                 · sprava (aj sprava/konfiguratory/definicia – Dlaždice a voľby, sprava/firmy – Firmy a ponuka,
                   sprava/agent – Správa → Agent)
                 · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma)
                 · vies (PoleIcDph – IČ DPH s „Overiť vo VIES“ pri firme, dodávateľovi a klientovi)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
-                z volieb, miestnosti, ceny, odhady (100 % pokrytie)
+                z volieb, miestnosti, ceny, odhady (100 % pokrytie); `zaokruhlenieSuctu` = riadok „Zaokrúhlenie“
+                na obrazovke Ponuka (súčet z enginu mínus sumy na centy – kolo k19 B1)
 lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z); `Obchod.poslednyKrok()` / `StavObchodu.poslednyKrok`
                 = id kroku navrchu histórie – oznam s „Vrátiť“ aj výsledok panela Agent si pamätajú svoj krok a kým je
                 posledný, Vrátiť = krok späť (kolo k18 R4; hĺbka histórie na to nestačí)
@@ -78,13 +83,34 @@ lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = defi
                 akcie a pohľad dynamického konfigurátora; dynamicky/nepridane.ts = čo rýchly štart v zákazke nepridá
                 a prečo (`nepridaneZoStartu`, `vetyNepridania` – karta, oznam aj panel Agent, kolo k18 R3);
                 dynamicky/suvislosti.ts = súvislosti prepojení (`suvislostiModulu` – panel aj Kontrola pred
-                odoslaním, `suvislostiSpatne` – spätná súvislosť iba v paneli, kolo k18 R2)
+                odoslaním, `suvislostiSpatne` – spätná súvislosť iba v paneli, kolo k18 R2); kolo k19: **pôvodné
+                položky** (riadky modulu bez `konfigKluc`) – `povodnePolozky` v dynamicky/pohlad.ts (počet a suma
+                z enginu: veta nad štartmi, dovetok oznamu po štarte a po prvej dlaždici), súvislosti, pás prepojenia
+                a odporúčania pri module s pôvodnými položkami netvrdia „chýba“ („V konfigurátore Okná sú pôvodné
+                položky – skontrolujte tam …“, „… návrh sa pridá k nim.“); `NepridaneZoStartu.uz` = zapnuté karty
+                prepojenia, ktorým štart nič nepridal („Už sú v zákazke“); `pasNovejMiestnosti` + `doplnMiestnostiVyskytov`
+                (akcie.ts) = pás „Komora zatiaľ nie je v: …“ (miestnosť pridaná neskôr, jedna zmena); lišta a Rozpočet
+                naživo „N bez množstva“ (`ZoznamRozpoctu.bezMnozstva`, skok na prvú); cena MJ v Rozpočte naživo ako PDF
+                (na 4 miesta, potom `fpr`)
 lib/sprava      server actions Správy; definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb (k17.ts – polia
                 kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`)
-lib/ai          Claude API, nástroje, prompty
+lib/ai          Claude API, nástroje, prompty; suvislosti.ts – spúšťač pravidla bez množstva alebo s množstvom 0
+                súvislosť nespustí (kolo k19 C9)
+lib/asistent    pohľad panela Agent v Skladaní; `pocetNaTlacidleAgenta` = číslo na tlačidle Agent bez položiek, ktoré
+                majú iba „bez ceny“ / „bez množstva“ (ukazuje ich spodná lišta), a bez návrhov cien pre ne – server
+                (`kontrolaModulu`) a Kontrola pred odoslaním rátajú ďalej `pocetNaTlacidle` (kolo k19 B7)
 lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.ts), odobratie a zmena bez AI
                 (upravy.ts – `odoberZPrikazu`, `zmenZPrikazu`, kolo k18 R1), spustenie skriptu, zvyklosti, server
-                actions; databáza v lib/data/agent
+                actions; databáza v lib/data/agent. Kolo k19: **názov štartu** z karty je aj jeho fráza
+                (`startPodlaNazvu` – celý názov, slová aj v inom tvare `rovnakyTvar` v slova.ts; fráza z definície má
+                prednosť); **pôvodné položky** – „odober …“ hľadá celými slovami aj medzi nimi (`zhodyPovodnych`,
+                `KontextPrikazu.povodne`, `odoberZPrikazu(…, povodne)`): jedna zhoda = to isté ako ✕ v zozname
+                Pôvodné položky, viac = čipy + „Všetky (N)“, „odober všetky pôvodné položky“ = `odobratPovodne`;
+                v otvorenom konfigurátore „odober / zruš / daj preč <vec>“ ide cestou dlaždice aj keď slovo sedí na
+                jeho názov a dlaždica v rozpočte nie je; celý konfigurátor vypne „vypni …“, „… konfigurátor …“ alebo
+                príkaz na iný konfigurátor (fáza C k19); „zmeň …“ pôvodné nemení; iný konfigurátor bez tej veci, ale
+                s pôvodnými položkami → veta „nie je zvolené nič, z čoho by sa to navrhlo – pôvodné položky sa
+                nerátajú“ (karta štartu aj panel – `VstupNepridania.povodneIne`, `vetaPrepojeniaPriPovodnych`)
 lib/import      importér Excelu a seed
 lib/export      PDF a XLSX
 lib/klient      objekt ponuky pre klienta (bez interných údajov); hlavička z firmy zákazky
@@ -109,6 +135,11 @@ public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
 - Názvy v doméne po slovensky bez diakritiky podľa Handoffu (`Polozka`, `Modul`, `prirazka`, `nakupMj`, `rezim`).
 - Prístupnosť: skutočné `button`/`a`/`label`, viditeľný focus, ovládanie klávesnicou, kontrast WCAG 2.2 AA.
 - Pohyb: žiadne nábehy ani animácie čísel; iba prechod farby / rámika do 150 ms a rozbalenie do 200 ms, pri `prefers-reduced-motion` nič. Jediná výnimka: tiché zvýraznenie zmeneného čísla alebo riadku plochou `--color-zvyraznenie`, ktorá dozneje do 700 ms (`components/ui/useZvyraznenie`; nie pri prvom vykreslení, na poli, do ktorého sa píše, ani pri `prefers-reduced-motion`) – `docs/VZHLAD-B.md` §6, `docs/KONFIGURATOR-DYNAMICKY.md` §6.2.
+- Klávesy histórie (`components/modul/useKlavesyHistorie.ts`, kolo k19 B4): Ctrl Z / Ctrl Shift Z v poli **bez
+  rozpísanej zmeny** (po Enter alebo Tab) patrí histórii zákazky (Vrátiť zmenu), kým je v poli rozpísaný text,
+  prehliadaču; polia v dialógu (panel Agent, dialógy) ostávajú vždy prehliadaču. Rám (k19 C4, C5): `SpodnaLista` pod
+  768 px skráti „Ďalej: …“ na „Ďalej“ (prístupný názov celý), kontext Skladania „1 z 10“; bočný panel pod pretečeným
+  zoznamom konfigurátorov tichý text „a ďalších N“; krok Výmery „7 miestností · 7 výmer“ (`textKrokuVymery`).
 - Interné údaje (náklad, prirážka, zisk) sa ukazujú až po zapnutí „Zobraziť náklad a zisk“ – jedna voľba pre celú aplikáciu (`lib/interne-udaje.ts`, kľúč `macguyver.interne-udaje`).
 - V aplikácii nesmie ostať žiadny odkaz `/_blob/`.
 

@@ -2,12 +2,83 @@
 
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
 materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
-pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18.** Inak
+pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôvodnými položkami a nálezy prechodu očami kolo
+k19.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k19 – prechod očami nad dátami firmy, štart podľa názvu, agent a pôvodné položky (28. – 29. 11. 2026)
+
+**Prečo:** generálka k18 nad kópiou dát firmy našla vetu agenta, ktorú žiadny test nemal (pri veci iba v pôvodných
+položkách „V rozpočte nie je“). Kolo k19 prešlo celú aplikáciu očami rozpočtára nad kópiou ostrých dát (23 nálezov,
+opravených 22 – okrem C6 PDF) a dorobilo agenta (S1, S2). Rozhodnutia, odchýlky balíkov A, B1, B2 a fáza C: `docs/KOLO-K19.md`;
+agent `docs/AGENT.md` §18.
+
+**Čo platí teraz:**
+
+- **Pôvodné položky** (riadky modulu bez kľúča konfigurátora – všetky zákazky firmy spred dynamického konfigurátora)
+  hovoria všade rovnako a pravdivo: nad štartmi „V tomto konfigurátore sú pôvodné položky (51 · 8 893,58 €). Štart sa
+  pridá k nim – ak ich chcete nahradiť, najprv ich odoberte.“, oznam po štarte a po prvej dlaždici „… Pôvodné položky
+  (…) ostali – …“; súvislosti, pás prepojenia, odporúčania a pás doplnenia netvrdia „chýba“ („V konfigurátore Okná sú
+  pôvodné položky – skontrolujte tam, či je medzi nimi: okno.“, „… návrh sa pridá k nim.“); 02 povie, že pôvodné
+  položky 01 sa do materiálu nerátajú; karta štartu o inom konfigurátore s pôvodnými položkami „… nie je zvolené nič,
+  z čoho by sa to navrhlo – pôvodné položky sa nerátajú“ (fáza C); lišta a Rozpočet naživo „· 36 bez množstva“ so skokom
+  na prvú; cena MJ v Rozpočte naživo ako v PDF („7,7916 €“).
+- **Agent:** štart aj podľa celého názvu z karty („obývačka a spálňa“, „Háčiky do chodby a kúpeľne“ – 46 zo 47 štartov);
+  „odober …“ odoberie aj pôvodnú položku tým istým činom ako ✕ v zozname (jedna zhoda hneď, viac = čipy + „Všetky
+  (N)“, „odober všetky pôvodné položky“); v otvorenom konfigurátore „odober / zruš / daj preč <vec>“ ide cestou veci,
+  celý konfigurátor vypne „vypni …“ (fáza C); číslo na tlačidle Agent nerátá „bez ceny“ / „bez množstva“ (ukazuje ich
+  lišta); prázdna odpoveď AI po návrhu „V rozpočte sa nič nezmenilo.“; „zmeň výkon …“ bez veci pomenuje vec; príklad
+  „zapni …“ nenavrhne zapnutý konfigurátor.
+- **Nová miestnosť pridaná neskôr:** pás „Komora zatiaľ nie je v: Stará omietka, Stierkovanie, Nivelizácia a Maľba. ·
+  Pridať“ (jedna zmena, Vrátiť), výskyt „celý byt okrem: Komora“; názov riadku a PDF sa nemenia.
+- **Obrazovky:** Ponuka má riadok „Zaokrúhlenie 0,01 €“ (súčty na cent ako PDF); Ctrl Z / Ctrl Shift Z po Enter alebo
+  Tab v poli vráti / zopakuje zmenu zákazky (s rozpísaným textom ostáva poľu, v dialógu a v paneli Agent prehliadaču);
+  oznam „Pridaná miestnosť“ zmizne pri ďalšej zmene a vráti sa s Vrátiť zmenu; čipy šablón miestností ostanú otvorené
+  po výbere (každá ďalšia miestnosť 1 klik); Výmery „Ďalšie výmery (mimo miestností) zatiaľ nie sú.“ (aj pri väzbe
+  položky na výmeru – fáza C); bočný panel „7 miestností · 7 výmer“ a „a ďalších N“ pod pretečeným zoznamom; pod 768 px
+  „1 z 10“ a „Ďalej“; Čitateľ „Ukázať“ a bunky Tabuľky iba na čítanie bez rámika.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K19.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| „odober klimatizáciu“ v 17 iba s pôvodnými položkami | balík A: vypne konfigurátor (k18), otázka pre zadávateľa | fáza C (rozhodnutie koordinátora): „odober / zruš / odstráň / daj preč“ ide cestou veci, konfigurátor vypne iba „vypni …“ alebo príkaz na iný konfigurátor; vo VZOR 17 odoberie jediný riadok so slovom („Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu“) | pravidlo celých slov S2 – veta riadok menuje celý, Vrátiť ho vráti |
+| Zhoda názvu štartu | S1 „celý názov“ | významné slová v poradí, iná koncovka (`rovnakyTvar`) | interpunkcia v názvoch; skratka = časť názvu |
+| Pôvodná položka a miestnosť | S2 | sedí iba riadok, ktorý miestnosť menuje; inak veta | riadok sa ráta pre všetky miestnosti |
+| Veta B8 | „Všetko z návrhu už v rozpočte je.“ | „V rozpočte sa nič nezmenilo.“ | navrhnutá veta by klamala, keď nástroj návrh odmietol |
+| Oznam A1 | veta karty | kratší dovetok, pri dlaždici iba prvý ťuk | štyri riadky pri 390 px, šum pri každom ťuku |
+| A5 popis „celý byt okrem“ | v popise výskytu | iba v dlaždici, nie v názve riadku a PDF | výstup 01 – 18 sa nemení |
+| A5 kedy je miestnosť „nová“ | nie je v žiadnom výskyte, iný výskyt má všetky ostatné | navyše (fáza C): nové miestnosti sú v poradí zákazky za všetkými použitými a je ich menej | inak by práce iba v Kúpeľni a WC hlásili „celý byt okrem: Obývačka, …“ |
+| B2 cena MJ | ako PDF / Tabuľka | ako PDF: na 4 miesta, potom 2 – 4 desatinné miesta (fáza C) | „145,0000 €“ pri cene z enginu 144,99996 |
+| B1 Zaokrúhlenie | ako Náhľad | jeden riadok nad Spolu (Náhľad a PDF dva) | réžia je v tej istej tabuľke |
+| B9 čipy | viditeľné alebo menu otvorené | menu ostane otvorené po výbere | pokojnejšie, rovnaký počet klikov |
+| C6 PDF „Moduly 1 – 17 spolu“ | – | neopravuje sa | výstup PDF sa v kole nemení (otázka pre zadávateľa) |
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; `lib/operacie`, `lib/db`,
+`lib/data` ani `lib/sprava` sa nezmenili, `lib/kalkulacia` iba o čistú `zaokruhlenieSuctu` (100 % pokrytie). Agent
+mení zákazku tými istými operáciami ako klik (✕ a „Odobrať všetky“ v zozname Pôvodné položky, pás miestnosti = výskyty
+s doplnenou miestnosťou) – zákazky uložené po nasadení k19 má staré vydanie c81b26c v rovnakom tvare. Snímky výstupu
+a zlaté sady 01 – 18 bez úpravy očakávaní.
+
+**Merania** (fáza C, build c20e420): typecheck a lint 0 / 0; `db:generate` bez novej migrácie; Vitest 309 súborov, 3 271 testov (snímky
+01 – 18 a zlaté sady bez úpravy očakávaní); `test:pokrytie` – prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store`
+prešli (celkovo 93,99 / 87,26 / 94,54 / 96,32 %). **E2E celá sada** na čerstvej testovacej databáze (prešlo / preskočené / zlyhalo):
+desk-1440 466 / 6 / 0 (19,2 min), lap-1024 208 / 264 / 0 (9,4 min), mobil-390 280 / 192 / 0 (11,4 min); preskočené =
+testy viazané na inú šírku. Predchádzajúci beh desk-1440 na medzistave našiel dve chyby zlúčenia (B2 „145,0000 €“
+v `k14-zdravotechnika`, A5 „celý byt okrem: …“ pri prácach iba v kúpeľni v `k7-skladanie` – opravené) a raz zlyhal
+`k4-sprava-historia` (po `reload` dva výbery „Druh zmeny“ naraz – nestály, pri opakovaní aj v celej sade prešiel).
+**axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 14 behov, 0 porušení, bez vodorovného pretečenia (17 VZOR čipy
+pôvodných 1 440 / 390 tmavý, „odober klimatizáciu“ s panelom 1 024 tmavý, pás novej miestnosti 1 024 / 390 tmavý,
+09 „kúpeľňa s vaňou“ 1 440 tmavý, Výmery 1 024 a s čipmi 1 440 tmavý, Ponuka VZOR 390 tmavý a 1 440, „zmeň maľbu“,
+karty 09 VZOR 390, štart menom s dovetkom 1 024 tmavý, detail položky s väzbou). `db:napln-spravu` nad naplnenou
+databázou: „Nič nebolo treba doplniť.“
+
+**Neoverené:** skutočný netechnický používateľ a čítačka obrazovky naživo; Safari / iOS a Firefox (Ctrl Z v poli, focus
+po ťuku na čip – iba Chromium); skutočné AI (mock); generálka nad kópiou ostrej po fáze C (koordinátor).
 
 ## Kolo k18 – dorobky po 18 dynamických konfigurátoroch (28. 11. 2026)
 
