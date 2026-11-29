@@ -100,6 +100,6 @@ export default async function HistoriaStranka({ searchParams }: { searchParams: 
   if (!zaznamy.ok) return zaznamy.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={zaznamy.sprava} />
   if (!filtre.ok) return <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={filtre.sprava} />
   const stranka = { polozky: zaznamy.polozky, spolu: zaznamy.spolu, strana: zaznamy.strana, naStranu: zaznamy.naStranu, pocetStran: zaznamy.pocetStran }
-  const hodnoty = { operacie: filtre.operacie, entity: filtre.entity, pouzivatelia: filtre.pouzivatelia, zakazky: filtre.zakazky }
+  const hodnoty = { operacie: filtre.operacie, entity: filtre.entity, pouzivatelia: filtre.pouzivatelia, zakazky: filtre.zakazky, zmazaneZakazky: filtre.zmazaneZakazky }
   return <HistoriaZmien strana={stranka} filtre={hodnoty} mena={await menaEntit(stranka.polozky)} vybrane={vybrane} />
 }

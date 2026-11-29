@@ -486,4 +486,6 @@ export type FiltreHistorie = {
   pouzivatelia: { id: string; meno: string }[]
   /** zákazky s číslom (`RRRR-NNN`) */
   zakazky: { id: string; nazov: string; cislo: string }[]
+  /** v AuditLogu sú záznamy zmazaných zákaziek – filter „Zmazané zákazky“ sa ponúkne iba vtedy (fáza C k21) */
+  zmazaneZakazky: boolean
 }

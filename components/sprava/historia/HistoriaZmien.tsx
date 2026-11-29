@@ -90,8 +90,8 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
           >
             <option value="">Všetky zákazky</option>
             <option value="mimo">Mimo zákaziek (Správa)</option>
-            {/* záznamy zákaziek, ktoré už neexistujú – nie medzi zmenami Správy (fáza C k21) */}
-            <option value="zmazane">Zmazané zákazky</option>
+            {/* záznamy zákaziek, ktoré už neexistujú – nie medzi zmenami Správy; iba keď nejaké sú (fáza C k21) */}
+            {(filtre.zmazaneZakazky || vybrane.zakazka === 'zmazane') && <option value="zmazane">Zmazané zákazky</option>}
             {filtre.zakazky.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.cislo ? `${z.cislo} · ${z.nazov}` : z.nazov}

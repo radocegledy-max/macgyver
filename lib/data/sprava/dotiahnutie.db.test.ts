@@ -12,6 +12,7 @@ import { db, zatvorDb } from '@/lib/db/klient'
 import { auditLog, katalogPolozka, mernaJednotka, polozka, sablonaMiestnosti, zakazka } from '@/lib/db/schema'
 import {
   detailDodavatela,
+  filtreHistorie,
   historiaZmien,
   nastavAktivnehoDodavatela,
   poctyCennika,
@@ -231,6 +232,8 @@ describe('História zmien: názov entity, číslo zákazky, celý rozpočet a mi
     expect(zmazane.polozky.every((z) => z.zakazka === null)).toBe(true)
     const idZmazane = new Set(zmazane.polozky.map((z) => z.id))
     expect(jejZaznamy.every((id) => idZmazane.has(id))).toBe(true)
+    // filter „Zmazané zákazky“ sa ponúkne, keď také záznamy sú
+    expect(ok(await filtreHistorie()).zmazaneZakazky).toBe(true)
     const rozpocet = ok(await historiaZmien({ operacie: ['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.'], naStranu: 200 }))
     expect(rozpocet.polozky.every((z) => /^(polozka|sekcia|vymera|modul|rozpocet)\./.test(z.operacia ?? ''))).toBe(true)
     const zakazky = ok(await historiaZmien({ operacia: 'zakazka.', naStranu: 5 }))

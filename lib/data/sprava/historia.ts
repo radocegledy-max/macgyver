@@ -145,11 +145,14 @@ export async function filtreHistorieDb(tx: DbAleboTransakcia): Promise<FiltreHis
     .selectDistinct({ id: zakazka.id, nazov: zakazka.nazov, cislo: zakazka.cislo })
     .from(auditLog)
     .innerJoin(zakazka, eq(zakazka.id, auditLog.zakazkaId))
+  // záznamy zmazaných zákaziek (entita zákazky bez zákazky) – filter „Zmazané zákazky“ iba keď nejaké sú (fáza C k21)
+  const zmazane = await tx.select({ id: auditLog.id }).from(auditLog).where(and(isNull(auditLog.zakazkaId), inArray(auditLog.entita, [...ENTITY_ZAKAZIEK]))).limit(1)
   const sk = (a: string, b: string) => a.localeCompare(b, 'sk')
   return {
     operacie: operacie.map((r) => r.x as string).sort(sk),
     entity: entity.map((r) => r.x).sort(sk),
     pouzivatelia: pouzivatelia.sort((a, b) => sk(a.meno, b.meno)),
     zakazky: zakazky.sort((a, b) => sk(a.nazov, b.nazov)),
+    zmazaneZakazky: zmazane.length > 0,
   }
 }
