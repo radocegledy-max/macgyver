@@ -37,6 +37,11 @@ export const MIN_SIRKA_CENNIKA = 600
  */
 const STLPCE_SIROKEHO = 'hidden @min-[960px]:table-cell'
 const UDAJE_UZKEHO = '@min-[960px]:hidden'
+/**
+ * Box užší ako tabuľka (`MIN_SIRKA_CENNIKA` – mobil): stĺpce Nákup a Predaj sú až za posunom, preto je predajná cena aj
+ * pod názvom položky (kolo k22 C10) – ako „cena platí od“.
+ */
+const PREDAJ_UZKEHO = '@min-[600px]:hidden'
 
 /**
  * Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. Na úzkej
@@ -242,6 +247,11 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
                         <Stitky p={p} />
                       </span>
                       {udaje.length > 0 && <span className="mt-0.5 block text-[13px] font-medium leading-5 text-ink-2">{udaje.join(' · ')}</span>}
+                      {p.rezim !== 'bezCeny' && p.predajMj !== null && (
+                        <span className={cx('mt-0.5 block text-[13px] font-medium leading-5 text-ink-2', PREDAJ_UZKEHO)} data-rz="predaj-uzky">
+                          predaj <span className="font-bold text-ink num">{cenaMj(p.predajMj)}</span> / {mjL(p.mj)}
+                        </span>
+                      )}
                       {uzke.length > 0 && (
                         <span className={cx('mt-0.5 block text-[13px] font-medium leading-5 text-ink-2', UDAJE_UZKEHO)} data-rz="dodavatel-a-platnost">
                           {uzke.join(' · ')}
