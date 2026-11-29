@@ -1,5 +1,6 @@
 'use client'
 
+import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
 import { TEXTY } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
@@ -10,6 +11,7 @@ const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-[1
  * Stav ukladania a hlášky obchodu (ANALYZA R28, R42 – dizajn ich nemá): nenápadný riadok `role="status"` pod lištou.
  * Ukladá sa / uložené tichým textom; chyba (`error-soft`) so „Skúsiť znova“; konflikt („… medzitým zmenil {kto}
  * {kedy} …“), uzamknutá verzia a iba na čítanie vo farbách `warn-soft`. Texty sú z obchodu (lib/store/texty).
+ * Odoslaná posledná verzia má v páse „Vytvoriť novú verziu“ – ten istý čin ako Ponuka (kolo k20 B4, `useNovaVerzia`).
  *
  * `bezVerzie`: obrazovka má o odoslanej / staršej verzii vlastný pruh s ďalším krokom (Ponuka) – stav „zamknute“
  * a „stara“ sa tu potom nekreslí, aby tá istá veta nebola dvakrát.
@@ -22,6 +24,7 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
   const ukladanie = useRozpocet((s) => s.ukladanie)
   const hlaska = useRozpocet((s) => s.hlaska)
   const zmenene = useRozpocet((s) => s.historia.spat + s.historia.znova > 0)
+  const nova = useNovaVerzia()
 
   let obsah = null
   if (hlaska) {
@@ -44,6 +47,14 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
     )
   } else if (bezVerzie && (ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara')) {
     obsah = null
+  } else if (ukladanie.stav === 'zamknute' && nova.ponuknut) {
+    // odoslaná verzia: ten istý čin ako v Ponuke (kolo k20 B4)
+    obsah = (
+      <p className={`${BOX} bg-warn-soft text-warn-ink`}>
+        <span className="min-w-0 flex-[1_1_320px]">{ukladanie.sprava}</span>
+        <TlacidloNovejVerzie nova={nova} />
+      </p>
+    )
   } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
     obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{ukladanie.sprava}</p>
   } else if (!bezTichehoStavu && (ukladanie.stav === 'uklada' || zmenene)) {
@@ -53,6 +64,10 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
   return (
     <div role="status" data-rz="ukladanie" data-stav={ukladanie.stav}>
       {obsah}
+      {/* výsledok „Vytvoriť novú verziu“ – v tom istom riadku stavu (nie vnorený role="status") */}
+      {!bezVerzie && nova.hlasenie && (
+        <p className={nova.hlasenie.druh === 'chyba' ? `${BOX} bg-error-soft text-error` : 'mt-2 px-1 text-sm font-medium text-ink-2'}>{nova.hlasenie.text}</p>
+      )}
     </div>
   )
 }

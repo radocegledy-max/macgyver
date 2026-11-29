@@ -278,13 +278,14 @@ export function datumZCasu(iso: string): string {
 
 /**
  * Jedna veta o verzii, ktorá sa už nedá odoslať; null = verzia sa dá odoslať (najnovšia, neodoslaná).
- * „Verzia 1 je odoslaná klientovi 13. 11. 2026 a uzamknutá.“, „Prezeráte staršiu verziu 1 – je iba na čítanie. …“
+ * „Verzia 1 je uzamknutá ako odoslaná (13. 11. 2026). PDF pošlite klientovi – stiahnete ho tlačidlom Stiahnuť ponuku
+ * (PDF).“ – „Odoslať klientovi“ verziu iba uzamkne, nič neposiela (kolo k20 B3); „Prezeráte staršiu verziu 1 – …“
  */
 export function vetaStavuVerzie(verzia: { cislo: number; uzamknuta: boolean; uzamknutaKedy: string | null; posledna: boolean }): string | null {
   if (verzia.uzamknuta) {
-    const kedy = verzia.uzamknutaKedy ? ` ${datumZCasu(verzia.uzamknutaKedy)}` : ''
-    const dalej = verzia.posledna ? '' : ' Zmeny sa robia v najnovšej verzii zákazky.'
-    return `Verzia ${verzia.cislo} je odoslaná klientovi${kedy} a uzamknutá.${dalej}`
+    const kedy = verzia.uzamknutaKedy ? ` (${datumZCasu(verzia.uzamknutaKedy)})` : ''
+    const dalej = verzia.posledna ? ' PDF pošlite klientovi – stiahnete ho tlačidlom Stiahnuť ponuku (PDF).' : ' Zmeny sa robia v najnovšej verzii zákazky.'
+    return `Verzia ${verzia.cislo} je uzamknutá ako odoslaná${kedy}.${dalej}`
   }
   if (!verzia.posledna) return `Prezeráte staršiu verziu ${verzia.cislo} – je iba na čítanie. Odoslať sa dá iba najnovšia verzia zákazky.`
   return null

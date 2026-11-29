@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth/testy/pomocky'
 import { db, zatvorDb } from '@/lib/db/klient'
+import { auditLog } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { nahladPonuky } from '@/lib/pohlady/nahlad-ponuky'
 import { nacitajPodkladyVerzie, nacitajPonukuVerzie } from '@/lib/pohlady/ponuka-verzie'
@@ -109,6 +110,47 @@ describe('detail zákazky', () => {
     expect((await detailZakazky(id))?.zakazka.archivovana).toEqual(expect.any(String))
     expect((await detailZakazky(id))?.zmeny[0]).toMatchObject({ operacia: 'zakazka.archivuj' })
     expect((await obnovZakazku(id)).ok).toBe(true)
+  })
+})
+
+describe('posledné zmeny – voľby konfigurátora a miestnosti (kolo k20 C6)', () => {
+  it('hlavná operácia dávky (miestnosť > voľby konfigurátora), konfigurátor a názov v čase zmeny', async () => {
+    const z = await zalozZakazku({ nazov: 'Evidencia – história k20' })
+    if (!z.ok) throw new Error(z.sprava)
+    const ktoId = pouzivatelia.rozpoctar.id
+    const zaznam = (davkaId: string, kedy: Date, x: Partial<typeof auditLog.$inferInsert> & Pick<typeof auditLog.$inferInsert, 'entita' | 'entitaId' | 'operacia'>) => ({
+      ktoId,
+      zakazkaId: z.zakazkaId,
+      verziaId: z.verziaId,
+      zdroj: 'rucne' as const,
+      davkaId,
+      kedy,
+      pole: null,
+      ...x,
+    })
+    const [a, b, c] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+    const pol = crypto.randomUUID()
+    const t = (min: number) => new Date(Date.UTC(2026, 10, 29, 10, min))
+    await db().insert(auditLog).values([
+      // 10:11 dlaždica Háčiky v dvoch miestnostiach – riadok sa vtedy volal inak ako dnes
+      zaznam(a, t(11), { entita: 'konfig', entitaId: 'kovovyroba/hacik', pole: 'dlazdica', operacia: 'konfig.nastav', novaHodnota: { vyskyty: [] } }),
+      zaznam(a, t(11), { entita: 'polozka', entitaId: pol, pole: 'predmet', operacia: 'polozka.uprav', staraHodnota: 'HÁČIKY – Kúpeľňa 3×', novaHodnota: 'HÁČIKY – Kúpeľňa 3×, Chodba 3×' }),
+      zaznam(a, t(11), { entita: 'polozka', entitaId: pol, pole: 'mnozstvo', operacia: 'polozka.uprav', staraHodnota: '3', novaHodnota: '6' }),
+      // 10:18 pridaná miestnosť s prepočtom konfigurátora
+      zaznam(b, t(18), { entita: 'miestnost', entitaId: 'kuchyna', operacia: 'miestnost.pridaj', novaHodnota: { kod: 'kuchyna', nazov: 'Kuchyňa' } }),
+      zaznam(b, t(18), { entita: 'konfig', entitaId: 'kovovyroba/hacik', pole: 'dlazdica', operacia: 'konfig.nastav', novaHodnota: { vyskyty: [] } }),
+      zaznam(b, t(18), { entita: 'polozka', entitaId: pol, pole: 'predmet', operacia: 'polozka.uprav', novaHodnota: 'HÁČIKY – Kuchyňa, Kúpeľňa 3×, Chodba 3×' }),
+      // 10:20 odstránené dve miestnosti
+      zaznam(c, t(20), { entita: 'miestnost', entitaId: 'kuchyna', operacia: 'miestnost.odstran', staraHodnota: { kod: 'kuchyna', nazov: 'Kuchyňa' } }),
+      zaznam(c, t(20), { entita: 'miestnost', entitaId: 'komora', operacia: 'miestnost.odstran', staraHodnota: { kod: 'komora', nazov: 'Komora' } }),
+    ])
+    const d = await detailZakazky(z.zakazkaId)
+    const zmeny = d?.zmeny.filter((x) => x.kedy.startsWith('2026-11-29T10:')) ?? []
+    expect(zmeny.map((x) => [x.operacia, x.modul, x.predmet, x.entit])).toEqual([
+      ['miestnost.odstran', null, 'Kuchyňa', 2],
+      ['miestnost.pridaj', 'kovovyroba', 'Kuchyňa', 1],
+      ['konfig.nastav', 'kovovyroba', 'HÁČIKY – Kúpeľňa 3×, Chodba 3×', 1],
+    ])
   })
 })
 

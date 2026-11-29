@@ -325,7 +325,7 @@ test.describe('Admin', () => {
       await expect(k.locator('p')).toHaveText('Ponuka je pripravená.')
       // potvrdenie odoslania pri pripravenej ponuke nemá vetu o nálezoch
       await ponuka(page).ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
-      await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription('Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).')
+      await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription('PDF klientovi pošlete sami. Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).')
       await page.keyboard.press('Escape')
     } finally {
       await obnovNastavenia()
@@ -449,7 +449,7 @@ test('odoslanie: modálne potvrdenie, uzamknutá verzia, veta stavu, vydané pon
     const potvrdenie = page.getByRole('alertdialog')
     await overModalnePotvrdenie(page, potvrdenie, {
       nazov: 'Odoslať verziu 1 klientovi a uzamknúť ju?',
-      popis: /^Uzamknutie sa nedá vrátiť\. Ďalšie zmeny urobíte v novej verzii \(kópii\)\./,
+      popis: /^PDF klientovi pošlete sami\. Uzamknutie sa nedá vrátiť\. Ďalšie zmeny urobíte v novej verzii \(kópii\)\./,
       tlacidla: ['Odoslať a uzamknúť', 'Zrušiť'],
     })
     await page.keyboard.press('Escape')
@@ -466,7 +466,7 @@ test('odoslanie: modálne potvrdenie, uzamknutá verzia, veta stavu, vydané pon
     // odoslanie: jedna veta stavu (dostane focus), kontrola a odoslanie zmiznú, všetko iba na čítanie
     await odoslat.click()
     await potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-    await expect(p.stavVerzie).toContainText(/^Verzia 1 je odoslaná klientovi \d+\. \d+\. \d{4} a uzamknutá\./)
+    await expect(p.stavVerzie).toContainText(/^Verzia 1 je uzamknutá ako odoslaná \(\d+\. \d+\. \d{4}\)\. PDF pošlite klientovi – stiahnete ho tlačidlom Stiahnuť ponuku \(PDF\)\./)
     await expect(p.stavVerzie.locator('[tabindex="-1"]')).toBeFocused()
     await expect(p.kontrola).toHaveCount(0)
     await expect(odoslat).toHaveCount(0)
@@ -559,7 +559,7 @@ test.describe('Čitateľ', () => {
     const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['okna'] })
     await odosliPoslednuVerziu(id)
     await otvorPonuku(page, id)
-    await expect(ponuka(page).stavVerzie).toContainText('Verzia 1 je odoslaná klientovi')
+    await expect(ponuka(page).stavVerzie).toContainText('Verzia 1 je uzamknutá ako odoslaná')
     await expect(ponuka(page).stavVerzie.getByRole('button')).toHaveCount(0)
   })
 })

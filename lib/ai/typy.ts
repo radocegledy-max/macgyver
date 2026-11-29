@@ -12,7 +12,7 @@
  *   (`sprava`), ktorú UI zobrazí v riadku `role="status"`. Deterministické časti (cieľové príkazy, kontrola súvislostí,
  *   ceny z katalógu a histórie, základ plánu sprievodcu) fungujú aj vtedy.
  */
-import type { Cislo, Upozornenie } from '@/lib/kalkulacia'
+import type { CastOdhadu, Cislo, Upozornenie } from '@/lib/kalkulacia'
 import type { Operacia, RozdielDavky } from '@/lib/operacie'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -290,6 +290,13 @@ export type PlanSprievodcu = {
     bezCeny: number
     /** ako sa odhad počítal (jedna veta) */
     metoda: string
+    /**
+     * Časti odhadu po konfigurátoroch (kolo k20 B1): nezaokrúhlený predaj bez DPH zapnutého konfigurátora pri
+     * odhadnutých, menších a väčších výmerách, efektívna sadzba DPH a najmenší rozptyl – obrazovka z nich ráta odhad
+     * iba zo zapnutých konfigurátorov (`odhadZCasti`). Veta o položkách bez ceny je potom mimo `metoda` (obrazovka ju
+     * ráta zo zapnutých). Chýba v pláne spred kola k20 – vtedy platí odhad pri všetkých navrhnutých konfigurátoroch.
+     */
+    casti?: { sadzbaDph: Cislo; minRozptyl: Cislo; moduly: Record<string, CastOdhadu> }
   }
   rozpocetKlienta: Cislo | null
   /** odhad s DPH voči rozpočtu klienta */

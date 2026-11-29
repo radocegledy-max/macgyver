@@ -155,7 +155,7 @@ export function vratenieVyberu(kody: readonly string[], moduly: readonly ModulVy
 export function vetaIbaNaCitanie(rezim: RezimUprav): string | null {
   switch (rezim) {
     case 'zamknute':
-      return 'Táto verzia je odoslaná klientovi, preto sa výber konfigurátorov nedá meniť. Zmeny urobte v novej verzii.'
+      return 'Táto verzia je odoslaná (uzamknutá), preto sa výber konfigurátorov nedá meniť. Zmeny urobte v novej verzii.'
     case 'stara':
       return 'Prezeráte staršiu verziu zákazky – výber konfigurátorov sa dá meniť iba v poslednej verzii.'
     case 'iba-citanie':

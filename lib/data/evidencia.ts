@@ -34,12 +34,15 @@ export type ZmenaZakazky = {
   /** počet záznamov AuditLogu v zmene */
   pocet: number
   /**
-   * čoho sa zmena týka: názov prvej položky, sekcie alebo výmery dávky (ak ešte existuje), inak null – „Pridané
-   * položky · „Dlažba““
+   * čoho sa zmena týka: názov položky alebo miestnosti v čase zmeny (pridanie, odstránenie, premenovanie), inak
+   * dnešný názov prvej položky, sekcie, výmery alebo miestnosti dávky (ak ešte existuje), inak null – „Pridané
+   * položky · „Dlažba““, „Pridaná miestnosť · „Kuchyňa““
    */
   predmet?: string | null
-  /** počet rôznych položiek, sekcií a výmer v dávke (pri viacerých „a ďalšie“) */
+  /** počet rôznych položiek, sekcií a výmer v dávke (pri miestnostiach počet miestností; pri viacerých „a ďalšie“) */
   entit?: number
+  /** kód konfigurátora, ktorého voľby sa zmenili (`konfig.nastav`), inak null */
+  modul?: string | null
 }
 
 export type DetailZakazky = {
@@ -69,15 +72,29 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
     pocet: number
     predmet: string | null
     entit: number
+    modul: string | null
   }>(sql`
-    select g.*, coalesce(
-        (select nullif(p.predmet, '') from polozka p where p.id::text = g.prvy_id),
-        (select s.nazov from sekcia s where s.id::text = g.prvy_id),
-        (select v.nazov from vymera v where v.kod = g.vymera_kod and v.verzia_id::text = g.verzia_id limit 1),
-        g.predmet_zaznamu
-      ) as predmet
+    select g.kedy, g.kto, g.zdroj, g.operacia, g.entita, g.pole, g.nova, g.pocet, g.modul, g.posledne_id,
+      case when g.operacia like 'miestnost.%'
+        then coalesce(g.miestnost_zaznamu, (select m.nazov from miestnost m where m.kod = g.miestnost_kod and m.verzia_id::text = g.verzia_id limit 1))
+        else coalesce(
+          g.predmet_zaznamu,
+          (select nullif(p.predmet, '') from polozka p where p.id::text = g.prvy_id),
+          (select s.nazov from sekcia s where s.id::text = g.prvy_id),
+          (select v.nazov from vymera v where v.kod = g.vymera_kod and v.verzia_id::text = g.verzia_id limit 1)
+        )
+      end as predmet,
+      case when g.operacia like 'miestnost.%' then g.miestnosti else g.entit end as entit
     from (
-      select max(a.kedy) as kedy, u.meno as kto, a.zdroj, min(a.operacia) as operacia, min(a.entita) as entita,
+      select max(a.kedy) as kedy, u.meno as kto, a.zdroj,
+        -- hlavná operácia dávky: miestnosť (s prepočtom konfigurátorov), potom voľby konfigurátora (s generovanými
+        -- riadkami), inak prvá podľa abecedy (kolo k20 C6)
+        coalesce(
+          min(a.operacia) filter (where a.operacia like 'miestnost.%'),
+          min(a.operacia) filter (where a.operacia = 'konfig.nastav'),
+          min(a.operacia)
+        ) as operacia,
+        min(a.entita) as entita,
         case when count(*) = 1 then min(a.pole) end as pole,
         case when count(*) = 1 and min(a.entita) = 'zakazka' and min(a.pole) in ('stav', 'nazov')
           then min(a.nova_hodnota #>> '{}') end as nova,
@@ -86,8 +103,15 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
         min(a.entita_id) filter (where a.entita = 'vymera') as vymera_kod,
         min(a.verzia_id::text) as verzia_id,
         count(distinct a.entita_id) filter (where a.entita in ('polozka', 'sekcia', 'vymera'))::int as entit,
-        -- odstránená položka už v tabuľke nie je: predmet z hodnoty pri založení / zmazaní
-        nullif(min(coalesce(a.nova_hodnota ->> 'predmet', a.stara_hodnota ->> 'predmet')) filter (where a.entita = 'polozka' and a.pole is null), '') as predmet_zaznamu,
+        -- názov v čase zmeny (pridanie, odstránenie, premenovanie) – dnešný názov môže byť iný; prvý v poradí zápisu
+        -- dávky (hlavný riadok dlaždice pred súčasťami) (kolo k20 C6)
+        nullif((array_agg(case when a.pole is null then coalesce(a.nova_hodnota ->> 'predmet', a.stara_hodnota ->> 'predmet')
+          else a.nova_hodnota #>> '{}' end order by a.id) filter (where a.entita = 'polozka' and (a.pole is null or a.pole = 'predmet')))[1], '') as predmet_zaznamu,
+        nullif((array_agg(case when a.pole is null then coalesce(a.nova_hodnota ->> 'nazov', a.stara_hodnota ->> 'nazov')
+          else a.nova_hodnota #>> '{}' end order by a.id) filter (where a.entita = 'miestnost' and (a.pole is null or a.pole = 'nazov')))[1], '') as miestnost_zaznamu,
+        min(a.entita_id) filter (where a.entita = 'miestnost') as miestnost_kod,
+        count(distinct a.entita_id) filter (where a.entita = 'miestnost')::int as miestnosti,
+        min(split_part(a.entita_id, '/', 1)) filter (where a.entita = 'konfig') as modul,
         max(a.id) as posledne_id
       from ${auditLog} a left join ${pouzivatel} u on u.id = a.kto_id
       where a.zakazka_id = ${zakazkaId}::uuid
@@ -107,6 +131,7 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
     pocet: r.pocet,
     predmet: r.predmet,
     entit: r.entit,
+    modul: r.modul,
   }))
 }
 

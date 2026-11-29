@@ -9,7 +9,7 @@ import { RIADOK_CIN, TABULKA_NAD_RIADKOM, TabulkaBunka, TabulkaRiadok } from '@/
 import type { StavZakazky } from '@/lib/db/typy'
 import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
-import { nazovStavu } from '@/lib/pohlady/evidencia'
+import { nazovStavu, rozpracovanaVerzia } from '@/lib/pohlady/evidencia'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { DialogZmenyStavu } from './StavZakazky'
 
@@ -27,12 +27,24 @@ const TON_STAVU: Record<StavZakazky, ChipTone> = {
   ukoncene: 'neutral',
 }
 
-/** Štítok stavu zákazky („rozpracovaná“) – Zákazky, údaje zákazky. */
-export function StitokStavu({ stav, className }: { stav: StavZakazky; className?: string }) {
-  return (
-    <Chip tone={TON_STAVU[stav]} data-rz="stav-zakazky" data-stav={stav} className={className}>
+/**
+ * Štítok stavu zákazky („rozpracovaná“) – Zákazky, údaje zákazky. `verzia` = rozpracovaná nová verzia odoslanej zákazky
+ * („rozpracovaná v2“, `rozpracovanaVerzia`) – tichý text za štítkom (kolo k20 C11).
+ */
+export function StitokStavu({ stav, verzia = null, className }: { stav: StavZakazky; verzia?: string | null; className?: string }) {
+  const stitok = (
+    <Chip tone={TON_STAVU[stav]} data-rz="stav-zakazky" data-stav={stav} className={verzia ? undefined : className}>
       {nazovStavu(stav).toLowerCase()}
     </Chip>
+  )
+  if (!verzia) return stitok
+  return (
+    <span className={cx('flex flex-wrap items-center gap-x-1.5 gap-y-0.5', className)}>
+      {stitok}
+      <span data-rz="rozpracovana-verzia" className="whitespace-nowrap text-[13px] font-medium text-ink-2">
+        · {verzia}
+      </span>
+    </span>
   )
 }
 
@@ -86,7 +98,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
             {popisRiadkuZakazky(k)}
           </span>
         </button>
-        <StitokStavu stav={k.stav} className="mt-1.5 md:hidden" />
+        <StitokStavu stav={k.stav} verzia={rozpracovanaVerzia(k)} className="mt-1.5 md:hidden" />
         {sFirmou && (
           // úzky stĺpec na mobile: firma v jednom riadku (celý názov ostáva v texte riadku)
           <span data-rz="firma-zakazky-mobil" className="mt-1 block truncate text-[13px] font-medium text-ink-2 md:hidden">
@@ -100,7 +112,7 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
         </TabulkaBunka>
       )}
       <TabulkaBunka className="hidden md:table-cell">
-        <StitokStavu stav={k.stav} />
+        <StitokStavu stav={k.stav} verzia={rozpracovanaVerzia(k)} />
       </TabulkaBunka>
       <TabulkaBunka cislo className="text-[15px] font-extrabold">
         {k.bezDph === null ? <span className="font-medium text-ink-2">—</span> : eur(k.bezDph)}

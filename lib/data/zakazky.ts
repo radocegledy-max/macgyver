@@ -11,7 +11,7 @@ import { z } from '@/lib/zod'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { stavZakazky } from '@/lib/db/schema'
-import type { PrehladHarku, ProblemImportu } from '@/lib/import'
+import { chybaUlozenia, type PrehladHarku, type ProblemImportu } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B } from '@/lib/subory'
 import { overVolbu } from './jadro/aktivna'
@@ -225,6 +225,9 @@ export async function zalozZakazkuZExcelu(
     } catch {
       return chyba('neplatne', 'Súbor sa nepodarilo prečítať ako zošit Excelu.')
     }
+    // číslo, ktoré databáza neuloží bez straty presnosti – veta s hárkom a riadkom namiesto chyby prevodu (kolo k20 A1)
+    const neulozitelne = chybaUlozenia(vysledok)
+    if (neulozitelne) return chyba('neplatne', neulozitelne)
     const zalozena = await db().transaction((tx) => zalozZakazkuZImportuDb(tx, vysledok, overeny.data, ktoId, subor.nazov))
     await nastavAktivnu(zalozena.zakazkaId, null)
     return { ok: true, zakazkaId: zalozena.zakazkaId, verziaId: zalozena.verziaId, problemy: vysledok.problemy }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { vypocitajZakazku } from '@/lib/kalkulacia'
+import { odhadZCasti, vypocitajZakazku } from '@/lib/kalkulacia'
 import { prazdnyRozpocet } from '@/lib/data/jadro/zakazky'
+import { overGenerovaneRiadky } from '@/lib/konfigurator/dynamicky/overenie'
+import type { Polozka, Rozpocet } from '@/lib/kalkulacia'
 import { aplikujDavku } from '@/lib/operacie'
 import { vzorovaZakazka } from '@/lib/testy/operacie'
 
@@ -152,6 +154,41 @@ describe('sprievodca – deterministický základ bez AI', () => {
     expect(aplikujDavku(prazdny(), z.operacie).ok).toBe(true)
   })
 
+  it('vzor s dlaždicou v konfigurátore (VZOR v ostrej od 28. 11. 2026): plán preberie iba pôvodné položky (kolo k20 A2)', () => {
+    const zaklad = vzorovaZakazka()
+    const stavba = zaklad.moduly.find((m) => m.kod === 'stavba-praca')!
+    const sekcia = stavba.sekcie[0]!
+    // tri riadky z dlaždice Dvere – v pláne nemajú voľby, z ktorých vznikajú (vo VZOR sú tie isté práce aj medzi
+    // pôvodnými položkami – B8; tu majú vlastné názvy, aby sa dali odlíšiť)
+    const generovane: Polozka[] = ['Dlaždica Dvere – osadenie', 'Dlaždica Dvere – zárubňa', 'Dlaždica Dvere – prah'].map((predmet, i) => ({
+      ...stavba.polozky[0]!,
+      id: `dvere-${i}`,
+      sekciaId: sekcia.id,
+      poradie: 900 + i,
+      predmet,
+      vazba: null,
+      konfigKluc: `dvere:${i}`,
+    }))
+    const sDlazdicou: Rozpocet = { ...zaklad, moduly: zaklad.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, polozky: [...m.polozky, ...generovane] } : m)) }
+    const z = zakladPlanu(BYT, prazdny(), sDlazdicou, noveId)
+    const operacie = z.operacie.flatMap((o) => (o.typ === 'polozka.pridaj' && o.modul === 'stavba-praca' ? [o] : []))
+    const pridane = operacie.map((o) => o.polozka)
+    expect(pridane).toHaveLength(51)
+    expect(pridane.every((p) => p.konfigKluc === null)).toBe(true)
+    expect(pridane.some((p) => p.predmet.startsWith('Dlaždica Dvere'))).toBe(false)
+    // strážca generovaných riadkov dávku plánu prijme (pouziPlanDb ju ukladá cez ulozDavkuDb)
+    const a = aplikujDavku(prazdny(), z.operacie)
+    if (!a.ok) throw new Error(a.chyba.sprava)
+    expect(overGenerovaneRiadky(prazdny(), a.rozpocet, {}, {})).toBeNull()
+    // bez opravy by plán skopíroval riadky aj s kľúčom – to je presne to, čo strážca odmietne
+    const sKlucom = aplikujDavku(prazdny(), [
+      ...z.operacie,
+      { ...operacie[0]!, polozka: { ...pridane[0]!, id: noveId(), konfigKluc: 'dvere:0' } },
+    ])
+    if (!sKlucom.ok) throw new Error(sKlucom.chyba.sprava)
+    expect(overGenerovaneRiadky(prazdny(), sKlucom.rozpocet, {}, {})).toBe('Riadok vzniká z voľby konfigurátora – zmeňte voľbu.')
+  })
+
   it('Správa: predvýber konfigurátorov (Predvybraný v novej zákazke) sa na plán nevzťahuje; nastavená prirážka má prednosť pred vzorom', () => {
     const sprava = spravaPrePlan({
       moduly: { svietidla: { zapnuty: false, prirazka: null }, 'stavba-praca': { zapnuty: false, prirazka: '0.33' } },
@@ -195,6 +232,28 @@ describe('sprievodca – deterministický základ bez AI', () => {
     const p = zakladPlanu(PODLAHY, prazdny(), vzorovaZakazka(), noveId)
     expect(odhadSumy(p.rozpocet, 'podlahy').rozptylPercent).toBe('10')
     expect(odhadSumy(prazdny(), 'kompletna')).toMatchObject({ bezDph: '0.00', rozptylPercent: '0' })
+  })
+
+  it('odhad po konfigurátoroch: časti zapnutých dajú ten istý odhad ako engine nad zákazkou bez vypnutého (kolo k20 B1, C1)', () => {
+    const z = zakladPlanu(BYT, prazdny(), vzorovaZakazka(), noveId)
+    const o = odhadSumy(z.rozpocet, 'kompletna')
+    expect(o.metoda).toBe('Súčet úvodných položiek pri odhadnutých výmerách. Rozptyl: ak budú výmery o 10 % menšie alebo o 15 % väčšie (najmenej ± 15 %).')
+    expect(o.casti).toMatchObject({ sadzbaDph: '0.23', minRozptyl: '15' })
+    expect(Object.keys(o.casti!.moduly)).toEqual(zapnute(BYT))
+    expect(odhadZCasti(Object.values(o.casti!.moduly), '0.23', '15')).toEqual({ bezDph: o.bezDph, sDph: o.sDph, rozptylPercent: o.rozptylPercent, min: o.min, max: o.max })
+    // rozpočtár v pláne vypne Stavbu – prácu: odhad zo zvyšných častí = engine nad tým, čo pouziPlan založí
+    const bez01 = zapnute(BYT).filter((k) => k !== 'stavba-praca')
+    const r = aplikujDavku(prazdny(), operaciePodlaVolby(z.operacie, z.moduly, bez01))
+    if (!r.ok) throw new Error(r.chyba.sprava)
+    const ocakavany = odhadSumy(r.rozpocet, 'kompletna')
+    expect(ocakavany.bezDph).not.toBe(o.bezDph)
+    expect(odhadZCasti(bez01.map((k) => o.casti!.moduly[k]!), o.casti!.sadzbaDph, o.casti!.minRozptyl)).toEqual({
+      bezDph: ocakavany.bezDph,
+      sDph: ocakavany.sDph,
+      rozptylPercent: ocakavany.rozptylPercent,
+      min: ocakavany.min,
+      max: ocakavany.max,
+    })
   })
 
   it('voľba konfigurátorov pri použití plánu: vypnutý modul bez položiek, zapnutý bez „vypnúť“', () => {

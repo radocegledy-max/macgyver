@@ -3,6 +3,7 @@
  * a súčty zákazky z enginu. Bez aktívnej zákazky (prázdna databáza, všetko archivované) sú `zakazka` aj `sumy`
  * `null` – shell sa vykreslí aj na /zakazky a /novy, kam ostatné obrazovky v tom prípade presmerujú.
  */
+import { smieUpravovat } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { oznacenieVerzie } from './verzia'
@@ -18,8 +19,12 @@ export type SumyShellu = {
   platitelDph: boolean
 }
 
-/** `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`). */
-export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string }
+/**
+ * `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`);
+ * `novaVerzia` = posledná verzia je odoslaná a používateľ smie vytvoriť novú – pás odoslanej verzie v Skladaní a vo
+ * Výmerách ponúkne „Vytvoriť novú verziu“ (kolo k20 B4, `components/zakazky/NovaVerzia`).
+ */
+export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string; novaVerzia?: { zakazkaId: string } }
 
 export type UdajeShellu = {
   zakazka: ZakazkaShellu | null
@@ -30,7 +35,11 @@ export async function nacitajShell(): Promise<UdajeShellu> {
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   if (!aktivny) return { zakazka: null, sumy: null }
   const o = oznacenieVerzie(aktivny.verzia)
-  return udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet, o, aktivny.platitelDph)
+  const udaje = udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet, o, aktivny.platitelDph)
+  if (udaje.zakazka && aktivny.verzia.uzamknuta && aktivny.verzia.posledna && (await smieUpravovat())) {
+    udaje.zakazka.novaVerzia = { zakazkaId: aktivny.zakazka.id }
+  }
+  return udaje
 }
 
 /** Údaje shellu z rozpočtu (súčty počíta engine; `platitelDph` = firma zákazky je platiteľ DPH). */

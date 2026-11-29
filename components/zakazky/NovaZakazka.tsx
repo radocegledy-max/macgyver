@@ -21,6 +21,7 @@ import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
+import { useInterneUdaje } from '@/lib/interne-udaje'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
 import { ProblemyImportu } from './ProblemyImportu'
 import { predvolenaFirmaId, VyberFirmy } from './VyberFirmy'
@@ -39,7 +40,7 @@ const ZDROJE: { value: ZdrojZakazky; label: string }[] = [
 
 /** Jedna veta pod výberom spôsobu: čo nová zákazka bude obsahovať. */
 const POPIS_ZDROJA: Record<ZdrojZakazky, string> = {
-  prazdna: 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ bez položiek – vyberiete ich z cenníka.',
+  prazdna: 'Konfigurátory s krokmi, prirážkami a textami zo Správy, zatiaľ prázdne – poskladáte ich dlaždicami.',
   vzor: 'Kópia vzorovej zákazky „VZOR – s klimatizáciami“ so všetkými položkami, cenami a výmerami.',
   excel: `Zákazka zo zošita Excelu (.xlsx, najviac ${MAX_SUBOR_TEXT}). Pred uložením uvidíte, čo importér našiel.`,
   sprievodca: 'Zadáte typ objektu, rozsah a plochu – AI navrhne konfigurátory, výmery a odhad sumy a vy plán pred založením skontrolujete.',
@@ -144,6 +145,7 @@ function Formular({
   const router = useRouter()
   const id = useId()
   const [zdroj, setZdroj] = useState<ZdrojZakazky>(zdrojNaZaciatku)
+  const [interne] = useInterneUdaje()
   const [inySposob, setInySposob] = useState(zdrojNaZaciatku !== 'prazdna')
   const [udaje, setUdaje] = useState({ nazov: nazovNaZaciatku, meno: '', adresa: '' })
   const [skriptId, setSkriptId] = useState<string | null>(skriptNaZaciatku)
@@ -312,8 +314,13 @@ function Formular({
                 <dd className="text-right font-bold num">{eur(nahlad.sumy.bezDph)}</dd>
               </>
             )}
-            <dt className="font-medium text-ink-2">Zisk</dt>
-            <dd className="text-right font-bold num">{eur(nahlad.sumy.zisk)}</dd>
+            {/* zisk je interný údaj – iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4) */}
+            {interne && (
+              <>
+                <dt className="font-medium text-ink-2">Zisk</dt>
+                <dd className="text-right font-bold num">{eur(nahlad.sumy.zisk)}</dd>
+              </>
+            )}
           </dl>
           <div className="mt-4 border-t border-line-2 pt-3">
             <h3 className="text-[14px] font-extrabold">

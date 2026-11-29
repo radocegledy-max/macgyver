@@ -314,7 +314,7 @@ test('odoslaná verzia: výber sa nedá meniť, jedna veta prečo; Ďalej funguj
   await odosliPoslednuVerziu(id)
   await otvorZakazku(page, id)
   await expect(krok1(page).locator('[data-rz="iba-na-citanie"]')).toHaveText(
-    'Táto verzia je odoslaná klientovi, preto sa výber konfigurátorov nedá meniť. Zmeny urobte v novej verzii.',
+    'Táto verzia je odoslaná (uzamknutá), preto sa výber konfigurátorov nedá meniť. Zmeny urobte v novej verzii.',
   )
   await expect(dlazdica(page, 'Podlaha')).toHaveAttribute('aria-disabled', 'true')
   // aria-disabled: dlaždica ostáva v poradí Tab (čítačka povie stav), klik nič nezmení

@@ -24,6 +24,9 @@ export { efektivnaSadzba, vypocitajDph, vypocitajSplatky } from './dph'
 export { prirazkaPreCiel } from './ciel'
 export type { Ciel, VysledokCiela } from './ciel'
 
+export { odhadZCasti, porovnanieSRozpoctom } from './odhad'
+export type { CastOdhadu, OdhadSumy } from './odhad'
+
 export { minimumModulu, rovnakeMinimum, skontrolujModul } from './kontroly'
 export type { MinimalnaPrirazka, VstupKontrol } from './kontroly'
 

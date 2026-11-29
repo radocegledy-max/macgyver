@@ -115,7 +115,8 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
   })
   it('veta pri verzii alebo role iba na čítanie', () => {
     expect(vetaIbaNaCitanie('uprava')).toBeNull()
-    expect(vetaIbaNaCitanie('zamknute')).toMatch(/^Táto verzia je odoslaná klientovi/)
+    // „odoslaná“ je stav verzie – aplikácia klientovi nič neposiela (kolo k20 B3)
+    expect(vetaIbaNaCitanie('zamknute')).toMatch(/^Táto verzia je odoslaná \(uzamknutá\)/)
     expect(vetaIbaNaCitanie('stara')).toMatch(/staršiu verziu/)
     expect(vetaIbaNaCitanie('iba-citanie')).toBe('Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.')
   })

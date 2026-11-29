@@ -188,10 +188,10 @@ describe('hlavička, stav verzie a texty', () => {
   it('veta stavu: odoslaná (aj staršia), staršia rozpracovaná, odoslateľná = nič', () => {
     expect(datumZCasu('2026-11-13T09:05:00.000Z')).toBe('13. 11. 2026')
     expect(vetaStavuVerzie({ cislo: 1, uzamknuta: true, uzamknutaKedy: '2026-11-13T09:05:00.000Z', posledna: true })).toBe(
-      'Verzia 1 je odoslaná klientovi 13. 11. 2026 a uzamknutá.',
+      'Verzia 1 je uzamknutá ako odoslaná (13. 11. 2026). PDF pošlite klientovi – stiahnete ho tlačidlom Stiahnuť ponuku (PDF).',
     )
     expect(vetaStavuVerzie({ cislo: 1, uzamknuta: true, uzamknutaKedy: null, posledna: false })).toBe(
-      'Verzia 1 je odoslaná klientovi a uzamknutá. Zmeny sa robia v najnovšej verzii zákazky.',
+      'Verzia 1 je uzamknutá ako odoslaná. Zmeny sa robia v najnovšej verzii zákazky.',
     )
     expect(vetaStavuVerzie({ cislo: 2, uzamknuta: false, uzamknutaKedy: null, posledna: false })).toMatch(/^Prezeráte staršiu verziu 2/)
     expect(vetaStavuVerzie({ cislo: 3, uzamknuta: false, uzamknutaKedy: null, posledna: true })).toBeNull()

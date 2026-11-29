@@ -1,13 +1,15 @@
 /**
  * Zobrazenie plánu sprievodcu (čistá logika): z `PlanSprievodcu` (AI vrstva – všetky sumy z enginu) a z voľby
- * konfigurátorov pred použitím zostaví texty karty „AI plán – kontrolný zoznam“ (Main:313–356, rozbor §3.7).
+ * konfigurátorov pred použitím zostaví texty karty „AI plán – kontrolný zoznam“ (Main:313–356, rozbor §3.7). Odhad
+ * sumy sa ráta zo zapnutých konfigurátorov (kolo k20 B1).
  *
  * Zástupné texty dizajnu (`[ODHAD] m²`, `[ODHAD SUMY] €`, `[ROZPTYL] %`, `[OTÁZKA NA OBHLIADKU 1–3]`,
  * `[ODÔVODNENIE VÝBERU KONFIGURÁTOROV A ZDROJ]`) nahradia skutočné údaje plánu; kde údaj nepríde, zástupný text
  * ostane viditeľný.
  */
 import type { ModulPlanu, PlanSprievodcu } from '@/lib/ai/typy'
-import { eur, fcislo, NB } from '@/lib/kalkulacia/format'
+import { odhadZCasti, porovnanieSRozpoctom, type CastOdhadu } from '@/lib/kalkulacia'
+import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
 import { MODULY, modulPodlaKodu } from '@/lib/moduly'
 
 export const ZASTUPNE_PLANU = {
@@ -41,7 +43,7 @@ export type PohladPlanu = {
     suma: string
     /** „15“ alebo „12,5“ (bez znaku %) */
     rozptyl: string
-    /** „Bez DPH, s DPH 50 718,51 €. Súčet úvodných položiek vypočítal engine …“ */
+    /** „Bez DPH, s DPH 50 718,51 €. Súčet úvodných položiek pri odhadnutých výmerách. …“ (podľa zapnutých) */
     popis: string
   }
   /** „Rozpočet klienta:“ – suma alebo „—“ */
@@ -84,8 +86,38 @@ function modulPlanu(m: ModulPlanu, zapnute: ReadonlySet<string>): PohladModuluPl
   }
 }
 
-export function pohladPlanu(plan: PlanSprievodcu, zapnute: ReadonlySet<string>): PohladPlanu {
+/** Veta o položkách zapnutých konfigurátorov bez ceny pod odhadom („3 položky bez ceny v odhade chýbajú.“); bez nich prázdna. */
+export function vetaBezCeny(n: number): string {
+  return n > 0 ? `${plural(n, 'položka bez ceny v odhade chýba', 'položky bez ceny v odhade chýbajú', 'položiek bez ceny v odhade chýba')}.` : ''
+}
+
+/** Veta pod odhadom plánu spred kola k20 (bez častí po konfigurátoroch) – odhad sa vypnutím konfigurátora nezmení. */
+export const VETA_ODHADU_VSETKYCH = 'Odhad je pri všetkých navrhnutých konfigurátoroch.'
+
+/**
+ * Odhad sumy podľa zapnutých konfigurátorov (kolo k20 B1): z častí plánu (`odhadSumy.casti`) zrátané iba zapnuté
+ * konfigurátory (`odhadZCasti` – ten istý výpočet ako na serveri), porovnanie s rozpočtom klienta a veta o položkách bez
+ * ceny zo zapnutých. Plán bez častí ostáva pri všetkých navrhnutých konfigurátoroch a povie to vetou.
+ */
+function odhadPodlaZapnutych(plan: PlanSprievodcu, zapnute: ReadonlySet<string>) {
   const o = plan.odhadSumy
+  if (!o.casti) {
+    const veta = o.bezDph ? VETA_ODHADU_VSETKYCH : ''
+    return { ...o, porovnanie: plan.porovnanieSRozpoctom, metoda: [o.metoda.trim(), veta].filter(Boolean).join(' ') }
+  }
+  const casti = o.casti
+  const vybrane = MODULY.flatMap((m) => (zapnute.has(m.kod) && casti.moduly[m.kod] ? [casti.moduly[m.kod] as CastOdhadu] : []))
+  const odhad = odhadZCasti(vybrane, casti.sadzbaDph, casti.minRozptyl)
+  const bezCeny = plan.polozky.reduce((n, p) => n + (zapnute.has(p.modul) ? p.bezCeny : 0), 0)
+  return {
+    ...odhad,
+    porovnanie: porovnanieSRozpoctom(odhad.sDph, plan.rozpocetKlienta),
+    metoda: [o.metoda.trim(), vetaBezCeny(bezCeny)].filter(Boolean).join(' '),
+  }
+}
+
+export function pohladPlanu(plan: PlanSprievodcu, zapnute: ReadonlySet<string>): PohladPlanu {
+  const o = odhadPodlaZapnutych(plan, zapnute)
   const maSumu = o.bezDph !== '' && o.bezDph !== null
   const otazky = plan.otazky.map((x) => x.trim()).filter(Boolean)
   const sprava = 'sprava' in plan.stavAi ? plan.stavAi.sprava : null
@@ -103,7 +135,7 @@ export function pohladPlanu(plan: PlanSprievodcu, zapnute: ReadonlySet<string>):
       popis: [maSumu ? `Bez DPH, s DPH ${eur(o.sDph)}.` : '', o.metoda.trim()].filter(Boolean).join(' '),
     },
     rozpocetKlienta: plan.rozpocetKlienta === null ? '—' : eur(plan.rozpocetKlienta),
-    porovnanie: plan.porovnanieSRozpoctom ? POROVNANIE[plan.porovnanieSRozpoctom] : null,
+    porovnanie: o.porovnanie ? POROVNANIE[o.porovnanie] : null,
     kroky: plan.kroky.map((x) => x.trim()).filter(Boolean),
     otazky: otazky.length > 0 ? otazky : [1, 2, 3].map(ZASTUPNE_PLANU.otazka),
     upozornenia: plan.upozornenia.map((x) => x.trim()).filter(Boolean),
