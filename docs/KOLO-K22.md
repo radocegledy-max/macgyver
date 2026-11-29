@@ -119,6 +119,22 @@ a dlaždica odpočtu ľudsky), `texty.ts` (`vetaNazvuRiadku`), `lib/agent/zvyklo
 - **B6 – text odkazu:** vygenerovaný odkaz je „Otvoriť konfigurátor Elektroinštalácia“ / „Otvoriť Stavbu – práca“ ako
   ostatné súvislosti. Odkaz z definície (garniža v 16) ostáva „Otvoriť“.
 
+### Odchýlky pri stavbe – B3
+
+| č. | návrh / zadanie | ako je postavené | prečo |
+|---|---|---|---|
+| A2 | odkaz „Otvoriť verziu 2 (rozpracovaná)“ v páse staršej verzie | **tlačidlo** (vedľajšie) v páse kroku 1, Výmer, Skladania (aj Tabuľky a dynamického konfigurátora – spoločný `StavUkladania`) a Ponuky: aktivuje zákazku bez pevnej verzie (ten istý čin ako „Otvoriť zákazku“ a klik v zozname) a obnoví **tú istú obrazovku**, focus dostane nadpis. Veta odoslanej verzie s novšou: „… Zmeny sa robia v najnovšej verzii.“ (nie „v novej verzii“) | čin mení voľbu verzie (cookie), nie je to prechod na inú adresu; rozpočtár ostane tam, kde bol |
+| A2 | Čitateľ bez nemožného činu (k21 C5) | aj v **staršej neodoslanej** verzii: „Prezeráte staršiu verziu … Máte prístup iba na čítanie …“ (`TEXTY.staraCitanie`, vety kroku 1 a Výmer) – predtým „Zmeny robte v poslednej verzii“ | k21 C5 riešil iba odoslanú verziu; odkaz na najnovšiu Čitateľ má |
+| A2 | údaj o najnovšej verzii | `AktivnyRozpocet.verzia.najnovsia` (číslo a stav) z dotazu, ktorý `zistiAktivnu` už robil (`lib/data/jadro/aktivna.ts`, `lib/data/rozpocet.ts` – server zákaziek a verzií), shell `ZakazkaShellu.novsia` | bez neho obrazovka nevie, že novšia verzia je a v akom stave |
+| A2 | „vytvorte novú verziu“ všade | vety agenta (`components/agent/pohlad.ts` – „Pre zmeny vytvorte novú verziu.“) som **nemenil** (územie B1) | v staršej verzii s novšou ostáva v paneli Agent stará veta – na zváženie vo fáze C |
+| B3 | „Do ponuky: cca. 5 týždňov“ | „V ponuke bude: „cca. 5 týždňov““ (ten istý tvar ako Správa → Texty ponuky), bez textu „V ponuke bude: „Termín bude určený vzájomnou dohodou.““; pri voľbe **Dátumy** s textom „V ponuke bude text termínu „cca. 5 týždňov“, nie dátumy.“; pod tým „Text termínu sa v zákazke nedá zmeniť.“ + rozpočtár „Predvolený text pre nové zákazky nastavuje administrátor v Správe.“, Admin odkaz „Predvolený text v Správe“ (`?zalozka=texty`) | text termínu má v PDF prednosť aj pred dátumami (`textTerminu`, logika PDF sa nemení); čin na zmazanie textu v zákazke zadanie nežiada |
+| B3 | súhrn ako PDF | súhrn berie `textTerminu` (tá istá funkcia ako PDF a XLSX): chýbajúci dátum „[UKONČENIE]“ / „[ZAČIATOK]“ (predtým „…“), dlhý text skrátený na 60 znakov „…“ (celý po rozbalení) | „presne to, čo pôjde do PDF“ |
+| C6 | „Skladanie · 07 Okná · 6. z 17“ | „Skladanie · 07 Okná · 6. zo 17“ (predložka `zZo`), pod 768 px „6. zo 17“ (k19 C4 „6 zo 17“ – pribudla bodka radovej číslovky); pri nedostatku miesta (1 024 s panelom) sa bodkami skracuje názov, poradie ostáva celé | radová číslovka sa nepomýli s číslom konfigurátora |
+| C6 | „Ďalej“ na obrazovke vypnutého | spodná lišta ako pri ostatných: Späť = posledná sekcia predošlého zapnutého (inak Výmery), hlavné „Ďalej: <ďalší zapnutý v poradí modulov>“ (inak Ponuka); **„Zapnúť v zákazke“ je vedľajšie** | jedno hlavné tlačidlo na obrazovke |
+| C6 | číslo na karte kroku 1 | vľavo hore oproti zaškrtnutiu (13 px / 800, `ink-2`), prístupný názov „05 Podlaha …“; `DlazdicaVyberu` (components/ui) sa nemení – číslo ide cez `nazov`. E2E pomocník `dlazdica()` (`e2e/priprava/k4-kroky12.ts`) pripúšťa číslo pred názvom | bez zmeny prvku UI a všetkých testov, ktoré dlaždicu hľadajú názvom |
+| C7 | „v1 … → v2 … (rozdiel)“ | pod 768 px pod popisom riadku súčtov aj **zmenených konfigurátorov**, časti sa zalamujú celé; 1 024 a 1 440 bez zmeny | konfigurátory mali ten istý problém (bez sumy v1) |
+| C11 | jeden tvar mena vydanej verzie | **jeden tvar pre každú verziu**: „Ponuka-<názov zákazky>-v<N>.pdf“, „Rozpocet-<názov zákazky>-v<N>.xlsx“ – číslo ponuky sa do mena nedáva; vydaná berie názov zákazky z času odoslania (ako hlavička PDF). Rozpracovaná ostáva ako doteraz | rozpočtár hľadá súbor podľa zákazky (tak ju vidí v Zákazkách), „v1“ = „Verzia 1“; PDF stiahnuté pred odoslaním, po ňom aj z Vydaných ponúk má jedno meno (P4 videl dve mená práve pred a po odoslaní); číslo ponuky je v PDF. Pri vydanej verzii premenovanej zákazky má XLSX aktuálny názov (route XLSX som nemenil) |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K22/p/NALEZY.md`.

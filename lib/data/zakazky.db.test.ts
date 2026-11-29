@@ -302,7 +302,7 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect(nova).toMatchObject({ ok: true, cislo: 2 })
     if (!nova.ok) return
     const a2 = await nacitajAktivnyRozpocet()
-    expect(a2.verzia).toMatchObject({ id: nova.verziaId, cislo: 2, uzamknuta: false, posledna: true })
+    expect(a2.verzia).toMatchObject({ id: nova.verziaId, cislo: 2, uzamknuta: false, posledna: true, najnovsia: null })
     expect(a2.smieUpravovat).toBe(true)
     expect(a2.rozpocet.moduly[0]?.polozky[0]?.id).not.toBe(p1?.id)
     expect(vypocitajZakazku(a2.rozpocet).dph.zaklad).toBe('66131.21')
@@ -327,7 +327,8 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect(verzie[0]).toMatchObject({ zdrojovaVerziaId: z.verziaId, uzamknuta: null })
     // staršia verzia sa dá aktivovať na prezretie (iba na čítanie)
     expect(await aktivujVerziu(z.verziaId)).toEqual({ ok: true, zakazkaId: z.zakazkaId, verziaId: z.verziaId })
-    expect((await nacitajAktivnyRozpocet()).verzia).toMatchObject({ cislo: 1, posledna: false, uzamknuta: true })
+    // kolo k22 A2: staršia verzia pozná najnovšiu (pás „Otvoriť verziu 2 (rozpracovaná)“), najnovšia nie
+    expect((await nacitajAktivnyRozpocet()).verzia).toMatchObject({ cislo: 1, posledna: false, uzamknuta: true, najnovsia: { cislo: 2, stav: 'rozpracovana' } })
     expect(await aktivujVerziu(crypto.randomUUID())).toMatchObject({ ok: false, dovod: 'neexistuje' })
     expect(await porovnajVerzie(crypto.randomUUID(), z.verziaId)).toMatchObject({ ok: false, dovod: 'neexistuje' })
 
@@ -336,7 +337,7 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     if (!v3.ok) throw new Error(v3.sprava)
     expect(await aktivujVerziu(nova.verziaId)).toMatchObject({ ok: true })
     const a3 = await nacitajAktivnyRozpocet()
-    expect(a3.verzia).toMatchObject({ cislo: 2, uzamknuta: false, posledna: false })
+    expect(a3.verzia).toMatchObject({ cislo: 2, uzamknuta: false, posledna: false, najnovsia: { cislo: 3, stav: 'rozpracovana' } })
     expect(a3.smieUpravovat).toBe(false)
     const zmena = [{ typ: 'vymera.uprav' as const, kod: 'steny', zmeny: { hodnota: '80' } }]
     expect(

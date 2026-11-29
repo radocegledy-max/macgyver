@@ -6,7 +6,7 @@
 import { smieUpravovat } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
-import { oznacenieVerzie } from './verzia'
+import { oznacenieVerzie, STAV_VERZIE, type NovsiaVerzia } from './verzia'
 
 /**
  * Súčty zákazky – desatinné reťazce s bodkou (napr. „66131.21“), nikdy `number`. `platitelDph` = firma zákazky je
@@ -23,9 +23,17 @@ export type SumyShellu = {
  * `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`);
  * `novaVerzia` = posledná verzia je odoslaná a používateľ smie vytvoriť novú – pás odoslanej verzie v Skladaní a vo
  * Výmerách ponúkne „Vytvoriť novú verziu“ (kolo k20 B4, `components/zakazky/NovaVerzia`); `lenCitanie` = používateľ
- * nesmie zákazku meniť (Čitateľ) – veta odoslanej verzie ho neposiela vytvoriť novú (kolo k21 C5).
+ * nesmie zákazku meniť (Čitateľ) – veta odoslanej verzie ho neposiela vytvoriť novú (kolo k21 C5); `novsia` = otvorená
+ * je staršia verzia – pás verzie ponúkne „Otvoriť verziu 2 (rozpracovaná)“ (kolo k22 A2, `TlacidloNovsejVerzie`).
  */
-export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string; novaVerzia?: { zakazkaId: string }; lenCitanie?: true }
+export type ZakazkaShellu = {
+  nazov: string
+  verzia: number
+  oznacenie?: string
+  novaVerzia?: { zakazkaId: string }
+  lenCitanie?: true
+  novsia?: NovsiaVerzia
+}
 
 export type UdajeShellu = {
   zakazka: ZakazkaShellu | null
@@ -42,6 +50,8 @@ export async function nacitajShell(): Promise<UdajeShellu> {
     udaje.zakazka.novaVerzia = { zakazkaId: aktivny.zakazka.id }
   }
   if (udaje.zakazka && !smie) udaje.zakazka.lenCitanie = true
+  const najnovsia = aktivny.verzia.najnovsia
+  if (udaje.zakazka && najnovsia) udaje.zakazka.novsia = { zakazkaId: aktivny.zakazka.id, cislo: najnovsia.cislo, stav: STAV_VERZIE[najnovsia.stav] }
   return udaje
 }
 

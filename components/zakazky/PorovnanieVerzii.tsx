@@ -5,7 +5,7 @@ import { TABULKA } from '@/components/ui/Tabulka'
 import { useInterneUdaje } from '@/lib/interne-udaje'
 import { eur } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta } from '@/lib/moduly'
-import { bezInternych, type PohladPorovnania, type ZmenaNaZobrazenie } from '@/lib/pohlady/zakazky'
+import { bezInternych, uzkyRiadokPorovnania, type PohladPorovnania, type ZmenaNaZobrazenie } from '@/lib/pohlady/zakazky'
 
 /** Hlavička mriežky (štítky stĺpcov 11 px / 800) – od 768 px; na mobile sa riadky skladajú pod seba. */
 const HLAVICKA = cx('hidden items-center gap-x-3 px-5 py-2.5 md:grid', TABULKA.hlavicka)
@@ -28,11 +28,38 @@ function Zmeny({ zmeny }: { zmeny: readonly ZmenaNaZobrazenie[] }) {
 }
 
 /**
+ * Sumy jedného riadku pod 768 px (bez hlavičky stĺpcov – kolo k22 C7): „v1 57 886,52 € → v2 54 655,37 € (−3 231,15 €)“;
+ * časti sa zalomia celé, medzery medzi nimi sú v texte (čítačka) a viditeľné cez `gap`.
+ */
+function UzkeSumy({ casti, zmenene, as: Prvok = 'span' }: { casti: ReturnType<typeof uzkyRiadokPorovnania>; zmenene: boolean; as?: 'span' | 'dd' }) {
+  return (
+    <Prvok data-rz="porovnanie-uzke" className="col-span-2 flex flex-wrap items-baseline gap-x-1.5 text-sm num md:hidden">
+      <span className="whitespace-nowrap text-ink-2">{casti.stara}</span> <span className="text-ink-2">→</span>{' '}
+      <span className="whitespace-nowrap font-bold">{casti.nova}</span>{' '}
+      <span className={cx('whitespace-nowrap font-extrabold', zmenene ? 'text-ink' : 'text-ink-3')}>{casti.rozdiel}</span>
+    </Prvok>
+  )
+}
+
+/**
  * Porovnanie dvoch verzií (R20) v údajoch zákazky, v boxoch Vzhľadu B: súčty zákazky (stará → nová → rozdiel) ako
  * tabuľka, zmenené konfigurátory s rozdielom predaja, pridané, odobraté a zmenené položky po poliach, výmery a sekcie.
- * Zisk a zmeny nákupu, prirážok a rabatu iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4).
+ * Zisk a zmeny nákupu, prirážok a rabatu iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4). Pod 768 px (bez
+ * hlavičky stĺpcov) má každý riadok súčtov a konfigurátorov všetky tri sumy s označením verzie – „v1 … → v2 … (rozdiel)“
+ * (`skratky`, kolo k22 C7); od 768 px stĺpce ako doteraz.
  */
-export function PorovnanieVerzii({ pohlad, stara, nova }: { pohlad: PohladPorovnania; stara: string; nova: string }) {
+export function PorovnanieVerzii({
+  pohlad,
+  stara,
+  nova,
+  skratky,
+}: {
+  pohlad: PohladPorovnania
+  stara: string
+  nova: string
+  /** krátke označenie verzií pre úzku šírku („v1“, „v2“) */
+  skratky: { stara: string; nova: string }
+}) {
   const [interne] = useInterneUdaje()
   const p = interne ? pohlad : bezInternych(pohlad)
   return (
@@ -58,8 +85,9 @@ export function PorovnanieVerzii({ pohlad, stara, nova }: { pohlad: PohladPorovn
                 <div key={s.popis} className={cx(RIADOK, STLPCE_SUM)}>
                   <dt className="col-span-2 font-medium text-ink-2 md:col-span-1">{s.popis}</dt>
                   <dd className="hidden text-right text-ink-2 num md:block">{eur(s.stara)}</dd>
-                  <dd className="font-bold num md:text-right">{eur(s.nova)}</dd>
-                  <dd className={cx('text-right font-extrabold num', s.zmenene ? 'text-ink' : 'text-ink-3')}>{s.rozdiel}</dd>
+                  <dd className="hidden font-bold num md:block md:text-right">{eur(s.nova)}</dd>
+                  <dd className={cx('hidden text-right font-extrabold num md:block', s.zmenene ? 'text-ink' : 'text-ink-3')}>{s.rozdiel}</dd>
+                  <UzkeSumy as="dd" casti={uzkyRiadokPorovnania(skratky, s)} zmenene={s.zmenene} />
                 </div>
               ))}
             </dl>
@@ -91,8 +119,9 @@ export function PorovnanieVerzii({ pohlad, stara, nova }: { pohlad: PohladPorovn
                         {m.zmeny.length > 0 && <Zmeny zmeny={m.zmeny} />}
                       </span>
                       <span className="hidden text-right text-sm text-ink-2 num md:block">{eur(m.stara)}</span>
-                      <span className="text-sm font-semibold num md:text-right">{eur(m.nova)}</span>
-                      <span className="text-right text-sm font-extrabold num">{m.rozdiel}</span>
+                      <span className="hidden text-sm font-semibold num md:block md:text-right">{eur(m.nova)}</span>
+                      <span className="hidden text-right text-sm font-extrabold num md:block">{m.rozdiel}</span>
+                      <UzkeSumy casti={uzkyRiadokPorovnania(skratky, m)} zmenene />
                       <span className="col-span-2 text-[13px] font-medium text-ink-2 md:col-span-1 md:text-right">{m.polozky}</span>
                     </li>
                   ))}

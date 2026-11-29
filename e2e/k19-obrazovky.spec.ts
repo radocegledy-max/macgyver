@@ -16,7 +16,7 @@ import { expect, test } from './priprava/test'
  * - B6 – oznam „Pridaná miestnosť: … · Vrátiť“ zmizne pri ďalšej zmene (Vrátiť iba k poslednému kroku);
  * - B9 – čipy šablón ostanú otvorené aj po pridaní miestnosti (každá ďalšia jedným klikom);
  * - C3 – bočný panel pri kroku Výmery ráta miestnosti;
- * - C4 – 390 px: kontext Skladania „1 z 18“ a hlavné tlačidlo lišty „Ďalej“ (celý text pre čítačku), ≥ 768 px bez zmeny;
+ * - C4 – 390 px: kontext Skladania „1. z 18“ (kolo k22 C6) a hlavné tlačidlo lišty „Ďalej“ (celý text pre čítačku), ≥ 768 px bez zmeny;
  * - C5 – bočný panel s 18 konfigurátormi: „a ďalších N“ pod viditeľnou časťou, kým zoznam nie je na konci;
  * - C8 – Čitateľ: „Na doplnenie:“ a „Ukázať“, Tabuľka bez „upravíte“, bunky iba na čítanie tichou plochou.
  *
@@ -213,9 +213,10 @@ test('C4 + C5: kontext Skladania a „Ďalej“ (na mobile skrátené, celé pre
   await otvorDynamicky(page)
   const mobil = (page.viewportSize()?.width ?? 1440) < 768
 
-  // C4: text prvku ostáva celý (title aj čítačka), pod 768 px je „Skladanie · konfigurátor“ iba pre čítačku
+  // C4: text prvku ostáva celý (title aj čítačka), pod 768 px je „Skladanie · 01 Stavba – práca ·“ iba pre čítačku
+  // (kolo k22 C6: číslo konfigurátora a poradie „1. z 18“)
   const kontext = kontextObrazovky(page)
-  await expect(kontext).toHaveText('Skladanie · konfigurátor 1 z 18')
+  await expect(kontext).toHaveText('Skladanie · 01 Stavba – práca · 1. z 18')
   const predpona = kontext.locator('.max-md\\:sr-only')
   expect(await ibaPreCitacku(predpona)).toBe(mobil)
   const kontextText = kontext.locator('[title]')

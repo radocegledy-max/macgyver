@@ -18,9 +18,11 @@ import {
   pohladPorovnania,
   riadkyVerzii,
   rozdielEur,
+  skratkaVerzie,
   stavIcDphKlienta,
   textOvereniaKlienta,
   textPoctuZakaziek,
+  uzkyRiadokPorovnania,
   zoskupProblemy,
 } from './zakazky'
 
@@ -272,5 +274,15 @@ describe('kde pokračovať pri otvorení zákazky', () => {
     expect(cielOtvorenia('0')).toBe('konfiguratory')
     expect(cielOtvorenia('0.00')).toBe('konfiguratory')
     expect(cielOtvorenia(null)).toBe('konfiguratory')
+  })
+})
+
+describe('porovnanie verzií pri úzkej šírke (kolo k22 C7)', () => {
+  it('všetky tri sumy s označením verzie: „v1 … → v2 … (rozdiel)“', () => {
+    const skratky = { stara: skratkaVerzie(1), nova: skratkaVerzie(2) }
+    expect(skratky).toEqual({ stara: 'v1', nova: 'v2' })
+    const r = uzkyRiadokPorovnania(skratky, { stara: '57886.52', nova: '54655.37', rozdiel: rozdielEur('-3231.15') })
+    expect(r).toEqual({ stara: s('v1 57_886,52_€'), nova: s('v2 54_655,37_€'), rozdiel: s('(-3_231,15_€)') })
+    expect(uzkyRiadokPorovnania(skratky, { stara: '3580.92', nova: '3645.23', rozdiel: rozdielEur('64.31') }).rozdiel).toBe(s('(+64,31_€)'))
   })
 })

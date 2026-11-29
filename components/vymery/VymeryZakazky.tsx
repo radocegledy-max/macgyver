@@ -14,7 +14,7 @@ import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HlaskyUkladania } from '@/components/vyber-konfiguratorov/HlaskyUkladania'
 import { RiadokStavu } from '@/components/ui/RiadokStavu'
-import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
+import { TlacidloNovejVerzie, TlacidloNovsejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
@@ -90,9 +90,10 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const nova = useNovaVerzia()
-  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
-  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
-  const veta = vetaIbaNaCitanieVymer(rezim, lenCitanie)
+  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5); staršia verzia s odkazom na
+  // najnovšiu (kolo k22 A2)
+  const zakazkaShellu = useUdajeShellu().zakazka
+  const veta = vetaIbaNaCitanieVymer(rezim, zakazkaShellu?.lenCitanie === true, zakazkaShellu?.novsia !== undefined)
   const vysledok = useVysledok((v) => v)
   // definície zákazky z rámu (jediná cesta na klienta) – ktoré konfigurátory sú dynamické a počítajú z miestností
   const konfiguratory = useKonfiguratoryZakazky()
@@ -153,6 +154,7 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
             </p>
             {/* odoslaná verzia: ten istý čin ako v Ponuke (kolo k20 B4) */}
             {rezim === 'zamknute' && <TlacidloNovejVerzie nova={nova} />}
+            <TlacidloNovsejVerzie />
           </TichyBlok>
         )}
         <RiadokStavu hlasenie={nova.hlasenie} />

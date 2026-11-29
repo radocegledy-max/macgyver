@@ -1,7 +1,8 @@
 'use client'
 
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
-import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
+import { TlacidloNovejVerzie, TlacidloNovsejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
+import { vetaVerzieNaCitanie } from '@/lib/pohlady/verzia'
 import { TEXTY } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
 
@@ -12,7 +13,9 @@ const AKCIA = 'ml-auto inline-flex min-h-11 items-center rounded-xl px-2 text-[1
  * Stav ukladania a hlášky obchodu (ANALYZA R28, R42 – dizajn ich nemá): nenápadný riadok `role="status"` pod lištou.
  * Ukladá sa / uložené tichým textom; chyba (`error-soft`) so „Skúsiť znova“; konflikt („… medzitým zmenil {kto}
  * {kedy} …“), uzamknutá verzia a iba na čítanie vo farbách `warn-soft`. Texty sú z obchodu (lib/store/texty).
- * Odoslaná posledná verzia má v páse „Vytvoriť novú verziu“ – ten istý čin ako Ponuka (kolo k20 B4, `useNovaVerzia`).
+ * Odoslaná posledná verzia má v páse „Vytvoriť novú verziu“ – ten istý čin ako Ponuka (kolo k20 B4, `useNovaVerzia`);
+ * staršia verzia (odoslaná alebo nie), keď je novšia, „Otvoriť verziu 2 (rozpracovaná)“ a vetu bez „Zmeny urobte v novej
+ * verzii“ (kolo k22 A2, `TlacidloNovsejVerzie`).
  *
  * `bezVerzie`: obrazovka má o odoslanej / staršej verzii vlastný pruh s ďalším krokom (Ponuka) – stav „zamknute“
  * a „stara“ sa tu potom nekreslí, aby tá istá veta nebola dvakrát.
@@ -26,9 +29,13 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
   const hlaska = useRozpocet((s) => s.hlaska)
   const zmenene = useRozpocet((s) => s.historia.spat + s.historia.znova > 0)
   const nova = useNovaVerzia()
-  // Čitateľ v odoslanej verzii novú verziu vytvoriť nemôže – veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
-  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
-  const sprava = ukladanie.stav === 'zamknute' && lenCitanie ? TEXTY.zamknuteCitanie : ukladanie.sprava
+  // Čitateľ novú verziu vytvoriť ani zmeny robiť nemôže – veta bez nemožného činu (kolo k21 C5); s novšou verziou veta
+  // neposiela robiť ďalšiu, pás má odkaz na najnovšiu (kolo k22 A2)
+  const zakazka = useUdajeShellu().zakazka
+  const novsia = zakazka?.novsia !== undefined
+  const stav = ukladanie.stav
+  const naCitanie = stav === 'zamknute' || stav === 'stara'
+  const sprava = stav === 'zamknute' || stav === 'stara' ? vetaVerzieNaCitanie(stav, { lenCitanie: zakazka?.lenCitanie === true, novsia }) : ukladanie.sprava
 
   let obsah = null
   if (hlaska) {
@@ -58,6 +65,14 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
         <span className="min-w-0 flex-[1_1_320px]">{ukladanie.sprava}</span>
         <TlacidloNovejVerzie nova={nova} />
       </p>
+    )
+  } else if (naCitanie && novsia) {
+    // staršia verzia: odkaz na najnovšiu (kolo k22 A2)
+    obsah = (
+      <div className={`${BOX} bg-warn-soft text-warn-ink`}>
+        <p className="min-w-0 flex-[1_1_320px]">{sprava}</p>
+        <TlacidloNovsejVerzie />
+      </div>
     )
   } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
     obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{sprava}</p>

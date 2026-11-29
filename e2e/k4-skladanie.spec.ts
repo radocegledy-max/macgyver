@@ -109,7 +109,7 @@ test('prázdna zákazka: sekcia za sekciou cez dva konfigurátory až na ponuku 
   // prvý zapnutý v poradí: Batérie / sanita (7 sekcií); Režijné náklady (jedna sekcia) idú za ním
   await expect(page).toHaveURL(new RegExp(`/modul/${SANITA}$`))
   await expect(konfigurator(page)).toBeVisible()
-  await expect(kontextObrazovky(page)).toHaveText('Skladanie · konfigurátor 1 z 2')
+  await expect(kontextObrazovky(page)).toHaveText(`Skladanie · 09 ${SANITA_NAZOV} · 1. z 2`)
   // nadpis = názov konfigurátora (pre čítačku aj so sekciou), sekcia je aktuálna záložka
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${SANITA_NAZOV} – Dlažba / Obklad`)
   await expect(aktivnaZalozka(page)).toHaveText('Dlažba / Obklad')
@@ -134,7 +134,7 @@ test('prázdna zákazka: sekcia za sekciou cez dva konfigurátory až na ponuku 
   await expect(s.dalej).toHaveText(`Ďalej: ${GENERICKY_NAZOV}`)
   await s.dalej.click()
   await expect(page).toHaveURL(new RegExp(`/modul/${GENERICKY}$`))
-  await expect(kontextObrazovky(page)).toHaveText('Skladanie · konfigurátor 2 z 2')
+  await expect(kontextObrazovky(page)).toHaveText(`Skladanie · 18 ${GENERICKY_NAZOV} · 2. z 2`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${GENERICKY_NAZOV} – Práca`)
   await expect(aktivnaZalozka(page)).toHaveText('Práca')
   await expect(s.stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
@@ -509,7 +509,10 @@ test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákaz
   await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'vypnuty')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je v zákazke vypnutý')
   await expect(page.getByRole('link', { name: 'Späť na krok 1' })).toHaveAttribute('href', '/')
-  await expect(spodnaLista(page).lista).toHaveCount(0)
+  // kolo k22 C6: spodná lišta ako pri ostatných – Ďalej na ďalší zapnutý v poradí (09), Späť na Výmery (pred 07 nič)
+  await expect(spodnaLista(page).dalej).toHaveAccessibleName(`Ďalej: ${SANITA_NAZOV}`)
+  await expect(spodnaLista(page).dalej).toHaveAttribute('href', `/modul/${SANITA}`)
+  await expect(spodnaLista(page).spat).toHaveAttribute('href', '/vymery')
   // Agent je na každej obrazovke – vypnutý konfigurátor nemá kontroly, tlačidlo je bez počtu
   await expect(hornaLista(page).getByRole('button', { name: /^Agent/ }).first().getByRole('img')).toHaveCount(0)
   await page.getByRole('button', { name: 'Zapnúť v zákazke' }).click()

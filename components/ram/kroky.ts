@@ -3,7 +3,7 @@
  * bočný panel, pás krokov na mobile, prvý riadok obsahu a spodnú lištu – ktorá trasa patrí do zákazky, ktorý krok je
  * aktívny, kam vedie „Skladanie“, tiché údaje krokov a kontext obrazovky.
  */
-import { zZo } from '@/lib/konfigurator/skladanie'
+import { cisloKonfiguratora, zZo } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
 
 export type CisloKroku = 1 | 2 | 3 | 4
@@ -43,6 +43,17 @@ export type ModulPreKroky = { kod: string; zapnuty: boolean }
 export function prvyZapnutyKonfigurator(moduly: readonly ModulPreKroky[], poradie: readonly string[]): string | null {
   const zapnute = new Set(moduly.filter((m) => m.zapnuty).map((m) => m.kod))
   return poradie.find((kod) => zapnute.has(kod)) ?? moduly.find((m) => m.zapnuty)?.kod ?? null
+}
+
+/**
+ * Zapnuté konfigurátory pred a za konfigurátorom `kod` v poradí modulov (výsledok enginu `poradieModulov`) – obrazovka
+ * vypnutého konfigurátora má Späť a „Ďalej: Okná“ ako ostatné (kolo k22 C6); null = taký nie je (Výmery / Ponuka).
+ */
+export function susediaKonfiguratora(kod: string, moduly: readonly ModulPreKroky[], poradie: readonly string[]): { predosly: string | null; dalsi: string | null } {
+  const zapnute = new Set(moduly.filter((m) => m.zapnuty && m.kod !== kod).map((m) => m.kod))
+  const i = poradie.indexOf(kod)
+  if (i < 0) return { predosly: null, dalsi: null }
+  return { predosly: poradie.slice(0, i).filter((k) => zapnute.has(k)).at(-1) ?? null, dalsi: poradie.slice(i + 1).find((k) => zapnute.has(k)) ?? null }
 }
 
 /** Adresa kroku: „Skladanie“ = prvý zapnutý konfigurátor, bez neho krok 1. */
@@ -107,11 +118,22 @@ export function pocetVyplnenychVymer(vymery: readonly { kod: string; vyraz: stri
 }
 
 /**
- * Kontext Skladania pod 768 px (kolo k19 C4): iba „1 z 10“ – celý „Skladanie · konfigurátor 1 z 10“ by sa vedľa
- * nástrojov rámu skrátil bodkami (ostáva v `title` a pre čítačku); bez poradia null (ukáže sa celý kontext).
+ * Otvorený konfigurátor pre kontext Skladania: `poradie` medzi zapnutými konfigurátormi zákazky (0 = nie je medzi
+ * nimi), `pocet` zapnutých, `cislo` a `nazov` konfigurátora (01 – 18 ako bočný panel – kolo k22 C6).
  */
-export function kratkyKontextSkladania(konfigurator: { poradie: number; pocet: number } | null | undefined): string | null {
-  return konfigurator && konfigurator.poradie > 0 ? `${konfigurator.poradie} ${zZo(konfigurator.pocet)} ${konfigurator.pocet}` : null
+export type KonfiguratorKontextu = { poradie: number; pocet: number; cislo?: number | undefined; nazov?: string | undefined }
+
+/**
+ * Poradie v kontexte Skladania (kolo k22 C6): „6. zo 17“ – radová číslovka, aby sa nepomýlila s číslom konfigurátora;
+ * pod 768 px je to celý viditeľný kontext (kolo k19 C4 – zvyšok ostáva v `title` a pre čítačku); bez poradia null.
+ */
+export function kratkyKontextSkladania(konfigurator: KonfiguratorKontextu | null | undefined): string | null {
+  return konfigurator && konfigurator.poradie > 0 ? `${konfigurator.poradie}. ${zZo(konfigurator.pocet)} ${konfigurator.pocet}` : null
+}
+
+/** Časť kontextu Skladania pred poradím: „Skladanie · 07 Okná“ (číslo a názov ako bočný panel); bez nich „Skladanie“. */
+export function predponaKontextuSkladania(konfigurator: KonfiguratorKontextu | null | undefined): string {
+  return konfigurator?.cislo !== undefined && konfigurator.nazov ? `Skladanie · ${cisloKonfiguratora(konfigurator.cislo)} ${konfigurator.nazov}` : 'Skladanie'
 }
 
 /** Iniciály používateľa do kruhu v bočnom paneli: „Peter V.“ → „PV“, „E2E Rozpočtár“ → „ER“, „admin“ → „A“. */
@@ -125,16 +147,17 @@ export function inicialy(meno: string): string {
 
 /**
  * Tichý kontext v prvom riadku obsahu (Vzhľad B §3), keď ho obrazovka nedá sama: krok zákazky („Výmery · krok 2 zo 4“),
- * konfigurátor v skladaní („Skladanie · konfigurátor 1 z 3“), časť Správy („Správa · Cenník“), účet. Zákazky a ostatné
- * trasy kontext nemajú (prázdny reťazec).
+ * konfigurátor v skladaní („Skladanie · 07 Okná · 6. zo 17“ – číslo konfigurátora ako bočný panel a poradie medzi
+ * zapnutými, kolo k22 C6), časť Správy („Správa · Cenník“), účet. Zákazky a ostatné trasy kontext nemajú (prázdny reťazec).
  */
 export function kontextTrasy(
   cesta: string,
-  { konfigurator, skupinaSpravy }: { konfigurator?: { poradie: number; pocet: number } | null; skupinaSpravy?: string | null } = {},
+  { konfigurator, skupinaSpravy }: { konfigurator?: KonfiguratorKontextu | null; skupinaSpravy?: string | null } = {},
 ): string {
   const krok = krokPodlaTrasy(cesta)
   if (krok === 3) {
-    return konfigurator && konfigurator.poradie > 0 ? `Skladanie · konfigurátor ${konfigurator.poradie} ${zZo(konfigurator.pocet)} ${konfigurator.pocet}` : 'Skladanie'
+    const poradie = kratkyKontextSkladania(konfigurator)
+    return poradie ? `${predponaKontextuSkladania(konfigurator)} · ${poradie}` : 'Skladanie'
   }
   if (krok !== null) return `${KROKY[krok - 1]?.nazov ?? ''} · krok ${krok} zo 4`
   if (cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)) return skupinaSpravy ? `Správa · ${skupinaSpravy}` : 'Správa'

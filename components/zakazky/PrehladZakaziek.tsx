@@ -39,8 +39,8 @@ export type PrehladZakaziekProps = {
 /**
  * Zákazky (Vzhľad B §4.1, domov po prihlásení): nadpis „Zákazky“ s jediným hlavným činom „Nová zákazka“ (krátky
  * dialóg; otvorí ho aj adresa `?nova` – paleta, návrat zo sprievodcu) a jeden box s tabuľkou: Zákazka (názov, číslo ·
- * klient), Stav (štítok), Suma bez DPH, Posledná zmena, ⋯. Celý riadok otvorí zákazku (aktivuje ju; s ocenenými
- * položkami Ponuka, inak krok 1). Hľadanie (číslo, názov, klient, adresa – bez diakritiky) a výber stavu sú nad
+ * klient), Stav (štítok), Suma bez DPH, Posledná zmena, ⋯. Celý riadok otvorí zákazku (aktivuje jej najnovšiu verziu;
+ * s ocenenými položkami Ponuka, inak krok 1). Hľadanie (číslo, názov, klient, adresa – bez diakritiky) a výber stavu sú nad
  * tabuľkou až od 9 zákaziek; dovtedy sa ukazujú všetky (aj ukončené). S filtrom „Všetky“ = bez ukončených (tie sú vo
  * výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky sú schované pod tichým „Archivované zákazky (N)“
  * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav. Pri viacerých firmách (kolo k9) má tabuľka tichý stĺpec
@@ -80,13 +80,12 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
     [karty, sFiltrom, filter, odlozenyDopyt],
   )
 
-  // zákazka s ocenenými položkami sa otvorí na Ponuke (kde pokračovať je tam vidieť), prázdna na kroku 1
+  // zákazka s ocenenými položkami sa otvorí na Ponuke (kde pokračovať je tam vidieť), prázdna na kroku 1; vždy jej
+  // najnovšia verzia – aj aktívnej zákazky, v ktorej je otvorená staršia verzia (cookie bez pevnej verzie, kolo k22 A2)
   const otvor = async (k: KartaZakazky) => {
     setHlasenie({ druh: 'pracuje', text: 'Otvára sa zákazka…' })
-    if (!k.aktivna) {
-      const v = await aktivujZakazku(k.id)
-      if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
-    }
+    const v = await aktivujZakazku(k.id)
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     router.push(cielOtvorenia(k.bezDph) === 'ponuka' ? TRASY.ponuka : TRASY.konfiguratory)
   }
 

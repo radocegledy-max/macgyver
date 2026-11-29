@@ -403,15 +403,18 @@ export function textNavratu(n: NavratDoKonfiguratora, rozpocet: Pick<Rozpocet, '
 
 /**
  * Jedna veta, prečo sa výmery nedajú meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. `lenCitanie` =
- * používateľ s prístupom iba na čítanie (`ZakazkaShellu.lenCitanie`) – v odoslanej verzii ho veta neposiela robiť novú
- * verziu, ktorú vytvoriť nemôže (kolo k21 C5).
+ * používateľ s prístupom iba na čítanie (`ZakazkaShellu.lenCitanie`) – veta ho neposiela robiť novú verziu ani zmeny,
+ * ktoré spraviť nemôže (kolo k21 C5, staršia verzia kolo k22 A2); `novsia` = zákazka má novšiu verziu – odoslaná
+ * neposiela „urobiť zmeny v novej verzii“ (k najnovšej vedie odkaz pri vete, kolo k22 A2).
  */
-export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie', lenCitanie = false): string | null {
+export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie', lenCitanie = false, novsia = false): string | null {
   switch (rezim) {
     case 'zamknute':
       if (lenCitanie) return 'Táto verzia je odoslaná. Máte prístup iba na čítanie – výmery nemôžete meniť.'
+      if (novsia) return 'Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny sa robia v najnovšej verzii.'
       return 'Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.'
     case 'stara':
+      if (lenCitanie) return 'Prezeráte staršiu verziu zákazky. Máte prístup iba na čítanie – výmery nemôžete meniť.'
       return 'Prezeráte staršiu verziu zákazky – výmery sa dajú meniť iba v poslednej verzii.'
     case 'iba-citanie':
       return 'Máte prístup iba na čítanie – výmery nemôžete meniť.'

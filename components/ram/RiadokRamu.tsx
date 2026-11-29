@@ -11,7 +11,8 @@ import { textPoctu } from '@/lib/asistent/pohlad'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
-import { jeTrasaZakazky, kontextTrasy, kratkyKontextSkladania, krokPodlaTrasy } from './kroky'
+import { modulPodlaKodu } from '@/lib/moduly'
+import { jeTrasaZakazky, kontextTrasy, kratkyKontextSkladania, krokPodlaTrasy, predponaKontextuSkladania } from './kroky'
 import { useAgentAkJe } from '@/components/agent/AgentKontext'
 import { useVRame } from './RamKontext'
 
@@ -19,7 +20,7 @@ import { useVRame } from './RamKontext'
 const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
 
 /**
- * Prvý riadok obsahu (Vzhľad B §3, predloha): vľavo tichý kontext (13 px, napr. „Skladanie · konfigurátor 1 z 3“),
+ * Prvý riadok obsahu (Vzhľad B §3, predloha): vľavo tichý kontext (13 px, napr. „Skladanie · 07 Okná · 6. zo 17“),
  * vpravo nástroje rámu – **Agent** (na každej obrazovke rámu; počet iba keď ho obrazovka prihlásila – Skladanie), **Vrátiť zmenu**
  * (v zákazke) a **Hľadať** (vždy). Kreslí ho `HlavickaObrazovky` – obrazovka ho tak dostane bez vlastnej práce;
  * obrazovka s vlastným nadpisom ho vloží sama nad `h1`.
@@ -123,20 +124,25 @@ function KontextZTrasy() {
   return <TextKontextu text={kontextTrasy(cesta, { skupinaSpravy: skupina ?? null })} />
 }
 
-/** Kontext Skladania: „Skladanie · konfigurátor 1 z 10“, pod 768 px iba „1 z 10“ (celý text pre čítačku – kolo k19 C4). */
+/**
+ * Kontext Skladania: „Skladanie · 07 Okná · 6. zo 17“ – číslo konfigurátora ako bočný panel a poradie medzi zapnutými
+ * (kolo k22 C6); pod 768 px iba „6. zo 17“ (celý text pre čítačku – kolo k19 C4). Pri nedostatku miesta sa skráti
+ * bodkami názov, poradie ostane celé.
+ */
 function KontextSkladania({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov)
   const zapnute = zapnuteKonfiguratory(moduly, poradie)
   const kod = decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '')
-  const konfigurator = { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length }
+  const konfigurator = { poradie: zapnute.indexOf(kod) + 1, pocet: zapnute.length, cislo: modulPodlaKodu(kod)?.cislo, nazov: moduly.find((m) => m.kod === kod)?.nazov }
   const text = kontextTrasy(cesta, { konfigurator })
   const kratky = kratkyKontextSkladania(konfigurator)
-  if (kratky === null || !text.endsWith(` ${kratky}`)) return <TextKontextu text={text} />
-  // „Skladanie · konfigurátor“ je pod 768 px iba pre čítačku – text prvku ostáva celý
+  if (kratky === null) return <TextKontextu text={text} />
+  // „Skladanie · 07 Okná ·“ je pod 768 px iba pre čítačku – text prvku ostáva celý (medzera medzi časťami je v DOM,
+  // viditeľnú robí okraj – medzi prvkami flexu sa nekreslí)
   return (
-    <span className="block truncate" title={text}>
-      <span className="max-md:sr-only">{text.slice(0, -kratky.length - 1)}</span> {kratky}
+    <span className="flex min-w-0" title={text}>
+      <span className="min-w-0 truncate max-md:sr-only">{predponaKontextuSkladania(konfigurator)} ·</span> <span className="shrink-0 whitespace-nowrap md:ml-1">{kratky}</span>
     </span>
   )
 }

@@ -8,8 +8,10 @@ import {
   krokPodlaTrasy,
   KROKY,
   pocetVyplnenychVymer,
+  predponaKontextuSkladania,
   prvyZapnutyKonfigurator,
   stavKroku,
+  susediaKonfiguratora,
   textVybranych,
   textDalsichKonfiguratorov,
   textKrokuVymery,
@@ -82,8 +84,10 @@ describe('kroky zákazky', () => {
     expect(kontextTrasy('/')).toBe('Konfigurátory · krok 1 zo 4')
     expect(kontextTrasy('/vymery')).toBe('Výmery · krok 2 zo 4')
     expect(kontextTrasy('/ponuka')).toBe('Ponuka · krok 4 zo 4')
-    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 1, pocet: 3 } })).toBe('Skladanie · konfigurátor 1 z 3')
-    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 2, pocet: 4 } })).toBe('Skladanie · konfigurátor 2 zo 4')
+    // kolo k22 C6: číslo konfigurátora ako bočný panel a poradie medzi zapnutými (radová číslovka)
+    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 1, pocet: 3, cislo: 11, nazov: 'Dvere' } })).toBe('Skladanie · 11 Dvere · 1. z 3')
+    expect(kontextTrasy('/modul/okna', { konfigurator: { poradie: 6, pocet: 17, cislo: 7, nazov: 'Okná' } })).toBe('Skladanie · 07 Okná · 6. zo 17')
+    expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 2, pocet: 4 } })).toBe('Skladanie · 2. zo 4')
     expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 0, pocet: 4 } })).toBe('Skladanie')
     expect(kontextTrasy('/modul/dvere')).toBe('Skladanie')
     expect(kontextTrasy('/sprava/cennik', { skupinaSpravy: 'Cenník' })).toBe('Správa · Cenník')
@@ -94,10 +98,32 @@ describe('kroky zákazky', () => {
     expect(kontextTrasy('/novy')).toBe('')
   })
 
-  it('kontext Skladania na mobile: iba poradie konfigurátora (kolo k19 C4)', () => {
-    expect(kratkyKontextSkladania({ poradie: 1, pocet: 10 })).toBe('1 z 10')
-    expect(kratkyKontextSkladania({ poradie: 2, pocet: 4 })).toBe('2 zo 4')
+  it('kontext Skladania na mobile: iba poradie konfigurátora (kolo k19 C4), predpona s číslom a názvom (kolo k22 C6)', () => {
+    expect(kratkyKontextSkladania({ poradie: 1, pocet: 10 })).toBe('1. z 10')
+    expect(kratkyKontextSkladania({ poradie: 2, pocet: 4 })).toBe('2. zo 4')
     expect(kratkyKontextSkladania({ poradie: 0, pocet: 4 })).toBeNull()
     expect(kratkyKontextSkladania(null)).toBeNull()
+    expect(predponaKontextuSkladania({ poradie: 6, pocet: 17, cislo: 7, nazov: 'Okná' })).toBe('Skladanie · 07 Okná')
+    expect(predponaKontextuSkladania({ poradie: 6, pocet: 17, cislo: 7 })).toBe('Skladanie')
+    expect(predponaKontextuSkladania(null)).toBe('Skladanie')
+    // celý kontext = predpona (pod 768 px iba pre čítačku) · krátky tvar
+    const k = { poradie: 6, pocet: 17, cislo: 7, nazov: 'Okná' }
+    expect(kontextTrasy('/modul/okna', { konfigurator: k })).toBe(`${predponaKontextuSkladania(k)} · ${kratkyKontextSkladania(k)}`)
+  })
+
+  it('obrazovka vypnutého konfigurátora: predošlý a ďalší zapnutý v poradí modulov (kolo k22 C6)', () => {
+    const poradie = ['a', 'b', 'c', 'd', 'e']
+    const moduly = [
+      { kod: 'a', zapnuty: true },
+      { kod: 'b', zapnuty: false },
+      { kod: 'c', zapnuty: false },
+      { kod: 'd', zapnuty: true },
+      { kod: 'e', zapnuty: true },
+    ]
+    expect(susediaKonfiguratora('c', moduly, poradie)).toEqual({ predosly: 'a', dalsi: 'd' })
+    expect(susediaKonfiguratora('b', moduly, poradie)).toEqual({ predosly: 'a', dalsi: 'd' })
+    expect(susediaKonfiguratora('a', moduly, poradie)).toEqual({ predosly: null, dalsi: 'd' })
+    expect(susediaKonfiguratora('e', moduly, poradie)).toEqual({ predosly: 'd', dalsi: null })
+    expect(susediaKonfiguratora('x', moduly, poradie)).toEqual({ predosly: null, dalsi: null })
   })
 })

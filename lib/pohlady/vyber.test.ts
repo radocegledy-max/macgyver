@@ -120,6 +120,15 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
     expect(vetaIbaNaCitanie('stara')).toMatch(/staršiu verziu/)
     expect(vetaIbaNaCitanie('iba-citanie')).toBe('Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.')
   })
+
+  it('kolo k22 A2: s novšou verziou odoslaná neposiela robiť ďalšiu; Čitateľ v staršej verzii bez zmien', () => {
+    expect(vetaIbaNaCitanie('zamknute', false, true)).toBe(
+      'Táto verzia je odoslaná (uzamknutá), preto sa výber konfigurátorov nedá meniť. Zmeny sa robia v najnovšej verzii.',
+    )
+    expect(vetaIbaNaCitanie('zamknute', true, true)).toBe('Táto verzia je odoslaná. Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.')
+    expect(vetaIbaNaCitanie('stara', false, true)).toBe('Prezeráte staršiu verziu zákazky – výber konfigurátorov sa dá meniť iba v poslednej verzii.')
+    expect(vetaIbaNaCitanie('stara', true, true)).toBe('Prezeráte staršiu verziu zákazky. Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.')
+  })
 })
 
 describe('zmena výberu bez otázky: prepnutie, Zrušiť výber, oznam a Vrátiť', () => {
