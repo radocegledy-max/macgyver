@@ -31,6 +31,7 @@ import type {
   NavrhMiestnosti,
   ParameterCeny,
   PravidloSpotreby,
+  Prepojenie,
   RychlyStart,
   SablonaMiestnosti,
   SnimkaCeny,
@@ -438,8 +439,12 @@ export function kartyNahladu(
   })
 }
 
-/** Predpoklad náhľadu prepojenia: čo by bolo v inom konfigurátore („plávajúca podlaha Laminát v Obývačke, …“). */
-export type PredpokladPrepojenia = { modul: string; nazovModulu: string; dlazdica: string; volba: string | null; miestnosti: string[] }
+/**
+ * Predpoklad náhľadu prepojenia: čo by bolo v inom konfigurátore („plávajúca podlaha Laminát v Obývačke, …“).
+ * `dlazdicaId` = dlaždica tam (jeden konfigurátor môže mať viac prepojení – Sprchový kút, Vaňa, WC v 03);
+ * `bezMiestnosti` = dlaždica tam sa ráta na kusy bez miestností (vešiak v 01 – návrh ide na miesto prvého kusu tu).
+ */
+export type PredpokladPrepojenia = { modul: string; nazovModulu: string; dlazdica: string; dlazdicaId: Id; volba: string | null; miestnosti: string[]; bezMiestnosti?: boolean }
 
 /**
  * Stav iných konfigurátorov pre náhľady (`ine` jadra – §6.3): pri každom prepojení dlaždice výskyt dlaždice tam
@@ -460,7 +465,7 @@ export function ineNahladu(
     const pr = dl.prepojenie
     const ina = pr ? ine.find((x) => x.kod === pr.modul) : undefined
     const tam = pr && ina ? najdiDlazdicu(ina.definicia, pr.dlazdica) : null
-    if (!pr || !ina || !tam || predpoklady.some((x) => x.modul === pr.modul && x.dlazdica === tam.nazov)) continue
+    if (!pr || !ina || !tam || predpoklady.some((x) => x.modul === pr.modul && x.dlazdicaId === tam.id)) continue
     const start: RychlyStart = { id: 'nahlad', nazov: 'Náhľad', ikona: 'domov', vyskyty: [{ dlazdica: tam.id, miestnosti: null, parametre: {}, mnozstvo: null }] }
     const konfig = konfigZRychlehoStartu(ina.definicia, start, prazdnyKonfig({}), miestnosti, vypocet, () => `p${++i}`)
     const predosly = out[pr.modul]?.konfig
@@ -468,17 +473,28 @@ export function ineNahladu(
     const v = konfig.dlazdice[tam.id]?.vyskyty[0]
     const nazvy = new Map(miestnosti.map((m) => [m.kod, m.nazov || m.kod]))
     const volba = v && pr.podla !== undefined ? zvolenaVolba(hodnotyVyskytu(konfig, tam, v), pr.podla) : null
-    predpoklady.push({ modul: pr.modul, nazovModulu: ina.nazov, dlazdica: tam.nazov, volba: volba?.nazov ?? null, miestnosti: (v?.miestnosti ?? []).map((kod) => nazvy.get(kod) ?? kod) })
+    // vec tam má kusy po miestnostiach (rozmiestnenie), nie miestnosti výskytu – miestnosti s kusom (k21 B6)
+    const kody = v?.rozmiestnenie ? kusyVyskytu(v, miestnosti).podla.map(([kod]) => kod) : (v?.miestnosti ?? [])
+    const bezMiestnosti = tam.mnozstvo.druh !== 'miestnosti' && tam.mnozstvo.druh !== 'kusyVMiestnostiach' && tam.mnozstvo.druh !== 'odvodene'
+    predpoklady.push({ modul: pr.modul, nazovModulu: ina.nazov, dlazdica: tam.nazov, dlazdicaId: tam.id, volba: volba?.nazov ?? null, miestnosti: kody.map((kod) => nazvy.get(kod) ?? kod), ...(bezMiestnosti ? { bezMiestnosti } : {}) })
   }
   return { ine: out, predpoklady }
 }
 
-/** „predpokladá Plávajúca podlaha (Laminát) v Stavbe – práca v miestnostiach Obývačka, Spálňa …“ – z čoho náhľad vychádza. */
+/**
+ * „predpokladá Plávajúca podlaha (Laminát) v Stavbe – práca v miestnostiach Obývačka, Spálňa …“ – z čoho náhľad
+ * vychádza. Dlaždica tam na kusy bez miestností (vešiak) miestnosť nemá – veta to povie bez „žiadnej miestnosti“.
+ */
 export function textPredpokladu(p: PredpokladPrepojenia): string {
   const co = `${p.dlazdica}${p.volba ? ` (${p.volba})` : ''}`
-  return p.miestnosti.length > 0
-    ? `Predpokladá, že v konfigurátore ${p.nazovModulu} je ${co} v jej predvolených miestnostiach: ${p.miestnosti.join(', ')}.`
-    : `Predpokladá ${co} v konfigurátore ${p.nazovModulu}, na miestnostiach zo šablóny by však nemala žiadnu miestnosť.`
+  if (p.miestnosti.length > 0) return `Predpokladá, že v konfigurátore ${p.nazovModulu} je ${co} v jej predvolených miestnostiach: ${p.miestnosti.join(', ')}.`
+  if (p.bezMiestnosti) return `Predpokladá ${co} v konfigurátore ${p.nazovModulu} – tam sa ráta na kusy bez miestností.`
+  return `Predpokladá ${co} v konfigurátore ${p.nazovModulu}, na miestnostiach zo šablóny by však nemala žiadnu miestnosť.`
+}
+
+/** Predpoklad k prepojeniu dlaždice: ten istý konfigurátor **aj** tá istá dlaždica tam (k21 B6); žiadny = null. */
+export function predpokladPrepojenia(predpoklady: readonly PredpokladPrepojenia[], pr: Pick<Prepojenie, 'modul' | 'dlazdica'> | undefined): PredpokladPrepojenia | null {
+  return pr ? (predpoklady.find((p) => p.modul === pr.modul && p.dlazdicaId === pr.dlazdica) ?? null) : null
 }
 
 /** Náhľad návrhu „Naraz:“ nad miestnosťami náhľadu: kódy, mená a veta („Izby · 3: Obývačka, Spálňa, Detská izba“). */

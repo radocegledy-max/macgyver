@@ -215,18 +215,88 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
   return out
 }
 
+/** Hláška strážcu o voľbe, ktorú parameter nemá („Parameter „Farba“ nemá voľbu „far“.“ – v úvodzovkách id voľby). */
+const NEMA_VOLBU = /^Parameter „([^“]+)“ nemá voľbu „([^“]+)“\.$/
+
+/** „A“, „A a B“, „A, B a C“. */
+const zoznam = (x: readonly string[]) => (x.length <= 1 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} a ${x[x.length - 1]}`)
+
+/**
+ * Kde sa odobratá voľba ešte používa – slovami ako pri odstránení dlaždice (`odkazyNa`): „rýchly štart Kompletná
+ * rekonštrukcia bytu“, „ďalší výskyt dlaždice Maľba“, „odporúčanie v kroku Maľovanie“, „cena súčasti Penetrácia
+ * v dlaždici Maľba“. Žiadne šípky cesty.
+ */
+export function miestoPouzitia(cesta: string, def: DefiniciaKonfiguratora): string {
+  const c = cesta.split('.')
+  if (c[0] === 'rychleStarty') {
+    const r = def.rychleStarty[Number(c[1])]
+    return r ? `rýchly štart ${r.nazov}` : 'rýchly štart'
+  }
+  const krok = c[0] === 'kroky' ? def.kroky[Number(c[1])] : undefined
+  if (!krok) return 'iné miesto tohto konfigurátora'
+  if (c[2] === 'odporucania') return `odporúčanie v kroku ${krok.nazov}`
+  const detaily = c[2] === 'detaily' && c[3] === 'dlazdice'
+  const dl = detaily ? krok.detaily?.dlazdice[Number(c[4])] : c[2] === 'dlazdice' ? krok.dlazdice[Number(c[3])] : undefined
+  if (!dl) return c[2] === 'detaily' ? `podmienka detailov v kroku ${krok.nazov}` : `krok ${krok.nazov}`
+  const z = c.slice(detaily ? 5 : 4)
+  const p = z[0] === 'parametre' ? dl.parametre[Number(z[1])] : undefined
+  const s = z[0] === 'sucasti' ? dl.sucasti[Number(z[1])] : undefined
+  if (z[0] === 'novyVyskyt') return `ďalší výskyt dlaždice ${dl.nazov}`
+  if (p) return `podmienka parametra ${p.nazov} v dlaždici ${dl.nazov}`
+  if (s) return `${z[2] === 'cena' ? 'cena' : z[2] === 'nazovRiadku' ? 'názov riadku' : 'podmienka'} súčasti ${s.nazov} v dlaždici ${dl.nazov}`
+  if (z[0] === 'cena') return `cena dlaždice ${dl.nazov}`
+  if (z[0] === 'nazovRiadku') return `názov riadku dlaždice ${dl.nazov}`
+  if (z[0] === 'odpocty') return `odpočet v dlaždici ${dl.nazov}`
+  if (z[0] === 'mnozstvo') return `množstvo dlaždice ${dl.nazov}`
+  return `dlaždica ${dl.nazov}`
+}
+
+/**
+ * Voľba odobratá v editore, ktorú niečo ešte používa (kolo k21 B7): namiesto hlášky strážcu pri každom použití jedna
+ * veta ako pri dlaždici – „Voľbu „Farebná“ ešte používa rýchly štart Kompletná rekonštrukcia bytu a ďalší výskyt
+ * dlaždice Maľba – najprv ju odtiaľ odoberte.“ Odobratá = id je voľbou v pôvodnej (uloženej) definícii.
+ */
+function zlucOdobrateVolby(chyby: readonly ChybaDefinicie[], def: DefiniciaKonfiguratora, povodna: DefiniciaKonfiguratora | null | undefined): { zvysok: ChybaDefinicie[]; vety: ChybaEditora[] } {
+  const volbyPovodnej = new Map<string, string>()
+  for (const { dlazdica } of povodna ? vsetkyDlazdice(povodna) : []) for (const p of dlazdica.parametre) if ('volby' in p) for (const v of p.volby) volbyPovodnej.set(`${p.nazov}\n${v.id}`, v.nazov)
+  const skupiny = new Map<string, { nazov: string; miesta: string[]; prva: ChybaDefinicie }>()
+  const zvysok: ChybaDefinicie[] = []
+  for (const c of chyby) {
+    const m = NEMA_VOLBU.exec(c.sprava)
+    const nazov = m ? volbyPovodnej.get(`${m[1]}\n${m[2]}`) : undefined
+    if (!m || nazov === undefined) {
+      zvysok.push(c)
+      continue
+    }
+    const kluc = `${m[1]}\n${m[2]}`
+    const s = skupiny.get(kluc) ?? { nazov, miesta: [], prva: c }
+    const miesto = miestoPouzitia(c.cesta, def)
+    if (!s.miesta.includes(miesto)) s.miesta.push(miesto)
+    skupiny.set(kluc, s)
+  }
+  // rýchle štarty prvé (najčastejšie miesto), potom miesta v definícii v poradí
+  const poradie = (x: string) => (x.startsWith('rýchly štart') ? 0 : 1)
+  const vety = [...skupiny.values()].map((s) => ({
+    ...chybaEditora(s.prva, def, povodna),
+    miesto: '',
+    sprava: `Voľbu „${s.nazov}“ ešte používa ${zoznam([...s.miesta].sort((a, b) => poradie(a) - poradie(b)))} – najprv ju odtiaľ odoberte.`,
+  }))
+  return { zvysok, vety }
+}
+
 /**
  * Overí definíciu (zod + krížové odkazy) a chyby opíše ľudsky. Prázdny zoznam = dá sa uložiť. Rovnaké hlášky sa
- * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití). So `zdroje` (aktívne definície ostatných
- * konfigurátorov – `zdrojeOverenia`) aj odkazy na práce zdrojov a na iný konfigurátor v odporúčaní – ako pri uložení
- * na serveri.
+ * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití); odobratá voľba, ktorú niečo ešte používa, je
+ * jedna veta (`zlucOdobrateVolby`). So `zdroje` (aktívne definície ostatných konfigurátorov – `zdrojeOverenia`) aj
+ * odkazy na práce zdrojov a na iný konfigurátor v odporúčaní – ako pri uložení na serveri.
  */
 export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje?: readonly ZdrojDefinicieSpravy[]): ChybaEditora[] {
   const v = overDefiniciu(def, zdroje ? { zdroje: definicieZdrojov(zdroje) } : {})
   if (v.ok) return []
   const videne = new Set<string>()
-  const out: ChybaEditora[] = []
-  for (const c of v.chyby) {
+  const { zvysok, vety } = zlucOdobrateVolby(v.chyby, def, povodna)
+  const out: ChybaEditora[] = [...vety]
+  for (const c of zvysok) {
     const e = chybaEditora(c, def, povodna, zdroje?.map((z) => z.definicia))
     const kluc = `${e.miesto}|${e.sprava}`
     if (videne.has(kluc)) continue
