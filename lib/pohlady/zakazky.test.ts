@@ -14,6 +14,7 @@ import {
   maFiremneUdaje,
   nazovPola,
   NAZVY_PROBLEMOV,
+  bezInternych,
   pohladPorovnania,
   riadkyVerzii,
   rozdielEur,
@@ -186,8 +187,9 @@ describe('porovnanie verzií', () => {
     const pohlad = pohladPorovnania(porovnajRozpocty(r, nova))
     expect(pohlad.bezZmien).toBe(false)
     expect(pohlad.zmenene).toHaveLength(1)
-    expect(pohlad.zmenene[0]).toMatchObject({ predmet: p.predmet, modul: '1 · Stavba – práca' })
-    expect(pohlad.zmenene[0]?.zmeny).toEqual([{ pole: 'Nákup / MJ', stara: hodnotaPola('nakupMj', p.nakupMj), nova: s('100,00_€') }])
+    // číslo konfigurátora na dve miesta ako v Ponuke (kolo k20 C4); nákup je interný údaj
+    expect(pohlad.zmenene[0]).toMatchObject({ predmet: p.predmet, modul: '01 Stavba – práca' })
+    expect(pohlad.zmenene[0]?.zmeny).toEqual([{ pole: 'Nákup / MJ', stara: hodnotaPola('nakupMj', p.nakupMj), nova: s('100,00_€'), interne: true }])
     expect(pohlad.moduly.map((m) => [m.cislo, m.polozky])).toEqual([[1, '1 zmenené']])
     expect(pohlad.moduly[0]?.rozdiel.startsWith('+')).toBe(true)
     expect(pohlad.sucty.map((x) => [x.popis, x.zmenene])).toEqual([
@@ -207,6 +209,27 @@ describe('porovnanie verzií', () => {
     expect(zmiesane.sucty[1]?.nova).toBe('0.00')
   })
 
+  it('bez interných údajov (vypnuté „Zobraziť náklad a zisk“): bez riadku Zisk a bez zmien nákupu a prirážok (kolo k20 C4)', () => {
+    const r = vzor.rozpocet
+    const stavba = r.moduly.find((m) => m.kod === 'stavba-praca') as Rozpocet['moduly'][number]
+    const p = stavba.polozky.find((x) => x.nakupMj !== null) as Rozpocet['moduly'][number]['polozky'][number]
+    const nova = po(r, [
+      { typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { nakupMj: '100', mnozstvo: '7' } },
+      { typ: 'modul.uprav', modul: 'stavba-praca', zmeny: { prirazka: '0.3' } },
+    ])
+    const plne = pohladPorovnania(porovnajRozpocty(r, nova))
+    expect(plne.moduly[0]?.zmeny.map((z) => z.pole)).toEqual(['Prirážka modulu'])
+    const bez = bezInternych(plne)
+    expect(bez.sucty.map((x) => x.popis)).toEqual(['Spolu bez DPH', 'DPH', 'Spolu s DPH'])
+    expect(bez.moduly.map((m) => [m.cislo, m.zmeny, m.rozdiel])).toEqual([[1, [], plne.moduly[0]?.rozdiel]])
+    const zmenena = bez.zmenene.find((x) => x.id === p.id)
+    expect(zmenena?.zmeny.map((z) => z.pole)).toEqual(['Množstvo'])
+    expect(zmenena?.predaj).toBe(plne.zmenene.find((x) => x.id === p.id)?.predaj)
+    expect(JSON.stringify(bez)).not.toMatch(/Nákup|Prirážka|Zisk/)
+    const bezDph = bezInternych(pohladPorovnania(porovnajRozpocty(r, nova, { stara: false, nova: false })))
+    expect(bezDph.sucty.map((x) => x.popis)).toEqual(['Spolu'])
+  })
+
   it('pridaná a odobratá položka, výmera, sekcia, DPH zákazky', () => {
     const r = vzor.rozpocet
     const stavba = r.moduly.find((m) => m.kod === 'stavba-praca') as Rozpocet['moduly'][number]
@@ -220,7 +243,7 @@ describe('porovnanie verzií', () => {
     const p = pohladPorovnania(porovnajRozpocty(r, nova))
     expect(p.odobrate.map((x) => x.predmet)).toEqual([prva.predmet])
     expect(p.vymery).toEqual([{ nazov: 'Plocha stien', zmeny: [{ pole: 'Hodnota', stara: '72,8', nova: '80' }] }, expect.objectContaining({ nazov: 'Maľba biela' })])
-    expect(p.sekcie[0]).toMatch(/^Sekcia „.*“ → „Búracie práce“ \(1 · Stavba – práca\)$/)
+    expect(p.sekcie[0]).toMatch(/^Sekcia „.*“ → „Búracie práce“ \(01 Stavba – práca\)$/)
     expect(p.zakazka).toEqual([{ pole: 'Prenesenie daňovej povinnosti', stara: 'nie', nova: 'áno' }])
     expect(p.prepocitane).toBeGreaterThan(0)
     const spat = pohladPorovnania(porovnajRozpocty(nova, r))

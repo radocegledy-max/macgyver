@@ -12,7 +12,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, fpr, mjL, pct, plural } from '@/lib/kalkulacia/format'
 import type { Cislo, Zavaznost } from '@/lib/kalkulacia/typy'
 import { nazovFirmy } from '@/lib/firmy/vstupy'
-import { modulPodlaKodu } from '@/lib/moduly'
+import { cisloNaDveMiesta, modulPodlaKodu } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
 import { overenePre } from '@/lib/vies/normalizuj'
 import { datumOverenia } from '@/lib/vies/texty'
@@ -295,6 +295,8 @@ const NAZVY_POLI: Record<string, string> = {
 const REZIMY: Record<string, string> = { inherit: 'prirážka modulu', own: 'vlastná prirážka', fixed: 'pevná cena', list: 'cenník − rabat' }
 const CENY = new Set(['nakupMj', 'pevnaCena', 'cennikovaCena'])
 const PODIELY = new Set(['vlastnaPrirazka', 'prirazka', 'rabat', 'sadzbaDph'])
+/** Polia s interným údajom (náklad, prirážka, rabat) – ukážu sa iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4). */
+const INTERNE_POLIA = new Set(['nakupMj', 'vlastnaPrirazka', 'prirazka', 'rabat'])
 
 export function nazovPola(pole: string): string {
   return pole.startsWith('udaje.') ? `Údaje – ${pole.slice(6)}` : (NAZVY_POLI[pole] ?? pole)
@@ -321,12 +323,19 @@ export function rozdielEur(x: Cislo): string {
   return d(x).gt(0) ? `+${eur(x)}` : eur(x)
 }
 
-export type ZmenaNaZobrazenie = { pole: string; stara: string; nova: string }
+/** `interne` = náklad, prirážka alebo rabat – obrazovka ho ukáže iba pri zapnutých interných údajoch. */
+export type ZmenaNaZobrazenie = { pole: string; stara: string; nova: string; interne?: true }
 
 const zobrazZmeny = (zmeny: readonly ZmenaPola[]): ZmenaNaZobrazenie[] =>
-  zmeny.map((z) => ({ pole: nazovPola(z.pole), stara: hodnotaPola(z.pole, z.stara), nova: hodnotaPola(z.pole, z.nova) }))
+  zmeny.map((z) => ({
+    pole: nazovPola(z.pole),
+    stara: hodnotaPola(z.pole, z.stara),
+    nova: hodnotaPola(z.pole, z.nova),
+    ...(INTERNE_POLIA.has(z.pole) ? { interne: true as const } : {}),
+  }))
 
-export type RiadokPorovnaniaSum = { popis: string; stara: Cislo; nova: Cislo; rozdiel: string; zmenene: boolean }
+/** `interne` = riadok Zisk – iba pri zapnutých interných údajoch. */
+export type RiadokPorovnaniaSum = { popis: string; stara: Cislo; nova: Cislo; rozdiel: string; zmenene: boolean; interne?: true }
 
 export type PohladPorovnania = {
   bezZmien: boolean
@@ -354,9 +363,10 @@ export type PohladPorovnania = {
   zakazka: ZmenaNaZobrazenie[]
 }
 
+/** „08 Kovovýroba“ – číslo na dve miesta ako v Ponuke a Skladaní (kolo k20 C4). */
 const nazovModulu = (kod: string) => {
   const m = modulPodlaKodu(kod)
-  return m ? `${m.cislo} · ${m.nazov}` : kod
+  return m ? `${cisloNaDveMiesta(m.cislo)} ${m.nazov}` : kod
 }
 
 const zmenaSumy = (popis: string, s: { stara: Cislo; nova: Cislo; rozdiel: Cislo }): RiadokPorovnaniaSum => ({
@@ -370,19 +380,23 @@ const zmenaSumy = (popis: string, s: { stara: Cislo; nova: Cislo; rozdiel: Cislo
 const predajRiadku = (stara: Cislo | null, nova: Cislo | null) =>
   stara === nova ? eur(nova) : `${eur(stara)} → ${eur(nova)}`
 
-/** Porovnanie dvoch verzií (`porovnajRozpocty`) → texty na zobrazenie v štýle tabuľky modulov Zhrnutia. */
+/**
+ * Porovnanie dvoch verzií (`porovnajRozpocty`) → texty na zobrazenie v štýle tabuľky modulov Zhrnutia. Zisk a zmeny
+ * nákupu, prirážok a rabatu sú označené `interne` – obrazovka ich pri vypnutých interných údajoch vynechá
+ * (`bezInternych`).
+ */
 export function pohladPorovnania(p: PorovnanieVerzii): PohladPorovnania {
   // obe verzie bez DPH (firma nie je platiteľ – kolo k10): jedna suma „Spolu“, nie tri rovnaké čísla
   const bezDph = !p.zakazka.platitelDph.stara && !p.zakazka.platitelDph.nova
   return {
     bezZmien: p.bezZmien,
     sucty: bezDph
-      ? [zmenaSumy('Spolu', p.zakazka.bezDph), zmenaSumy('Zisk', p.zakazka.zisk)]
+      ? [zmenaSumy('Spolu', p.zakazka.bezDph), { ...zmenaSumy('Zisk', p.zakazka.zisk), interne: true }]
       : [
           zmenaSumy('Spolu bez DPH', p.zakazka.bezDph),
           zmenaSumy('DPH', p.zakazka.dph),
           zmenaSumy('Spolu s DPH', p.zakazka.sDph),
-          zmenaSumy('Zisk', p.zakazka.zisk),
+          { ...zmenaSumy('Zisk', p.zakazka.zisk), interne: true },
         ],
     moduly: p.moduly
       .filter((m) => !d(m.predaj.rozdiel).isZero() || !d(m.naklad.rozdiel).isZero() || m.zmeny.length > 0 || m.pridane + m.odobrate + m.zmenene > 0)
@@ -420,5 +434,22 @@ export function pohladPorovnania(p: PorovnanieVerzii): PohladPorovnania {
       ...p.sekcie.premenovane.map((s) => `Sekcia „${s.stara}“ → „${s.nova}“ (${nazovModulu(s.modul)})`),
     ],
     zakazka: zobrazZmeny(p.zakazka.zmeny),
+  }
+}
+
+/**
+ * Porovnanie bez interných údajov (vypnuté „Zobraziť náklad a zisk“ – kolo k20 C4): bez riadku Zisk a bez zmien
+ * nákupu, prirážok a rabatu; položka či konfigurátor, ktorým sa zmenila iba suma, ostávajú (rozdiel predaja nie je
+ * interný údaj).
+ */
+export function bezInternych(p: PohladPorovnania): PohladPorovnania {
+  const zmeny = (z: readonly ZmenaNaZobrazenie[]) => z.filter((x) => !x.interne)
+  return {
+    ...p,
+    sucty: p.sucty.filter((s) => !s.interne),
+    moduly: p.moduly.map((m) => ({ ...m, zmeny: zmeny(m.zmeny) })),
+    zmenene: p.zmenene.map((x) => ({ ...x, zmeny: zmeny(x.zmeny) })),
+    vymery: p.vymery.map((v) => ({ ...v, zmeny: zmeny(v.zmeny) })),
+    zakazka: zmeny(p.zakazka),
   }
 }

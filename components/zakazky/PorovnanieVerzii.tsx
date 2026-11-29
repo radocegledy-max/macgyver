@@ -1,7 +1,11 @@
+'use client'
+
 import { cx } from '@/components/ui/cx'
 import { TABULKA } from '@/components/ui/Tabulka'
+import { useInterneUdaje } from '@/lib/interne-udaje'
 import { eur } from '@/lib/kalkulacia/format'
-import type { PohladPorovnania, ZmenaNaZobrazenie } from '@/lib/pohlady/zakazky'
+import { cisloNaDveMiesta } from '@/lib/moduly'
+import { bezInternych, type PohladPorovnania, type ZmenaNaZobrazenie } from '@/lib/pohlady/zakazky'
 
 /** Hlavička mriežky (štítky stĺpcov 11 px / 800) – od 768 px; na mobile sa riadky skladajú pod seba. */
 const HLAVICKA = cx('hidden items-center gap-x-3 px-5 py-2.5 md:grid', TABULKA.hlavicka)
@@ -26,8 +30,11 @@ function Zmeny({ zmeny }: { zmeny: readonly ZmenaNaZobrazenie[] }) {
 /**
  * Porovnanie dvoch verzií (R20) v údajoch zákazky, v boxoch Vzhľadu B: súčty zákazky (stará → nová → rozdiel) ako
  * tabuľka, zmenené konfigurátory s rozdielom predaja, pridané, odobraté a zmenené položky po poliach, výmery a sekcie.
+ * Zisk a zmeny nákupu, prirážok a rabatu iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4).
  */
-export function PorovnanieVerzii({ pohlad: p, stara, nova }: { pohlad: PohladPorovnania; stara: string; nova: string }) {
+export function PorovnanieVerzii({ pohlad, stara, nova }: { pohlad: PohladPorovnania; stara: string; nova: string }) {
+  const [interne] = useInterneUdaje()
+  const p = interne ? pohlad : bezInternych(pohlad)
   return (
     <section data-rz="porovnanie" aria-label={`Porovnanie: ${stara} → ${nova}`} className="mt-4">
       <h3 className="px-1 text-[15px] font-extrabold">
@@ -78,7 +85,7 @@ export function PorovnanieVerzii({ pohlad: p, stara, nova }: { pohlad: PohladPor
                 <ul>
                   {p.moduly.map((m) => (
                     <li key={m.kod} className={cx(RIADOK, STLPCE_MODULOV, 'min-h-11')}>
-                      <span className="hidden text-[13px] font-extrabold text-ink-2 num md:block">{m.cislo ?? ''}</span>
+                      <span className="hidden text-[13px] font-extrabold text-ink-2 num md:block">{m.cislo === null ? '' : cisloNaDveMiesta(m.cislo)}</span>
                       <span className="col-span-2 min-w-0 text-sm font-bold leading-5 md:col-span-1">
                         {m.nazov}
                         {m.zmeny.length > 0 && <Zmeny zmeny={m.zmeny} />}
