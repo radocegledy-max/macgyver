@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { sql } from 'drizzle-orm'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
-import { pockajNaHydrataciu } from './priprava/hydratacia'
+import { otvorStranku, pockajNaHydrataciu } from './priprava/hydratacia'
 import { prihlasenyAko } from './priprava/k4'
 import { iba1440, otvorSpravu, overBezPretecenia, panelSpravy, sledujChyby } from './priprava/k4-sprava'
 import { expect, test } from './priprava/test'
@@ -154,6 +154,68 @@ for (const [rola, popis] of [
     })
   })
 }
+
+/** Stav sondy v prehliadači (test „obnovenie stránky pri neskoro odhalenom obsahu“). */
+type Sonda = { __odlozene: number; __najviacFiltrov: number }
+const sonda = (page: Page) => page.evaluate(() => ({ odlozene: (window as unknown as Sonda).__odlozene, najviacFiltrov: (window as unknown as Sonda).__najviacFiltrov }))
+
+/**
+ * Kolo k21 T – príčina nestáleho „dva výbery Druh zmeny po obnovení“ na konci celej sady desk-1440: obsah stránky,
+ * ktorý server dostreamoval (hranica `loading.tsx`), React odhalí až na najbližší snímok prehliadača (skript `$RV`).
+ * Pri veľkých dátach rámu (aktívna vzorová zákazka) je prehliadač zaneprázdnený a hydratácia rámu príde skôr. Keď vtedy
+ * provider rámu zmení hodnotu kontextu (registrácie palety, kontajner Agenta, modálnosť panela pod 768 px, téma podľa
+ * systému), React obsah stránky nehydratuje, ale vykreslí nanovo na klientovi – a serverová kópia ostane v skrytom
+ * `<div hidden id="S:0">`, kým ju odhalenie neodstráni: v DOM sú dva filtre. Test odhalenie odloží o 1,5 s (ako
+ * vyhladovaný snímok) a overí, že sa filter ani na chvíľu nezdvojí a po odhalení funguje. Beží pri každej šírke
+ * (modálnosť) v tmavom režime bez uloženej voľby témy (téma podľa systému sa po hydratácii opraví).
+ */
+test.describe('obnovenie stránky pri neskoro odhalenom obsahu zo servera', () => {
+  test.use({ ...prihlasenyAko('admin'), colorScheme: 'dark' })
+
+  test('filter sa nezdvojí: obsah zo servera sa po odhalení hydratuje, nevykreslí sa nanovo', async ({ page }) => {
+    const chyby = sledujChyby(page)
+    await page.addInitScript(() => {
+      const w = window as unknown as Sonda
+      w.__odlozene = 0
+      w.__najviacFiltrov = 0
+      // React v prúde HTML definuje `$RV` (odhalenie dokončených hraníc) – každé volanie sa odloží o 1,5 s
+      let odhal: ((...a: unknown[]) => void) | undefined
+      Object.defineProperty(window, '$RV', {
+        configurable: true,
+        get: () =>
+          odhal &&
+          ((...a: unknown[]) => {
+            w.__odlozene++
+            setTimeout(() => odhal?.(...a), 1500)
+          }),
+        set: (f: (...a: unknown[]) => void) => {
+          odhal = f
+        },
+      })
+      // najväčší počet filtrov v DOM po každej zmene stromu (zachytí aj prechodný stav)
+      new MutationObserver(() => {
+        w.__najviacFiltrov = Math.max(w.__najviacFiltrov, document.querySelectorAll('[data-rz="filtre-historie"]').length)
+      }).observe(document, { childList: true, subtree: true })
+    })
+    // filter z adresy, ktorý je vždy medzi voľbami („Mimo zákaziek“ – druhy zmien a ľudia sú iba tí z histórie)
+    await otvorStranku(page, '/sprava/historia?zakazka=mimo')
+    // odhalenie sa naozaj odložilo – inak test nič neoveruje (React zmenil skript odhalenia → test treba upraviť)
+    await expect.poll(async () => (await sonda(page)).odlozene, { message: 'odhalenie obsahu zo servera sa neodložilo' }).toBeGreaterThan(0)
+    const filtre = page.locator('[data-rz="filtre-historie"]')
+    await expect(filtre.getByRole('combobox', { name: 'Zákazka' })).toHaveValue('mimo', { timeout: 10_000 })
+    await expect(filtre).toHaveCount(1)
+    expect((await sonda(page)).najviacFiltrov).toBe(1)
+    // po odhalení je stránka živá (hydratovaná): „Viac filtrov“ rozbalí obdobie
+    const viac = filtre.getByRole('button', { name: 'Viac filtrov' })
+    await expect(viac).toHaveAttribute('aria-expanded', 'false')
+    await viac.click()
+    await expect(viac).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('[data-rz="obdobie-historie"]')).toBeVisible()
+    await expect(filtre).toHaveCount(1)
+    expect((await sonda(page)).najviacFiltrov).toBe(1)
+    expect(chyby).toEqual([])
+  })
+})
 
 test.describe('rozloženie', () => {
   test.use(prihlasenyAko('admin'))
