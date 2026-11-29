@@ -328,6 +328,22 @@ const zobrazZmeny = (zmeny: readonly ZmenaPola[]): ZmenaNaZobrazenie[] =>
     ...(INTERNE_POLIA.has(z.pole) ? { interne: true as const } : {}),
   }))
 
+/** Krátke označenie verzie „v1“ – riadky porovnania pri úzkej šírke (kolo k22 C7). */
+export function skratkaVerzie(cislo: number): string {
+  return `v${cislo}`
+}
+
+/**
+ * Riadok porovnania pri úzkej šírke (pod 768 px, kde nie je hlavička stĺpcov – kolo k22 C7): všetky tri čísla s jasným
+ * priradením – „v1 57 886,52 €“, „v2 54 655,37 €“, „(−3 231,15 €)“ (obrazovka ich spojí šípkou).
+ */
+export function uzkyRiadokPorovnania(
+  skratky: { stara: string; nova: string },
+  r: { stara: Cislo; nova: Cislo; rozdiel: string },
+): { stara: string; nova: string; rozdiel: string } {
+  return { stara: `${skratky.stara} ${eur(r.stara)}`, nova: `${skratky.nova} ${eur(r.nova)}`, rozdiel: `(${r.rozdiel})` }
+}
+
 /** `interne` = riadok Zisk – iba pri zapnutých interných údajoch. */
 export type RiadokPorovnaniaSum = { popis: string; stara: Cislo; nova: Cislo; rozdiel: string; zmenene: boolean; interne?: true }
 

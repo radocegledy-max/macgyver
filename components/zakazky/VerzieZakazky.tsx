@@ -15,7 +15,7 @@ import { aktivujVerziu, porovnajVerzie, vytvorNovuVerziu } from '@/lib/data/verz
 import { aktivujZakazku } from '@/lib/data/zakazky'
 import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
-import { pohladPorovnania, riadkyVerzii, type KartaZakazky, type PohladPorovnania, type RiadokVerzie } from '@/lib/pohlady/zakazky'
+import { pohladPorovnania, riadkyVerzii, skratkaVerzie, type KartaZakazky, type PohladPorovnania, type RiadokVerzie } from '@/lib/pohlady/zakazky'
 import { PorovnanieVerzii } from './PorovnanieVerzii'
 
 /** Tón štítku stavu verzie (rozpracovaná = akcent, odoslaná = upozornenie, schválená = úspech, zamietnutá = chyba). */
@@ -49,7 +49,7 @@ export function VerzieZakazky({
   const [vyber, setVyber] = useState<{ a: string; b: string } | null>(() =>
     verzie.length >= 2 ? { a: (verzie[1] as RiadokVerzie).id, b: (verzie[0] as RiadokVerzie).id } : null,
   )
-  const [porovnanie, setPorovnanie] = useState<{ pohlad: PohladPorovnania; stara: string; nova: string } | null>(null)
+  const [porovnanie, setPorovnanie] = useState<{ pohlad: PohladPorovnania; stara: string; nova: string; skratky: { stara: string; nova: string } } | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
   const posledna = verzie.find((v) => v.posledna)
   // nová verzia (viac riadkov) – predvolený výber porovnania: dve najnovšie
@@ -86,7 +86,7 @@ export function VerzieZakazky({
     const o = await porovnajVerzie(stara.id, nov.id)
     if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava })
     setHlasenie(null)
-    setPorovnanie({ pohlad: pohladPorovnania(o.porovnanie), stara: stara.nazov, nova: nov.nazov })
+    setPorovnanie({ pohlad: pohladPorovnania(o.porovnanie), stara: stara.nazov, nova: nov.nazov, skratky: { stara: skratkaVerzie(stara.cislo), nova: skratkaVerzie(nov.cislo) } })
   }
 
   const vyberVerzie = (kluc: 'a' | 'b', popis: string) =>
@@ -176,7 +176,7 @@ export function VerzieZakazky({
               Porovnať
             </Button>
           </div>
-          {porovnanie && <PorovnanieVerzii pohlad={porovnanie.pohlad} stara={porovnanie.stara} nova={porovnanie.nova} />}
+          {porovnanie && <PorovnanieVerzii pohlad={porovnanie.pohlad} stara={porovnanie.stara} nova={porovnanie.nova} skratky={porovnanie.skratky} />}
         </Rozbalenie>
       )}
     </section>
