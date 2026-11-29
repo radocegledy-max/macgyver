@@ -281,16 +281,16 @@ test.describe('Správa (Admin)', () => {
       // nová miestnosť šablóny s rozmermi
       await page.getByRole('button', { name: 'Nová miestnosť', exact: true }).click()
       const nova = page.getByRole('form', { name: 'Nová miestnosť' })
-      // kód vytvorí server z názvu (kolo k21 B8)
-      await nova.getByLabel('Názov', { exact: true }).fill('Šatník E2E')
+      // kód vytvorí server z názvu (kolo k21 B8) – „e2e-satnik“, obnova šablóny ho zmaže
+      await nova.getByLabel('Názov', { exact: true }).fill('E2E Šatník')
       await nova.getByLabel('Dĺžka').fill('2,2')
       await nova.getByLabel('Šírka').fill('1,5')
       await nova.getByRole('group', { name: 'Značky' }).getByRole('checkbox', { name: 'izba' }).check()
       await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
-      await expect(zoznam.locator(':scope > li').last()).toContainText(/Šatník E2E.*2,20 × 1,50\sm · 1\sdvere · 0\sokien/)
+      await expect(zoznam.locator(':scope > li').last()).toContainText(/E2E Šatník.*2,20 × 1,50\sm · 1\sdvere · 0\sokien/)
       await bezPretecenia(page)
 
-      // nová zákazka z obrazovky Zákazky dostane Balkón hneď; Šatník E2E je čip
+      // nová zákazka z obrazovky Zákazky dostane Balkón hneď; E2E Šatník je čip
       await zalozZakazkuVUi(page, { nazov })
       await prejdiNaKrok(page, 2)
       await expect.poll(() => kodyMiestnosti(page)).toEqual(['m1'])
@@ -298,7 +298,7 @@ test.describe('Správa (Admin)', () => {
       await expect(poleMiestnosti(page, 'm1', 'dlzka')).toHaveValue('3,50')
       await expect(poleMiestnosti(page, 'm1', 'okna')).toHaveValue('1')
       await boxMiestnosti(page).getByRole('button', { name: 'Pridať miestnosť', exact: true }).click()
-      await boxMiestnosti(page).getByRole('group', { name: 'Pridať miestnosť' }).getByRole('button', { name: 'Šatník E2E' }).click()
+      await boxMiestnosti(page).getByRole('group', { name: 'Pridať miestnosť' }).getByRole('button', { name: 'E2E Šatník' }).click()
       await expect(poleMiestnosti(page, 'm2', 'dlzka')).toHaveValue('2,20')
       await cakajNaUlozenie(page)
     } finally {
