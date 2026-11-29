@@ -27,6 +27,10 @@ describe('značky miestností ľudsky (kolo k20 C7 – iba zobrazenie)', () => {
     expect(kodZNazvu({ kod: 'Obyvacka', nazov: 'Obývačka' })).toBe(true)
     expect(kodZNazvu({ kod: '9.98', nazov: 'Komora' })).toBe(false)
     expect(kodZNazvu({ kod: '1.01', nazov: '' })).toBe(false)
+    // k21 B8: kód z názvu s príponou a kód po premenovaní šablóny (formulár ho už nemá) sú technické
+    expect(kodZNazvu({ kod: 'pracovna-2', nazov: 'Pracovňa' })).toBe(true)
+    expect(kodZNazvu({ kod: 'pracovna', nazov: 'Kancelária' })).toBe(true)
+    expect(kodZNazvu({ kod: 'A1', nazov: 'Kancelária' })).toBe(false)
   })
 })
 

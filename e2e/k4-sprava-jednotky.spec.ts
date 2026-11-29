@@ -12,7 +12,8 @@ import { expect, test } from './priprava/test'
  * rozmery, dvere, okná a značky; výpočet plôch a „V novej zákazke“ podrobne v e2e/k7-miestnosti.spec.ts. Nová jednotka / miestnosť
  * za jedným klikom („Nová …“), hláška pri poli, úprava riadku (Enter uloží, Esc zavrie a vráti focus), poradie
  * klávesnicou s oznámením, deaktivácia, zmazanie s modálnym potvrdením. Rozpočtár iba číta, Čitateľ nemá prístup.
- * Testovacie jednotky `e2e…` a miestnosti `9.9…` sa po teste zmažú, poradie vráti.
+ * Testovacie jednotky `e2e…` a miestnosti `9.9…` / `komora-e2e…` (kód z názvu – kolo k21 B8) sa po teste zmažú,
+ * poradie vráti.
  */
 
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'funkčný tok nezávisí od šírky okna')
@@ -38,7 +39,7 @@ test.afterAll(async () => {
   await sDatabazou(async (db) => {
     await db.execute(sql`delete from merna_jednotka where znacka like 'e2e%'`)
     for (const j of zaloha) await db.execute(sql`update merna_jednotka set nazov = ${j.nazov}, poradie = ${j.poradie}, aktivna = ${j.aktivna} where znacka = ${j.znacka}`)
-    await db.execute(sql`delete from sablona_miestnosti where kod like '9.9%'`)
+    await db.execute(sql`delete from sablona_miestnosti where kod like '9.9%' or kod like 'komora-e2e%'`)
   })
 })
 
@@ -173,17 +174,19 @@ test.describe('Admin', () => {
     await expect(r).toHaveCount(0)
   })
 
-  test('miestnosti: pridanie s hláškou pri poli (aj rozmery a značky), úprava kódu, názvu a rozmerov, deaktivácia', async ({ page }) => {
+  test('miestnosti: pridanie s hláškou pri poli (aj rozmery a značky), úprava názvu a rozmerov, deaktivácia', async ({ page }) => {
     iba1440()
     await otvorSpravu(page, 'ciselniky')
     await zalozka(page, 'Miestnosti')
     const m = zoznam(page, 'Miestnosti')
     const nova = await novy(page, 'Nová miestnosť')
-    await nova.getByLabel('Kód').fill('1.01')
+    // k21 B8: pole Kód nie je, názov je povinný a prvý; kód vytvorí server z názvu
+    await expect(nova.getByLabel('Kód')).toHaveCount(0)
     await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
-    await expect(nova).toContainText('už v číselníku je')
-    await nova.getByLabel('Kód').fill('9.98')
-    await nova.getByLabel('Názov (nepovinný)').fill('Komora')
+    await expect(nova.getByLabel('Názov', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+    await expect(nova).toContainText('Zadajte názov miestnosti, napríklad „Pracovňa“.')
+    await expect(nova).not.toContainText('číselník')
+    await nova.getByLabel('Názov', { exact: true }).fill('Komora E2E')
     await nova.getByLabel('Dĺžka').fill('-2')
     await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
     await expect(nova.getByLabel('Dĺžka')).toHaveAttribute('aria-invalid', 'true')
@@ -191,20 +194,21 @@ test.describe('Admin', () => {
     await nova.getByLabel('Šírka').fill('1,5')
     await nova.getByRole('group', { name: 'Značky' }).getByRole('checkbox', { name: 'izba' }).check()
     await nova.getByRole('button', { name: 'Pridať', exact: true }).click()
-    await expect(m.locator(':scope > li').last()).toContainText('9.98')
+    await expect(m.locator(':scope > li').last()).toContainText('Komora E2E')
     await expect(m.locator(':scope > li').last()).toContainText(/2,00 × 1,50\sm · 1\sdvere · 0\sokien/)
     await expect(m.locator(':scope > li').last()).toContainText('izba')
-    await m.getByRole('button', { name: 'Upraviť – 9.98 Komora' }).click()
-    const uprava = page.getByRole('form', { name: 'Úprava miestnosti 9.98 Komora' })
+    await m.getByRole('button', { name: 'Upraviť – Komora E2E' }).click()
+    const uprava = page.getByRole('form', { name: 'Úprava miestnosti Komora E2E' })
     await expect(uprava.getByLabel('Dĺžka')).toHaveValue('2,00')
-    await uprava.getByLabel('Kód').fill('9.99')
-    await uprava.getByLabel('Názov', { exact: true }).fill('Šatník')
+    await expect(uprava.getByLabel('Kód')).toHaveCount(0)
+    await uprava.getByLabel('Názov', { exact: true }).fill('Šatník E2E')
     await uprava.getByLabel('Dvere').fill('2')
     await uprava.getByRole('button', { name: 'Uložiť' }).click()
-    await expect(m.locator(':scope > li').last()).toContainText('9.99')
-    await expect(m.locator(':scope > li').last()).toContainText('Šatník')
+    // kód sa nezmenil (komora-e2e), ale v zozname sa neukazuje
+    await expect(m.locator(':scope > li').last()).toContainText('Šatník E2E')
+    await expect(m.locator(':scope > li').last()).not.toContainText('komora')
     await expect(m.locator(':scope > li').last()).toContainText(/2\sdvere/)
-    await m.getByRole('button', { name: 'Upraviť – 9.99 Šatník' }).click()
+    await m.getByRole('button', { name: 'Upraviť – Šatník E2E' }).click()
     await page.locator('[data-miestnost]').last().getByRole('button', { name: 'Deaktivovať' }).click()
     await expect(m.locator(':scope > li').last()).toContainText('neaktívna')
   })

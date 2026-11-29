@@ -281,8 +281,8 @@ test.describe('Správa (Admin)', () => {
       // nová miestnosť šablóny s rozmermi
       await page.getByRole('button', { name: 'Nová miestnosť', exact: true }).click()
       const nova = page.getByRole('form', { name: 'Nová miestnosť' })
-      await nova.getByLabel('Kód').fill('e2e-satnik')
-      await nova.getByLabel('Názov (nepovinný)').fill('Šatník E2E')
+      // kód vytvorí server z názvu (kolo k21 B8)
+      await nova.getByLabel('Názov', { exact: true }).fill('Šatník E2E')
       await nova.getByLabel('Dĺžka').fill('2,2')
       await nova.getByLabel('Šírka').fill('1,5')
       await nova.getByRole('group', { name: 'Značky' }).getByRole('checkbox', { name: 'izba' }).check()

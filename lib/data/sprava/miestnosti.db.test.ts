@@ -54,7 +54,7 @@ describe('šablóna miestností', () => {
 
   it('nová miestnosť s rozmermi, značkami (aj vlastnou) a „v novej zákazke“; audit celého záznamu; hlášky pri poli', async () => {
     const po = ok(
-      await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: 'satnik', nazov: 'Šatník', dlzka: '2,2', sirka: '1,5', dvere: '1', okna: '0', znacky: ['izba', 'satnik'], vNovejZakazke: true }),
+      await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'Šatník', dlzka: '2,2', sirka: '1,5', dvere: '1', okna: '0', znacky: ['izba', 'satnik'], vNovejZakazke: true }),
     )
     const satnik = po.miestnosti.find((m) => m.kod === 'satnik')!
     expect(satnik).toMatchObject({ nazov: 'Šatník', dlzka: '2.2', sirka: '1.5', dvere: 1, okna: 0, znacky: ['izba', 'satnik'], vNovejZakazke: true, aktivna: true })
@@ -66,10 +66,14 @@ describe('šablóna miestností', () => {
     expect(a?.nova).toMatchObject({ kod: 'satnik', znacky: ['izba', 'satnik'], vNovejZakazke: true })
     expect(Number((a?.nova as { dlzka: unknown }).dlzka)).toBe(2.2)
 
-    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: 'SATNIK' })).toMatchObject({ ok: false, dovod: 'konflikt' })
-    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: 'x', dlzka: '-2' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'dlzka' })
-    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: 'x', dvere: '100' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'dvere' })
-    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: 'x', znacky: ['Mokrá'] })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'znacky.0' })
+    // k21 B8: kód vznikne z názvu (bez diakritiky), druhý rovnaký názov dostane príponu; bez názvu sa nepridá
+    const druhy = ok(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'Šatník' })).miestnosti.filter((m) => m.nazov === 'Šatník')
+    expect(druhy.map((m) => m.kod).sort()).toEqual(['satnik', 'satnik-2'])
+    await db().delete(sablonaMiestnosti).where(eq(sablonaMiestnosti.kod, 'satnik-2'))
+    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: '  ' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'nazov', sprava: 'Zadajte názov miestnosti, napríklad „Pracovňa“.' })
+    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'X', dlzka: '-2' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'dlzka' })
+    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'X', dvere: '100' })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'dvere' })
+    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'X', znacky: ['Mokrá'] })).toMatchObject({ ok: false, dovod: 'neplatne', pole: 'znacky.0' })
   })
 
   it('úprava: iba zmenené polia do auditu, súbežná úprava, deaktivácia', async () => {
@@ -127,7 +131,7 @@ describe('šablóna miestností', () => {
     const m = ok(await sablonaMiestnostiSpravy()).miestnosti[0]!
     ako('rozpoctar')
     expect((await sablonaMiestnostiSpravy()).ok).toBe(true)
-    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, kod: '9.99' })).toEqual(ZAPIS)
+    expect(await zalozMiestnostSablony({ ...PRAZDNA_SABLONA, nazov: 'Sklad' })).toEqual(ZAPIS)
     expect(await upravMiestnostSablony(m.id, { dvere: '2' })).toEqual(ZAPIS)
     ako('citatel')
     expect(await sablonaMiestnostiSpravy()).toEqual(PRISTUP)

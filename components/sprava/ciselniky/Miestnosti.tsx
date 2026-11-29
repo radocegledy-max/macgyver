@@ -60,6 +60,9 @@ type ZoznamSablony = { miestnosti: SablonaMiestnosti[]; znacky?: string[] }
  * Kolo k20 C7: navrchu iba miestnosti s názvom (technický kód, ktorý je len názvom bez diakritiky, sa neukazuje;
  * značky ľudsky – `nazovZnacky`), kódy bez názvu (z Excelu) sú pod nimi zbalené „Kódy bez názvu (N)“. Poradie sa
  * mení v každom zozname zvlášť – druhý zoznam si svoje miesta v uloženom poradí nechá (`poradieCasti`).
+ *
+ * Kolo k21 B8: pole Kód vo formulári nie je – nová miestnosť má povinný názov (prvé pole) a kód jej vytvorí server
+ * z názvu (`kodNovejMiestnosti`), úprava kód nemení.
  */
 export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, upravy }: { miestnosti: SablonaMiestnosti[]; znacky: string[]; upravy: boolean }) {
   const id = useId()
@@ -145,12 +148,11 @@ export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, u
       {zoznam(sNazvom, poradie, {
         nazov: 'Miestnosti',
         stlpce: ['Miestnosť', 'Predvolené v zákazke'],
-        prazdny: bezNazvu.length > 0 ? 'Zatiaľ žiadna miestnosť s názvom. Pridajte prvú, napríklad „Kúpeľňa“.' : 'Číselník je prázdny. Pridajte prvú miestnosť, napríklad „Kúpeľňa“.',
+        prazdny: bezNazvu.length > 0 ? 'Zatiaľ žiadna miestnosť s názvom. Pridajte prvú, napríklad „Kúpeľňa“.' : 'Zatiaľ žiadna miestnosť. Pridajte prvú, napríklad „Kúpeľňa“.',
       })}
       <OznamPoradia text={poradie.oznam} />
       {upravy && (
         <NovaMiestnost
-          miestnosti={miestnosti}
           znacky={znacky}
           sablona={sNazvom}
           onPridana={(v, text) => {
@@ -177,7 +179,7 @@ export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, u
 /** Hláška akcie pri poli (prvá časť cesty poľa servera, napr. „znacky.0“ → „znacky“). */
 const polePodlaServera = (pole: string) => pole.split('.')[0] ?? pole
 
-/** Polia šablóny miestnosti (nová aj úprava): kód, názov, rozmery, dvere, okná, značky, „v novej zákazke“. */
+/** Polia šablóny miestnosti (nová aj úprava): názov, rozmery, dvere, okná, značky, „v novej zákazke“ – kód nie (k21 B8). */
 function PoliaSablony({
   polia,
   setPolia,
@@ -204,14 +206,13 @@ function PoliaSablony({
   }
   return (
     <>
-      <Pole popis="Kód" value={polia.kod} onChange={zmen('kod')} chyba={chyby.kod} maxLength={20} placeholder={novy ? 'napr. 1.05' : undefined} className="w-32" />
       <Pole
-        popis={novy ? 'Názov (nepovinný)' : 'Názov'}
+        popis="Názov"
         value={polia.nazov}
         onChange={zmen('nazov')}
         chyba={chyby.nazov}
         maxLength={200}
-        placeholder={novy ? 'napr. Kúpeľňa' : undefined}
+        placeholder={novy ? 'napr. Pracovňa' : undefined}
         className="min-w-0 flex-1 basis-52"
       />
       <div className="flex basis-full flex-wrap items-start gap-4" data-rz="rozmery-sablony">
@@ -350,11 +351,8 @@ function UpravaMiestnosti({
     setHlasenie({ druh: 'ok', text: 'Načítané znova. Ak treba, zmenu zopakujte.' })
   }
   const chybaOdpovede = (v: ChybaSablony) => {
-    if (v.konflikt === 'duplicita') {
-      setHlasenie(null)
-      return setChyby({ kod: v.sprava })
-    }
-    if (v.pole) {
+    // kód úprava nemení – chyba kódu (iba starší stav stránky) sa povie nad formulárom
+    if (v.pole && polePodlaServera(v.pole) !== 'kod') {
       setHlasenie(null)
       return setChyby({ [polePodlaServera(v.pole)]: v.sprava })
     }
@@ -381,7 +379,7 @@ function UpravaMiestnosti({
         setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
         const o = await upravMiestnostSablony(m.id, zmeny, m.verziaRiadku)
         if (!o.ok) return chybaOdpovede(o)
-        onHotovo(o, `Miestnosť „${vHlaske({ kod: v.data.kod ?? m.kod, nazov: v.data.nazov ?? m.nazov })}“ je uložená.`)
+        onHotovo(o, `Miestnosť „${vHlaske({ kod: m.kod, nazov: v.data.nazov ?? m.nazov })}“ je uložená.`)
         onZavri()
       }}
       onPrepniAktivnu={async () => {
@@ -405,13 +403,12 @@ function UpravaMiestnosti({
   )
 }
 
+/** Nová miestnosť: názov je povinný, kód z neho vytvorí server (jedinečný, pri zhode s príponou – kolo k21 B8). */
 function NovaMiestnost({
-  miestnosti,
   znacky,
   sablona,
   onPridana,
 }: {
-  miestnosti: readonly SablonaMiestnosti[]
   znacky: readonly string[]
   sablona: readonly { nazov: string }[]
   onPridana: (v: ZoznamSablony, text: string) => void
@@ -426,21 +423,19 @@ function NovaMiestnost({
       onPridaj={async () => {
         const v = novaSablonaMiestnostiSchema.safeParse(polia)
         const noveChyby = v.success ? {} : chybyPoli(v.error)
-        const k = polia.kod.trim().toLocaleLowerCase('sk')
-        if (!noveChyby.kod && miestnosti.some((x) => x.kod.toLocaleLowerCase('sk') === k)) noveChyby.kod = `Miestnosť s kódom „${polia.kod.trim()}“ už v číselníku je.`
         setChyby(noveChyby)
         if (Object.keys(noveChyby).length > 0) return
         setHlasenie({ druh: 'pracuje', text: 'Pridáva sa…' })
         const o = await zalozMiestnostSablony(polia)
         if (!o.ok) {
           setHlasenie(null)
-          if (o.dovod === 'konflikt') return setChyby({ kod: o.sprava })
-          if (o.pole) return setChyby({ [polePodlaServera(o.pole)]: o.sprava })
-          return setHlasenie({ druh: 'chyba', text: o.sprava })
+          if (o.pole && polePodlaServera(o.pole) !== 'kod') return setChyby({ [polePodlaServera(o.pole)]: o.sprava })
+          // kód vytvára server – súbežné založenie toho istého kódu skúsi znova; keby ani tak, veta bez kódu
+          return setHlasenie({ druh: 'chyba', text: o.dovod === 'konflikt' ? 'Miestnosť sa nepodarilo pridať – skúste to znova.' : o.sprava })
         }
         setHlasenie(null)
         setPolia(PRAZDNA_SABLONA)
-        onPridana(o, polia.nazov.trim() ? `Miestnosť „${polia.nazov.trim()}“ je pridaná na koniec.` : `Kód „${polia.kod.trim()}“ je pridaný na koniec kódov bez názvu.`)
+        onPridana(o, `Miestnosť „${polia.nazov.trim()}“ je pridaná na koniec.`)
       }}
     >
       <PoliaSablony polia={polia} setPolia={setPolia} chyby={chyby} setChyby={setChyby} znacky={znacky} sablona={sablona} novy />
