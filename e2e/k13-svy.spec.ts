@@ -192,7 +192,7 @@ test('celá cesta: nová zákazka → miestnosti → 01 Kompletná rekonštrukci
   await expect(p.kontrola.locator('[data-nalez="stavba-praca"]')).toContainText('cenu „príklad“')
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   const potvrdenie = page.getByRole('alertdialog')
-  await expect(potvrdenie).toHaveAccessibleDescription('Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii). Kontrola pred odoslaním upozorňuje na ceny označené „príklad“.')
+  await expect(potvrdenie).toHaveAccessibleDescription('PDF klientovi pošlete sami. Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii). Kontrola pred odoslaním upozorňuje na ceny označené „príklad“.')
   await expect(potvrdenie.getByRole('button', { name: 'Odoslať a uzamknúť' })).toBeEnabled()
   await potvrdenie.getByRole('button', { name: 'Zrušiť' }).click()
   await expect(potvrdenie).toHaveCount(0)
@@ -217,7 +217,7 @@ test('celá cesta: nová zákazka → miestnosti → 01 Kompletná rekonštrukci
   // ——— odoslanie (príklad neblokuje) → nová verzia (kópia volieb 01 aj 02) → porovnanie bez falošných zmien
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-  await expect(p.stavVerzie).toContainText(/^Verzia 1 je odoslaná klientovi/)
+  await expect(p.stavVerzie).toContainText(/^Verzia 1 je uzamknutá ako odoslaná/)
   await p.stavVerzie.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible({ timeout: 20_000 })
   const v2 = await stavStavby(id)

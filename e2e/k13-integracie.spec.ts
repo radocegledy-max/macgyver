@@ -302,7 +302,7 @@ test('Ponuka s 02: upozornenie „príklad“ so skokom na riadok, PDF a XLSX s 
   // odoslanie (príklad neblokuje) → nová verzia (kópia s voľbami 02) → porovnanie bez falošných zmien
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-  await expect(p.stavVerzie).toContainText(/^Verzia 1 je odoslaná klientovi/)
+  await expect(p.stavVerzie).toContainText(/^Verzia 1 je uzamknutá ako odoslaná/)
   await p.stavVerzie.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible(SERVER)
   const v2 = await stavStavby(id)

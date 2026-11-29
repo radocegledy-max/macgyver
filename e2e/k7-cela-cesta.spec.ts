@@ -245,7 +245,7 @@ test('celá cesta: prázdna zákazka → miestnosti → Kompletná rekonštrukci
   await pockajNaHydrataciu(page)
   await p.ciny.getByRole('button', { name: 'Odoslať klientovi' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Odoslať a uzamknúť' }).click()
-  await expect(p.stavVerzie).toContainText(/^Verzia 1 je odoslaná klientovi/)
+  await expect(p.stavVerzie).toContainText(/^Verzia 1 je uzamknutá ako odoslaná/)
   await p.stavVerzie.getByRole('button', { name: 'Vytvoriť novú verziu' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Vytvorená verzia 2' })).toBeVisible()
   // nová verzia má tie isté voľby a miestnosti (kópia verzie) – modul 01 sa otvorí s tým istým súčtom

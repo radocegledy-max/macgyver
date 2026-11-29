@@ -318,7 +318,7 @@ test('odoslaná verzia: výmery iba na čítanie s jednou vetou prečo', async (
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await odosliPoslednuVerziu(id)
   await otvorZakazku(page, id, 2)
-  await expect(krok2(page).locator('[data-rz="iba-na-citanie"]')).toHaveText('Táto verzia je odoslaná klientovi, preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.')
+  await expect(krok2(page).locator('[data-rz="iba-na-citanie"]')).toHaveText('Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.')
   await expect(poleVymery(page, 'Plocha stien')).toHaveAttribute('readonly', '')
   await viacVymer(page).click()
   await expect(page.locator('[data-rz="vsetky-vymery"] [data-vymera]')).toHaveCount(9)

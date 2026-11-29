@@ -405,7 +405,7 @@ export function textNavratu(n: NavratDoKonfiguratora, rozpocet: Pick<Rozpocet, '
 export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie'): string | null {
   switch (rezim) {
     case 'zamknute':
-      return 'Táto verzia je odoslaná klientovi, preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.'
+      return 'Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.'
     case 'stara':
       return 'Prezeráte staršiu verziu zákazky – výmery sa dajú meniť iba v poslednej verzii.'
     case 'iba-citanie':

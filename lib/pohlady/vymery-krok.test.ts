@@ -292,7 +292,7 @@ describe('návrat do konfigurátora z adresy', () => {
 
   it('veta pri verzii alebo role iba na čítanie', () => {
     expect(vetaIbaNaCitanieVymer('uprava')).toBeNull()
-    expect(vetaIbaNaCitanieVymer('zamknute')).toMatch(/odoslaná klientovi/)
+    expect(vetaIbaNaCitanieVymer('zamknute')).toMatch(/odoslaná \(uzamknutá\)/)
     expect(vetaIbaNaCitanieVymer('stara')).toMatch(/staršiu verziu/)
     expect(vetaIbaNaCitanieVymer('iba-citanie')).toBe('Máte prístup iba na čítanie – výmery nemôžete meniť.')
   })

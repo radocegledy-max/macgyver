@@ -415,7 +415,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
                 <Potvrdenie
                   otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
-                  popis={`Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${
+                  popis={`PDF klientovi pošlete sami. Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${
                     pripravena
                       ? ''
                       : chybaVPdf
