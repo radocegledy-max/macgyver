@@ -221,6 +221,9 @@ describe('k21 B11 – „pridaj klimatizáciu do každej izby“ povie vynechan�
     expect(bezDruhuNavrhu(navrh, S, undefined)).toEqual([])
     expect(bezDruhuNavrhu(navrh, M, sablony)).toEqual([])
     expect(bezDruhuNavrhu({ velicina: 'miestnostiSOknom', znacka: null }, S, sablony)).toEqual([])
+    // „do každej kúpeľne“: ručná miestnosť kúpeľňou byť nemôže (značka kúpeľne je iba v jednej šablóne) – veta nie
+    expect(bezDruhuNavrhu({ velicina: 'miestnostiSoZnackou', znacka: 'kupelna' }, S, sablony)).toEqual([])
+    expect(bezDruhuVyberu({ druh: 'soZnackou', znacky: ['mokra'] }, S, sablony)).toEqual([])
     expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }])).toBe('Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.')
     expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }, { kod: 'm9', nazov: 'Pracovňa' }])).toBe('Šatník a Pracovňa nemajú druh miestnosti – vynechal som ich, pridajte ich ťuknutím.')
     expect(vetaBezDruhuAgenta([])).toBeNull()
