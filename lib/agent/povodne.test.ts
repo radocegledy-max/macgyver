@@ -19,7 +19,7 @@ import { definicia14, prazdnyKonfig14 } from '@/lib/testy/elektrospotrebice'
 import { definicia17, konfig17, prazdnyKonfig17 } from '@/lib/testy/klimatizacie'
 import { vec } from '@/lib/testy/zdravotechnika'
 import { cielePrechodov } from './obrazovky'
-import { rozpoznajPrikaz, zhodyPovodnych, type KontextPrikazu, type PovodnaPrikazu, type Rozpoznanie } from './prikaz'
+import { rozpoznajPrikaz, vecVHlaveNazvu, zhodyPovodnych, type KontextPrikazu, type PovodnaPrikazu, type Rozpoznanie } from './prikaz'
 import { odoberZPrikazu, povodnePolozky, skratenyNazov, vetaOdobratychPovodnych, zmenyPrikazu, type VysledokUpravy } from './upravy'
 
 /** Riadky vzorovej zákazky (názvy z `docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx`), id `<predpona><poradie>`. */
@@ -131,10 +131,22 @@ describe('rozpoznanie „odober …“ s pôvodnými položkami', () => {
     for (const x of ['vypni klimatizácie', 'vypni klimatizáciu', 'odober konfigurátor klimatizácie', 'vypni konfigurátor klimatizácie']) {
       expect(t.rozpoznaj(x, prazdnyKonfig17()), x).toMatchObject({ druh: 'konfiguratory', vypnut: ['klimatizacie'] })
     }
-    // vykonanie: jediná pôvodná položka so slovom (riadok vzoru) sa odoberie ako ✕ v zozname, veta ju menuje celú
+    // vykonanie (generálka k19): jediný riadok so slovom klimatizáciu iba spomína („škatula … pod klimatizáciu“) –
+    // neodoberie sa sám, ponúkne sa čipom; nič sa nehádá
     const v = t.vykonaj('odober klimatizáciu', prazdnyKonfig17())
-    expect(v.povodne).toEqual(['k5'])
-    expect(v.vety).toEqual(['Odobraté z pôvodných položiek: Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu.'])
+    expect(v.povodne).toBeUndefined()
+    expect(v.otazka?.text).toContain('„klimatizáciu“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:')
+    expect(v.otazka?.volby).toHaveLength(1)
+    expect(v.otazka?.volby[0]).toMatchObject({ ids: ['k5'], popis: 'Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu' })
+  })
+  it('vecVHlaveNazvu: vec pred prvou predložkou, pomlčkou, zátvorkou alebo čiarkou je istá zhoda', () => {
+    expect(vecVHlaveNazvu('umývačku', 'Vstavaná umývačka riadu 45 – Electrolux EEG62310L')).toBe(true)
+    expect(vecVHlaveNazvu('hadicu', 'PVC Hadica 16mm na odvod kondenzátu')).toBe(true)
+    expect(vecVHlaveNazvu('rúru', 'Medená rúra Ebrille Coveral s uv ochranou 1/4')).toBe(true)
+    expect(vecVHlaveNazvu('klimatizáciu', 'Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu')).toBe(false)
+    expect(vecVHlaveNazvu('electrolux', 'Vstavaná umývačka riadu 45 – Electrolux EEG62310L')).toBe(false)
+    expect(vecVHlaveNazvu('kondenzát', 'PVC Hadica 16mm na odvod kondenzátu')).toBe(false)
+    expect(vecVHlaveNazvu('chladničku s mrazničkou', 'Chladnička s mrazničkou – Electrolux')).toBe(true)
   })
 })
 

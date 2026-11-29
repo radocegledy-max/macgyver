@@ -768,9 +768,12 @@ ak ich chcete nahradiť, odoberte ich.“ (fáza C).
 `KontextPrikazu.povodne` z `povodnePolozky`):
 
 - „odober / vypni / zruš / daj preč <vec>“, keď vec v konfigurátore nie je a názov pôvodnej položky ju obsahuje
-  **celými slovami** (`zhodyPovodnych` – „klíma“ ≠ „klimatizácia“): jedna zhoda → odoberie ju hneď tou istou operáciou
+  **celými slovami** (`zhodyPovodnych` – „klíma“ ≠ „klimatizácia“): jedna zhoda, ktorú riadok **menuje** (prvé slovo veci
+  v hlave názvu pred prvou predložkou, pomlčkou, zátvorkou či čiarkou – `vecVHlaveNazvu`; generálka k19: „odober
+  klimatizáciu“ nesmie odobrať „PVC škatula … pod klimatizáciu“) → odoberie ju hneď tou istou operáciou
   ako ✕ v zozname Pôvodné položky (`odobratVsetky`, jedno Vrátiť), veta „Odobraté z pôvodných položiek: <názov>.“; viac
-  zhôd → otázka čipmi (názov skrátený na 44 znakov, množstvo ako v zozname) + „Všetky (N)“, čip odoberie podľa id.
+  zhôd → otázka čipmi (názov skrátený na 44 znakov, množstvo ako v zozname) + „Všetky (N)“, čip odoberie podľa id; jediný
+  riadok, ktorý vec iba spomína → „„<vec>“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:“ + čip.
 - Vec v konfigurátore aj v pôvodných → odoberie sa z konfigurátora, veta „V pôvodných položkách je aj: … – upravíte ich
   v zozname Pôvodné položky.“. Bez zhody: „Nenašiel som to ani medzi pôvodnými položkami (N) – upravíte ich v zozname
   Pôvodné položky.“. Miestnosť v príkaze, ktorú riadky nemenujú: „Pôvodné položky nie sú rozdelené po miestnostiach – …“

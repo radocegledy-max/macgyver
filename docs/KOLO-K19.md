@@ -206,3 +206,11 @@ zadávateľ nechce, zmena by bola v zhode celých slov, napr. iba hlavné slovo 
 návrhmi a tie isté položky v Upozorneniach (B7); v Tabuľke (`?pohlad=tabulka`) pravidlá dlaždíc neplatia – „odober žľab“
 ide AI ako doteraz; C6 PDF „Moduly 1 – 17 spolu“; otázky pre zadávateľa z §3 (štart nahrádza pôvodné?, „celý byt“ rastie
 sám?) a §4.
+
+**Generálka (koordinátor):** fáza C upozornila, že „odober klimatizáciu“ v 17 VZOR odoberie hneď jediný riadok so
+slovom – „Podomietkova inštalačná PVC škatula na prípravu pod klimatizáciu“ (riadok klimatizáciu iba spomína). Oprava:
+pôvodná položka sa odoberie hneď iba vtedy, keď ju riadok **menuje** – prvé slovo veci je v hlave názvu (pred prvou
+predložkou, pomlčkou, zátvorkou alebo čiarkou; `vecVHlaveNazvu` v `lib/agent/prikaz.ts`: „umývačku“ = „Vstavaná
+umývačka riadu 45 – …“, „hadicu“ = „PVC Hadica 16mm na odvod …“). Jediný riadok, ktorý vec iba spomína, agent ponúkne
+čipom („„klimatizáciu“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:“), nič neodoberie sám.
+

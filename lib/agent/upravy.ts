@@ -43,6 +43,7 @@ import { plural, type Modul, type VysledokModulu } from '@/lib/kalkulacia'
 import { jednotkaPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { textMnozstvaRiadku } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { CastPovodnych, CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, PovodnaPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
+import { vecVHlaveNazvu } from './prikaz'
 import { pocetVeci, zoznam } from './texty'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -266,6 +267,10 @@ function otazkaPovodnych(p: CastPovodnych, riadky: readonly PovodnaPrikazu[], uv
     const nazov = x.predmet.trim() || '(bez názvu)'
     return [{ kluc: id, nazov: skratenyNazov(nazov), popis: nazov, prikaz: `odober ${nazov}`, ids: [id], ...(x.mnozstvo ? { mnozstvo: x.mnozstvo } : {}) }]
   })
+  if (volby.length === 1) {
+    // riadok vec iba spomína („… škatula na prípravu pod klimatizáciu“, generálka k19) – ponúkne sa, nič sa nehádá
+    return { text: `${uvod ? `${uvod} ` : ''}„${p.vec}“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:`, volby }
+  }
   return {
     text: `${uvod ? `${uvod} ` : ''}Ktorú pôvodnú položku mám odobrať?`,
     volby: [...volby, { kluc: 'vsetky', nazov: `Všetky (${volby.length})`, prikaz: `odober všetky ${p.vec}`, ids: volby.map((x) => x.kluc) }],
@@ -516,8 +521,12 @@ export function odoberZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract
       out.vety.push(`„${p.vec}“ je medzi pôvodnými položkami – napíšte samostatne „odober ${p.vec}“.`)
       continue
     }
-    if (p.ids.length === 1 || p.vsetky) {
+    if (p.vsetky || (p.ids.length === 1 && vecVHlaveNazvu(p.vec, nazov(p.ids[0] as string)))) {
       for (const id of p.ids) if (!odobrat.includes(id)) odobrat.push(id)
+      continue
+    }
+    if (p.ids.length === 1 && casti !== 1) {
+      out.vety.push(`„${p.vec}“ spomína iba pôvodná položka „${nazov(p.ids[0] as string)}“ – ak ju chcete odobrať, napíšte to samostatne.`)
       continue
     }
     if (casti === 1) {

@@ -104,7 +104,7 @@ lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.
                 actions; databáza v lib/data/agent. Kolo k19: **názov štartu** z karty je aj jeho fráza
                 (`startPodlaNazvu` – celý názov, slová aj v inom tvare `rovnakyTvar` v slova.ts; fráza z definície má
                 prednosť); **pôvodné položky** – „odober …“ hľadá celými slovami aj medzi nimi (`zhodyPovodnych`,
-                `KontextPrikazu.povodne`, `odoberZPrikazu(…, povodne)`): jedna zhoda = to isté ako ✕ v zozname
+                `KontextPrikazu.povodne`, `odoberZPrikazu(…, povodne)`): jedna zhoda, ktorú riadok menuje (`vecVHlaveNazvu`), = to isté ako ✕ v zozname
                 Pôvodné položky, viac = čipy + „Všetky (N)“, „odober všetky pôvodné položky“ = `odobratPovodne`;
                 v otvorenom konfigurátore „odober / zruš / daj preč <vec>“ ide cestou dlaždice aj keď slovo sedí na
                 jeho názov a dlaždica v rozpočte nie je; celý konfigurátor vypne „vypni …“, „… konfigurátor …“ alebo

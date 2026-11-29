@@ -28,7 +28,7 @@ agent `docs/AGENT.md` §18.
   z čoho by sa to navrhlo – pôvodné položky sa nerátajú“ (fáza C); lišta a Rozpočet naživo „· 36 bez množstva“ so skokom
   na prvú; cena MJ v Rozpočte naživo ako v PDF („7,7916 €“).
 - **Agent:** štart aj podľa celého názvu z karty („obývačka a spálňa“, „Háčiky do chodby a kúpeľne“ – 46 zo 47 štartov);
-  „odober …“ odoberie aj pôvodnú položku tým istým činom ako ✕ v zozname (jedna zhoda hneď, viac = čipy + „Všetky
+  „odober …“ odoberie aj pôvodnú položku tým istým činom ako ✕ v zozname (jedna zhoda, ktorú riadok menuje, hneď; riadok, ktorý vec iba spomína, a viac zhôd = čipy + „Všetky
   (N)“, „odober všetky pôvodné položky“); v otvorenom konfigurátore „odober / zruš / daj preč <vec>“ ide cestou veci,
   celý konfigurátor vypne „vypni …“ (fáza C); číslo na tlačidle Agent nerátá „bez ceny“ / „bez množstva“ (ukazuje ich
   lišta); prázdna odpoveď AI po návrhu „V rozpočte sa nič nezmenilo.“; „zmeň výkon …“ bez veci pomenuje vec; príklad

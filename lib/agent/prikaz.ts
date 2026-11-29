@@ -1061,6 +1061,24 @@ export function zhodyPovodnych(cast: string, riadky: readonly PovodnaPrikazu[]):
   return riadky.filter((r) => vsetkyVNazve(hladane, r.predmet)).map((r) => r.id)
 }
 
+/** Predložky, za ktorými názov riadku už iba spresňuje („škatula na prípravu pod klimatizáciu“). */
+const PREDLOZKY = new Set(['na', 'pod', 'pre', 'k', 'ku', 'do', 's', 'so', 'z', 'zo', 'bez', 'od', 'v', 'vo', 'o', 'po', 'za', 'nad', 'pred', 'pri', 'cez', 'medzi', 'u'])
+
+/**
+ * Riadok je vec, ktorú rozpočtár menuje (generálka k19): prvé slovo časti je v **hlave** názvu – pred prvou predložkou,
+ * pomlčkou, zátvorkou alebo čiarkou („Vstavaná umývačka riadu 45 – Electrolux“ = umývačka; „PVC škatula na prípravu
+ * pod klimatizáciu“ ≠ klimatizácia, iba ju spomína). Riadok, ktorý vec iba spomína, sa neodoberie bez výberu čipom.
+ */
+export function vecVHlaveNazvu(cast: string, predmet: string): boolean {
+  const hladane = vyznamneSlova(cast).filter((s) => !SLOVA_PRACE.has(s) && !SLOVA_POVODNYCH.has(s))
+  const pred = predmet.split(/\s[–—-]\s|[(,]/)[0] ?? ''
+  const slova = pred.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/)
+  const koniec = slova.findIndex((s, i) => i > 0 && PREDLOZKY.has(s))
+  // stačí prvé slovo veci („chladničku s mrazničkou“, celý názov riadku z čipu) – ďalšie slová smú spresňovať
+  const prve = hladane[0]
+  return prve !== undefined && vsetkyVNazve([prve], (koniec < 0 ? slova : slova.slice(0, koniec)).join(' '))
+}
+
 /**
  * Pôvodné položky časti „odober …“ (kolo k19, S2) a miesta príkazu: pôvodné položky nie sú po miestnostiach – pri
  * miestnosti v príkaze sedia iba riadky, ktoré ju v názve menujú („LED pás kúpeľňa“); ostatné riadky s vecou sú
