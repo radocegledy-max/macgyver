@@ -83,11 +83,11 @@ test('B11: 17 „Do každej izby“ s ručnou Pracovňou – karta, oznam aj pan
   await cakajNaUlozenie(page)
   expect((await stavModulu(id, KOD_17)).dlazdice).toEqual([])
 
-  // panel Agent: názov štartu – tá istá veta
+  // panel Agent: názov štartu – „Obývačka a spálňa“ ide do konkrétnych miestností, ručnú Pracovňu nespomína (kolo k22 B1)
   await otvorPanel(page)
   await prikaz(page, 'obývačka a spálňa')
   await expect(res(page)).toContainText('Pridané: Klimatizácia')
-  await expect(res(page)).toContainText(obsahuje(`${VETA_PRACOVNE}.`))
+  await expect(res(page)).not.toContainText(VETA_PRACOVNE)
   await cakajNaUlozenie(page)
 })
 

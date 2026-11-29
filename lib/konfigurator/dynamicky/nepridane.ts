@@ -15,13 +15,17 @@
  * - **miestnosť nemá druh** (kolo k21 B11) – ručná miestnosť („Vlastný názov“: žiadna značka a žiadna šablóna) pri štarte
  *   s výberom podľa druhu (`soZnackou` vo výskyte štartu, predvolené miestnosti dlaždice alebo návrh kusov so značkou):
  *   štart do nej nedal nič, hoci s druhom výberu by do nej niečo dal („Pracovňa nemá druh miestnosti – štart ju
- *   vynecháva, pridajte ju ťuknutím“). Druh jej štart nedáva (otázka pre zadávateľa).
+ *   vynecháva, pridajte ju ťuknutím“). Druh jej štart nedáva (otázka pre zadávateľa). Kolo k22 (B1): iba výber, ktorý ide
+ *   do všetkých miestností druhu, aký by ručná miestnosť mohla mať (`druhyRucnejMiestnosti` – izby), nie do kúpeľne,
+ *   kuchyne, chodby ani WC; a ráta sa aj počet z návrhu podľa značky („Interiérové dvere · podľa miestností: 6“ bez
+ *   Šatníka – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“).
  *
  * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová).
  */
 import { d } from '@/lib/kalkulacia/desatinne'
-import { aktivneDlazdice, jePridana, najdiDlazdicu, pridajZoStartu, TEXT_MIESTA_VECI, zdrojPlochVolieb, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, ObsahZakazky, RychlyStart, SablonaMiestnosti, StavDlazdice, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import { fcislo } from '@/lib/kalkulacia/format'
+import { aktivneDlazdice, jePridana, najdiDlazdicu, pridajZoStartu, rozdelenieNavrhu, TEXT_MIESTA_VECI, zdrojPlochVolieb, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
+import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, NavrhMnozstva, ObsahZakazky, RychlyStart, SablonaMiestnosti, StavDlazdice, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
 
@@ -69,6 +73,11 @@ export type CastNepridania =
   | { druh: 'nulove'; dlazdice: Dlazdica[] }
   /** ručné miestnosti bez druhu (bez značky aj šablóny), ktoré štart s výberom podľa druhu vynechal (kolo k21 B11) */
   | { druh: 'bezDruhu'; miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[] }
+  /**
+   * ručné miestnosti bez druhu, do ktorých štart niečo dal, ale počet z návrhu podľa značky (`dlazdice` – dlaždica
+   * a počet, ktorý štart dal) ich neráta (kolo k22 B1 – Interiérové dvere „podľa miestností: 6“ bez Šatníka)
+   */
+  | { druh: 'bezDruhuVPocte'; miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[]; dlazdice: { dlazdica: Dlazdica; pocet: string }[] }
 
 export type NepridaneZoStartu = {
   /** štart by nepridal nič */
@@ -282,9 +291,11 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     if (nulove.length > 0) casti.push({ druh: 'nulove', dlazdice: nulove })
   }
 
-  // 6. ručné miestnosti bez druhu, ktoré výber podľa druhu vynechal (kolo k21 B11)
+  // 6. ručné miestnosti bez druhu, ktoré výber podľa druhu vynechal (kolo k21 B11), a počty z návrhu, ktoré ich nerátajú
+  // (kolo k22 B1)
   const bezDruhu = miestnostiBezDruhu(z, start, vysledok, pridane)
-  if (bezDruhu.length > 0) casti.push({ druh: 'bezDruhu', miestnosti: bezDruhu })
+  if (bezDruhu.vynechane.length > 0) casti.push({ druh: 'bezDruhu', miestnosti: bezDruhu.vynechane })
+  if (bezDruhu.vPocte) casti.push({ druh: 'bezDruhuVPocte', ...bezDruhu.vPocte })
 
   // štart iba „ako v inom konfigurátore“, ktorý nepridá nič: zapnuté zdroje bez tej veci, ale s pôvodnými položkami
   // (veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala)
@@ -299,48 +310,129 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
   return { nic: vysledok.pridane.length === 0, casti, uz, ...(povodneZdroja.length > 0 ? { povodneZdroja } : {}) }
 }
 
+/** Výber miestností podľa druhu: aspoň jedna z `znacky` a žiadna z `okrem`. */
+type VyberDruhu = { znacky: readonly string[]; okrem: readonly string[] }
+
 /**
- * Značky, podľa ktorých štart vyberá miestnosti (`soZnackou`): výber výskytu štartu, inak predvolené miestnosti dlaždice
- * z plôch miestností, návrh kusov veci so značkou („Do každej izby“). Každá skupina zvlášť (`okrem` sa nedáva). Výber
- * „prvá so značkou“ sa nepočíta – berie jednu miestnosť, ručná ju nemá čím nahradiť.
+ * Výbery podľa druhu, ktorými štart vyberá miestnosti (`soZnackou`): výber výskytu štartu, inak predvolené miestnosti
+ * dlaždice z plôch miestností, návrh kusov veci so značkou („Do každej izby“). Výber „prvá so značkou“ sa nepočíta –
+ * berie jednu miestnosť, ručná ju nemá čím nahradiť.
  */
-function znackyVyberov(definicia: DefiniciaKonfiguratora, start: RychlyStart): string[][] {
-  const out: string[][] = []
-  const pridaj = (znacky: readonly string[]) => {
-    if (znacky.length > 0 && !out.some((x) => x.join(',') === znacky.join(','))) out.push([...znacky])
+function vyberyDruhu(definicia: DefiniciaKonfiguratora, start: RychlyStart): VyberDruhu[] {
+  const out: VyberDruhu[] = []
+  const pridaj = (znacky: readonly string[], okrem: readonly string[] = []) => {
+    if (znacky.length > 0 && !out.some((x) => x.znacky.join(',') === znacky.join(',') && x.okrem.join(',') === okrem.join(','))) out.push({ znacky, okrem })
   }
   for (const vs of start.vyskyty) {
     const dl = najdiDlazdicu(definicia, vs.dlazdica)
     if (!dl || vs.podlaPrepojenia === true) continue
     const vyber = vs.miestnosti ?? (dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.predvoleneMiestnosti : null)
-    if (vyber?.druh === 'soZnackou') pridaj(vyber.znacky)
+    if (vyber?.druh === 'soZnackou') pridaj(vyber.znacky, vyber.okrem)
     const n = vs.mnozstvo?.druh === 'navrh' ? dl.navrhMnozstva : null
-    if (n?.znacka && (n.velicina === 'miestnostiSoZnackou' || n.velicina === 'miestnostiSDverami')) pridaj([n.znacka])
+    if (n?.znacka && (n.velicina === 'miestnostiSoZnackou' || n.velicina === 'miestnostiSDverami')) pridaj([n.znacka], n.okrem)
   }
   return out
 }
 
 /**
- * Ručné miestnosti zákazky bez druhu (žiadna značka a žiadna šablóna – `sablonaMiestnosti`), do ktorých štart nedal nič,
- * hoci s druhom niektorého výberu štartu (`znackyVyberov`) by do nich niečo dal – to isté jadro ako klik. Bez šablón
- * firmy (vynechané aj prázdne) sa nehodnotí (miestnosť šablóny bez značiek – Chodba – druh má: „žiadny“).
+ * Druhy, ktoré by ručná miestnosť mohla mať (kolo k22 B1): značky šablón firmy, ktoré nemajú vlastnú značku – každú ich
+ * značku má aj iná šablóna (Detská izba = `izba`). Ručná miestnosť („Šatník“, „Pracovňa“) je ako taká šablóna; kúpeľňou,
+ * kuchyňou, chodbou ani WC nebude – tie majú vlastnú šablónu aj značku (`kupelna`, `kuchyna`, `chodba`, `wc`). Šablóny
+ * bez názvu sa nerátajú; každý druh raz, v poradí šablón.
  */
-function miestnostiBezDruhu(z: VstupNepridania, start: RychlyStart, vysledok: VysledokStartu, pridane: ReadonlySet<Id>): Pick<Miestnost, 'kod' | 'nazov'>[] {
+export function druhyRucnejMiestnosti(sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): string[][] {
+  const pomenovane = sablony.filter((s) => s.nazov.trim() !== '')
+  const pocet = new Map<string, number>()
+  for (const s of pomenovane) for (const z of new Set(s.znacky)) pocet.set(z, (pocet.get(z) ?? 0) + 1)
+  const out: string[][] = []
+  for (const s of pomenovane) {
+    const znacky = [...new Set(s.znacky)]
+    if (znacky.length === 0 || znacky.some((z) => (pocet.get(z) ?? 0) < 2)) continue
+    if (!out.some((x) => [...x].sort().join(',') === [...znacky].sort().join(','))) out.push(znacky)
+  }
+  return out
+}
+
+/** Druh (značky) patrí do výberu: má niektorú jeho značku a žiadnu z `okrem`. */
+const voVybere = (druh: readonly string[], v: VyberDruhu) => druh.some((z) => v.znacky.includes(z)) && !druh.some((z) => v.okrem.includes(z))
+
+/** Ručné miestnosti zákazky bez druhu: žiadna značka a žiadna šablóna (`sablonaMiestnosti`), v poradí zákazky. */
+function rucneBezDruhu(miestnosti: readonly Miestnost[], sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): Miestnost[] {
+  return [...miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => m.znacky.length === 0 && sablonaMiestnosti(m, sablony) === null)
+}
+
+type BezDruhu = {
+  /** ručné miestnosti, do ktorých štart nedal nič */
+  vynechane: Pick<Miestnost, 'kod' | 'nazov'>[]
+  /** ručné miestnosti, ktoré nerátajú počty z návrhu (štart do nich niečo dal) */
+  vPocte: { miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[]; dlazdice: { dlazdica: Dlazdica; pocet: string }[] } | null
+}
+
+/**
+ * Ručné miestnosti zákazky bez druhu (`rucneBezDruhu`), ktoré štart obišiel, hoci s druhom, aký by mohli mať
+ * (`druhyRucnejMiestnosti`, iba ak je vo výbere štartu – `vyberyDruhu`), by ich nevynechal – to isté jadro ako klik:
+ * - `vynechane` – štart do nich nedal nič (kolo k21 B11);
+ * - `vPocte` – počet výskytu bez miestností (návrh „podľa miestností“) by s druhom vyšiel vyšší; miestnosti, ktoré návrh
+ *   dlaždice s druhom ráta (kolo k22 B1).
+ * Bez šablón firmy (vynechané aj prázdne) sa nehodnotí (miestnosť šablóny bez značiek – Chodba – druh má: „žiadny“).
+ */
+function miestnostiBezDruhu(z: VstupNepridania, start: RychlyStart, vysledok: VysledokStartu, pridane: ReadonlySet<Id>): BezDruhu {
+  const nic: BezDruhu = { vynechane: [], vPocte: null }
   // bez šablón firmy (aj prázdny zoznam) sa ručná miestnosť od miestnosti šablóny bez značiek nerozlíši
-  if (z.sablony === undefined || z.sablony.length === 0) return []
-  const sablony = z.sablony
-  const bez = [...z.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => m.znacky.length === 0 && sablonaMiestnosti(m, sablony) === null)
-  if (bez.length === 0) return []
+  if (z.sablony === undefined || z.sablony.length === 0) return nic
+  const bez = rucneBezDruhu(z.miestnosti, z.sablony)
+  if (bez.length === 0) return nic
+  const vybery = vyberyDruhu(z.definicia, start)
+  const druhy = druhyRucnejMiestnosti(z.sablony).filter((druh) => vybery.some((v) => voVybere(druh, v)))
   const ma = (konfig: KonfigModulu, ids: Iterable<Id>, kod: string) => [...ids].some((id) => (mnozstva(konfig.dlazdice[id]).get(kod) ?? d('0')).gt(0))
   const vynechane = new Set<string>()
-  for (const znacky of znackyVyberov(z.definicia, start)) {
+  const vPocte = new Set<string>()
+  const pocty = new Map<Id, { dlazdica: Dlazdica; pocet: string }>()
+  for (const znacky of druhy) {
     const kody = new Set(bez.map((m) => m.kod))
     const hyp = z.miestnosti.map((m) => (kody.has(m.kod) ? { ...m, znacky: [...znacky] } : m))
     const ph = pridajZoStartu(z.definicia, start, z.konfig, hyp, z.vypocet, idOdhadu(), z.zdroje, z.ine, z.obsah)
     const idsHyp = ph.pridane.map((x) => x.dlazdica)
     for (const m of bez) if (!ma(vysledok.konfig, pridane, m.kod) && ma(ph.konfig, idsHyp, m.kod)) vynechane.add(m.kod)
+    // počet bez miestností (kusy z návrhu „podľa miestností“) – s druhom by bol vyšší
+    for (const id of idsHyp) {
+      if (!pridane.has(id)) continue
+      const tu = mnozstva(vysledok.konfig.dlazdice[id]).get(SPOLU) ?? d('0')
+      if (!(mnozstva(ph.konfig.dlazdice[id]).get(SPOLU) ?? d('0')).gt(tu)) continue
+      const dl = najdiDlazdicu(z.definicia, id) as Dlazdica
+      if (!pocty.has(id)) pocty.set(id, { dlazdica: dl, pocet: tu.toString() })
+      // miestnosti, ktoré návrh dlaždice s druhom ráta (bez návrhu všetky ručné)
+      const navrh = dl.navrhMnozstva
+      const rata = navrh ? new Set(Object.keys(rozdelenieNavrhu(navrh, hyp))) : kody
+      for (const m of bez) if (rata.has(m.kod)) vPocte.add(m.kod)
+    }
   }
-  return bez.filter((m) => vynechane.has(m.kod)).map((m) => ({ kod: m.kod, nazov: m.nazov }))
+  const zoznamMiestnosti = (kody: ReadonlySet<string>) => bez.filter((m) => kody.has(m.kod)).map((m) => ({ kod: m.kod, nazov: m.nazov }))
+  // miestnosť, ktorú štart vynechal celú, povie prvá veta – v počte sa neopakuje
+  for (const kod of vynechane) vPocte.delete(kod)
+  return {
+    vynechane: zoznamMiestnosti(vynechane),
+    vPocte: vPocte.size > 0 && pocty.size > 0 ? { miestnosti: zoznamMiestnosti(vPocte), dlazdice: [...pocty.values()] } : null,
+  }
+}
+
+/**
+ * Ručné miestnosti bez druhu, ktoré návrh množstva podľa značky (`miestnostiSoZnackou`, `miestnostiSDverami`) neráta,
+ * hoci s druhom, aký by mohli mať (`druhyRucnejMiestnosti`), by ich rátal (kolo k22 B1): „Rátajú sa: Obývačka, Kuchyňa,
+ * Spálňa, Detská izba, Kúpeľňa a WC. Šatník nemá druh miestnosti – neráta sa.“ Veta pri počte s čipom návrhu
+ * (Interiérové dvere „podľa miestností: 6“). Bez šablón firmy, bez návrhu podľa značky alebo bez takej miestnosti null.
+ */
+export function vetaNavrhuBezDruhu(miestnosti: readonly Miestnost[], sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[] | undefined, navrh: NavrhMnozstva | null): string | null {
+  if (!navrh?.znacka || (navrh.velicina !== 'miestnostiSoZnackou' && navrh.velicina !== 'miestnostiSDverami') || !sablony || sablony.length === 0) return null
+  const vyber: VyberDruhu = { znacky: [navrh.znacka], okrem: navrh.okrem ?? [] }
+  const druhy = druhyRucnejMiestnosti(sablony).filter((druh) => voVybere(druh, vyber))
+  const bez = rucneBezDruhu(miestnosti, sablony).filter((m) => druhy.some((druh) => Object.keys(rozdelenieNavrhu(navrh, [{ ...m, znacky: druh }])).length > 0))
+  if (bez.length === 0) return null
+  const rata = new Set(Object.keys(rozdelenieNavrhu(navrh, miestnosti)))
+  const nazvy = [...miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => rata.has(m.kod)).map((m) => m.nazov)
+  const jedna = bez.length === 1
+  const ktore = nazvy.length > 0 ? `Rátajú sa: ${zoznam(nazvy)}. ` : ''
+  return `${ktore}${kratkyZoznam(bez.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – ${jedna ? 'neráta' : 'nerátajú'} sa.`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -381,6 +473,17 @@ export function vetaBezDruhu(miestnosti: readonly Pick<Miestnost, 'nazov'>[]): s
   return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – štart ${jedna ? 'ju' : 'ich'} vynecháva, pridajte ${jedna ? 'ju' : 'ich'} ťuknutím`
 }
 
+/**
+ * Ručné miestnosti bez druhu, ktoré počet z návrhu neráta (kolo k22 B1): „Šatník nemá druh miestnosti – v počte
+ * Interiérové dvere (6) sa neráta“, viac „Šatník a Pracovňa nemajú druh miestnosti – v počtoch Interiérové dvere (6)
+ * a Osadenie (6) sa nerátajú“ (karta pred ťukom aj oznam po ňom – rovnaké slová; názov dlaždice bez skloňovania).
+ */
+export function vetaBezDruhuVPocte(miestnosti: readonly Pick<Miestnost, 'nazov'>[], dlazdice: readonly { dlazdica: Pick<Dlazdica, 'nazov'>; pocet: string }[]): string {
+  const jedna = miestnosti.length === 1
+  const pocty = zoznam(dlazdice.map((x) => `${x.dlazdica.nazov} (${fcislo(x.pocet, 0, 3)})`))
+  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – v ${dlazdice.length === 1 ? 'počte' : 'počtoch'} ${pocty} sa ${jedna ? 'neráta' : 'nerátajú'}`
+}
+
 /** Dôvod za pomlčkou: „zákazka nemá miestnosť s oknom“, „v zákazke nie je miestnosť označená ako spálňa“. */
 export function textDovodu(dovod: DovodNepridania): string {
   switch (dovod.druh) {
@@ -416,7 +519,7 @@ export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'pov
   if (n.nic) {
     // ručná miestnosť bez druhu (kolo k21 B11): veta za vetou, čo treba urobiť
     const bez = n.casti.flatMap((c) => (c.druh === 'bezDruhu' ? c.miestnosti : []))
-    const ine = n.casti.filter((c) => c.druh !== 'bezDruhu')
+    const ine = n.casti.filter((c) => c.druh !== 'bezDruhu' && c.druh !== 'bezDruhuVPocte')
     const v = vetyNedostupneho({ ...n, casti: ine }, start)
     return { nepridane: null, nedostupny: bez.length === 0 ? v : `${v ?? ''}${v ? ' ' : ''}${vetaBezDruhu(bez)}.` }
   }
@@ -427,6 +530,7 @@ export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'pov
     if (c.druh === 'miestnost') vety.push(`Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`)
     else if (c.druh === 'nulove') vety.push(`Bez výmery: ${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} – zákazka nemá miestnosti`)
     else if (c.druh === 'bezDruhu') vety.push(vetaBezDruhu(c.miestnosti))
+    else if (c.druh === 'bezDruhuVPocte') vety.push(vetaBezDruhuVPocte(c.miestnosti, c.dlazdice))
   }
   return { nepridane: vety.join('. '), nedostupny: null }
 }
