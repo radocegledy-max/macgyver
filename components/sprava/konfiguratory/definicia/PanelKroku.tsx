@@ -7,7 +7,7 @@ import { Pole, VyberPola } from '@/components/ui/Pole'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Segmented } from '@/components/ui/Segmented'
 import type { DefiniciaKonfiguratora, Id, Krok, Odporucanie } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import { CHYBA_SEKCIE_KROKU, chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import {
   nastavSuhrnRiadkov,
   nastavTlacidlo,
@@ -22,7 +22,7 @@ import {
 } from '@/lib/sprava/definicia/formular'
 import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
 import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
-import { frazyZTextu, maKarty, maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, pridajKrok, sFrazami, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { frazyZTextu, maKarty, maVeci, miestoDlazdice, nahradKrok, noveOdporucanie, novyKrok, odkazyNa, odstranKrok, posunVZozname, premenujKrok, pridajKrok, sFrazami, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { PanelEditora } from './PanelEditora'
@@ -42,7 +42,8 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const router = useRouter()
   const { definicia, data, uloz } = useEditor()
   const existujuci = ciel.druh === 'existujuci' ? definicia.kroky.find((k) => k.id === ciel.id) : undefined
-  const [povodny, setPovodny] = useState<Krok>(() => existujuci ?? novyKrok(definicia, 'Nový krok', data.sekcie[0] ?? 'Ostatné práce'))
+  // k22 C5: nový krok bez predvolenej sekcie – Admin ju vyberie sám (bez nej sa neuloží)
+  const [povodny, setPovodny] = useState<Krok>(() => existujuci ?? novyKrok(definicia, 'Nový krok', ''))
   const [krok, setKrok] = useState<Krok>(povodny)
   const [novy, setNovy] = useState(ciel.druh === 'novy')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -67,7 +68,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const veci = maVeci(definicia)
   const zmenene = novy || JSON.stringify(krok) !== JSON.stringify(povodny)
   const dlazdice = vsetkyDlazdice(novaDef).map((m) => m.dlazdica)
-  const sekcie = data.sekcie.includes(krok.sekcia) ? data.sekcie : [krok.sekcia, ...data.sekcie]
+  const sekcie = krok.sekcia === '' || data.sekcie.includes(krok.sekcia) ? data.sekcie : [krok.sekcia, ...data.sekcie]
   const zmenOdporucanie = (i: number, o: Odporucanie) => setKrok({ ...krok, odporucania: krok.odporucania.map((x, j) => (j === i ? o : x)) })
   const nacitat = (v: { konflikt: boolean }) => (v.konflikt ? { text: 'Načítať znova', onClick: () => router.refresh() } : undefined)
 
@@ -116,9 +117,18 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
     >
       <Blok nadpis="Krok">
         <div className="grid gap-3">
-          <Pole popis="Názov v páse krokov" value={krok.nazov} maxLength={120} onChange={(e) => setKrok({ ...krok, nazov: e.currentTarget.value })} data-autofocus="" />
+          {/* k22: otázka ide za názvom, kým ju Admin sám neprepísal */}
+          <Pole popis="Názov v páse krokov" value={krok.nazov} maxLength={120} onChange={(e) => setKrok(premenujKrok(krok, e.currentTarget.value))} data-autofocus="" />
           <Pole popis="Otázka (nadpis kroku)" value={krok.otazka} maxLength={200} onChange={(e) => setKrok({ ...krok, otazka: e.currentTarget.value })} napoveda="Napríklad „Aké podlahy sa budú klásť?“" />
-          <VyberPola popis="Sekcia v rozpočte" value={krok.sekcia} onChange={(e) => setKrok({ ...krok, sekcia: e.currentTarget.value })} napoveda="Riadky dlaždíc kroku pôjdu do tejto sekcie (dlaždica môže mať vlastnú).">
+          <VyberPola
+            popis="Sekcia v rozpočte"
+            value={krok.sekcia}
+            onChange={(e) => setKrok({ ...krok, sekcia: e.currentTarget.value })}
+            napoveda="Riadky dlaždíc kroku pôjdu do tejto sekcie (dlaždica môže mať vlastnú)."
+            chyba={krok.sekcia === '' ? CHYBA_SEKCIE_KROKU : undefined}
+            data-rz="sekcia-kroku"
+          >
+            {krok.sekcia === '' && <option value="">— vyberte sekciu —</option>}
             {sekcie.map((s) => (
               <option key={s} value={s}>
                 {s}

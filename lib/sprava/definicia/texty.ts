@@ -25,7 +25,7 @@ import type {
   ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import type { TypParametra } from './upravy'
-import { bezPoli, vsetkyDlazdice } from './upravy'
+import { bezPoli, nazovRiadkuIdeZaDlazdicou, vsetkyDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
 /**
@@ -478,4 +478,13 @@ export function vetaPouzitiaPodoby(pouziva: number): string {
   if (pouziva <= 0) return 'Zmena platí pre nové zákazky.'
   const sloveso = pouziva >= 2 && pouziva <= 4 ? 'používajú' : 'používa'
   return `Túto podobu ${sloveso} ${plural(pouziva, 'zákazka', 'zákazky', 'zákaziek')} – zmena platí pre nové, ${pouziva === 1 ? 'tá si nechá svoju' : 'tie si nechajú svoju'}.`
+}
+
+/**
+ * Pomocná veta záložky Názov v paneli dlaždice (kolo k22 A4) – povie, čo platí: kým prvý text ide za názvom dlaždice
+ * (`nazovRiadkuIdeZaDlazdicou`), že ho premenovanie dlaždice zmení; vždy, prečo má názov začínať ako položka cenníka.
+ */
+export function vetaNazvuRiadku(dl: Pick<Dlazdica, 'nazov' | 'nazovRiadku'>): string {
+  const agent = 'Agent podľa názvu riadku hľadá súvislosti – je dobré, keď sa začína ako položka cenníka („Pokládka dlažby …“).'
+  return nazovRiadkuIdeZaDlazdicou(dl) ? `Prvý text ide za názvom dlaždice, kým ho nezmeníte. ${agent}` : agent
 }

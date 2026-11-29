@@ -9,7 +9,8 @@ import type { DefiniciaKonfiguratora, Dlazdica, Id, ParameterCeny } from '@/lib/
 import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
 import { cenaDlazdice, miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu, type UkazkaNazvu } from '@/lib/sprava/definicia/sablona'
-import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { vetaNazvuRiadku } from '@/lib/sprava/definicia/texty'
+import { maKarty, miestoDlazdice, NAZOV_NOVEJ_DLAZDICE, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
@@ -31,7 +32,7 @@ function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly Zd
   const sSkupinou = krok?.dlazdice.some((d) => d.mnozstvo.druh === 'zPrace') ?? false
   const vsetky = zdroje.flatMap((z) => pracePreMaterial(z.definicia).map((m) => ({ kod: z.kod, dlazdica: m.dlazdica, rovnaky: m.krok.nazov === krok?.nazov })))
   const prace = [...vsetky.filter((x) => x.rovnaky), ...vsetky.filter((x) => !x.rovnaky)]
-  if (!sSkupinou || prace.length === 0) return novaDlazdica(def, 'Nová práca')
+  if (!sSkupinou || prace.length === 0) return novaDlazdica(def, NAZOV_NOVEJ_DLAZDICE)
   const maju = new Set(vsetkyDlazdice(def).flatMap((m) => (m.dlazdica.mnozstvo.druh === 'zPrace' ? [`${m.dlazdica.mnozstvo.modul}:${m.dlazdica.mnozstvo.dlazdica}`] : [])))
   const p = prace.find((x) => !maju.has(`${x.kod}:${x.dlazdica.id}`)) ?? prace[0]!
   return novaDlazdicaZPrace(def, p.kod, p.dlazdica)
@@ -69,7 +70,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const router = useRouter()
   const { definicia, data, ceny, polozky, uloz } = useEditor()
   const miesto = ciel.druh === 'existujuca' ? miestoDlazdice(definicia, ciel.id) : null
-  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? (ciel.druh === 'nova' ? novaVKroku(definicia, ciel.krokId, data.zdroje) : novaDlazdica(definicia, 'Nová práca')))
+  const [povodna, setPovodna] = useState<Dlazdica>(() => miesto?.dlazdica ?? (ciel.druh === 'nova' ? novaVKroku(definicia, ciel.krokId, data.zdroje) : novaDlazdica(definicia, NAZOV_NOVEJ_DLAZDICE)))
   const [dl, setDl] = useState<Dlazdica>(povodna)
   const [povodnyKrok, setPovodnyKrok] = useState<Id>(miesto?.krok.id ?? (ciel.druh === 'nova' ? ciel.krokId : ''))
   const [krokId, setKrokId] = useState<Id>(povodnyKrok)
@@ -228,7 +229,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
       <div role="tabpanel" id={idPanelaZalozky(id, aktivna)} aria-labelledby={idZalozky(id, aktivna)} className="pt-4">
         {aktivna === 'zaklad' && <ZakladDlazdice dl={dl} zmen={setDl} def={novaDef} krokId={krokId} onKrok={setKrokId} />}
         {aktivna === 'nazov' && (
-          <Blok nadpis="Názov riadku v rozpočte" popis="Názov sa začína ako položka cenníka („Pokládka dlažby …“) – agent podľa neho hľadá súvislosti.">
+          <Blok nadpis="Názov riadku v rozpočte" popis={vetaNazvuRiadku(dl)} rz="blok-nazvu-riadku">
             <SablonaNazvu
               sablona={dl.nazovRiadku}
               onZmen={(nazovRiadku) => setDl({ ...dl, nazovRiadku })}

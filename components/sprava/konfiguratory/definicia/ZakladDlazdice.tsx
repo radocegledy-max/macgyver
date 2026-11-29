@@ -9,7 +9,7 @@ import type { ClenPlochy, DefiniciaKonfiguratora, Dlazdica, Id, VelicinaMiestnos
 import { nastavOdvodene, nastavOkrem } from '@/lib/sprava/definicia/formular'
 import { dlazdiceSMiestnostami, maPoliaK17, naPlochyPrace, nastavAj, nastavOkremNavrhu, nastavSlovaNavrhu, pracaPloch, zdrojePloch, type ZdrojPloch } from '@/lib/sprava/definicia/k17'
 import { NAVRHY_MNOZSTVA, textInde, VELICINY, VELICINY_ODVODENE, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
-import { bezPoli, bezSkupiny, idZNazvu, jeVec, maKarty, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, nastavKarty, parametreKariet, posunVZozname, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezPoli, bezSkupiny, idZNazvu, jeVec, maKarty, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, nastavKarty, parametreKariet, posunVZozname, premenujDlazdicu, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy, type ZdrojSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { CenaEditor } from './CenaEditor'
 import { useEditor } from './kontext'
@@ -303,7 +303,8 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
     <div data-rz="zaklad-dlazdice">
       <Blok nadpis="Dlaždica">
         <div className="grid gap-3">
-          <Pole popis="Názov" value={dl.nazov} maxLength={120} onChange={(e) => zmen({ ...dl, nazov: e.currentTarget.value })} data-autofocus="" />
+          {/* k22 A4: prvý text názvu riadku ide za názvom, kým ho Admin sám nezmenil */}
+          <Pole popis="Názov" value={dl.nazov} maxLength={120} onChange={(e) => zmen(premenujDlazdicu(dl, e.currentTarget.value))} data-autofocus="" />
           <VyberIkony ikona={dl.ikona} ikony={ikonyNaVyber(vsetkyDlazdice(def).map((x) => x.dlazdica.ikona))} onZmen={(ikona) => zmen({ ...dl, ikona })} />
           <div className="grid gap-3 sm:grid-cols-2">
             {!skupina && (

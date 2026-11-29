@@ -284,18 +284,60 @@ function zlucOdobrateVolby(chyby: readonly ChybaDefinicie[], def: DefiniciaKonfi
   return { zvysok, vety }
 }
 
+/** Chyba pri poli Sekcia v rozpočte nového kroku, kým ju Admin nevyberie (kolo k22 C5). */
+export const CHYBA_SEKCIE_KROKU = 'Vyberte sekciu, do ktorej pôjdu riadky dlaždíc kroku – bez nej sa krok neuloží.'
+/** Chyba pri poli Odpočítať plochu dlaždice nového odpočtu, kým ju Admin nevyberie (kolo k22 C5). */
+export const CHYBA_DLAZDICE_ODPOCTU = 'Vyberte dlaždicu, ktorej plochu odpočet odpočíta.'
+
+/**
+ * Povinné voľby, ktoré editor nechá prázdne (kolo k22 C5 – nič predoznačené): sekcia nového kroku a dlaždica nového
+ * odpočtu. Overenie by o nich hovorilo technicky („Text nesmie byť prázdny.“, tvar id) – editor ich povie ľudsky; jeho
+ * hlášky na tých cestách (aj pod nimi) sa vynechajú.
+ */
+function nevybrane(def: DefiniciaKonfiguratora): { chyby: ChybaEditora[]; cesty: string[] } {
+  const chyby: ChybaEditora[] = []
+  const cesty: string[] = []
+  def.kroky.forEach((krok, i) => {
+    if (krok.sekcia.trim() === '') {
+      cesty.push(`kroky.${i}.sekcia`)
+      chyby.push({ miesto: krok.nazov, sprava: CHYBA_SEKCIE_KROKU, krok: krok.id, dlazdica: null, cast: null, rychlyStart: null })
+    }
+    const zoznamy: [string, readonly Dlazdica[]][] = [
+      [`kroky.${i}.dlazdice`, krok.dlazdice],
+      [`kroky.${i}.detaily.dlazdice`, krok.detaily?.dlazdice ?? []],
+    ]
+    for (const [cesta, dlazdice] of zoznamy) {
+      dlazdice.forEach((dl, j) =>
+        dl.odpocty.forEach((o, k) => {
+          if (o.odcitaj.dlazdica !== '') return
+          cesty.push(`${cesta}.${j}.odpocty.${k}.odcitaj`)
+          chyby.push({ miesto: [krok.nazov, dl.nazov, 'odpočty'].join(' › '), sprava: CHYBA_DLAZDICE_ODPOCTU, krok: krok.id, dlazdica: dl.id, cast: 'odpocty', rychlyStart: null })
+        }),
+      )
+    }
+  })
+  return { chyby, cesty }
+}
+
 /**
  * Overí definíciu (zod + krížové odkazy) a chyby opíše ľudsky. Prázdny zoznam = dá sa uložiť. Rovnaké hlášky sa
  * zlúčia (jedna chyba v podmienke sa inak hlási pri každom použití); odobratá voľba, ktorú niečo ešte používa, je
  * jedna veta (`zlucOdobrateVolby`). So `zdroje` (aktívne definície ostatných konfigurátorov – `zdrojeOverenia`) aj
- * odkazy na práce zdrojov a na iný konfigurátor v odporúčaní – ako pri uložení na serveri.
+ * odkazy na práce zdrojov a na iný konfigurátor v odporúčaní – ako pri uložení na serveri. Nevybraná sekcia nového
+ * kroku a dlaždica nového odpočtu sú prvé (`nevybrane`).
  */
 export function chybyDefinicie(def: DefiniciaKonfiguratora, povodna?: DefiniciaKonfiguratora | null, zdroje?: readonly ZdrojDefinicieSpravy[]): ChybaEditora[] {
   const v = overDefiniciu(def, zdroje ? { zdroje: definicieZdrojov(zdroje) } : {})
   if (v.ok) return []
   const videne = new Set<string>()
-  const { zvysok, vety } = zlucOdobrateVolby(v.chyby, def, povodna)
-  const out: ChybaEditora[] = [...vety]
+  const prazdne = nevybrane(def)
+  const naPrazdnom = (cesta: string) => prazdne.cesty.some((c) => cesta === c || cesta.startsWith(`${c}.`))
+  const { zvysok, vety } = zlucOdobrateVolby(
+    v.chyby.filter((c) => !naPrazdnom(c.cesta)),
+    def,
+    povodna,
+  )
+  const out: ChybaEditora[] = [...prazdne.chyby, ...vety]
   for (const c of zvysok) {
     const e = chybaEditora(c, def, povodna, zdroje?.map((z) => z.definicia))
     const kluc = `${e.miesto}|${e.sprava}`

@@ -57,7 +57,10 @@ function prepojenieK17(pr: Prepojenie): boolean {
   return pr.parameter === undefined || pr.podla === undefined || pr.podlaMiestnosti !== undefined || pr.parametre !== undefined || Object.values(pr.volby).some((v) => v === null)
 }
 
-/** Dlaždica má niektoré pole kola k17. */
+/**
+ * Dlaždica má niektoré pole kola k17. „Bez predvolenej voľby“ (`bezPredvolenej`) sa nepočíta – od kola k22 (C5) ju
+ * dostane každý nový parameter s cenou v ktoromkoľvek editore; jeden nový parameter nesmie 01 – 05 prepnúť na polia k17.
+ */
 export function dlazdicaK17(dl: Dlazdica): boolean {
   const m = dl.mnozstvo
   if (m.druh === 'plochyPrace') return true
@@ -70,7 +73,7 @@ export function dlazdicaK17(dl: Dlazdica): boolean {
   if (dl.kZakazke !== undefined || dl.frazy !== undefined) return true
   for (const p of dl.parametre) {
     if ((p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy !== undefined) return true
-    if (p.typ === 'cena' && (p.cenaPriCipe !== undefined || p.vPrikaze !== undefined || p.bezPredvolenej !== undefined || p.vlastna?.placeholder !== undefined)) return true
+    if (p.typ === 'cena' && (p.cenaPriCipe !== undefined || p.vPrikaze !== undefined || p.vlastna?.placeholder !== undefined)) return true
     if ((p.typ === 'priplatok' || p.typ === 'vyska') && p.vlastna?.placeholder !== undefined) return true
     if (p.typ === 'text' && p.udaj !== undefined) return true
   }

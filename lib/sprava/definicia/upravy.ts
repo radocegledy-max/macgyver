@@ -11,6 +11,7 @@ import type {
   Dlazdica,
   Id,
   Krok,
+  Odpocet,
   Odporucanie,
   Parameter,
   ParameterCeny,
@@ -104,6 +105,10 @@ export function obsadeneId(def: DefiniciaKonfiguratora): Set<string> {
 // Kroky
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * Nový krok. Editor ho zakladá bez sekcie (`sekcia` = '' – kolo k22 C5, nič predoznačené): sekciu Admin vyberie sám,
+ * kým ju nevyberie, `chybyDefinicie` povie ľudsky, že bez nej sa krok neuloží.
+ */
 export function novyKrok(def: DefiniciaKonfiguratora, nazov: string, sekcia: string): Krok {
   return {
     id: idZNazvu(nazov, obsadeneId(def), 'k'),
@@ -115,6 +120,21 @@ export function novyKrok(def: DefiniciaKonfiguratora, nazov: string, sekcia: str
     odporucania: [],
     vlastnaPraca: true,
   }
+}
+
+/** Text bez medzier na okrajoch nahradí iný – medzery na okrajoch pôvodného ostávajú („ Nová práca “ → „ X “). */
+function nahradJadro(povodny: string, novy: string): string {
+  const m = /^(\s*)[\s\S]*?(\s*)$/.exec(povodny) as RegExpExecArray
+  return `${m[1]}${novy.trim()}${m[2]}`
+}
+
+/**
+ * Premenovanie kroku (kolo k22, R7): otázka ide za názvom, kým ju Admin sám neprepísal – rovná sa „<doterajší
+ * názov>?“ (tak ju zakladá `novyKrok`). Inak sa otázka nemení.
+ */
+export function premenujKrok(krok: Krok, nazov: string): Krok {
+  const ide = krok.otazka.trim() === `${krok.nazov.trim()}?`
+  return { ...krok, nazov, ...(ide ? { otazka: nahradJadro(krok.otazka, `${nazov.trim()}?`) } : {}) }
 }
 
 export function pridajKrok(def: DefiniciaKonfiguratora, krok: Krok): DefiniciaKonfiguratora {
@@ -146,6 +166,29 @@ export function posunKrok(def: DefiniciaKonfiguratora, id: Id, smer: -1 | 1): De
 // ---------------------------------------------------------------------------------------------------------------
 // Dlaždice
 // ---------------------------------------------------------------------------------------------------------------
+
+/** Názov, s ktorým editor zakladá novú dlaždicu (a prvý text jej názvu riadku). */
+export const NAZOV_NOVEJ_DLAZDICE = 'Nová práca'
+
+/**
+ * Prvý text šablóny názvu riadku ide za názvom dlaždice (kolo k22 A4): je to text a Admin ho sám neprepísal – rovná sa
+ * doterajšiemu názvu dlaždice alebo názvu novej dlaždice („Nová práca“), bez medzier na okrajoch.
+ */
+export function nazovRiadkuIdeZaDlazdicou(dl: Pick<Dlazdica, 'nazov' | 'nazovRiadku'>): boolean {
+  const prvy = dl.nazovRiadku[0]
+  return typeof prvy === 'string' && (prvy.trim() === dl.nazov.trim() || prvy.trim() === NAZOV_NOVEJ_DLAZDICE)
+}
+
+/**
+ * Premenovanie dlaždice (kolo k22 A4): kým Admin prvý text šablóny názvu riadku sám nezmenil
+ * (`nazovRiadkuIdeZaDlazdicou`), zmení sa s názvom – „Nová práca – celý byt“ nejde do ponuky pod dlaždicou
+ * „Záverečné upratovanie“. Ostatné časti šablóny (miestnosti, voľby, texty s podmienkou) ostávajú.
+ */
+export function premenujDlazdicu(dl: Dlazdica, nazov: string): Dlazdica {
+  if (!nazovRiadkuIdeZaDlazdicou(dl)) return { ...dl, nazov }
+  const [prvy, ...zvysok] = dl.nazovRiadku
+  return { ...dl, nazov, nazovRiadku: [nahradJadro(prvy as string, nazov), ...zvysok] }
+}
 
 /** Nová dlaždica na kusy (najjednoduchšia; zdroj množstva a cenu Admin zmení v paneli). */
 export function novaDlazdica(def: DefiniciaKonfiguratora, nazov: string, mj = 'ks'): Dlazdica {
@@ -263,13 +306,20 @@ export function pridajVolbu<P extends ParameterSVolbami>(p: P, volba: P['volby']
   return { ...p, volby: [...p.volby, volba] } as P
 }
 
-/** Nový parameter daného typu (prvá voľba pri parametroch s voľbami, aby prešlo overenie). */
+/**
+ * Nový parameter daného typu (prvá voľba pri parametroch s voľbami, aby prešlo overenie). „Voľby s cenou“ mimo
+ * materiálu k práci nemajú predvolenú voľbu (kolo k22 C5, nič predoznačené): `bezPredvolenej` – kým rozpočtár
+ * nevyberie, riadok s cenou podľa voľby je bez ceny (jadro to vie pri každej definícii, kolo k17 N5).
+ */
 export function novyParameter(dl: Dlazdica, typ: TypParametra, nazov: string): Parameter {
   const id = idZNazvu(nazov, dl.parametre.map((p) => p.id), 'p')
   const z = { id, nazov, podmienka: null }
   switch (typ) {
-    case 'cena':
-      return { ...z, typ, volby: [{ ...zakladVolby('a', 'Možnosť A'), katalog: null, rozmer: null }], predvolena: 'a', pravidlo: null, ukazCenu: false, vlastna: null }
+    case 'cena': {
+      const volby = [{ ...zakladVolby('a', 'Možnosť A'), katalog: null, rozmer: null }]
+      if (dl.mnozstvo.druh === 'zPrace') return { ...z, typ, volby, predvolena: 'a', pravidlo: null, ukazCenu: false, vlastna: null }
+      return { ...z, typ, volby, predvolena: null, bezPredvolenej: true, pravidlo: null, ukazCenu: false, vlastna: null }
+    }
     case 'priplatok':
       return { ...z, typ, volby: [{ ...zakladVolby('bez', 'Bez príplatku'), neutralna: true, percento: '0' }], predvolena: 'bez', vlastna: null }
     case 'vyska':
@@ -319,7 +369,10 @@ export function zmenTypParametra(p: Parameter, typ: TypParametra, dl: Dlazdica):
         : z.typ === 'vyska'
           ? zaklad.map((v) => ({ ...v, vyska: null }))
           : zaklad
-  return { ...z, volby, predvolena: 'predvolena' in p ? p.predvolena : null } as Parameter
+  const predvolena = 'predvolena' in p ? p.predvolena : null
+  // predvolená voľba sa prenesie; „bez predvolenej“ nového parametra s cenou platí iba bez nej (overenie by ju odmietlo)
+  const vysledok = { ...z, volby, predvolena } as Parameter
+  return vysledok.typ === 'cena' && predvolena !== null ? bezPoli(vysledok, 'bezPredvolenej') : vysledok
 }
 
 export function nahradParameter(dl: Dlazdica, p: Parameter): Dlazdica {
@@ -350,6 +403,35 @@ export function novaSucast(dl: Dlazdica, nazov: string): Sucast {
     zapnuta: true,
     upravitelna: false,
   }
+}
+
+/** Popis odpočtu v rozpise podľa odpočítanej dlaždice: jej názov malým začiatočným písmenom („− 4,32 stará omietka“). */
+export function popisOdpoctu(dl: Pick<Dlazdica, 'nazov'>): string {
+  return priponaRiadku(dl).slice(3).slice(0, 60)
+}
+
+/**
+ * Nový odpočet (kolo k22 C5): bez odpočítanej dlaždice – Admin ju vyberie sám (kým nie je, `chybyDefinicie` povie,
+ * že bez nej sa dlaždica neuloží), popis prázdny (dostane ho s dlaždicou – `zmenDlazdicuOdpoctu`). Odpočíta sa od
+ * prvej veličiny tejto dlaždice.
+ */
+export function novyOdpocet(dl: Pick<Dlazdica, 'mnozstvo'>): Odpocet {
+  const clen = dl.mnozstvo.druh === 'miestnosti' ? (dl.mnozstvo.cleny[0]?.id ?? 'plocha') : 'plocha'
+  return { ak: null, clen, odcitaj: { dlazdica: '', ak: null, cleny: [] }, popis: '' }
+}
+
+/** Odpočet ešte nemá vybranú dlaždicu (nový odpočet – kolo k22 C5). */
+export const bezDlazdiceOdpoctu = (o: Pick<Odpocet, 'odcitaj'>) => o.odcitaj.dlazdica === ''
+
+/**
+ * Iná odpočítaná dlaždica (kolo k22 B4): prvá veličina jej plochy, podmienka výskytov preč a popis za dlaždicou,
+ * kým ho Admin sám neprepísal – prázdny alebo rovný popisu doterajšej dlaždice (`popisOdpoctu`). „Stará omietka“ →
+ * Dlažba = „dlažba“, nie „stará omietka“.
+ */
+export function zmenDlazdicuOdpoctu(o: Odpocet, nova: Dlazdica | undefined, stara: Pick<Dlazdica, 'nazov'> | undefined): Odpocet {
+  const prvy = nova && nova.mnozstvo.druh === 'miestnosti' ? (nova.mnozstvo.cleny[0]?.id ?? 'plocha') : 'plocha'
+  const autoPopis = o.popis.trim() === '' || (stara !== undefined && o.popis === popisOdpoctu(stara))
+  return { ...o, odcitaj: { dlazdica: nova?.id ?? '', ak: null, cleny: nova ? [prvy] : [] }, popis: autoPopis ? (nova ? popisOdpoctu(nova) : '') : o.popis }
 }
 
 export function noveOdporucanie(krok: Krok, dlazdica: Id): Odporucanie {

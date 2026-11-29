@@ -118,9 +118,11 @@ describe('kedy editor ukáže polia k17 (tvar definície)', () => {
     expect(dlazdicaK17({ ...z, poznamky: [{ text: 'vždy' }] })).toBe(true)
     expect(dlazdicaK17({ ...z, parametre: [{ typ: 'text', id: 't', nazov: 'T', podmienka: null, placeholder: '', udaj: { pole: 'popis' } }] })).toBe(true)
     const cena: ParameterCeny = { typ: 'cena', id: 'p', nazov: 'P', podmienka: null, predvolena: null, pravidlo: null, ukazCenu: true, vlastna: null, volby: [] }
-    for (const x of [{ cenaPriCipe: 'kus' as const }, { vPrikaze: true as const }, { bezPredvolenej: true as const }, { vlastna: { druh: 'nazovCena' as const, text: 'x', znacky: [], placeholder: 'napr.' } }]) {
+    for (const x of [{ cenaPriCipe: 'kus' as const }, { vPrikaze: true as const }, { vlastna: { druh: 'nazovCena' as const, text: 'x', znacky: [], placeholder: 'napr.' } }]) {
       expect(dlazdicaK17({ ...z, parametre: [{ ...cena, ...x }] })).toBe(true)
     }
+    // kolo k22 C5: „bez predvolenej voľby“ má každý nový parameter s cenou – sama polia k17 neukáže
+    expect(dlazdicaK17({ ...z, parametre: [{ ...cena, bezPredvolenej: true }] })).toBe(false)
     expect(dlazdicaK17({ ...z, parametre: [{ typ: 'priplatok', id: 'q', nazov: 'Q', podmienka: null, predvolena: null, volby: [], vlastna: { druh: 'percento', text: 'x', znacky: [], placeholder: 'napr.' } }] })).toBe(true)
     expect(dlazdicaK17({ ...z, parametre: [cena] })).toBe(false)
     expect(dlazdicaK17({ ...z, sucasti: [sucastK17('s', 'S', null, { mnozstvo: { druh: 'hlavne', zParametra: 'c' } })] })).toBe(true)

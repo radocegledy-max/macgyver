@@ -10,8 +10,9 @@ import type { DefiniciaKonfiguratora, Dlazdica, Odpocet, PravidloSucasti, Sucast
 import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator'
 import { nastavHlavne, nastavKrat, nastavZnackyRiadku, novePravidloKusov, pravidloRiadku, prepniHmotu, rataZnackyRiadkov, znackyRiadkovDefinicie, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
 import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, textSucastiVeci, VELICINY } from '@/lib/sprava/definicia/texty'
-import { bezPoli, jeVec, maKarty, maVeci, miestoDlazdice, nahradDlazdicu, nastavHlavnu, novaSpotreba, novaSucast, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
+import { bezDlazdiceOdpoctu, bezPoli, jeVec, maKarty, maVeci, miestoDlazdice, nahradDlazdicu, nastavHlavnu, novaSpotreba, novaSucast, novyOdpocet, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice, zmenDlazdicuOdpoctu } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { CHYBA_DLAZDICE_ODPOCTU } from '@/lib/sprava/definicia/chyby'
 import { maPoliaK17, nahladZParametra, nastavZParametra, parametreCisla } from '@/lib/sprava/definicia/k17'
 import { CenaEditor } from './CenaEditor'
 import { FormularSpotreby } from './FormularSpotreby'
@@ -552,8 +553,10 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
         {dl.odpocty.length === 0 && <p className="text-sm font-medium text-ink-2">Dlaždica nič neodpočítava.</p>}
         <ol className="grid gap-2" aria-label="Odpočty">
           {dl.odpocty.map((o, i) => {
-            const ina = sMiestnostami.find((x) => x.id === o.odcitaj.dlazdica) ?? dl
-            const inaCleny = ina.mnozstvo.druh === 'miestnosti' ? ina.mnozstvo.cleny : []
+            // nový odpočet je bez dlaždice (k22 C5) – časti jej plochy a podmienka výskytov až po výbere
+            const bez = bezDlazdiceOdpoctu(o)
+            const ina = bez ? undefined : (sMiestnostami.find((x) => x.id === o.odcitaj.dlazdica) ?? dl)
+            const inaCleny = ina && ina.mnozstvo.druh === 'miestnosti' ? ina.mnozstvo.cleny : []
             return (
               <li key={i} className={RIADOK_PANELA} data-rz="odpocet">
                 <div className="flex items-start gap-2">
@@ -561,7 +564,7 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
                     {i + 1}. − {o.popis || 'odpočet'}
                   </p>
                   <TlacidlaRiadku
-                    nazov={`odpočet ${o.popis}`}
+                    nazov={`odpočet ${o.popis || i + 1}`}
                     prvy={i === 0}
                     posledny={i === dl.odpocty.length - 1}
                     onPosun={(smer) => {
@@ -583,41 +586,54 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
                   <VyberPola
                     popis="Odpočítať plochu dlaždice"
                     value={o.odcitaj.dlazdica}
+                    chyba={bez ? CHYBA_DLAZDICE_ODPOCTU : undefined}
                     onChange={(e) => {
+                      // k22 B4: popis ide za dlaždicou, kým ho Admin sám neprepísal
                       const x = sMiestnostami.find((y) => y.id === e.currentTarget.value)
-                      const prvy = x && x.mnozstvo.druh === 'miestnosti' ? (x.mnozstvo.cleny[0]?.id ?? 'plocha') : 'plocha'
-                      zmenOdpocet(i, { ...o, odcitaj: { dlazdica: e.currentTarget.value, ak: null, cleny: [prvy] } })
+                      zmenOdpocet(i, zmenDlazdicuOdpoctu(o, x, ina))
                     }}
+                    data-rz="dlazdica-odpoctu"
                   >
+                    {bez && <option value="">— vyberte dlaždicu —</option>}
                     {sMiestnostami.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.id === dl.id ? `${x.nazov} (iné výskyty tejto dlaždice)` : x.nazov}
                       </option>
                     ))}
                   </VyberPola>
-                  <fieldset>
-                    <legend className="text-sm font-bold text-ink">Ktoré časti jej plochy</legend>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      {inaCleny.map((c) => {
-                        const ma = o.odcitaj.cleny.includes(c.id)
-                        return (
-                          <label key={c.id} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-card px-3 text-[13px] font-bold ramik-pola">
-                            <input
-                              type="checkbox"
-                              checked={ma}
-                              onChange={(e) => {
-                                const nove = e.currentTarget.checked ? [...o.odcitaj.cleny, c.id] : o.odcitaj.cleny.filter((x) => x !== c.id)
-                                if (nove.length > 0) zmenOdpocet(i, { ...o, odcitaj: { ...o.odcitaj, cleny: nove } })
-                              }}
-                            />
-                            {nazovVeliciny(c.velicina)}
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </fieldset>
-                  <PodmienkaVyskytuEditor popis="Z jej výskytov" vzdy="Zo všetkých" hodnota={o.odcitaj.ak} onZmen={(ak) => zmenOdpocet(i, { ...o, odcitaj: { ...o.odcitaj, ak } })} dlazdica={ina} />
-                  <Pole popis="Popis v rozpise" value={o.popis} maxLength={60} placeholder="napr. obklad" onChange={(e) => zmenOdpocet(i, { ...o, popis: e.currentTarget.value })} napoveda="V zákazke „− 13,52 obklad“ pri miestnosti." />
+                  {ina && (
+                    <fieldset>
+                      <legend className="text-sm font-bold text-ink">Ktoré časti jej plochy</legend>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {inaCleny.map((c) => {
+                          const ma = o.odcitaj.cleny.includes(c.id)
+                          return (
+                            <label key={c.id} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-card px-3 text-[13px] font-bold ramik-pola">
+                              <input
+                                type="checkbox"
+                                checked={ma}
+                                onChange={(e) => {
+                                  const nove = e.currentTarget.checked ? [...o.odcitaj.cleny, c.id] : o.odcitaj.cleny.filter((x) => x !== c.id)
+                                  if (nove.length > 0) zmenOdpocet(i, { ...o, odcitaj: { ...o.odcitaj, cleny: nove } })
+                                }}
+                              />
+                              {nazovVeliciny(c.velicina)}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+                  {ina && <PodmienkaVyskytuEditor popis="Z jej výskytov" vzdy="Zo všetkých" hodnota={o.odcitaj.ak} onZmen={(ak) => zmenOdpocet(i, { ...o, odcitaj: { ...o.odcitaj, ak } })} dlazdica={ina} />}
+                  <Pole
+                    popis="Popis v rozpise"
+                    value={o.popis}
+                    maxLength={60}
+                    placeholder="napr. obklad"
+                    onChange={(e) => zmenOdpocet(i, { ...o, popis: e.currentTarget.value })}
+                    napoveda="V zákazke „− 13,52 obklad“ pri miestnosti. Kým ho neprepíšete, ide za vybranou dlaždicou."
+                    data-rz="popis-odpoctu"
+                  />
                 </div>
               </li>
             )
@@ -627,11 +643,8 @@ export function OdpoctyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dl
           variant="pridat"
           size="sm"
           className="mt-3"
-          onClick={() => {
-            const ina = sMiestnostami.find((x) => x.id !== dl.id) ?? dl
-            const prvy = ina.mnozstvo.druh === 'miestnosti' ? (ina.mnozstvo.cleny[0]?.id ?? 'plocha') : 'plocha'
-            zmen({ ...dl, odpocty: [...dl.odpocty, { ak: null, clen: cleny[0]?.id ?? 'plocha', odcitaj: { dlazdica: ina.id, ak: null, cleny: [prvy] }, popis: ina.nazov.toLowerCase() }] })
-          }}
+          onClick={() => zmen({ ...dl, odpocty: [...dl.odpocty, novyOdpocet(dl)] })}
+          data-rz="pridat-odpocet"
         >
           + Pridať odpočet
         </Button>

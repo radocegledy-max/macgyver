@@ -426,6 +426,24 @@ function VolbyParametra({
               </option>
             ))}
           </VyberPola>
+        ) : p.typ === 'cena' && !variant ? (
+          // k22 C5: „žiadna – vyberie rozpočtár“ = naozaj nič (bez predvolenej voľby); staré „bez predvolenej“ bez nej
+          // dáva v zákazke prvú voľbu – tak sa aj volá
+          <VyberPola
+            popis="Predvolená voľba"
+            value={hodnotaPredvolenejK17(p)}
+            onChange={(e) => zmen(nastavPredvolenuK17(p, e.currentTarget.value))}
+            napoveda={p.bezPredvolenej ? 'Nič nie je vybrané – kým rozpočtár nevyberie, riadok s cenou podľa tejto voľby je bez ceny.' : 'Vybraná pri novom výskyte.'}
+            data-rz="predvolena-volba"
+          >
+            <option value="">žiadna – vyberie rozpočtár</option>
+            {p.bezPredvolenej !== true && p.predvolena === null && <option value="-">prvá voľba v zozname</option>}
+            {p.volby.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nazov}
+              </option>
+            ))}
+          </VyberPola>
         ) : (
           <VyberPola
             popis={variant ? 'Predvolený variant' : 'Predvolená voľba'}
