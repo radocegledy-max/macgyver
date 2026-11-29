@@ -149,7 +149,7 @@ describe('spustenie skriptu', () => {
     expect(rozdiel.ok).toBe(true)
     if (!rozdiel.ok) return
     const vety = bez(vetyVysledku(v, nazov(r), rozdiel.rozdiel.zakazka.rozdiel.predaj))
-    expect(vety.hlavna).toMatch(/^Pridané 2 položky do Modul 1, \+.+€\.$/)
+    expect(vety.hlavna).toMatch(/^Pridané 2 položky do konfigurátora Modul 1, \+.+€\.$/)
     expect(vety.dalsie).toEqual(['Zapnuté: Modul 2.'])
     expect(vety.preskocene).toEqual(['neznamy – konfigurátor v zákazke nie je', 'Stará – položka cenníka je archivovaná', 'Penetrácia – už v zákazke je'])
   })
@@ -260,7 +260,7 @@ describe('spustenie skriptu', () => {
     expect(v2.operacie).toEqual([])
     expect(v2.preskocene.every((p) => p.dovod === 'dlazdicaUzMaVyskyt')).toBe(true)
     const vety = bez(vetyVysledku(v, (kod) => (kod === 'stavba-praca' ? 'Stavba – práca' : kod), '100'))
-    expect(vety.hlavna).toMatch(/^Zvolen(é|ých) \d+ prác(e)? do Stavba – práca, \+100,00 €\.$/)
+    expect(vety.hlavna).toMatch(/^Zvolen(é|ých) \d+ prác(e)? v Stavbe – práca, \+100,00 €\.$/)
     // vložené výskyty, neznámy štart, modul bez definície
     const v3 = spustiSkript(
       r,
@@ -302,7 +302,8 @@ describe('spustenie skriptu', () => {
     const v = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'stavba-praca', nazov: 'D', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'dlazba', miestnosti: null, parametre: {}, mnozstvo: null }] } }], k)
     expect(v.bezMiestnosti).toBe(true)
     expect([v.veciInde, v.bezMiesta]).toEqual([null, []])
-    expect(bez(vetyVysledku(v, (x) => x, null)).dalsie).toContain('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+    // kolo k20 (A3): veta nesľubuje, že práce dostanú množstvo samy
+    expect(bez(vetyVysledku(v, (x) => x, null)).dalsie).toContain('Práce sú zatiaľ bez miestností – po doplnení miestností ich v konfigurátore priraďte.')
   })
 
   it('zákazka bez miestností – veci sú pod „Inde“, radiátor podľa návrhu sa nepridá (veta povie prečo); práce 01 ako doteraz', () => {
@@ -315,7 +316,7 @@ describe('spustenie skriptu', () => {
     const vety = bez(vetyVysledku(v, (x) => x, null)).dalsie
     expect(vety).toContain('Veci sú pod „Inde“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.')
     expect(vety).toContain('Nepridané: Radiátor – zákazka nemá miestnosť s oknom.')
-    expect(vety).not.toContain('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+    expect(vety).not.toContain('Práce sú zatiaľ bez miestností – po doplnení miestností ich v konfigurátore priraďte.')
     // iba radiátory: nič sa nepridá, veta povie prečo
     const iba = spustiSkript(r, [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Radiátory', start: { druh: 'definicia', id: 'radiatory' } }], k)
     expect([iba.operacie, iba.bezMiestnosti, iba.veciInde]).toEqual([[], false, null])
@@ -334,12 +335,12 @@ describe('texty', () => {
     const n = (k: string) => ({ a: 'Stavba – práca', b: 'Batérie a sanita' })[k] ?? k
     expect(vetaKroku({ druh: 'konfiguratory', kody: ['a', 'b'] }, n)).toBe('Zapnúť konfigurátory: Stavba – práca a Batérie a sanita')
     expect(vetaKroku({ druh: 'konfiguratory', kody: ['a'] }, n)).toBe('Zapnúť konfigurátor: Stavba – práca')
-    expect(vetaKroku({ druh: 'zostava', modul: 'a', zostavaId: ID(1), nazov: 'Z' }, n)).toBe('Pridať zostavu „Z“ do Stavba – práca')
+    expect(vetaKroku({ druh: 'zostava', modul: 'a', zostavaId: ID(1), nazov: 'Z' }, n)).toBe('Pridať zostavu „Z“ do Stavby – práca')
     expect(bez(vetaKroku({ druh: 'polozky', modul: 'a', polozky: Array.from({ length: 12 }, (_, i) => ({ katalogPolozkaId: ID(i), nazov: '', pravidlo: { druh: 'cennik' as const } })) }, n))).toBe(
-      'Pridať 12 položiek do Stavba – práca',
+      'Pridať 12 položiek do Stavby – práca',
     )
-    expect(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'Kúpeľňa', start: { druh: 'definicia', id: 'kupelna' } }, n)).toBe('Rýchly štart „Kúpeľňa“ v Stavba – práca')
-    expect(bez(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'X', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'd', miestnosti: null, parametre: {}, mnozstvo: null }] } }, n))).toBe('Zvoliť 1 prácu v Stavba – práca')
+    expect(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'Kúpeľňa', start: { druh: 'definicia', id: 'kupelna' } }, n)).toBe('Rýchly štart „Kúpeľňa“ v Stavbe – práca')
+    expect(bez(vetaKroku({ druh: 'rychlyStart', modul: 'a', nazov: 'X', start: { druh: 'vyskyty', vyskyty: [{ dlazdica: 'd', miestnosti: null, parametre: {}, mnozstvo: null }] } }, n))).toBe('Zvoliť 1 prácu v Stavbe – práca')
     expect(bez(vetaKroku({ druh: 'prirazka', modul: 'b', prirazka: '0.125' }, n))).toBe('Prirážka Batérie a sanita: 12,5 %')
     expect(vetaKroku({ druh: 'texty', modul: 'b', poznamky: [], platby: [] }, n)).toBe('Texty Batérie a sanita: poznámky a splátky')
     expect(bez(percenta('0.25'))).toBe('25 %')

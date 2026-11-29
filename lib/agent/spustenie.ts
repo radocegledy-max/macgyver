@@ -8,9 +8,9 @@
  */
 import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
+import { aktivneDlazdice, modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
 import { modulyNaCitanie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
-import type { DefiniciaKonfiguratora, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
 import { vetaBezPrepojenia } from '@/lib/konfigurator/dynamicky/prace'
 import { doplnZavisle, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
@@ -71,6 +71,8 @@ export type VysledokSpustenia = {
   zapnute: string[]
   /** výskyty dlaždíc z rýchleho štartu podľa konfigurátora */
   vyskyty: { modul: string; pocet: number }[]
+  /** koľko z výskytov sú veci (kusy po miestnostiach – kolo k20, C2: „84 prác“ → „62 prác a 22 vecí“); chýba = 0 */
+  veci?: number
   prirazky: { modul: string; pred: Cislo; po: Cislo }[]
   texty: { modul: string; polia: ('poznamky' | 'termin' | 'platby')[] }[]
   /** výmery bez hodnoty, na ktoré pridané položky čakajú (aj nové, ktoré skript pridal bez hodnoty) */
@@ -83,9 +85,11 @@ export type VysledokSpustenia = {
   veciInde: string | null
   /**
    * veci, ktoré skript nemal kam dať (návrh „do každej miestnosti s oknom“ bez takej miestnosti …); kolo k16: aj podlaha
-   * bez miestnosti výberu – `veta` = prečo, keď to nie je miestnosť (podlaha ako pokládka bez pokládky v 01)
+   * bez miestnosti výberu – `veta` = prečo, keď to nie je miestnosť (podlaha ako pokládka bez pokládky v 01); kolo k20
+   * (C10): `zdroj` = dlaždica iného konfigurátora (kód a názov), z ktorej sa navrhuje – je zvolená, ale bez miestností
+   * („plávajúca podlaha v Stavbe – práca zatiaľ nemá miestnosti“)
    */
-  bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci; veta?: string }[]
+  bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci; veta?: string; zdroj?: { modul: string; dlazdica: string } }[]
   preskocene: Preskocena[]
 }
 
@@ -261,7 +265,8 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     if (pr.dovod === 'bezMiesta') {
       const podlaPrepojenia = vyskyty.some((x) => x.dlazdica === dl.id && x.podlaPrepojenia === true)
       if (!p.v.bezMiesta.some((y) => y.modul === krok.modul && y.nazov === dl.nazov)) {
-        p.v.bezMiesta.push({ nazov: dl.nazov, modul: krok.modul, miesto: pr.miesto, ...(podlaPrepojenia ? { veta: vetaBezPrepojenia(def.definicia, dl.id) } : {}) })
+        const zdroj = podlaPrepojenia ? zdrojBezMiestnosti(dl, ine, p.r.miestnosti.length) : null
+        p.v.bezMiesta.push({ nazov: dl.nazov, modul: krok.modul, miesto: pr.miesto, ...(zdroj ? { zdroj } : podlaPrepojenia ? { veta: vetaBezPrepojenia(def.definicia, dl.id) } : {}) })
       }
       continue
     }
@@ -280,13 +285,31 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     krok.modul,
     v.pridane.reduce((n, x) => n + x.vyskyty, 0),
   )
+  const veci = v.pridane.filter((x) => najdiDlazdicu(def.definicia, x.dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach')
+  const vyskytyVeci = veci.reduce((n, x) => n + x.vyskyty, 0)
+  if (vyskytyVeci > 0) p.v.veci = (p.v.veci ?? 0) + vyskytyVeci
   if (p.r.miestnosti.length === 0) {
     // bez miestností: práce čakajú na miestnosti, veci (kusy po miestnostiach) idú pod „Inde“; v definícii s vecami bez
     // plôch (03) na miestnosti nečaká nič iné (Rozvody, Pomocný materiál) – veta o prácach by tam nebola pravdivá
-    const veci = v.pridane.filter((x) => najdiDlazdicu(def.definicia, x.dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach')
     if (veci.length < v.pridane.length && (!maZdroj(def.definicia, ['kusyVMiestnostiach']) || maZdroj(def.definicia, ['miestnosti', 'odvodene']))) p.v.bezMiestnosti = true
     if (veci.length > 0) p.v.veciInde ??= def.definicia.texty.inde ?? 'Inde'
   }
+}
+
+/**
+ * Dlaždica iného konfigurátora, podľa ktorej sa vec navrhuje (prepojenie), je zvolená, ale bez miestností (kolo k20,
+ * C10 – skript v zákazke bez miestností, alebo pokládka, ktorej miestnosti ešte nikto nepriradil): kód a názov zdroja
+ * pre vetu „plávajúca podlaha v Stavbe – práca zatiaľ nemá miestnosti“. Zdroj tú dlaždicu nemá (vypnutý, bez výskytu),
+ * alebo má výskyt s miestnosťou → null (ostáva veta definície „V Stavbe – práca sa podlaha nekladie.“).
+ */
+function zdrojBezMiestnosti(dl: Dlazdica, ine: Readonly<Record<string, ZdrojPrac>> | undefined, miestnostiZakazky: number): { modul: string; dlazdica: string } | null {
+  const p = dl.prepojenie
+  const z = p ? ine?.[p.modul] : undefined
+  if (!p || !z?.zapnuty || !z.definicia || !z.konfig || !aktivneDlazdice(z.definicia, z.konfig).has(p.dlazdica)) return null
+  const vyskyty = z.konfig.dlazdice[p.dlazdica]?.vyskyty ?? []
+  const sMiestnostou = (v: (typeof vyskyty)[number]) => v.miestnosti.length > 0 || Object.keys(v.rozmiestnenie?.miestnosti ?? {}).length > 0 || (v.plochy?.length ?? 0) > 0
+  if (vyskyty.length === 0 || (miestnostiZakazky > 0 && vyskyty.some(sMiestnostou))) return null
+  return { modul: p.modul, dlazdica: najdiDlazdicu(z.definicia, p.dlazdica)?.nazov ?? p.dlazdica }
 }
 
 /** Niektorá dlaždica definície má zdroj množstva z `zdroje` (veci: kusy po miestnostiach; plochy: miestnosti, odvodené). */

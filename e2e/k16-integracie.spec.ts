@@ -248,7 +248,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami laminá
   await expect(d).toBeVisible(SERVER)
   const kroky = d.locator('[data-rz="kroky-skriptu"] [data-rz="krok-skriptu"]')
   await expect(kroky.filter({ hasText: obsahuje('Zapnúť konfigurátor: Podlaha') })).toHaveCount(1)
-  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 4 práce v Podlaha') })).toHaveCount(1)
+  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 4 práce v konfigurátore Podlaha') })).toHaveCount(1)
   // izby sa zopakujú značkami (izba okrem mokrej a kuchyne) – žiadna veta o tom, čo sa nedostane
   await expect(d).not.toContainText('Do skriptu sa nedostanú')
   await page.screenshot({ path: `${SNIMKY}/09-ulozit-skript-${testInfo.project.name}.png` })
@@ -261,7 +261,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami laminá
   await otvorZakazku(page, ciel)
   await otvorPanel(page)
   await prikaz(page, nazovSkriptu)
-  await expect(res(page)).toContainText(/Zvolené 4[\s\u00a0]práce do Podlaha, \+/, SERVER)
+  await expect(res(page)).toContainText(/Zvolené 4[\s\u00a0]práce v konfigurátore Podlaha, \+/, SERVER)
   await expect(res(page)).toContainText(obsahuje('Zapnuté: Podlaha.'))
   await cakajNaUlozenie(page)
   const po = await stav05(ciel)
