@@ -31,6 +31,21 @@ opravuje kódom iba tam, kde to ide všeobecne; text definície upraví admin v 
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B3
+
+Balík B3 (Správa), vetva `k20-b3`. Zoznam prác skriptu `praceKroku` / `textMiestnostiStartu`
+(`components/sprava/agent/texty.ts`) nad podkladmi editora (`lib/data/agent/zvyklosti.ts` – `parametreDlazdic`,
+`textyMiestnosti`, `miestnosti`); značky ľudsky `nazovZnacky`, technický kód `kodZNazvu`
+(`components/sprava/ciselniky/znacky.ts`), poradie časti zoznamu `poradieCasti` (`ciselniky/poradie.ts`); náznak posunu
+v `BoxTabulky` Správy (`components/sprava/BoxTabulkySpravy.tsx`, re-export z `prvky.tsx`).
+
+| Nález | Rozhodnutie (§4) | Stav | Prečo |
+|---|---|---|---|
+| C3 | zoznam aj z detailov kroku, odlíšenie výskytov | odlíšenie iba pri dlaždici vo **viacerých** výskytoch kroku: voľby ako krátky popis výskytu v konfigurátore (nie neutrálne voľby viditeľných parametrov, zapnuté prepínače; texty výskytu ako odtieň nie) a miestnosti menami šablóny („celý byt“, „Kúpeľňa, WC“, „Obývačka, Spálňa a 2 ďalšie“), **bez častí, ktoré majú všetky jej výskyty**; úplne rovnaké výskyty „Maľba (1)“, „Maľba (2)“ („(2)“ ako stĺpce vecí v rozpočte). VZOR-ový štart „Kompletná rekonštrukcia“: „Maľba – Biela · celý byt“, „Maľba – Farebná · 1 stena · Obývačka“. Riadok „práca“ nie je: dlaždica, ktorú konfigurátor už neponúka (zmazaná **alebo skrytá** – štart ju preskočí), = štítok „1 práca sa preskočí – konfigurátor ju už neponúka“ (ako „položka sa preskočí“) | jeden výskyt netreba odlišovať (pokoj); spoločné časti nič nerozlišujú; skrytú dlaždicu štart v zákazke tiež nepridá |
+| C7 | bez názvu na koniec / pod nadpis, kód skryť, značky ľudsky | kódy bez názvu sú pod zoznamom **zbalené** „Kódy bez názvu (N)“ (veta: napr. z Excelu, v kroku 2 sa neponúkajú, s názvom sa ponúknu), nie „Kódy z Excelu“ – kód bez názvu môže založiť aj admin; poradie sa mení v každom zozname zvlášť, druhý zoznam si miesta v uloženom poradí nechá. Skrytý je iba **technický kód = názov bez diakritiky** („obyvacka“, „detska-izba“, „wc“); číslo miestnosti („9.98 Komora“) ostáva (aj v popisoch tlačidiel). Značka ľudsky: názov miestnosti šablóny, z ktorej vznikla („kupelna“ → „kúpeľňa“, „wc“ → „WC“), inak slovník značiek konfigurátorov („mokra“ → „mokrá miestnosť“, „vonkajsia“ → „vonkajšia“, „izba“), inak značka s medzerami („pod-strechou“ → „pod strechou“) – v zozname aj v čipoch úpravy; hlášky menujú miestnosť názvom („Miestnosť „Balkón“ je uložená.“) | číslo miestnosti z projektu nie je strojové slovo; čip úpravy so slovom iným ako zoznam by mätol |
+| C8 | menej stĺpcov alebo naznačený posun | **oboje:** stĺpce podľa šírky **boxu** (container query), nie okna – cenník od 960 px boxu všetky, užší box Dodávateľa a „cena platí od …“ (+ „nová od …“) pod názvom; História od 900 px všetky, užší Kedy (pod ním kto), Čo (pod ním zákazka), Zmena. Pri 1 024 aj 768 – 1 023 px okna sa tabuľky zmestia bez posunu; pri 390 sa posúvajú a **každá tabuľka Správy** (`BoxTabulky`) má pri pokračovaní vpravo tichý prechod do plochy boxu a v riadku hlavičky malú šípku v krúžku (zmiznú na konci posunu) | prah „1 200 px okna“ by pri 1 280 px (box 928 px) tabuľku znova useknul; 390 je tiež < 1 200 a bez stĺpcov navyše sa nezmestí |
+| C9 | veta bez sľubu | „Zmena cenníka tieto zákazky nezmení – ceny v nich ostávajú.“ (pri jednej „túto zákazku … v nej“) | – |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Druhý prechod (P2, 29. 11. 2026, plné znenie so snímkami a príčinami v scratchi koordinátora `k20/p/NALEZY.md`):

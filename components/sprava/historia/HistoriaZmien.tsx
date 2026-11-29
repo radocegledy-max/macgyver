@@ -22,6 +22,13 @@ export type VybranyFilter = FilterHistorieVAdrese
 /** Bunka tabuľky histórie – viac riadkov textu, preto zarovnaná hore. */
 const BUNKA = TABULKA.bunka.replace('align-middle', 'align-top')
 
+/**
+ * Stĺpce Kto a Zákazka iba v boxe od 900 px (kolo k20 C8 – pri 1 024 px okna by sa tabuľka useknula bez náznaku);
+ * v užšom boxe je kto pod časom a zákazka pod tým, čo sa stalo (`V_UZKOM`). Box je `@container`.
+ */
+const STLPEC_SIROKEHO = 'hidden @min-[900px]:table-cell'
+const V_UZKOM = '@min-[900px]:hidden'
+
 /** Box poľa dátumu vo vzhľade polí (`Pole`): 44 px, rámik, chyba rámikom 2 px. */
 const DATUM = 'min-h-11 rounded-xl bg-card pl-3.5 ramik-pola'
 
@@ -37,7 +44,8 @@ export type HistoriaZmienProps = {
  * Správa · História zmien (Vzhľad B §4.7, iba Admin): AuditLog čitateľne v **tabuľke v boxe** – kedy, kto, zákazka, čo
  * sa stalo (ľudský popis, nie technický kľúč) a pole so starou → novou hodnotou. Filtre zákazka, kto a druh zmeny sú
  * v jednom riadku (polia 44 px), obdobie (od – do) pod „Viac filtrov“; všetky sú v adrese (server načíta stranu).
- * Stránkovanie Novšie / Staršie v pätke boxu. Široká tabuľka sa na úzkej obrazovke posúva vo vlastnom boxe.
+ * Stránkovanie Novšie / Staršie v pätke boxu. V užšom boxe tri stĺpce (Kedy s kto, Čo so zákazkou, Zmena); na
+ * mobile sa tabuľka posúva vo vlastnom boxe s naznačeným pokračovaním vpravo.
  */
 export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienProps) {
   const id = useId()
@@ -181,7 +189,9 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
         ) : (
           <BoxTabulky
             nazov="Záznamy histórie"
-            minSirka={900}
+            minSirka={560}
+            // stĺpce Kto a Zákazka podľa šírky boxu (kolo k20 C8)
+            className="@container"
             pata={
               strana.pocetStran > 1 ? (
                 <nav aria-label="Stránkovanie histórie" className="flex w-full flex-wrap items-center gap-2">
@@ -210,10 +220,10 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
                   <th scope="col" className={cx(TABULKA.hlavicka, 'w-40')}>
                     Kedy
                   </th>
-                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-32')}>
+                  <th scope="col" className={cx(TABULKA.hlavicka, STLPEC_SIROKEHO, 'w-32')}>
                     Kto
                   </th>
-                  <th scope="col" className={cx(TABULKA.hlavicka, 'w-40')}>
+                  <th scope="col" className={cx(TABULKA.hlavicka, STLPEC_SIROKEHO, 'w-40')}>
                     Zákazka
                   </th>
                   <th scope="col" className={cx(TABULKA.hlavicka, 'w-[30%]')}>
@@ -238,31 +248,49 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
   )
 }
 
+/** Kto zmenu spravil (meno, zdroj „AI“, „späť“ / „znova“). */
+function KtoZmeny({ r, className }: { r: RiadokHistorie; className?: string }) {
+  return (
+    <span className={cx('flex flex-wrap items-center gap-1.5 font-semibold', className)}>
+      {r.kto}
+      {r.zdroj && <Chip>{r.zdroj}</Chip>}
+      {r.spatZnova && <Chip>{r.spatZnova}</Chip>}
+    </span>
+  )
+}
+
+/** Zákazka zmeny (odkaz), zmazaná zákazka tichým textom, zmena mimo zákaziek „Správa“. */
+function ZakazkaZmeny({ r }: { r: RiadokHistorie }) {
+  if (r.zakazka?.id)
+    return (
+      <Link href={TRASY.zakazka(r.zakazka.id)} className="font-semibold text-ink underline decoration-ramik-2 underline-offset-2 hover:decoration-ink">
+        {r.zakazka.text}
+      </Link>
+    )
+  return <span className="text-ink-2">{r.zakazka ? r.zakazka.text : 'Správa'}</span>
+}
+
 function RiadokZmeny({ r }: { r: RiadokHistorie }) {
   return (
     <tr data-zaznam={r.id} className={TABULKA.riadok}>
-      <td className={cx(BUNKA, 'whitespace-nowrap text-[13px] font-semibold num')}>{r.kedy}</td>
-      <td className={BUNKA}>
-        <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-          {r.kto}
-          {r.zdroj && <Chip>{r.zdroj}</Chip>}
-          {r.spatZnova && <Chip>{r.spatZnova}</Chip>}
-        </span>
+      <td className={cx(BUNKA, 'whitespace-nowrap text-[13px] font-semibold num')}>
+        {r.kedy}
+        {/* úzky box: kto pod časom */}
+        <KtoZmeny r={r} className={cx('mt-1 whitespace-normal text-base', V_UZKOM)} />
       </td>
-      <td className={cx(BUNKA, '[overflow-wrap:anywhere]')}>
-        {r.zakazka?.id ? (
-          <Link href={TRASY.zakazka(r.zakazka.id)} className="font-semibold text-ink underline decoration-ramik-2 underline-offset-2 hover:decoration-ink">
-            {r.zakazka.text}
-          </Link>
-        ) : r.zakazka ? (
-          <span className="text-ink-2">{r.zakazka.text}</span>
-        ) : (
-          <span className="text-ink-2">Správa</span>
-        )}
+      <td className={cx(BUNKA, STLPEC_SIROKEHO)}>
+        <KtoZmeny r={r} />
+      </td>
+      <td className={cx(BUNKA, STLPEC_SIROKEHO, '[overflow-wrap:anywhere]')}>
+        <ZakazkaZmeny r={r} />
       </td>
       <td className={BUNKA}>
         <span className="block font-bold">{r.co}</span>
         {r.predmet && <span className="block text-[13px] font-medium text-ink-2 [overflow-wrap:anywhere]">{r.predmet}</span>}
+        {/* úzky box: zákazka pod tým, čo sa stalo */}
+        <span className={cx('mt-1 block text-[13px] [overflow-wrap:anywhere]', V_UZKOM)}>
+          <ZakazkaZmeny r={r} />
+        </span>
       </td>
       <td className={cx(BUNKA, '[overflow-wrap:anywhere]')}>
         {r.pole !== null && (

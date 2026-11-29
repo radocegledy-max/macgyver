@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useId, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useId, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { Zaskrtnutie } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { Pole, TRIEDA_STITKU } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import type { DruhKonfliktu } from '@/lib/data/odpovede'
 import { fcislo, NB, plural } from '@/lib/kalkulacia/format'
 import { zmazSablonuMiestnosti, zoradSablonyMiestnosti } from '@/lib/sprava/akcie'
@@ -23,11 +24,20 @@ import {
 } from '@/lib/sprava/vstupy-miestnosti'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { KartaCiselnika } from './KartaCiselnika'
+import { poradieCasti } from './poradie'
 import { OznamPoradia, usePoradie } from './Poradie'
 import { chybyPoli } from './spolocne'
+import { kodZNazvu, nazovZnacky } from './znacky'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
 
-const popisMiestnosti = (m: SablonaMiestnosti) => (m.nazov ? `${m.kod} ${m.nazov}` : m.kod)
+/**
+ * Názov riadku v popisoch tlačidiel a formulára: názov bez technického kódu („Balkón“, nie „balkon Balkón“), číslo
+ * miestnosti s názvom („9.98 Komora“), kód bez názvu („1.01“).
+ */
+const popisMiestnosti = (m: SablonaMiestnosti) => (!m.nazov.trim() ? m.kod : kodZNazvu(m) ? m.nazov : `${m.kod} ${m.nazov}`)
+/** Miestnosť v hláške: názov, bez neho kód. */
+const vHlaske = (m: { kod: string; nazov: string }) => m.nazov.trim() || m.kod.trim()
+const kluc = (m: SablonaMiestnosti) => m.id
 
 /** Rozmery a kusy šablóny v riadku zoznamu: „5,00 × 4,00 m · 2 dvere · 1 okno“. */
 export function textUdajovSablony(m: Pick<SablonaMiestnosti, 'dlzka' | 'sirka' | 'dvere' | 'okna'>): string {
@@ -46,6 +56,10 @@ type ZoznamSablony = { miestnosti: SablonaMiestnosti[]; znacky?: string[] }
  * konfigurátory vyberajú predvolené miestnosti, aj vlastná) a **„V novej zákazke“** (nová prázdna zákazka miestnosť
  * dostane; predvolene nie). Aktívne miestnosti s názvom sú čipy „Pridať miestnosť“ v kroku 2. Admin pridáva,
  * upravuje, mení poradie, deaktivuje a maže nepoužité; Rozpočtár číta.
+ *
+ * Kolo k20 C7: navrchu iba miestnosti s názvom (technický kód, ktorý je len názvom bez diakritiky, sa neukazuje;
+ * značky ľudsky – `nazovZnacky`), kódy bez názvu (z Excelu) sú pod nimi zbalené „Kódy bez názvu (N)“. Poradie sa
+ * mení v každom zozname zvlášť – druhý zoznam si svoje miesta v uloženom poradí nechá (`poradieCasti`).
  */
 export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, upravy }: { miestnosti: SablonaMiestnosti[]; znacky: string[]; upravy: boolean }) {
   const id = useId()
@@ -57,76 +71,104 @@ export function Miestnosti({ miestnosti: pociatocne, znacky: pociatocneZnacky, u
     setMiestnosti(v.miestnosti)
     if (v.znacky) setZnacky(v.znacky)
   }, [])
+  const sNazvom = useMemo(() => miestnosti.filter((m) => m.nazov.trim() !== ''), [miestnosti])
+  const bezNazvu = useMemo(() => miestnosti.filter((m) => m.nazov.trim() === ''), [miestnosti])
 
   const zorad = useCallback(async (ids: string[]) => {
     const v = await zoradSablonyMiestnosti(ids)
     return v.ok ? { ok: true as const, zoznam: v.miestnosti } : { ok: false as const, sprava: v.sprava }
   }, [])
+  // časť zoznamu: nové poradie na miesta, ktoré časť v celom zozname mala; uloží sa celé poradie
+  const nastavCast = useCallback((cast: SablonaMiestnosti[]) => setMiestnosti((cely) => poradieCasti(cely, cast, kluc)), [])
+  const zoradCast = useCallback((ids: string[]) => zorad(poradieCasti(miestnosti.map(kluc), ids, (x) => x)), [miestnosti, zorad])
   const onChyba = useCallback((sprava: string) => setHlasenie({ druh: 'chyba', text: sprava }), [])
-  const poradie = usePoradie({ polozky: miestnosti, nastav: setMiestnosti, kluc: (m: SablonaMiestnosti) => m.id, nazov: popisMiestnosti, uloz: zorad, onChyba })
+  const poradie = usePoradie({ polozky: sNazvom, nastav: nastavCast, kluc, nazov: popisMiestnosti, uloz: zoradCast, onChyba })
+  const poradieKodov = usePoradie({ polozky: bezNazvu, nastav: nastavCast, kluc, nazov: popisMiestnosti, uloz: zoradCast, onChyba })
+
+  const zoznam = (
+    polozky: SablonaMiestnosti[],
+    p: ReturnType<typeof usePoradie<SablonaMiestnosti>>,
+    moznosti: { nazov: string; stlpce: [string, string]; prazdny: string },
+  ) => (
+    <ZoznamCiselnika
+      nazov={moznosti.nazov}
+      atribut="miestnost"
+      polozky={polozky}
+      kluc={kluc}
+      popis={popisMiestnosti}
+      aktivna={(m) => m.aktivna}
+      stlpce={moznosti.stlpce}
+      hlavny={(m) => (
+        <>
+          {m.nazov || <span className="num">{m.kod}</span>}
+          {m.nazov && !kodZNazvu(m) && <span className="ml-2 text-[13px] font-medium text-ink-2 num">{m.kod}</span>}
+        </>
+      )}
+      vedlajsi={(m) => (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {/* kód bez názvu (z Excelu) slúži iba údaju „Miestnosť“ položiek – rozmery sa pri ňom neukazujú */}
+          {m.nazov && <span className="num">{textUdajovSablony(m)}</span>}
+          {m.znacky.map((z) => (
+            <Chip key={z}>{nazovZnacky(z, sNazvom)}</Chip>
+          ))}
+          {m.vNovejZakazke && <Chip tone="accent">v novej zákazke</Chip>}
+          {!m.nazov && m.znacky.length === 0 && !m.vNovejZakazke && <span className="text-ink-2 max-md:hidden">—</span>}
+        </span>
+      )}
+      upravy={upravy}
+      otvoreny={otvorena}
+      onOtvor={setOtvorena}
+      posun={p.posun}
+      uklada={p.uklada}
+      kontajner={p.kontajner}
+      prazdny={moznosti.prazdny}
+      editor={(m) => (
+        <UpravaMiestnosti
+          key={m.id}
+          m={m}
+          znacky={znacky}
+          sablona={sNazvom}
+          onHotovo={(v, text) => {
+            prevezmi(v)
+            setHlasenie({ druh: 'ok', text })
+          }}
+          onZoznam={prevezmi}
+          onZavri={() => setOtvorena(null)}
+        />
+      )}
+    />
+  )
 
   return (
-    <KartaCiselnika
-      nadpis="Miestnosti"
-      popis="Miestnosti, ktoré sa v kroku 2 zákazky pridajú jedným klikom – s predvolenými rozmermi, dverami, oknami a značkami. Kódy bez názvu (z Excelu) sa ako čip neponúkajú."
-      idNadpisu={`${id}-nadpis`}
-    >
+    <KartaCiselnika nadpis="Miestnosti" popis="Miestnosti, ktoré sa v kroku 2 zákazky pridajú jedným klikom – s predvolenými rozmermi, dverami, oknami a značkami." idNadpisu={`${id}-nadpis`}>
       <RiadokStavu hlasenie={hlasenie} />
-      <ZoznamCiselnika
-        nazov="Miestnosti"
-        atribut="miestnost"
-        polozky={miestnosti}
-        kluc={(m) => m.id}
-        popis={popisMiestnosti}
-        aktivna={(m) => m.aktivna}
-        stlpce={['Miestnosť', 'Predvolené v zákazke']}
-        hlavny={(m) => (
-          <>
-            {m.nazov || <span className="num">{m.kod}</span>}
-            {m.nazov && <span className="ml-2 text-[13px] font-medium text-ink-2 num">{m.kod}</span>}
-          </>
-        )}
-        vedlajsi={(m) => (
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* kód bez názvu (z Excelu) slúži iba údaju „Miestnosť“ položiek – čip v kroku 2 nemá */}
-            <span className={m.nazov ? 'num' : 'text-ink-2'}>{m.nazov ? textUdajovSablony(m) : 'bez názvu – v kroku 2 sa neponúka'}</span>
-            {m.znacky.map((z) => (
-              <Chip key={z}>{z}</Chip>
-            ))}
-            {m.vNovejZakazke && <Chip tone="accent">v novej zákazke</Chip>}
-          </span>
-        )}
-        upravy={upravy}
-        otvoreny={otvorena}
-        onOtvor={setOtvorena}
-        posun={poradie.posun}
-        uklada={poradie.uklada}
-        kontajner={poradie.kontajner}
-        prazdny="Číselník je prázdny. Pridajte prvú miestnosť, napríklad „Kúpeľňa“."
-        editor={(m) => (
-          <UpravaMiestnosti
-            key={m.id}
-            m={m}
-            znacky={znacky}
-            onHotovo={(v, text) => {
-              prevezmi(v)
-              setHlasenie({ druh: 'ok', text })
-            }}
-            onZoznam={prevezmi}
-            onZavri={() => setOtvorena(null)}
-          />
-        )}
-      />
+      {zoznam(sNazvom, poradie, {
+        nazov: 'Miestnosti',
+        stlpce: ['Miestnosť', 'Predvolené v zákazke'],
+        prazdny: bezNazvu.length > 0 ? 'Zatiaľ žiadna miestnosť s názvom. Pridajte prvú, napríklad „Kúpeľňa“.' : 'Číselník je prázdny. Pridajte prvú miestnosť, napríklad „Kúpeľňa“.',
+      })}
       <OznamPoradia text={poradie.oznam} />
       {upravy && (
         <NovaMiestnost
           miestnosti={miestnosti}
           znacky={znacky}
-          onPridana={(v, kod) => {
+          sablona={sNazvom}
+          onPridana={(v, text) => {
             prevezmi(v)
-            setHlasenie({ druh: 'ok', text: `Miestnosť „${kod}“ je pridaná na koniec.` })
+            setHlasenie({ druh: 'ok', text })
           }}
         />
+      )}
+      {bezNazvu.length > 0 && (
+        <Rozbalenie nazov={`Kódy bez názvu (${bezNazvu.length})`} className="-ml-2 mt-6" rz="kody-bez-nazvu">
+          <div className="ml-2 mt-1">
+            <p className="max-w-3xl text-[13px] font-medium text-ink-2">
+              Kódy miestností bez názvu, napríklad z Excelu. Patria k údaju „Miestnosť“ pri položkách a v kroku 2 sa neponúkajú – keď kódu dáte názov, ponúkne sa medzi miestnosťami.
+            </p>
+            <div className="mt-3">{zoznam(bezNazvu, poradieKodov, { nazov: 'Kódy bez názvu', stlpce: ['Kód', 'Značky'], prazdny: '' })}</div>
+            <OznamPoradia text={poradieKodov.oznam} />
+          </div>
+        </Rozbalenie>
       )}
     </KartaCiselnika>
   )
@@ -142,6 +184,7 @@ function PoliaSablony({
   chyby,
   setChyby,
   znacky,
+  sablona,
   novy = false,
 }: {
   polia: PoliaSablonyMiestnosti
@@ -149,6 +192,8 @@ function PoliaSablony({
   chyby: Record<string, string>
   setChyby: Dispatch<SetStateAction<Record<string, string>>>
   znacky: readonly string[]
+  /** miestnosti šablóny s názvom – značky ľudsky */
+  sablona: readonly { nazov: string }[]
   novy?: boolean
 }) {
   const zrusChybu = (pole: string) => setChyby((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== pole)))
@@ -178,6 +223,7 @@ function PoliaSablony({
       <ZnackySablony
         vybrane={polia.znacky}
         ponuka={znacky}
+        sablona={sablona}
         chyba={chyby.znacky}
         onZmena={(z) => {
           setPolia((p) => ({ ...p, znacky: z }))
@@ -203,17 +249,29 @@ const CIP_ZNACKY =
 /**
  * Značky miestnosti ako čipy so zaškrtnutím (`fieldset` / `legend`): značky z definícií konfigurátorov a zo šablón,
  * vybrané navyše; „Pridať značku“ pridá vlastnú (malé písmená bez diakritiky; Enter v poli ju pridá – formulár sa
- * neodošle).
+ * neodošle). Čip ukáže značku ľudsky (`nazovZnacky` – „mokrá miestnosť“), uloží sa značka.
  */
-function ZnackySablony({ vybrane, ponuka, chyba, onZmena }: { vybrane: string[]; ponuka: readonly string[]; chyba?: string; onZmena: (z: string[]) => void }) {
+function ZnackySablony({
+  vybrane,
+  ponuka,
+  sablona,
+  chyba,
+  onZmena,
+}: {
+  vybrane: string[]
+  ponuka: readonly string[]
+  sablona: readonly { nazov: string }[]
+  chyba?: string
+  onZmena: (z: string[]) => void
+}) {
   const id = useId()
   const [vlastna, setVlastna] = useState('')
   const [chybaVlastnej, setChybaVlastnej] = useState<string | null>(null)
-  const vsetky = [...new Set([...ponuka, ...vybrane])].sort((a, b) => a.localeCompare(b, 'sk'))
+  const vsetky = [...new Set([...ponuka, ...vybrane])].map((z) => ({ z, nazov: nazovZnacky(z, sablona) })).sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))
   const prepni = (z: string, zapnut: boolean) => onZmena(zapnut ? [...vybrane, z] : vybrane.filter((x) => x !== z))
   const pridaj = () => {
     const z = znackaZTextu(vlastna)
-    if (!z) return setChybaVlastnej('Značka musí obsahovať aspoň jedno písmeno alebo číslicu, napríklad „satnik“.')
+    if (!z) return setChybaVlastnej('Značka musí obsahovať aspoň jedno písmeno alebo číslicu, napríklad „šatník“.')
     if (!vybrane.includes(z) && vybrane.length >= NAJVIAC_ZNACIEK) return setChybaVlastnej(`Miestnosť smie mať najviac ${NAJVIAC_ZNACIEK} značiek.`)
     setChybaVlastnej(null)
     setVlastna('')
@@ -224,14 +282,14 @@ function ZnackySablony({ vybrane, ponuka, chyba, onZmena }: { vybrane: string[];
     <fieldset className="min-w-0 basis-full" aria-describedby={`${id}-p`} data-rz="znacky-sablony">
       <legend className={TRIEDA_STITKU}>Značky</legend>
       <p id={`${id}-p`} className="mt-0.5 text-[13px] font-medium text-ink-2">
-        Podľa značiek konfigurátory vyberajú predvolené miestnosti – napríklad dlažbu do miestností so značkou „mokra“.
+        Podľa značiek konfigurátory vyberajú predvolené miestnosti – napríklad dlažbu do miestností so značkou „mokrá miestnosť“.
       </p>
       {vsetky.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {vsetky.map((z) => (
+          {vsetky.map(({ z, nazov }) => (
             <label key={z} className={CIP_ZNACKY} data-znacka={z}>
               <input type="checkbox" checked={vybrane.includes(z)} onChange={(e) => prepni(z, e.currentTarget.checked)} />
-              {z}
+              {nazov}
             </label>
           ))}
         </div>
@@ -252,7 +310,7 @@ function ZnackySablony({ vybrane, ponuka, chyba, onZmena }: { vybrane: string[];
           }}
           chyba={chybaPola}
           maxLength={40}
-          placeholder="napr. satnik"
+          placeholder="napr. šatník"
           className="w-full sm:w-52"
         />
         {/* vedľa poľa zarovnané s ním (pod štítkom); na úzkej obrazovke pod poľom */}
@@ -267,12 +325,14 @@ function ZnackySablony({ vybrane, ponuka, chyba, onZmena }: { vybrane: string[];
 function UpravaMiestnosti({
   m,
   znacky,
+  sablona,
   onHotovo,
   onZoznam,
   onZavri,
 }: {
   m: SablonaMiestnosti
   znacky: readonly string[]
+  sablona: readonly { nazov: string }[]
   onHotovo: (v: ZoznamSablony, text: string) => void
   onZoznam: (v: ZoznamSablony) => void
   onZavri: () => void
@@ -321,7 +381,7 @@ function UpravaMiestnosti({
         setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
         const o = await upravMiestnostSablony(m.id, zmeny, m.verziaRiadku)
         if (!o.ok) return chybaOdpovede(o)
-        onHotovo(o, `Miestnosť „${v.data.kod ?? m.kod}“ je uložená.`)
+        onHotovo(o, `Miestnosť „${vHlaske({ kod: v.data.kod ?? m.kod, nazov: v.data.nazov ?? m.nazov })}“ je uložená.`)
         onZavri()
       }}
       onPrepniAktivnu={async () => {
@@ -329,23 +389,33 @@ function UpravaMiestnosti({
         const o = await upravMiestnostSablony(m.id, { aktivna: !m.aktivna }, m.verziaRiadku)
         if (!o.ok) return chybaOdpovede(o)
         setHlasenie(null)
-        onHotovo(o, m.aktivna ? `Miestnosť „${m.kod}“ je deaktivovaná.` : `Miestnosť „${m.kod}“ je znova aktívna.`)
+        onHotovo(o, m.aktivna ? `Miestnosť „${vHlaske(m)}“ je deaktivovaná.` : `Miestnosť „${vHlaske(m)}“ je znova aktívna.`)
       }}
-      coZmazat={`miestnosť „${m.kod}“`}
+      coZmazat={`miestnosť „${vHlaske(m)}“`}
       onZmaz={async () => {
         setHlasenie({ druh: 'pracuje', text: 'Maže sa…' })
         const o = await zmazSablonuMiestnosti(m.id, m.verziaRiadku)
         if (!o.ok) return chybaOdpovede(o)
-        onHotovo(o, `Miestnosť „${m.kod}“ je zmazaná.`)
+        onHotovo(o, `Miestnosť „${vHlaske(m)}“ je zmazaná.`)
         onZavri()
       }}
     >
-      <PoliaSablony polia={polia} setPolia={setPolia} chyby={chyby} setChyby={setChyby} znacky={znacky} />
+      <PoliaSablony polia={polia} setPolia={setPolia} chyby={chyby} setChyby={setChyby} znacky={znacky} sablona={sablona} />
     </EditorRiadku>
   )
 }
 
-function NovaMiestnost({ miestnosti, znacky, onPridana }: { miestnosti: readonly SablonaMiestnosti[]; znacky: readonly string[]; onPridana: (v: ZoznamSablony, kod: string) => void }) {
+function NovaMiestnost({
+  miestnosti,
+  znacky,
+  sablona,
+  onPridana,
+}: {
+  miestnosti: readonly SablonaMiestnosti[]
+  znacky: readonly string[]
+  sablona: readonly { nazov: string }[]
+  onPridana: (v: ZoznamSablony, text: string) => void
+}) {
   const [polia, setPolia] = useState<PoliaSablonyMiestnosti>(PRAZDNA_SABLONA)
   const [chyby, setChyby] = useState<Record<string, string>>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -370,10 +440,10 @@ function NovaMiestnost({ miestnosti, znacky, onPridana }: { miestnosti: readonly
         }
         setHlasenie(null)
         setPolia(PRAZDNA_SABLONA)
-        onPridana(o, polia.kod.trim())
+        onPridana(o, polia.nazov.trim() ? `Miestnosť „${polia.nazov.trim()}“ je pridaná na koniec.` : `Kód „${polia.kod.trim()}“ je pridaný na koniec kódov bez názvu.`)
       }}
     >
-      <PoliaSablony polia={polia} setPolia={setPolia} chyby={chyby} setChyby={setChyby} znacky={znacky} novy />
+      <PoliaSablony polia={polia} setPolia={setPolia} chyby={chyby} setChyby={setChyby} znacky={znacky} sablona={sablona} novy />
     </PridanieDoCiselnika>
   )
 }

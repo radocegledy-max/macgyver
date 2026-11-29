@@ -37,6 +37,14 @@ describe('prvky Správy', () => {
     expect(html).toContain('overflow-x-auto')
     expect(html).toContain('min-width:760px')
     expect(html).toMatch(/border-t border-line-2[^>]*><span>Strana 1<\/span>/)
+    // kolo k20 C8: obal (triedy volajúceho – `@container`, okraje) a náznak posunu až po zmeraní v prehliadači
+    const obal = renderToStaticMarkup(
+      <BoxTabulky nazov="Záznamy histórie" className="@container mt-1" data-rz="box">
+        <table />
+      </BoxTabulky>,
+    )
+    expect(obal).toMatch(/^<div class="relative @container mt-1"><div class="relative overflow-hidden rounded-card[^"]*" data-rz="box">/)
+    expect(obal).not.toContain('naznak-posunu')
   })
   it('formulár v boxe s pätkou cez celú šírku boxu; „Neuložené zmeny“ pri zmene', () => {
     const html = renderToStaticMarkup(

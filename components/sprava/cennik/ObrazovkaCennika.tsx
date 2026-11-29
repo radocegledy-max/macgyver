@@ -294,6 +294,8 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
           <BoxTabulky
             nazov="Tabuľka položiek cenníka"
             minSirka={MIN_SIRKA_CENNIKA}
+            // stĺpce Dodávateľ a Platí od podľa šírky boxu (ZoznamCennika – kolo k20 C8)
+            className="@container"
             pata={
               <>
                 <p className="min-h-11 content-center px-2 text-[13px] font-semibold text-ink-2 num" role="status" data-rz="rozsah-cennika">

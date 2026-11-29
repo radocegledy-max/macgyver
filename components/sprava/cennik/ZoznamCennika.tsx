@@ -25,8 +25,18 @@ export type ZoznamCennikaProps = {
   onOtvor: (p: PolozkaCennika, ciel?: 'cena') => void
 }
 
-/** Najmenšia šírka tabuľky – pod ňou sa posúva vo vlastnom boxe (zaškrtnutie a názov ostávajú vľavo). */
-export const MIN_SIRKA_CENNIKA = 800
+/**
+ * Najmenšia šírka tabuľky – pod ňou sa posúva vo vlastnom boxe (zaškrtnutie a názov ostávajú vľavo). Úzky box má
+ * Dodávateľa a Platí od pod názvom (`STLPCE_SIROKEHO`), preto stačí šírka zaškrtnutia, názvu, MJ, nákupu a predaja.
+ */
+export const MIN_SIRKA_CENNIKA = 600
+
+/**
+ * Stĺpce Dodávateľ a Platí od iba v boxe od 960 px (kolo k20 C8 – pri 1 024 px okna by sa nezmestili a useklo by ich
+ * bez náznaku); v užšom boxe sú pod názvom položky (`UDAJE_UZKEHO`). Box je `@container` (ObrazovkaCennika).
+ */
+const STLPCE_SIROKEHO = 'hidden @min-[960px]:table-cell'
+const UDAJE_UZKEHO = '@min-[960px]:hidden'
 
 /**
  * Stĺpec zaškrtnutia (Admin) a názov sa pri vodorovnom posune držia vľavo – názov ostáva vidieť aj na mobile. Na úzkej
@@ -107,7 +117,8 @@ function RiadokSkupiny({ stlpcov, children }: { stlpcov: number; children: React
   return (
     <tr className={TABULKA.skupina}>
       <th scope="rowgroup" colSpan={stlpcov} className="p-0 font-normal">
-        <span className="sticky left-0 flex w-max max-w-[calc(100vw-48px)] flex-wrap items-baseline gap-x-2 px-5 py-2.5 text-[13px] leading-5">{children}</span>
+        {/* najviac šírka boxu (`cqw` – box je `@container`), aby text skupiny úzku tabuľku nerozšíril */}
+        <span className="sticky left-0 flex w-max max-w-[min(calc(100vw-48px),100cqw)] flex-wrap items-baseline gap-x-2 px-5 py-2.5 text-[13px] leading-5">{children}</span>
       </th>
     </tr>
   )
@@ -126,8 +137,9 @@ function klikRiadku(e: MouseEvent<HTMLTableRowElement>, otvor: () => void) {
  * riadky s oddeľovačom `line-2`, čísla vpravo tabulárnymi číslicami, označený riadok `vybrany`. Stĺpce: zaškrtnutie
  * (Admin), Položka (náhľad 40 px, ak má obrázok aspoň jedna položka strany; názov 15 px / 700 a tichý riadok
  * výrobca · kód), MJ, Nákup / MJ (pod ním cenník s rabatom), Predaj / MJ (Admin: klik = nová cena), Dodávateľ, Platí
- * od. Riadok otvára panel položky – myšou klik kamkoľvek do riadku, klávesnica a čítačka tlačidlom s názvom.
- * Zaškrtnutie a názov sa pri vodorovnom posune držia vľavo.
+ * od (v boxe užšom ako 960 px pod názvom: „Majer · cena platí od 1. 11. 2026“). Riadok otvára panel položky – myšou
+ * klik kamkoľvek do riadku, klávesnica a čítačka tlačidlom s názvom. Zaškrtnutie a názov sa pri vodorovnom posune
+ * držia vľavo.
  */
 export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false, vybrane, onVyber, onVyberVsetky, onOtvor }: ZoznamCennikaProps) {
   const skupiny = skupinyStrany(polozky)
@@ -166,13 +178,13 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
           <th scope="col" className={cx(STITOK, 'w-32 px-4 text-right')}>
             Nákup / MJ
           </th>
-          <th scope="col" className={cx(STITOK, 'w-36 px-4 text-right')}>
+          <th scope="col" className={cx(STITOK, 'w-36 px-4 text-right @max-[960px]:pr-5')}>
             Predaj / MJ
           </th>
-          <th scope="col" className={cx(STITOK, 'w-40 px-4')}>
+          <th scope="col" className={cx(STITOK, STLPCE_SIROKEHO, 'w-40 px-4')}>
             Dodávateľ
           </th>
-          <th scope="col" className={cx(STITOK, 'w-32 pl-4 pr-5')}>
+          <th scope="col" className={cx(STITOK, STLPCE_SIROKEHO, 'w-32 pl-4 pr-5')}>
             Platí od
           </th>
         </tr>
@@ -195,6 +207,8 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
           </RiadokSkupiny>
           {s.polozky.map((p) => {
             const udaje = udajeRiadku(p)
+            // úzky box: dodávateľ a platnosť ceny pod názvom (stĺpce Dodávateľ a Platí od sú skryté)
+            const uzke = [p.dodavatel?.nazov, p.cena ? `cena platí od ${fd(p.cena.platnostOd)}` : null, p.buducaCena ? `nová od ${fd(p.buducaCena.platnostOd)}` : null].filter((x): x is string => !!x)
             const vybrana = vybrane.has(p.id)
             return (
               <tr
@@ -228,6 +242,11 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
                         <Stitky p={p} />
                       </span>
                       {udaje.length > 0 && <span className="mt-0.5 block text-[13px] font-medium leading-5 text-ink-2">{udaje.join(' · ')}</span>}
+                      {uzke.length > 0 && (
+                        <span className={cx('mt-0.5 block text-[13px] font-medium leading-5 text-ink-2', UDAJE_UZKEHO)} data-rz="dodavatel-a-platnost">
+                          {uzke.join(' · ')}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </th>
@@ -241,11 +260,11 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-1 text-right align-middle">
+                <td className="px-4 py-1 text-right align-middle @max-[960px]:pr-5">
                   <Predaj p={p} upravy={upravy} onOtvor={onOtvor} />
                 </td>
-                <td className={cx(BUNKA, 'max-w-40 truncate')}>{p.dodavatel?.nazov ?? <span className="text-ink-2">—</span>}</td>
-                <td className={cx(POSLEDNA, 'whitespace-nowrap num')}>
+                <td className={cx(BUNKA, STLPCE_SIROKEHO, 'max-w-40 truncate')}>{p.dodavatel?.nazov ?? <span className="text-ink-2">—</span>}</td>
+                <td className={cx(POSLEDNA, STLPCE_SIROKEHO, 'whitespace-nowrap num')}>
                   {p.cena ? fd(p.cena.platnostOd) : <span className="text-ink-2">—</span>}
                   {p.buducaCena && <span className="block text-[13px] font-medium text-ink-2">nová od {fd(p.buducaCena.platnostOd)}</span>}
                 </td>
