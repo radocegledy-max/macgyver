@@ -118,7 +118,9 @@ import type {
 import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, zapniDlazdicu, type KontextAkcie } from './akcie'
+import { dovetokKam, kamPridane, vetaKam } from './kam'
 import { nepridaneZoStartu, vetyNepridania } from './nepridane'
+import { konfiguratoryVTexte, otvorit as otvoritKonfigurator } from './poznamky'
 
 /** Čo pohľad potrebuje zo zákazky a zo servera. */
 export type ZakladPohladu = {
@@ -724,6 +726,11 @@ export type OdporucaniePohladu = {
    * – návrh sa pridá k nim.“ (kolo k19 A2); inak chýba
    */
   povodne?: string
+  /**
+   * kam klik dá kusy vecí (kolo k22 B5 – `kamPridane`): `veta` pod textom („Do miestnosti Kúpeľňa – Kúpeľňa už má otočné
+   * dvere.“), `dovetok` za oznam po kliku („, do miestnosti Kúpeľňa – …“); odporúčanie bez kusov po miestnostiach ho nemá
+   */
+  miesto?: { veta: string; dovetok: string }
 }
 
 /** Výskyt odporúčania ako rýchly štart s jediným výskytom (`pridajZoStartu` – rozhranie aj odhad). */
@@ -786,6 +793,9 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
     const odp: OdporucaniePohladu = { kluc: String(i), dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
     // odporúčanie z iného konfigurátora o pôvodných položkách tohto nevie (okná vo VZOR) – povie, že sa pridá k nim
     if (o.zKonfiguratora && z.povodne) odp.povodne = VETA_NAVRHU_PRI_POVODNYCH
+    // kam pôjdu kusy vecí a čo rovnakého druhu tam už je (kolo k22 B5) – miesto sa nemení, iba sa povie
+    const kam = kamPridane(z.definicia, z.konfig, hypoteza, z.miestnosti)
+    if (kam) odp.miesto = { veta: vetaKam(kam), dovetok: dovetokKam(kam) }
     if (skor >= 0) {
       out[skor] = odp
       veci[skor] = pocet
@@ -3382,15 +3392,31 @@ export function vetaVazby(z: Pick<ZakladPohladu, 'obsah'>, dl: Pick<Dlazdica, 'k
 
 // --- vety v bloku s odkazom (U15, U22), text do údajov (U13), voľba bez ceny (O-5), MJ vlastnej voľby (O-3) ------
 
-/** Tichá veta bloku s voliteľným odkazom na iný konfigurátor („Drez pridáte v … *Otvoriť*“). */
-export type PoznamkaPohladu = { text: string; odkaz: { href: string; text: string } | null }
+/**
+ * Tichá veta bloku s voliteľným odkazom na iný konfigurátor („Drez pridáte v … *Otvoriť*“); `dalsie` = odkazy na ďalšie
+ * konfigurátory, ktoré veta menuje (kolo k22 B6 – „… v Elektroinštalácii … alebo v Stavbe – práca …“), inak chýba.
+ */
+export type PoznamkaPohladu = { text: string; odkaz: { href: string; text: string } | null; dalsie?: { href: string; text: string }[] }
 
-/** Tiché vety bloku výskytu ako `poznamkyVyskytu`, s odkazom na iný konfigurátor (`PoznamkaVyskytu.odkaz`, U15). */
+/**
+ * Tiché vety bloku výskytu ako `poznamkyVyskytu`, s odkazom na iný konfigurátor (`PoznamkaVyskytu.odkaz`, U15). Kolo k22
+ * (B6): veta, ktorá menuje iný konfigurátor zákazky („… sa ráta v Elektroinštalácii.“ – `konfiguratoryVTexte`), dostane
+ * „Otvoriť konfigurátor Elektroinštalácia“ aj bez odkazu v definícii; odkaz definície ostáva prvý.
+ */
 export function vetyVyskytu(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre'>): PoznamkaPohladu[] {
   const hodnoty = hodnotyVyskytu(z.konfig, dl, vyskyt)
   return (dl.poznamky ?? [])
     .filter((p) => (p.ak === undefined || platiPodmienkaVyskytu(p.ak, hodnoty)) && (p.kym === undefined || platiStav(z.definicia, z.konfig, p.kym)))
-    .map((p) => ({ text: p.text, odkaz: p.odkaz ? { href: adresaSkladania(p.odkaz.modul), text: p.odkaz.text } : null }))
+    .map((p) => {
+      const odkazy = [
+        ...(p.odkaz ? [{ href: adresaSkladania(p.odkaz.modul), text: p.odkaz.text }] : []),
+        ...konfiguratoryVTexte(p.text, z.definicia.modulKod)
+          .filter((m) => m.kod !== p.odkaz?.modul)
+          .map((m) => ({ href: adresaSkladania(m.kod), text: otvoritKonfigurator(m.nazov) })),
+      ]
+      const [prvy = null, ...dalsie] = odkazy
+      return { text: p.text, odkaz: prvy, ...(dalsie.length > 0 ? { dalsie } : {}) }
+    })
 }
 
 /**

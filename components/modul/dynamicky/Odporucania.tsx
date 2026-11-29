@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { pridajZoStartu } from '@/lib/kalkulacia/konfigurator'
 import type { Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { zapniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
+import { dovetokKam, kamPridane } from '@/lib/konfigurator/dynamicky/kam'
 import { krokDlazdice, odporucaniaKroku, type OdporucaniePohladu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { selDlazdice } from './DlazdicaPrace'
 import { useDynamicky } from './KontextDynamicky'
@@ -15,7 +16,9 @@ import { useDynamicky } from './KontextDynamicky'
  * (`odhadVolieb`) – a vedľajšie „Pridať“ (zapne dlaždicu, aj v inom kroku; oznam s Vrátiť). Iba pri úpravách.
  * Odporúčanie s výskytom (03 – „V Stavbe – práca sa stierkuje a maľuje …“) má text tlačidla z definície so sumou
  * („Zložiť a vrátiť · 374,00 €“) a klik pridá výskyt ako rýchly štart (`pridajZoStartu`, jedno Vrátiť). Odporúčanie
- * z iného konfigurátora v module s pôvodnými položkami povie pod vetou, že návrh sa pridá k nim (kolo k19 A2).
+ * z iného konfigurátora v module s pôvodnými položkami povie pod vetou, že návrh sa pridá k nim (kolo k19 A2). Odporúčanie,
+ * ktoré dá kusy vecí do miestností, povie pod vetou kam a čo rovnakého druhu tam už je („Do miestnosti Kúpeľňa – Kúpeľňa
+ * už má otočné dvere.“) a oznam po kliku to zopakuje (kolo k22 B5 – miesto sa nemení).
  */
 export function Odporucania({ krok }: { krok: Krok }) {
   const { z, konfig, zmen, akcia, definicia, upravy } = useDynamicky()
@@ -23,16 +26,22 @@ export function Odporucania({ krok }: { krok: Krok }) {
   if (odporucania.length === 0) return null
 
   const pridaj = (o: OdporucaniePohladu, nazov: string, ciel: Krok | undefined) => {
+    // kam išli kusy vecí a čo rovnakého druhu tam už je (kolo k22 B5) – z toho istého výsledku, ktorý sa uloží
+    const miesto = (po: typeof konfig) => {
+      const k = kamPridane(definicia, konfig, po, akcia.miestnosti)
+      return k ? dovetokKam(k) : ''
+    }
     if (o.start) {
       const p = pridajZoStartu(definicia, o.start, konfig, akcia.miestnosti, akcia.vypocet, akcia.noveId, akcia.zdroje, akcia.ine)
       // odporúčanie po pridaní zmizne – Vrátiť vráti focus na hlavičku dlaždice
-      if (zmen(p.konfig, { oznam: o.oznam ?? `Pridané: ${nazov}`, fokus: selDlazdice(o.dlazdica) })) {
+      if (zmen(p.konfig, { oznam: `${o.oznam ?? `Pridané: ${nazov}`}${miesto(p.konfig)}`, fokus: selDlazdice(o.dlazdica) })) {
         requestAnimationFrame(() => document.querySelector<HTMLElement>(selDlazdice(o.dlazdica))?.focus({ preventScroll: true }))
       }
       return
     }
-    zmen(zapniDlazdicu(akcia, konfig, o.dlazdica).konfig, {
-      oznam: `Pridané: ${nazov}${ciel && ciel.id !== krok.id ? ` (krok ${ciel.nazov})` : ''}`,
+    const po = zapniDlazdicu(akcia, konfig, o.dlazdica).konfig
+    zmen(po, {
+      oznam: `Pridané: ${nazov}${ciel && ciel.id !== krok.id ? ` (krok ${ciel.nazov})` : ''}${miesto(po)}`,
       fokus: `[data-rz="odporucanie"][data-dlazdica="${CSS.escape(o.dlazdica)}"] button`,
     })
   }
@@ -58,6 +67,12 @@ export function Odporucania({ krok }: { krok: Krok }) {
               {o.povodne && (
                 <span className="block font-medium" data-rz="odporucanie-povodne">
                   {o.povodne}
+                </span>
+              )}
+              {/* kam pôjdu kusy a čo rovnakého druhu tam už je (kolo k22 B5) */}
+              {o.miesto && (
+                <span className="block font-medium" data-rz="odporucanie-miesto">
+                  {o.miesto.veta}
                 </span>
               )}
             </span>

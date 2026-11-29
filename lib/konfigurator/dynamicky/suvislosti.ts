@@ -21,7 +21,8 @@
  * podložku …“ ponúkne zapnutie dlaždice Podložka (ako klik v kroku 2), nie ručnú položku vedľa konfigurátora.
  * Čisté funkcie, bez peňazí – rozhodujú iba predmety generovaných riadkov.
  */
-import { pravidlaModulu, stavPoziadaviek, zodpoveda, type Poziadavka, type Pravidlo } from '@/lib/ai/suvislosti'
+import { POTREBY_POZNAMOK, pravidlaModulu, stavPoziadaviek, zodpoveda, type PotrebaPoznamky, type Poziadavka, type Pravidlo } from '@/lib/ai/suvislosti'
+import { normalizuj } from '@/lib/ai/text'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo } from '@/lib/kalkulacia/format'
@@ -30,12 +31,14 @@ import {
   dlazdiceModulu,
   dlazdiceNaDoplnenie,
   generujModul,
+  hodnotyVyskytu,
   kusyVyskytu,
   najdiDlazdicu,
   navrhPrepojenia,
   obsahDefinicie,
   platiVazba,
   modulyNaCitanie,
+  platiPodmienkaVyskytu,
   platiStav,
   polozkaZRiadku,
   pridajZoStartu,
@@ -49,6 +52,7 @@ import { vyhodnotVymery } from '@/lib/kalkulacia/vymery'
 import type { DefiniciaKonfiguratora, Dlazdica, GenerovanyRiadok, Id, KonfigModulu, PodmienkaStavu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { adresaKroku, definiciaModulu, type KonfiguratoryZakazky } from '@/lib/konfigurator/ciel'
 import { jeZapnuta, konfigModulu, prazdnyKonfig, type KontextAkcie } from './akcie'
+import { konfiguratoryVTexte, otvorit, vKonfiguratore } from './poznamky'
 import { zapniDlazdice } from './prace'
 import type { Definicie } from './zosuladenie'
 
@@ -209,10 +213,6 @@ const velkym = (t: string) => (t ? t.charAt(0).toLocaleUpperCase('sk') + t.slice
 const zoznam = (x: readonly string[]) => (x.length <= 1 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} a ${x.at(-1)}`)
 /** „v miestnosti Kuchyňa“ / „v miestnostiach Kuchyňa a Chodba“ (názvy miestností sa neskloňujú). */
 const vMiestnostiach = (nazvy: readonly string[]) => `${nazvy.length === 1 ? 'miestnosti' : 'miestnostiach'} ${zoznam(nazvy)}`
-/** Miesto v konfigurátore: „v Stavbe – práca“, iný názov „v konfigurátore Okná“ (ako vety skriptu). */
-const vKonfiguratore = (nazov: string) => (/^Stavba(\s|$)/.test(nazov) ? `v ${nazov.replace(/^Stavba/, 'Stavbe')}` : `v konfigurátore ${nazov}`)
-/** Čin odkazu: „Otvoriť Stavbu – práca“, iný názov „Otvoriť konfigurátor Okná“. */
-const otvorit = (nazov: string) => (/^Stavba(\s|$)/.test(nazov) ? `Otvoriť ${nazov.replace(/^Stavba/, 'Stavbu')}` : `Otvoriť konfigurátor ${nazov}`)
 
 /**
  * Modul má pôvodné položky (riadky bez `konfigKluc` – zákazka spred dynamického konfigurátora): súvislosť o ňom
@@ -464,13 +464,95 @@ export function suvislostiZakazky(r: Rozpocet, definicie: Definicie, modulKod: s
   return out
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Súvislosti tichých viet (kolo k22 B6 – docs/KOLO-K22.md R6)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Začiatky slov veci dlaždice („Kazetová klimatizácia“ → kazet, klima) – položka cieľa ich musí menovať (`vec`). */
+const slovaVeci = (dl: Pick<Dlazdica, 'nazov'>) => normalizuj(dl.nazov).split(' ').filter((w) => w.length >= 4).map((w) => w.slice(0, 5))
+
+/** Položka spĺňa potrebu vety: vzor `hladat` a pri `vec` aj meno veci dlaždice. */
+const splnaPotrebu = (predmet: string, potreba: PotrebaPoznamky, vec: readonly string[]) => zodpoveda(predmet, potreba.hladat) && (!potreba.vec || zodpoveda(predmet, { vzory: [...vec] }))
+
+/**
+ * Súvislosti tichých viet definície (kolo k22 B6, docs/KOLO-K22.md R6) – rozhoduje tvar definície: zapnutá dlaždica
+ * s výskytom, pre ktorý veta platí (`ak`, `kym`), veta menuje iný konfigurátor zákazky (odkaz definície alebo názov vo vete
+ * – `konfiguratoryVTexte`) a slovník `POTREBY_POZNAMOK` spozná, čo tam posiela. Kontroluje sa to, čo v cieľovom
+ * konfigurátore je – položky zapnutého konfigurátora (aj ručné a vlastné práce), ktoré potrebu spĺňajú; ak ju spĺňa
+ * niektorá, súvislosť mlčí:
+ * - „V miestnostiach Obývačka a Spálňa je klimatizácia, ale v konfigurátore Elektroinštalácia sa elektrický prívod
+ *   neráta.“ + „Otvoriť konfigurátor Elektroinštalácia“ (krok dlaždice cieľa, ktorej názov potrebu spĺňa – „Sadrokartónový
+ *   strop“; inak začiatok);
+ * - cieľ vypnutý: „…, ale konfigurátor Elektroinštalácia je v tejto zákazke vypnutý.“;
+ * - cieľ s pôvodnými položkami: „… – v Stavbe – práca sú pôvodné položky, skontrolujte tam, či je medzi nimi: podhľad.“
+ * Jedna súvislosť za potrebu a cieľ: klimatizácia aj kazetová bez prívodu = „V miestnostiach Obývačka a Spálňa sú
+ * klimatizácia a kazetová klimatizácia, ale …“ (kľúč `poznamka:<potreba>:<cieľ>`). Veta, ktorej potrebu slovník nespozná,
+ * kontrolu nemá (iba „Otvoriť“ v bloku – `vetyVyskytu`). Panel Agent aj Kontrola pred odoslaním (`suvislostiModulu`).
+ */
+export function suvislostiPoznamok(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const konfig = m?.konfig ?? null
+  const def = konfig ? definicie[konfig.definiciaId] : undefined
+  if (!m?.zapnuty || !konfig || !def) return []
+  const poradie = [...r.miestnosti].sort((a, b) => a.poradie - b.poradie)
+  // jedna súvislosť za potrebu a cieľové konfigurátory – dlaždice (klimatizácia aj kazetová) a ich miestnosti sa zlúčia
+  const skupiny = new Map<string, { potreba: PotrebaPoznamky; ciele: Rozpocet['moduly']; dlazdice: Dlazdica[]; kde: Set<string> }>()
+  for (const { dlazdica: dl } of dlazdiceModulu(def, konfig)) {
+    const stav = konfig.dlazdice[dl.id]
+    if (!stav?.zapnuta || stav.vyskyty.length === 0 || !dl.poznamky) continue
+    const vec = slovaVeci(dl)
+    for (const p of dl.poznamky) {
+      if (p.kym !== undefined && !platiStav(def, konfig, p.kym)) continue
+      const vyskyty = stav.vyskyty.filter((v) => p.ak === undefined || platiPodmienkaVyskytu(p.ak, hodnotyVyskytu(konfig, dl, v)))
+      if (vyskyty.length === 0) continue
+      // konfigurátory zákazky, ktoré veta menuje (odkaz definície prvý)
+      const kody = [...new Set([...(p.odkaz && p.odkaz.modul !== modulKod ? [p.odkaz.modul] : []), ...konfiguratoryVTexte(p.text, modulKod).map((x) => x.kod)])]
+      const ciele = kody.flatMap((kod) => r.moduly.find((x) => x.kod === kod) ?? [])
+      if (ciele.length === 0) continue
+      for (const potreba of POTREBY_POZNAMOK) {
+        if (!zodpoveda(p.text, potreba.veta)) continue
+        // to, čo v cieli je: započítaná položka zapnutého konfigurátora, ktorá potrebu spĺňa
+        if (ciele.some((c) => c.zapnuty && c.polozky.some((x) => x.zapocitana && splnaPotrebu(x.predmet, potreba, vec)))) continue
+        const kluc = `poznamka:${potreba.kod}:${ciele.map((c) => c.kod).join('+')}`
+        const g = skupiny.get(kluc) ?? { potreba, ciele, dlazdice: [], kde: new Set<string>() }
+        if (!g.dlazdice.some((x) => x.id === dl.id)) g.dlazdice.push(dl)
+        for (const v of vyskyty) {
+          const kodyV = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? kusyVyskytu(v, r.miestnosti).podla.map(([kod]) => kod) : v.vlastne === null ? v.miestnosti : []
+          kodyV.forEach((kod) => g.kde.add(kod))
+        }
+        skupiny.set(kluc, g)
+      }
+    }
+  }
+  return [...skupiny].map(([kluc, { potreba, ciele, dlazdice, kde }]): SuvislostPrepojenia => {
+    const nazvy = poradie.filter((x) => kde.has(x.kod)).map((x) => x.nazov)
+    const veci = zoznam(dlazdice.map((dl) => malymNazov(dl.nazov)))
+    const je = dlazdice.length === 1 ? 'je' : 'sú'
+    const podmet = nazvy.length > 0 ? `V ${vMiestnostiach(nazvy)} ${je} ${veci}` : `${velkym(veci)} ${je} v zákazke`
+    const vec = dlazdice.flatMap((dl) => slovaVeci(dl))
+    const zapnute = ciele.filter((c) => c.zapnuty)
+    const povodne = zapnute.find((c) => maPovodne(c))
+    const text =
+      zapnute.length === 0
+        ? `${podmet}, ale ${ciele.length === 1 ? `konfigurátor ${ciele[0]?.nazov} je` : `konfigurátory ${zoznam(ciele.map((c) => c.nazov))} sú`} v tejto zákazke ${ciele.length === 1 ? 'vypnutý' : 'vypnuté'}.`
+        : povodne
+          ? `${podmet} – ${skontrolujtePovodne(povodne.nazov, potreba.nazov)}.`
+          : `${podmet}, ale ${zapnute.map((c) => vKonfiguratore(c.nazov)).join(' ani ')} sa ${potreba.nazov} neráta.`
+    // odkaz: zapnutý cieľ (s pôvodnými ten), krok dlaždice, ktorej názov potrebu spĺňa
+    const ciel = povodne ?? zapnute[0] ?? (ciele[0] as (typeof ciele)[number])
+    const defC = ciel.konfig ? definicie[ciel.konfig.definiciaId] : undefined
+    const krok = defC ? (dlazdiceModulu(defC, ciel.konfig as KonfigModulu).find((x) => !x.vlastna && x.dlazdica.skryta !== true && splnaPotrebu(x.dlazdica.nazov, potreba, vec))?.krok.id ?? null) : null
+    return { kod: kluc, text, cin: { druh: 'odkaz', href: adresaKroku(ciel.kod, defC ?? null, krok), text: otvorit(ciel.nazov) } }
+  })
+}
+
 /**
  * Celá rodina súvislostí otvoreného dynamického konfigurátora (K7): prepojenie po miestnostiach (05, veci, plochy),
- * zhoda počtov a súvislosti zákazky – v tomto poradí. Čistá funkcia nad rozpočtom (panel Agent, Kontrola pred
- * odoslaním); nič neblokuje PDF ani odoslanie.
+ * zhoda počtov, súvislosti zákazky a tichých viet (kolo k22 B6) – v tomto poradí. Čistá funkcia nad rozpočtom (panel
+ * Agent, Kontrola pred odoslaním); nič neblokuje PDF ani odoslanie.
  */
 export function suvislostiModulu(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
-  return [...suvislostiPrepojenia(r, definicie, modulKod), ...suvislostiZhody(r, definicie, modulKod), ...suvislostiZakazky(r, definicie, modulKod)]
+  return [...suvislostiPrepojenia(r, definicie, modulKod), ...suvislostiZhody(r, definicie, modulKod), ...suvislostiZakazky(r, definicie, modulKod), ...suvislostiPoznamok(r, definicie, modulKod)]
 }
 
 // ---------------------------------------------------------------------------------------------------------------

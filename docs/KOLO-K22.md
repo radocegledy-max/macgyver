@@ -86,6 +86,39 @@ a dlaždica odpočtu ľudsky), `texty.ts` (`vetaNazvuRiadku`), `lib/agent/zvyklo
 | C10 | predaj pod názvom | „predaj 12,00 € / ks“ pod názvom, kým je box užší ako tabuľka (600 px – container query), položka bez ceny ho nemá; stĺpce sa nemenia | – |
 | k21 C11 | rozpis podľa účelu | veta „AI tento mesiac stála 0,27 USD: sprievodca novej zákazky 0,20 USD, texty ponuky 0,05 USD a voľné príkazy agenta 0,02 USD.“ – celok aj časti z jedného dopytu (ten istý mesiac ako štatistika agenta), časti na 4 miesta najväčším zvyškom (súčet ukázaných častí = ukázaný celok), nulová časť sa vynechá. Názvy: texty ponuky = text, poznámky, e-mail, zhrnutie zmien; voľné príkazy agenta = `agent` a `poradca`; ďalej kontrola súvislostí, čítanie ponuky dodávateľa (PDF); neznámy účel (aj `evaluacia`, `overenie`) = „iné“. Rozpis ide v `PrehladSpotreby.mesiac` (`prehladSpotrebyDb`); bez neho veta `ZA_CO_AI` ako doteraz | dopyt štatistiky agenta (`lib/data/agent/ulohy.ts`) je mimo územia – nový dopyt je v `lib/data/jadro/nastavenia.ts`; E2E `k11-agent-prace` – nové znenie vety |
 
+### Odchýlky pri stavbe – B4
+
+- **B1 – „druh, aký by ručná miestnosť mohla mať“ podľa šablón firmy.** Rozhoduje tvar dát, nie kód modulu: druh = značky
+  šablóny, ktorá nemá vlastnú značku (každú jej značku má aj iná šablóna – dnes Detská izba `izba`;
+  `druhyRucnejMiestnosti` v `lib/konfigurator/dynamicky/nepridane.ts`). Veta sa ukáže iba pri výbere štartu, do ktorého
+  ten druh patrí. Firma bez takej šablóny vetu neuvidí nikde. Aj 17 „Obývačka a spálňa“ ju už nemá (konkrétne miestnosti
+  – test k21 aj E2E `k21-b3` upravené).
+- **B1 – počet z návrhu** sa ráta iba pri výskyte bez miestností (Interiérové dvere v 01). Vec po miestnostiach (11 Otočné
+  dvere) vybavuje veta „štart ju vynecháva“ ako doteraz. Veta „Rátajú sa: … Šatník nemá druh miestnosti – neráta sa.“ je
+  iba pri počítadle s čipom návrhu (`DlazdicaPrace`). V „Kde a koľko“ veci nie je, lebo čipy miestností to ukazujú samy.
+- **B5 – „iná vec toho istého kroku“ zúžená na vec rovnakého druhu**: rovnaké podstatné meno v `tvary` („dvere“ /
+  „posuvné dvere“, „klimatizácia“ / „kazetová klimatizácia“) alebo zhoda počtov v definícii. Doslovné znenie by hlásilo
+  nezmysly: v 09 sú umývadlo, vaňa a WC v jednom kroku, v 12 drez a kôš, v 14 rúra a mikrovlnka.
+  - Klik na dlaždicu veci má oznam iba vtedy, keď kus ide vedľa veci rovnakého druhu. Inak je bez oznamu ako doteraz.
+  - Pás prepojenia (01 → 05, 01 → 09, 03 → 09, 04 → 10) sa nemení: miestnosti menuje už teraz a zrkadlí zdroj.
+  - Príkaz agenta „pridaj kazetovú klimatizáciu“ (územie B1, `prace.ts`) to zatiaľ nehovorí. Na to slúži
+    `kamPridane` / `dovetokKam`.
+- **B6 – kontrola stojí na slovníku, nie na pravidle modulu.** Či a kde sa kontroluje, rozhodne veta definície:
+  - musí platiť pre výskyt;
+  - musí menovať iný konfigurátor zákazky – katalógový názov s veľkým písmenom za „v / vo“
+    (`lib/konfigurator/dynamicky/poznamky.ts`).
+
+  Čo sa hľadá, povie slovník `POTREBY_POZNAMOK` v `lib/ai/suvislosti.ts`: prívod, podhľad = sadrokartónový strop.
+  - Do `PRAVIDLA` sa nepridalo nič, inak by panel ukázal ten istý bod dvakrát.
+  - Kontrola je za celý konfigurátor, nie za miestnosť. Podhľad v inej miestnosti ju tiež umlčí (žiadny falošný poplach).
+  - Prívod musí menovať vec dlaždice („Prívod ku klimatizácii“, „Zapojenie klimatizácie“). Trojfázový prívod k varnej
+    doske nestačí. Zásuvka v mriežke 04 alebo „Kábel CYKY“ bez slova klimatizácia kontrolu neumlčí.
+  - Veta o drážke dostala oba odkazy. Novú kontrolu nemá, panel ju má z pravidla `klimatizacia-drazka` ako doteraz.
+  - Kľúč súvislosti je `poznamka:<potreba>:<cieľ>`: klimatizácia aj kazetová bez prívodu dajú jeden bod. Body pribudnú aj
+    v čísle na tlačidle Agent.
+- **B6 – text odkazu:** vygenerovaný odkaz je „Otvoriť konfigurátor Elektroinštalácia“ / „Otvoriť Stavbu – práca“ ako
+  ostatné súvislosti. Odkaz z definície (garniža v 16) ostáva „Otvoriť“.
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K22/p/NALEZY.md`.

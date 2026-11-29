@@ -35,10 +35,11 @@ const vety = (z: ZakladPohladu) => rychleStarty(z).map((s) => [s.id, t(s.neprida
 describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => {
   const d17 = definicia17()
 
-  it('17 „Do každej izby“: Pracovňa (bez značky aj šablóny) vypadne a karta to povie; Obývačka a spálňa tiež', () => {
+  it('17 „Do každej izby“: Pracovňa (bez značky aj šablóny) vypadne a karta to povie; „Obývačka a spálňa“ nie (kolo k22 B1)', () => {
     const veta = 'Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím'
     expect(vety(zaklad(d17, prazdnyKonfig17(), [...SO_SABLONAMI, pracovna()]))).toEqual([
-      ['obyvackaSpalna', veta, null],
+      // výber pre konkrétne miestnosti (obývačka, spálňa) – ručná miestnosť taká nebude, veta by bola zbytočná (k22 B1)
+      ['obyvackaSpalna', null, null],
       ['izby', veta, null],
       // jedna do obývačky – výber „prvá so značkou“ ručnú miestnosť nemá čím nahradiť
       ['obyvacka', null, null],
@@ -58,7 +59,8 @@ describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => 
   })
 
   it('miestnosť, do ktorej štart niečo dal, nevypadla (01 Kompletná dá Pracovni maľbu aj podlahu); viac miestností jednou vetou', () => {
-    expect(vety(zaklad(definicia01(), prazdnyKonfig(), [...SO_SABLONAMI, pracovna()]))[0]).toEqual(['kompletna', null, null])
+    // nevypadla celá – iba počet dverí z návrhu podľa značky ju neráta (kolo k22 B1)
+    expect(vety(zaklad(definicia01(), prazdnyKonfig(), [...SO_SABLONAMI, pracovna()]))[0]).toEqual(['kompletna', 'Pracovňa nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta', null])
     const dve = [...SO_SABLONAMI, pracovna(), pracovna('m9', 'Šatník', 9)]
     expect(vety(zaklad(d17, prazdnyKonfig17(), dve))[1]).toEqual(['izby', 'Pracovňa a Šatník nemajú druh miestnosti – štart ich vynecháva, pridajte ich ťuknutím', null])
   })
@@ -71,9 +73,10 @@ describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => 
   })
 
   it('výber podľa druhu v predvolených miestnostiach dlaždice a v návrhu kusov – všeobecne, nie iba 17', () => {
-    // 01 „Kúpeľňa“: dlažba do mokrých (výber štartu), obklad do kúpeľne – Pracovňa nič nedostala
+    // 01 „Kúpeľňa“: dlažba do mokrých (výber štartu), obklad do kúpeľne – Pracovňa nič nedostala, ale kúpeľňou nebude
+    // (kúpeľňa má vlastnú šablónu – kolo k22 B1): veta nie je
     const v01 = vety(zaklad(definicia01(), prazdnyKonfig(), [...SO_SABLONAMI, pracovna()]))
-    expect(v01.find(([id]) => id === 'kupelna')).toEqual(['kupelna', 'Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím', null])
+    expect(v01.find(([id]) => id === 'kupelna')).toEqual(['kupelna', null, null])
     // 11 „Iba interiérové dvere“: návrh kusov do miestností s dverami so značkou izba – Pracovňa (s dverami) vypadne
     const d11 = definicia11()
     const s = d11.rychleStarty.find((x) => x.id === 'interierove')!

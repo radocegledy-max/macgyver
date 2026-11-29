@@ -44,6 +44,7 @@ import {
   vetaVazby,
   vMjSuctu,
 } from '@/lib/konfigurator/dynamicky/pohlad'
+import { vetaNavrhuBezDruhu } from '@/lib/konfigurator/dynamicky/nepridane'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca } from './ParameterVolby'
@@ -324,6 +325,7 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
   const sucasti = sucastiPohladu(z, vysledok.sucasti)
   const n = kusy(vysledok)
   const navrh = dl.navrhMnozstva ? navrhMnozstva(dl.navrhMnozstva, z.miestnosti) : null
+  const bezDruhu = useMemo(() => (zdroj === 'kusy' ? vetaNavrhuBezDruhu(z.miestnosti, z.sablony, dl.navrhMnozstva) : null), [zdroj, z.miestnosti, z.sablony, dl.navrhMnozstva])
   const krok = (smer: 1 | -1, text: string) => {
     const t = parseNum(text) ?? n
     zmen(nastavKusy(konfig, dl.id, vyskyt.id, cislo(d(t).plus(smer))))
@@ -385,6 +387,12 @@ function JednoduchaDlazdica({ dl, vyskyt, vysledok }: { dl: Dlazdica; vyskyt: Vy
             <CipPrepinaca zapnuty={d(n).eq(navrh)} onClick={() => zmen(nastavKusy(konfig, dl.id, vyskyt.id, String(Math.max(1, navrh))))} rz="navrh-mnozstva">
               {dl.navrhMnozstva.text}: {navrh}
             </CipPrepinaca>
+          )}
+          {/* ručná miestnosť bez druhu, ktorú návrh podľa značky neráta (kolo k22 B1) – ktoré miestnosti počet obsahuje */}
+          {upravy && navrh !== null && bezDruhu && (
+            <p className="basis-full text-[12.5px] text-ink-2" data-rz="navrh-bez-druhu">
+              {bezDruhu}
+            </p>
           )}
         </div>
       )}
