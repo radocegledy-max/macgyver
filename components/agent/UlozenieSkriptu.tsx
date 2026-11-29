@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
+import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Icon } from '@/components/ui/Icon'
@@ -9,7 +10,7 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { navrhSkriptuZoZakazky, ulozSkript } from '@/lib/agent/akcie'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
-import { vetaKroku, zoznam } from '@/lib/agent/texty'
+import { jeVecVZakazke, vetaKroku, zoznam } from '@/lib/agent/texty'
 import type { Nezahrnute } from '@/lib/agent/zo-zakazky'
 import { plural } from '@/lib/kalkulacia/format'
 import { MODULY } from '@/lib/moduly'
@@ -90,6 +91,8 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>({ druh: 'pracuje', text: 'Pripravujem prehľad zákazky…' })
   const [chybaNazvu, setChybaNazvu] = useState<string | null>(null)
   const nazovModulu = (kod: string) => moduly.find((m) => m.kod === kod)?.nazov ?? MODULY.find((m) => m.kod === kod)?.nazov ?? kod
+  // kolo k20 (C2): výskyty vecí v kroku ako „veci“ („Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“)
+  const jeVec = jeVecVZakazke(moduly, useKonfiguratoryZakazky())
 
   useEffect(() => {
     let zruseny = false
@@ -178,7 +181,7 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
               </h3>
               <ol className="mt-2 overflow-hidden rounded-card border border-line" data-rz="kroky-skriptu">
                 {kroky.map((k, i) => {
-                  const veta = vetaKroku(k, nazovModulu)
+                  const veta = vetaKroku(k, nazovModulu, jeVec)
                   if (vyhodene.has(i)) {
                     return (
                       <li key={i} className="flex min-h-11 items-center gap-2 border-t border-line-2 px-3 text-sm text-ink-2 first:border-t-0" data-rz="vyhodeny-krok">

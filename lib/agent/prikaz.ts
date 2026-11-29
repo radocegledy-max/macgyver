@@ -45,18 +45,22 @@ export type StartPrikazu = { id: string; nazov: string; frazy: readonly string[]
 
 /**
  * Pôvodná položka otvoreného modulu (kolo k19, S2): riadok bez kľúča konfigurátora (zákazka spred dynamického
- * konfigurátora, položka z AI) – id, názov a množstvo tak, ako ich ukazuje zoznam Pôvodné položky.
+ * konfigurátora, položka z AI) – id, názov a množstvo tak, ako ich ukazuje zoznam Pôvodné položky. Kolo k20 (B6):
+ * `katalog` = položka cenníka riadku (riadok s položkou cenníka dlaždice je istá zhoda „odober <dlaždica>“).
  */
-export type PovodnaPrikazu = { id: string; predmet: string; mnozstvo?: string }
+export type PovodnaPrikazu = { id: string; predmet: string; mnozstvo?: string; katalog?: string | null }
 
 /**
  * Pôvodné položky, na ktoré sedí časť „odober …“ (kolo k19, S2): `cast` ako ju používateľ napísal (aj s „všetky“ – ten
  * istý text ako pri dlaždiciach), `vec` bez „všetky“; `ids` = riadky, ktorých názov obsahuje všetky slová veci (pri
  * miestnosti v príkaze iba tie, ktoré ju tiež menujú); `bezMiestnosti` = riadky s vecou, ktoré miestnosť z príkazu
  * nemenujú (pôvodné položky nie sú po miestnostiach); `vsetky` = príkaz povedal „všetky“; `dlazdica` = časť sedí aj
- * na dlaždicu konfigurátora (v rozpočte je alebo nie – rozhodne vykonanie).
+ * na dlaždicu konfigurátora (v rozpočte je alebo nie – rozhodne vykonanie). Kolo k20 (B6): `iste` = riadky s položkou
+ * cenníka dlaždice, na ktorú časť sedí (istá zhoda – aj keď slovo v názve riadku nie je, „parapety“ = „Demontáž
+ * parapetných dosiek“); `naDlazdici` = časť sedí na dlaždicu otvoreného konfigurátora (aj mimo rozpočtu, aj na viac) –
+ * zhoda iba slovom sa vtedy neodoberie sama, ponúkne sa čipmi.
  */
-export type CastPovodnych = { cast: string; vec: string; ids: string[]; bezMiestnosti?: string[]; vsetky?: true; dlazdica?: string }
+export type CastPovodnych = { cast: string; vec: string; ids: string[]; bezMiestnosti?: string[]; vsetky?: true; dlazdica?: string; iste?: string[]; naDlazdici?: true }
 
 /** Miestnosť otvorenej zákazky (pravidlo „pridaj umývadlo do kúpeľne“). */
 export type MiestnostZakazkyPrikazu = { kod: string; nazov: string }
@@ -94,6 +98,11 @@ export type KontextPrikazu = {
   zmeny?: readonly DlazdicaZmenyPrikazu[]
   /** kolo k19 (S2): pôvodné položky otvoreného modulu v poradí zoznamu („odober …“ ich nájde podľa názvu) */
   povodne?: readonly PovodnaPrikazu[]
+  /**
+   * kolo k20 (B6): položky cenníka hlavného riadku dlaždíc otvoreného konfigurátora (`katalogyDlazdic` v
+   * `lib/agent/upravy.ts`) – „odober <dlaždica>“ odoberie najprv pôvodné položky s tou položkou cenníka
+   */
+  katalogDlazdic?: Readonly<Record<string, readonly string[]>>
 }
 
 /** Voľba parametra pre „zmeň … na …“ (kolo k18): id, názov a krátky názov, ako ich vidí rozpočtár. */
@@ -1082,21 +1091,27 @@ export function vecVHlaveNazvu(cast: string, predmet: string): boolean {
 /**
  * Pôvodné položky časti „odober …“ (kolo k19, S2) a miesta príkazu: pôvodné položky nie sú po miestnostiach – pri
  * miestnosti v príkaze sedia iba riadky, ktoré ju v názve menujú („LED pás kúpeľňa“); ostatné riadky s vecou sú
- * `bezMiestnosti` (nič sa nehádá). Bez pôvodných položiek v kontexte alebo bez zhody null.
+ * `bezMiestnosti` (nič sa nehádá). Bez pôvodných položiek v kontexte alebo bez zhody null. Kolo k20 (B6): `dlazdice` =
+ * dlaždice otvoreného konfigurátora, na ktoré časť sedí – riadky s položkou cenníka niektorej z nich sú `iste` (aj keď
+ * slovo v názve riadku nie je) a časť je `naDlazdici`.
  */
-function povodneCasti(c: string, cast: string, vsetky: boolean, miestnosti: MiestaUpravy, k: KontextPrikazu): CastPovodnych | null {
+function povodneCasti(c: string, cast: string, vsetky: boolean, miestnosti: MiestaUpravy, k: KontextPrikazu, dlazdice: readonly string[]): CastPovodnych | null {
   const riadky = k.povodne ?? []
   if (riadky.length === 0) return null
   const ids = zhodyPovodnych(c, riadky)
-  if (ids.length === 0) return null
+  const katalogy = new Set(dlazdice.flatMap((id) => k.katalogDlazdic?.[id] ?? []))
+  const iste = katalogy.size > 0 ? riadky.filter((r) => typeof r.katalog === 'string' && katalogy.has(r.katalog)).map((r) => r.id) : []
+  if (ids.length === 0 && iste.length === 0) return null
   const vec = vsetky ? cast.split(/\s+/).slice(1).join(' ') : cast
-  const zaklad: CastPovodnych = { cast, vec, ids, ...(vsetky ? { vsetky: true as const } : {}) }
-  if (miestnosti === null || miestnosti === 'vsetky') return zaklad
+  const zaklad: CastPovodnych = { cast, vec, ids, ...(vsetky ? { vsetky: true as const } : {}), ...(dlazdice.length > 0 ? { naDlazdici: true as const } : {}) }
+  if (miestnosti === null || miestnosti === 'vsetky') return { ...zaklad, ...(iste.length > 0 ? { iste } : {}) }
   const nazvy = miestnosti.flatMap((kod) => k.miestnostiZakazky?.find((m) => m.kod === kod)?.nazov ?? [])
   const predmet = (id: string) => riadky.find((r) => r.id === id)?.predmet ?? ''
-  const sMiestnostou = ids.filter((id) => nazvy.some((n) => vsetkyVNazve(vyznamneSlova(n), predmet(id))))
-  const bez = ids.filter((id) => !sMiestnostou.includes(id))
-  return { ...zaklad, ids: sMiestnostou, ...(bez.length > 0 ? { bezMiestnosti: bez } : {}) }
+  const menuje = (id: string) => nazvy.some((n) => vsetkyVNazve(vyznamneSlova(n), predmet(id)))
+  const sMiestnostou = ids.filter(menuje)
+  const isteSMiestnostou = iste.filter(menuje)
+  const bez = [...new Set([...ids, ...iste])].filter((id) => !menuje(id))
+  return { ...zaklad, ids: sMiestnostou, ...(isteSMiestnostou.length > 0 ? { iste: isteSMiestnostou } : {}), ...(bez.length > 0 ? { bezMiestnosti: bez } : {}) }
 }
 
 /**
@@ -1119,8 +1134,6 @@ function castiOdobratia(
     const s = slova(c0)
     const vsetky = s.length > 1 && SLOVA_VSETKY.has(s[0] as string)
     const c = vsetky ? s.slice(1).join(' ') : c0
-    const pov = povodneCasti(c, ako(i, c0), vsetky, miestnosti, k)
-    if (pov) (r.povodne ??= []).push(pov)
     let z = zhodaCastiUpravy(c, dlazdice)
     let pocet: number | null = null
     if (z.ids.length === 0) {
@@ -1128,6 +1141,8 @@ function castiOdobratia(
       const sPoctom = p ? zhodaCastiUpravy(p.zvysok, dlazdice) : null
       if (p && sPoctom && sPoctom.ids.length > 0) [z, pocet] = [sPoctom, p.pocet]
     }
+    const pov = povodneCasti(c, ako(i, c0), vsetky, miestnosti, k, z.ids)
+    if (pov) (r.povodne ??= []).push(pov)
     if (z.ids.length === 0) {
       // vec iba medzi pôvodnými položkami (kolo k19): nájdená, odoberie ju vykonanie
       if (pov) continue
@@ -1187,6 +1202,14 @@ function odobratie(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie
 /** „odober / zruš / daj preč (všetky) pôvodné položky“ (kolo k19, S2) – nad normalizovaným textom bez bodky na konci. */
 const RE_ODOBER_POVODNE =
   /^(?:(?:odober|odobrat|odoberte|odstran|odstranit|odstrante|zrus|zrusit|zruste|vypni|vypnite|(?:daj|dajte)\s+prec)\s+(?:vsetky\s+)?povodne\s+polozky|(?:daj|dajte)\s+(?:vsetky\s+)?povodne\s+polozky\s+prec)$/
+
+/**
+ * Niektorá časť „odober …“ sedí na dlaždicu otvoreného konfigurátora (kolo k20, B5): v rozpočte (`casti`), mimo neho
+ * (`mimo`), na viac dlaždíc (`nejasne`), alebo na viac dlaždíc mimo rozpočtu pri pôvodných položkách (`naDlazdici`).
+ */
+function sediNaDlazdicu(odob: Extract<Rozpoznanie, { druh: 'odobrat' }>): boolean {
+  return odob.casti.length + odob.mimo.length + odob.nejasne.length > 0 || (odob.povodne ?? []).some((p) => p.naDlazdici === true)
+}
 
 /**
  * Presnosť zhody textu s názvom (kolo k18 – odobratie proti konfigurátoru): každé slovo textu musí sedieť na slovo názvu;
@@ -1375,10 +1398,16 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
  * otázka čipmi. Dlaždica, ktorá v rozpočte nie je, nesúperí – ostáva konfigurátor („vypni dlažbu“ ako doteraz).
  * Kolo k19 (fáza C): keď slovo sedí iba na otvorený konfigurátor a na jeho dlaždicu mimo rozpočtu (alebo na pôvodnú
  * položku), „odober / zruš / odstráň / daj preč …“ ide cestou dlaždice; „vypni …“ vypne konfigurátor ako v k18.
+ * Kolo k20 (B5): to isté platí, aj keď slovo sedí na **iný** konfigurátor – prednosť k18 a čipy „práca, alebo
+ * konfigurátor?“ ostávajú iba pre „vypni …“.
  */
 function odobratieAleboKonfigurator(t: string, n: string, k: KontextPrikazu, konf: Konfiguratory, odob: Extract<Rozpoznanie, { druh: 'odobrat' }>): Rozpoznanie {
   if (RE_VYSLOVNE_KONFIGURATOR.test(n)) return konf
   if (RE_VYSLOVNE_PRACA.test(n)) return odob
+  // kolo k20 (B5, rozširuje k19 §5): slovo, ktoré sedí na dlaždicu otvoreného konfigurátora (aj mimo rozpočtu),
+  // „odober / zruš / odstráň / daj preč …“ nikdy nevypne iný konfigurátor – ide cestou dlaždice a pôvodných položiek;
+  // iný konfigurátor vypne iba „vypni …“ alebo „odober konfigurátor …“ („odober dlažbu“ v 01 ≠ vypnúť 09)
+  if (!RE_VYPNI.test(n) && sediNaDlazdicu(odob)) return odob
   const bez = k.otvoreny ? konfiguratory(n, { ...k, konfiguratory: k.konfiguratory.filter((x) => x.kod !== k.otvoreny) }) : konf
   // otvorený konfigurátor nesúperí so svojimi dlaždicami (k17) – keď dlaždica v rozpočte je („vypni klimatizácie“
   // v 17 s klimatizáciou = dlaždica); bez nej (kolo k19, fáza C) „odober / zruš / odstráň / daj preč“ ide cestou

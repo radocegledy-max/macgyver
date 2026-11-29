@@ -185,7 +185,7 @@ test('Uložiť zákazku ako skript s réžiou podľa zákazky → v zákazke bez
   await page.screenshot({ path: `${SNIMKY}/07-skript-podla-zakazky-${testInfo.project.name}.png` })
   // skript iba s réžiou: zapnutie konfigurátorov a Okná sa vyhodia (cieľová zákazka okná nemá)
   await d.getByRole('button', { name: /^Vyhodiť krok: Zapnúť konfigurátor/ }).click()
-  await d.getByRole('button', { name: /^Vyhodiť krok: .* v Okná$/ }).click()
+  await d.getByRole('button', { name: /^Vyhodiť krok: .* v konfigurátore Okná$/ }).click()
   await d.getByRole('button', { name: 'Uložiť skript' }).click()
   await expect(d).toHaveCount(0, SERVER)
 

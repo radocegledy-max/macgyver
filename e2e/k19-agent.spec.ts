@@ -9,7 +9,7 @@ import { expect, test } from './priprava/test'
 /**
  * Agent kola k19 / A (docs/KOLO-K19.md S1, S2): štart aj podľa názvu – v 17 „obývačka a spálňa“ (štart bez fráz)
  * spustí štart ako klik na kartu, jedno Vrátiť; pôvodné položky vo vzorovej zákazke (14 Elektrospotrebiče 7 riadkov,
- * 17 Klimatizácie 36) – „odober umývačku“ (jedna zhoda) odoberie riadok ako ✕ v zozname a Vrátiť ho vráti, „odober
+ * 17 Klimatizácie 36) – „odober umývačku“ (jedna zhoda – od k20 B6 čipom) odoberie riadok ako ✕ v zozname a Vrátiť ho vráti, „odober
  * hadicu“ (štyri zhody) = otázka čipmi + „Všetky (4)“ a čip odoberie vybraný riadok; Čitateľ nič neodoberie. Testy sa
  * opierajú o panel Agent a stav uloženej zákazky. Desk 1 440 a mobil 390; testy po sebe upracú.
  */
@@ -77,7 +77,7 @@ test('S1: 17 „obývačka a spálňa“ = názov štartu (bez fráz) → ako kl
   expect((await stavModulu(id, KOD_17)).dlazdice).toEqual([])
 })
 
-test('S2: vzor 14 – „odober umývačku“ (jedna pôvodná položka) → odobratá ako ✕, Vrátiť ju vráti', async ({ page }, testInfo) => {
+test('S2: vzor 14 – „odober umývačku“ (jedna pôvodná položka) → čip (k20 B6) → odobratá ako ✕, Vrátiť ju vráti', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   const id = await vzor(testInfo)
   const pred = await povodne(id, KOD_14)
@@ -88,7 +88,11 @@ test('S2: vzor 14 – „odober umývačku“ (jedna pôvodná položka) → odo
   await otvorDynamicky(page, undefined, KOD_14)
   await otvorPanel(page)
 
+  // kolo k20 (B6): riadok nemá položku cenníka dlaždice Umývačka riadu – zhoda iba slovom = čip, nič sa nehádá
   await prikaz(page, 'odober umývačku')
+  await expect(res(page)).toContainText('„umývačku“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:')
+  expect(await povodne(id, KOD_14)).toEqual(pred)
+  await res(page).getByRole('button', { name: /^Vstavaná umývačka riadu/ }).click()
   await expect(res(page)).toContainText(`Odobraté z pôvodných položiek: ${umyvacka?.predmet}.`)
   await expect(res(page)).toContainText('bez AI')
   await cakajNaUlozenie(page)

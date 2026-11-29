@@ -85,6 +85,8 @@ export type StavAgenta = {
   spusta: boolean
   /** aktívne skripty s platnými krokmi (Čitateľ prázdne) – najpoužívanejšie prvé */
   skripty: SkriptPanela[]
+  /** vypnuté skripty firmy (kolo k20, C5 – pravdivá veta, keď aktívne nie sú; Čitateľ 0) */
+  vypnuteSkripty: number
   /** čakajúce návrhy zo zvyklostí (iba Admin, inak 0) */
   navrhyZvyklosti: number
   /** názvy šablón miestností zo Správy (rozpoznanie „obývačka 4x5“) */
@@ -98,7 +100,7 @@ export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
   return sPravom('stavAgenta', ['admin', 'rozpoctar', 'citatel'], BEZ_SKRIPTOV, async (p) => {
     const spusta = SPUSTAJU.includes(p.rola)
     const [skripty, navrhy, sablona, posledna] = await Promise.all([
-      spusta ? zoznamSkriptovDb(db(), { ibaAktivne: true }) : Promise.resolve([] as Skript[]),
+      spusta ? zoznamSkriptovDb(db()) : Promise.resolve([] as Skript[]),
       p.rola === 'admin' ? db().select({ n: count() }).from(agentNavrh).where(eq(agentNavrh.stav, 'caka')) : Promise.resolve([{ n: 0 }]),
       sablonaMiestnostiDb(db()),
       db()
@@ -109,7 +111,7 @@ export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
         .limit(1),
     ])
     const doPanela = skripty
-      .filter((s) => s.kroky !== null)
+      .filter((s) => s.aktivny && s.kroky !== null)
       .map((s) => ({ id: s.id, nazov: s.nazov, popis: s.popis, frazy: s.frazy, moduly: modulySkriptu(s.kroky as KrokSkriptu[]), pouzity: s.pouzity }))
       .sort((a, b) => b.pouzity - a.pouzity || a.nazov.localeCompare(b.nazov, 'sk'))
     return {
@@ -118,6 +120,7 @@ export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
         rola: p.rola,
         spusta,
         skripty: doPanela,
+        vypnuteSkripty: skripty.filter((s) => !s.aktivny).length,
         navrhyZvyklosti: Number(navrhy[0]?.n ?? 0),
         sablonyMiestnosti: sablona.map((s) => s.nazov).filter((n) => n.trim() !== ''),
         cisloZakazky: posledna[0]?.cislo || null,

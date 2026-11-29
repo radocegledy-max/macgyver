@@ -6,8 +6,9 @@
 import type { Cislo } from '@/lib/kalkulacia'
 import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
-import { TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
+import { najdiDlazdicu, TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
 import type { MiestoVeci } from '@/lib/kalkulacia/konfigurator/volby'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import type { PridaneZPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
 import type { KartaPridana, VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import type { KrokSkriptu } from './kroky'
@@ -15,6 +16,24 @@ import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
 
 /** Názov konfigurátora podľa kódu (zo zákazky alebo z katalógu modulov); neznámy → kód. */
 export type NazovKonfiguratora = (kod: string) => string
+
+/**
+ * Dlaždica konfigurátora je vec (zdroj kusy po miestnostiach – kolo k20, C2): „3 veci“ namiesto „3 práce“ v kroku
+ * skriptu. Bez nej sa všetky výskyty rátajú ako práce.
+ */
+export type JeVec = (modul: string, dlazdica: string) => boolean
+
+/**
+ * `JeVec` nad definíciami zákazky (pripnutá revízia modulu, inak aktívna – ako `KonfiguratoryZakazky` rámu); dlaždica,
+ * ktorú definícia nemá, nie je vec.
+ */
+export function jeVecVZakazke(moduly: readonly { kod: string; konfig: { definiciaId: string } | null }[], k: { definicie: Readonly<Record<string, DefiniciaKonfiguratora>>; aktivne: Readonly<Record<string, string>> }): JeVec {
+  return (modul, dlazdica) => {
+    const id = moduly.find((m) => m.kod === modul)?.konfig?.definiciaId ?? k.aktivne[modul]
+    const definicia = id ? k.definicie[id] : undefined
+    return definicia ? najdiDlazdicu(definicia, dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach' : false
+  }
+}
 
 /** Percentá bez zbytočných desatinných miest: 0.25 → „25 %“, 0.125 → „12,5 %“. */
 export function percenta(x: Cislo): string {
@@ -29,19 +48,25 @@ export function zoznam(casti: readonly string[]): string {
 
 const POLIA_TEXTOV = { poznamky: 'poznámky', termin: 'termín', platby: 'splátky' } as const
 
-/** Krok skriptu jednou vetou („Zapnúť konfigurátory: Stavba – práca, Batérie a sanita“). */
-export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora): string {
+/**
+ * Krok skriptu jednou vetou („Zapnúť konfigurátory: Stavba – práca, Batérie a sanita“, „Zvoliť 19 prác v Stavbe –
+ * práca“, „Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“ – kolo k20, C2). `jeVec` = ktoré výskyty sú veci.
+ */
+export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora, jeVec?: JeVec): string {
   switch (k.druh) {
     case 'konfiguratory':
       return `Zapnúť ${k.kody.length === 1 ? 'konfigurátor' : 'konfigurátory'}: ${zoznam(k.kody.map(nazov))}`
     case 'zostava':
-      return `Pridať zostavu „${k.nazov}“ do ${nazov(k.modul)}`
+      return `Pridať zostavu „${k.nazov}“ ${doKonfiguratora(nazov(k.modul))}`
     case 'polozky':
-      return `Pridať ${plural(k.polozky.length, 'položku', 'položky', 'položiek')} do ${nazov(k.modul)}`
-    case 'rychlyStart':
-      return k.start.druh === 'definicia'
-        ? `Rýchly štart „${k.nazov}“ v ${nazov(k.modul)}`
-        : `Zvoliť ${plural(k.start.vyskyty.length, 'prácu', 'práce', 'prác')} v ${nazov(k.modul)}`
+      return `Pridať ${plural(k.polozky.length, 'položku', 'položky', 'položiek')} ${doKonfiguratora(nazov(k.modul))}`
+    case 'rychlyStart': {
+      if (k.start.druh === 'definicia') return `Rýchly štart „${k.nazov}“ ${vKonfiguratore(nazov(k.modul))}`
+      const veci = jeVec ? k.start.vyskyty.filter((v) => jeVec(k.modul, v.dlazdica)).length : 0
+      const prace = k.start.vyskyty.length - veci
+      const casti = [...(prace > 0 ? [plural(prace, 'prácu', 'práce', 'prác')] : []), ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : [])]
+      return `Zvoliť ${zoznam(casti)} ${vKonfiguratore(nazov(k.modul))}`
+    }
     case 'prirazka':
       return `Prirážka ${nazov(k.modul)}: ${percenta(k.prirazka)}`
     case 'texty': {
@@ -59,6 +84,11 @@ function pridanych(n: number): string {
 /** Miesto v konfigurátore: „v Stavbe – práca“ (Stavba → v Stavbe), iný názov „v konfigurátore Okná“. */
 function vKonfiguratore(nazov: string): string {
   return /^Stavba(\s|$)/.test(nazov) ? `v ${nazov.replace(/^Stavba/, 'Stavbe')}` : `v konfigurátore ${nazov}`
+}
+
+/** Kam sa pridáva (kolo k20, C2): „do Stavby – práca“ (Stavba → do Stavby), iný názov „do konfigurátora Okná“. */
+function doKonfiguratora(nazov: string): string {
+  return /^Stavba(\s|$)/.test(nazov) ? `do ${nazov.replace(/^Stavba/, 'Stavby')}` : `do konfigurátora ${nazov}`
 }
 
 /** Dôvod preskočenia ako vedľajšia veta; `zdroj` = názov zdrojového konfigurátora pri dôvode `bezPrace`. */
@@ -90,6 +120,15 @@ export function textDovodu(d: DovodPreskocenia, zdroj?: string): string {
 /** Začiatok vety o zapnutých konfigurátoroch (hláška na kroku 1 ju vynechá – výber je tam vidieť). */
 export const ZAPNUTE = 'Zapnuté: '
 
+/**
+ * Výsledok skriptu v zákazke bez miestností (kolo k20, A3): práce nedostanú množstvo samy po doplnení miestností –
+ * rozpočtár ich priradí v konfigurátore (pás „… nemajú miestnosti – Priradiť všetky miestnosti“).
+ */
+export const VETA_BEZ_MIESTNOSTI = 'Práce sú zatiaľ bez miestností – po doplnení miestností ich v konfigurátore priraďte.'
+
+/** Prvé písmeno malé (začiatok vety ako vedľajšia veta za pomlčkou); skratka („LED pás“) ostáva. */
+const malymVeta = (t: string) => (/^\p{Lu}(?!\p{Lu})/u.test(t) ? `${t.charAt(0).toLocaleLowerCase('sk')}${t.slice(1)}` : t)
+
 export type VetyVysledku = {
   /** hlavná veta („Pridaných 14 položiek v 3 konfigurátoroch, +4 280,00 €.“) */
   hlavna: string
@@ -108,13 +147,18 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   const vyskyty = v.vyskyty.reduce((n, x) => n + x.pocet, 0)
   const suma = rozdielPredaja !== null && !d(rozdielPredaja).isZero() ? `, ${d(rozdielPredaja).isNeg() ? '−' : '+'}${eur(d(rozdielPredaja).abs().toString())}` : ''
   const moduly = [...new Set([...v.pridane.map((x) => x.modul), ...v.vyskyty.map((x) => x.modul)])]
-  const kde = moduly.length === 1 ? `do ${nazov(moduly[0] as string)}` : `v ${moduly.length}${NB}konfigurátoroch`
-  const prace = plural(vyskyty, 'práca', 'práce', 'prác')
+  // kolo k20 (C2): „do Stavby – práca“ / „v konfigurátore Okná“; výskyty vecí ako „veci“, nie „práce“
+  const jeden = moduly.length === 1 ? nazov(moduly[0] as string) : null
+  const kde = jeden === null ? `v ${moduly.length}${NB}konfigurátoroch` : pocet > 0 ? doKonfiguratora(jeden) : vKonfiguratore(jeden)
+  const veci = Math.min(v.veci ?? 0, vyskyty)
+  const prace = vyskyty - veci
+  const vyber = [...(prace > 0 ? [plural(prace, 'práca', 'práce', 'prác')] : []), ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : [])]
   let hlavna: string
   if (pocet > 0) {
-    hlavna = `${pridanych(pocet)} ${plural(pocet, 'položka', 'položky', 'položiek')}${vyskyty > 0 ? ` a ${prace}` : ''} ${kde}${suma}.`
+    hlavna = `${pridanych(pocet)} ${zoznam([plural(pocet, 'položka', 'položky', 'položiek'), ...vyber])} ${kde}${suma}.`
   } else if (vyskyty > 0) {
-    hlavna = `${vyskyty === 1 ? 'Zvolená' : vyskyty <= 4 ? 'Zvolené' : 'Zvolených'} ${prace} ${kde}${suma}.`
+    const prvy = prace > 0 ? prace : veci
+    hlavna = `${prvy === 1 ? 'Zvolená' : prvy <= 4 ? 'Zvolené' : 'Zvolených'} ${zoznam(vyber)} ${kde}${suma}.`
   } else if (v.operacie.length > 0) {
     hlavna = '' // doplní sa prvou vetou o zmene nižšie (zapnuté konfigurátory, prirážka, texty)
   } else {
@@ -128,15 +172,18 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
     dalsie.push(`Doplňte výmeru „${c.nazov}“ – ${plural(c.polozky, 'položka na ňu čaká', 'položky na ňu čakajú', 'položiek na ňu čaká')}.`)
   }
   if (v.bezMnozstva > 0) dalsie.push(`${plural(v.bezMnozstva, 'položka je', 'položky sú', 'položiek je')} bez množstva – doplňte ho v konfigurátore.`)
-  if (v.bezMiestnosti) dalsie.push('Práce dostanú množstvo, keď vo Výmerach doplníte miestnosti.')
+  // kolo k20 (A3): práce bez miestností nedostanú množstvo samy – priradí ich rozpočtár (pás konfigurátora)
+  if (v.bezMiestnosti) dalsie.push(VETA_BEZ_MIESTNOSTI)
   // veci (kusy po miestnostiach): kam išli kusy a čo sa nepridalo – pravdivo podľa toho, čo skript spravil
   if (v.veciInde !== null) dalsie.push(`Veci sú pod „${v.veciInde}“, kým zákazka nemá miestnosti – potom ich v konfigurátore presuniete.`)
-  // kolo k16: podlaha ako pokládka bez pokládky v 01 – vlastná veta („v Stavbe – práca sa podlaha nekladie“)
-  for (const kluc of [...new Set(v.bezMiesta.map((x) => x.veta ?? x.miesto))]) {
-    const tie = v.bezMiesta.filter((x) => (x.veta ?? x.miesto) === kluc)
+  // kolo k16: podlaha ako pokládka bez pokládky v 01 – vlastná veta („v Stavbe – práca sa podlaha nekladie“); kolo k20
+  // (C10): pokládka v 01 je, ale bez miestností – „plávajúca podlaha v Stavbe – práca zatiaľ nemá miestnosti“
+  const vetaBez = (x: VysledokSpustenia['bezMiesta'][number]) => (x.zdroj ? `${malymVeta(x.zdroj.dlazdica)} ${vKonfiguratore(nazov(x.zdroj.modul))} zatiaľ nemá miestnosti.` : x.veta)
+  for (const kluc of [...new Set(v.bezMiesta.map((x) => vetaBez(x) ?? x.miesto))]) {
+    const tie = v.bezMiesta.filter((x) => (vetaBez(x) ?? x.miesto) === kluc)
     const nazvy = tie.map((x) => x.nazov)
-    const veta = tie[0]?.veta
-    dalsie.push(veta ? `Nepridané: ${zoznam(nazvy)} – ${veta.charAt(0).toLocaleLowerCase('sk')}${veta.slice(1)}` : `Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[(tie[0] as (typeof tie)[number]).miesto]}.`)
+    const veta = vetaBez(tie[0] as (typeof tie)[number])
+    dalsie.push(veta ? `Nepridané: ${zoznam(nazvy)} – ${malymVeta(veta)}` : `Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[(tie[0] as (typeof tie)[number]).miesto]}.`)
   }
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
   if (hlavna === '') {

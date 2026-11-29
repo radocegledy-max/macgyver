@@ -20,7 +20,7 @@ import { definicia17, konfig17, prazdnyKonfig17 } from '@/lib/testy/klimatizacie
 import { vec } from '@/lib/testy/zdravotechnika'
 import { cielePrechodov } from './obrazovky'
 import { rozpoznajPrikaz, vecVHlaveNazvu, zhodyPovodnych, type KontextPrikazu, type PovodnaPrikazu, type Rozpoznanie } from './prikaz'
-import { odoberZPrikazu, povodnePolozky, skratenyNazov, vetaOdobratychPovodnych, zmenyPrikazu, type VysledokUpravy } from './upravy'
+import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, skratenyNazov, vetaOdobratychPovodnych, zmenyPrikazu, type VysledokUpravy } from './upravy'
 
 /** Riadky vzorovej zákazky (názvy z `docs/zdroj/ROZPOCET_VZOR_opraveny.xlsx`), id `<predpona><poradie>`. */
 const riadky = (predpona: string, nazvy: readonly string[], mnozstvo = '1 ks'): PovodnaPrikazu[] => nazvy.map((predmet, i) => ({ id: `${predpona}${i + 1}`, predmet, mnozstvo }))
@@ -46,10 +46,23 @@ const P17 = riadky('k', [
 ])
 const P10 = riadky('s', ['Prisadené stropné – LARISA R 12', 'LED pás kúpeľňa', 'LED pás izba'])
 
+/**
+ * Kolo k20 (B6): v dátach firmy má pôvodná položka často tú istú položku cenníka ako dlaždica (VZOR 14 „Vynáška
+ * a doprava“, 01 „Demontáž parapetných dosiek“) – istá zhoda. Testové definície 10 a 14 väčšinou položku cenníka
+ * nemajú, preto ju tu dlaždiciam a riadkom pridelíme (`K_*`); Vynáška má svoju z definície.
+ */
+const KAT_14 = { umyvacka: ['K_UMY'], odsavac: ['K_ODS'], chladnicka: ['K_CHL'] }
+const kat = (rows: readonly PovodnaPrikazu[], k: Readonly<Record<string, string>>) => rows.map((r) => (k[r.id] ? { ...r, katalog: k[r.id] } : r))
+const P14K = kat(P14, { e1: 'K_UMY', e3: 'K_ODS', e6: 'K_CHL', e7: katalogyDlazdic(definicia14()).vynaska?.[0] as string })
+const P10K = kat(P10, { s2: 'K_LED', s3: 'K_LED' })
+
 const M = miestnostiVzoru()
 
-/** Kontext panela v Skladaní konfigurátora s pôvodnými položkami (ako `kontextPrikazu` v `AgentKontext`). */
-function sk(kod: string, definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, povodne: readonly PovodnaPrikazu[], miestnosti: readonly Miestnost[]): KontextPrikazu {
+/**
+ * Kontext panela v Skladaní konfigurátora s pôvodnými položkami (ako `kontextPrikazu` v `AgentKontext`); `katalog` =
+ * položky cenníka dlaždíc navyše k tým z definície (kolo k20 – testové definície ich väčšinou nemajú).
+ */
+function sk(kod: string, definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, povodne: readonly PovodnaPrikazu[], miestnosti: readonly Miestnost[], katalog: Readonly<Record<string, string[]>> = {}): KontextPrikazu {
   return {
     obrazovka: 'skladanie',
     vZakazke: true,
@@ -62,14 +75,15 @@ function sk(kod: string, definicia: DefiniciaKonfiguratora, konfig: KonfigModulu
     otvoreny: kod,
     starty: definicia.rychleStarty.map((s) => ({ id: s.id, nazov: s.nazov, frazy: s.frazy ?? [] })),
     zmeny: zmenyPrikazu(definicia, konfig),
-    ...(povodne.length > 0 ? { povodne } : {}),
+    // kolo k20 (B6): ako panel – položky cenníka dlaždíc (istá zhoda v pôvodných položkách)
+    ...(povodne.length > 0 ? { povodne, katalogDlazdic: { ...katalogyDlazdic(definicia), ...katalog } } : {}),
   }
 }
 
 /** Konfigurátor v teste s pôvodnými položkami: príkaz → rozpoznanie → vykonanie (ako panel). */
-function konfigurator(definicia: DefiniciaKonfiguratora, kod: string, povodne: readonly PovodnaPrikazu[], miestnosti: Miestnost[] = M) {
+function konfigurator(definicia: DefiniciaKonfiguratora, kod: string, povodne: readonly PovodnaPrikazu[], miestnosti: Miestnost[] = M, katalog: Readonly<Record<string, string[]>> = {}) {
   const k: KontextAkcie = { definicia, miestnosti, vypocet: V, noveId: idVyskytov('n') }
-  const rozpoznaj = (text: string, konfig: KonfigModulu) => rozpoznajPrikaz(text, sk(kod, definicia, konfig, povodne, miestnosti))
+  const rozpoznaj = (text: string, konfig: KonfigModulu) => rozpoznajPrikaz(text, sk(kod, definicia, konfig, povodne, miestnosti, katalog))
   const vykonaj = (text: string, konfig: KonfigModulu): VysledokUpravy & { r: Rozpoznanie } => {
     const r = rozpoznaj(text, konfig)
     if (r.druh !== 'odobrat') throw new Error(`„${text}“ nie je odobratie: ${JSON.stringify(r)}`)
@@ -151,9 +165,9 @@ describe('rozpoznanie „odober …“ s pôvodnými položkami', () => {
 })
 
 describe('vykonanie – odobratie z pôvodných položiek', () => {
-  const t14 = konfigurator(definicia14(), 'elektrospotrebice', P14)
+  const t14 = konfigurator(definicia14(), 'elektrospotrebice', P14K, M, KAT_14)
   const t17 = konfigurator(definicia17(), 'klimatizacie', P17)
-  it('jedna zhoda → id na odobratie, veta s názvom riadku; voľby sa nemenia', () => {
+  it('jedna zhoda (s položkou cenníka dlaždice – kolo k20) → id na odobratie, veta s názvom riadku; voľby sa nemenia', () => {
     const c = prazdnyKonfig14()
     const v = t14.vykonaj('odober umývačku', c)
     expect(v.konfig).toBe(c)
@@ -161,6 +175,13 @@ describe('vykonanie – odobratie z pôvodných položiek', () => {
     expect(v.vety).toEqual(['Odobraté z pôvodných položiek: Vstavaná umývačka riadu 45 – Electrolux EEG62310L.'])
     expect(v.otazka).toBeNull()
     expect(t14.vykonaj('vypni chladničku s mrazničkou', c).povodne).toEqual(['e6'])
+    // kolo k20 (B6): bez položky cenníka dlaždice je zhoda iba slovom – jeden riadok sa ponúkne čipom, nič sa nehádá
+    const slovom = konfigurator(definicia14(), 'elektrospotrebice', P14).vykonaj('odober umývačku', c)
+    expect(slovom.povodne).toBeUndefined()
+    expect(slovom.otazka?.text).toBe('V konfigurátore nie je: Umývačka riadu. „umývačku“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:')
+    expect(slovom.otazka?.volby.map((x) => x.ids)).toEqual([['e1']])
+    // vec bez dlaždice (žľab v 17) ostáva ako v k19: riadok, ktorý ju menuje, sa odoberie hneď
+    expect(t17.vykonaj('odober žľab', prazdnyKonfig17()).povodne).toEqual(['k6'])
   })
   it('viac zhôd → otázka čipmi (skrátený názov, množstvo) + „Všetky (N)“; nič sa nemení', () => {
     const c = prazdnyKonfig17()
@@ -198,7 +219,7 @@ describe('vykonanie – odobratie z pôvodných položiek', () => {
     expect(viac.vykonaj('odober práčku', prazdnyKonfig14()).otazka?.text).toBe('V konfigurátore nie je: Práčka. Ktorú pôvodnú položku mám odobrať?')
   })
   it('miestnosť v príkaze: riadok, ktorý ju menuje; inak veta – pôvodné položky nie sú po miestnostiach (generálka „odober klimatizáciu z obývačky“)', () => {
-    const t10 = konfigurator(definicia10(), 'svietidla', P10)
+    const t10 = konfigurator(definicia10(), 'svietidla', P10K, M, { ledpas: ['K_LED'] })
     const v = t10.vykonaj('odober LED pás z kúpeľne', prazdnyKonfig10())
     expect(v.povodne).toEqual(['s2'])
     expect(v.vety).toEqual(['Odobraté z pôvodných položiek: LED pás kúpeľňa.'])
@@ -233,8 +254,8 @@ describe('vykonanie – odobratie z pôvodných položiek', () => {
     const dve = t14.vykonaj('odober umývačku a odsávač', c)
     expect(dve.povodne).toEqual(['e1', 'e3'])
     expect(dve.vety).toEqual(['Odobraté z pôvodných položiek: Vstavaná umývačka riadu 45 – Electrolux EEG62310L a Odsávač pár – Electrolux LFG516X.'])
-    // „práčku“ ~ „práca“: viac častí s iným konfigurátorom ostáva ako v k18 (konfigurátor má prednosť pred vecou mimo rozpočtu)
-    expect(t14.rozpoznaj('odober umývačku a práčku', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['stavba-praca'] })
+    // „práčku“ ~ „práca“: kolo k20 (B5) – vec, ktorá sedí na dlaždicu otvoreného konfigurátora, nevypne iný konfigurátor
+    expect(t14.rozpoznaj('odober umývačku a práčku', c)).toMatchObject({ druh: 'odobrat', mimo: ['umyvacka', 'pracka'] })
     const mix = t14.vykonaj('odober sušičku a umývačku', c)
     expect(jeZapnuta(mix.konfig, 'susicka')).toBe(false)
     expect(mix.povodne).toBeUndefined()

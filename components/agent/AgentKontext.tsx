@@ -32,7 +32,7 @@ import {
   zoznam,
   type VetyVysledku,
 } from '@/lib/agent/texty'
-import { odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
@@ -477,6 +477,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     },
     [obchod],
   )
+  /** položky cenníka dlaždíc otvoreného konfigurátora (kolo k20, B6) – istá zhoda „odober <dlaždica>“ v pôvodných položkách */
+  const katalogDlazdic = useMemo(() => (praceObrazovky ? katalogyDlazdic(praceObrazovky.definicia) : null), [praceObrazovky])
   /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
     (s: StavAgenta | null): KontextPrikazu => {
@@ -501,11 +503,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         ...(praceObrazovky && r
           ? { zmeny: zmenyPrikazu(praceObrazovky.definicia, konfigModulu(r.rozpocet.moduly.find((m) => m.kod === praceObrazovky.kod) ?? { konfig: null }, praceObrazovky.definiciaId)) }
           : {}),
-        // kolo k19 (S2): „odober …“ nájde aj pôvodné položky modulu podľa názvu
-        ...(povodne.length > 0 ? { povodne } : {}),
+        // kolo k19 (S2): „odober …“ nájde aj pôvodné položky modulu podľa názvu; kolo k20 (B6): najprv podľa položky
+        // cenníka dlaždice
+        ...(povodne.length > 0 ? { povodne, ...(katalogDlazdic ? { katalogDlazdic } : {}) } : {}),
       }
     },
-    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu],
+    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu, katalogDlazdic],
   )
   // príklad „pridaj <práca>“: skutočná dlaždica otvoreného dynamického konfigurátora, ktorú pravidlo naozaj zapne
   const krokObrazovky = obsluhaDlazdic?.krok ?? null
@@ -570,7 +573,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   )
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
-  const poznamka = bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null)
+  // kolo k20 (B4): výsledok „túto zmenu nespravím“ hovorí to isté ako veta pod poľom – ukáže sa iba jedna (výsledok)
+  const zakazane = bezPrava !== null && ((vysledok.druh === 'vety' && vysledok.vety.hlavna === vetaZakazane(rezim)) || (vysledok.druh === 'neviem' && vysledok.sprava === vetaZakazane(rezim)))
+  const poznamka = zakazane ? null : (bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null))
 
   // ------------------------------------------------------------------------------------------- úlohy
 

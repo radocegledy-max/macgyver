@@ -164,7 +164,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami kusy po
   await expect(d).toBeVisible(SERVER)
   const kroky = d.locator('[data-rz="kroky-skriptu"] [data-rz="krok-skriptu"]')
   await expect(kroky.filter({ hasText: obsahuje('Zapnúť konfigurátor: Zdravotechnika') })).toHaveCount(1)
-  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 10 prác v Zdravotechnika') })).toHaveCount(1)
+  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 2 práce a 8 vecí v konfigurátore Zdravotechnika') })).toHaveCount(1)
   // predvolené miesta a návrh sa zopakujú presne – žiadna veta o ručných úpravách
   await expect(d).not.toContainText('ručné úpravy')
   await page.screenshot({ path: `${SNIMKY}/04-ulozit-skript-veci-${testInfo.project.name}.png` })
@@ -177,7 +177,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami kusy po
   await otvorZakazku(page, ciel)
   await otvorPanel(page)
   await prikaz(page, nazovSkriptu)
-  await expect(res(page)).toContainText(obsahuje('Zvolených 10 prác do Zdravotechnika, +2 655,29 €.'), SERVER)
+  await expect(res(page)).toContainText(obsahuje('Zvolené 2 práce a 8 vecí v konfigurátore Zdravotechnika, +2 655,29 €.'), SERVER)
   await expect(res(page)).toContainText(obsahuje('Zapnuté: Zdravotechnika.'))
   await cakajNaUlozenie(page)
   const po = await stav03(ciel)

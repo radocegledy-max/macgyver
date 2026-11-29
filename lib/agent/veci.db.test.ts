@@ -102,7 +102,7 @@ describe('skript s vecami 03 v zákazke s inými miestnosťami', () => {
     await uloz(await aktivny(), pridanieMiestnosti(INY_BYT))
     const pred = await aktivny()
     const v = ok(await spustiSkriptAkcia(s.skript.id, { obrazovka: 'skladanie', text: 'K14 veci – zdravotechnika bytu' }))
-    expect(v.vety.hlavna.replace(/\u00a0/g, ' ')).toBe('Zvolených 11 prác do Zdravotechnika, +2 766,39 €.')
+    expect(v.vety.hlavna.replace(/\u00a0/g, ' ')).toBe('Zvolené 2 práce a 9 vecí v konfigurátore Zdravotechnika, +2 766,39 €.')
     await uloz(pred, v.operacie)
     const po = (await aktivny()).rozpocet
     const ciel = po.moduly.find((m) => m.kod === KOD)!

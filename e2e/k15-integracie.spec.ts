@@ -178,7 +178,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami zvyčaj
   await expect(d).toBeVisible(SERVER)
   const kroky = d.locator('[data-rz="kroky-skriptu"] [data-rz="krok-skriptu"]')
   await expect(kroky.filter({ hasText: obsahuje('Zapnúť konfigurátor: Elektroinštalácia') })).toHaveCount(1)
-  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 11 prác v Elektroinštalácia') })).toHaveCount(1)
+  await expect(kroky.filter({ hasText: obsahuje('Zvoliť 7 prác a 4 veci v konfigurátore Elektroinštalácia') })).toHaveCount(1)
   // zvyčajné počty sa zopakujú presne – žiadna veta o ručných úpravách
   await expect(d).not.toContainText('ručné úpravy')
   await page.screenshot({ path: `${SNIMKY}/05-ulozit-skript-${testInfo.project.name}.png` })
@@ -191,7 +191,7 @@ test('Uložiť zákazku ako skript → v zákazke s inými miestnosťami zvyčaj
   await otvorZakazku(page, ciel)
   await otvorPanel(page)
   await prikaz(page, nazovSkriptu)
-  await expect(res(page)).toContainText(/Zvolených 11[\s\u00a0]prác do Elektroinštalácia, \+/, SERVER)
+  await expect(res(page)).toContainText(/Zvolených 7[\s\u00a0]prác a 4[\s\u00a0]veci v konfigurátore Elektroinštalácia, \+/, SERVER)
   await expect(res(page)).toContainText(obsahuje('Zapnuté: Elektroinštalácia.'))
   await cakajNaUlozenie(page)
   const po = await stav04(ciel)

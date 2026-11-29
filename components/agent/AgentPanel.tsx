@@ -560,10 +560,10 @@ function CastSkriptov() {
         Skripty
       </h3>
       {rezim === 'odkaz' ? (
-        <p className="mt-1.5 text-[14px] text-ink-2">{vetaSkriptovMimoZakazky(stav.skripty.length)}</p>
+        <p className="mt-1.5 text-[14px] text-ink-2">{vetaSkriptovMimoZakazky(stav.skripty.length, stav.vypnuteSkripty)}</p>
       ) : stav.skripty.length === 0 ? (
         <p data-rz="bez-skriptov" className="mt-1.5 text-[14px] text-ink-2">
-          {vetaBezSkriptov(rezim, vZakazke)}
+          {vetaBezSkriptov(rezim, vZakazke, stav.vypnuteSkripty, rola === 'admin')}
         </p>
       ) : (
         <ul ref={zoznam} className="mt-2 flex flex-wrap gap-2">
