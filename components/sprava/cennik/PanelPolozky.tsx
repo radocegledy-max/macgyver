@@ -319,7 +319,12 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
           ))}
         </ul>
       )}
-      {pocet > 0 && <p className="mt-2 text-[13px] font-medium text-ink-2">Zmena cenníka zákazky nezmení – ceny v nich ostávajú, kým ich rozpočtár neaktualizuje.</p>}
+      {/* bez sľubu aktualizácie cien v zákazke – taký čin nie je (kolo k20 C9) */}
+      {pocet > 0 && (
+        <p className="mt-2 text-[13px] font-medium text-ink-2">
+          {pocet === 1 ? 'Zmena cenníka túto zákazku nezmení – ceny v nej ostávajú.' : 'Zmena cenníka tieto zákazky nezmení – ceny v nich ostávajú.'}
+        </p>
+      )}
       {(detail ? detail.zostavy.length : p.pouzitaVZostavach) > 0 && (
         <div data-rz="zostavy-polozky" className="mt-4">
           <h4 className="text-[13px] font-bold text-ink-2">{textPouzitiaVZostavach(detail ? detail.zostavy.length : p.pouzitaVZostavach)}</h4>
