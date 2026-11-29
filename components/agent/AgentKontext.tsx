@@ -358,6 +358,14 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   /** agent práve spustil prechod na inú obrazovku */
   const poPrechode = useRef(false)
   const [vysledok, setVysledok] = useState<VysledokAgenta>({ druh: 'nic' })
+  // fáza C k20: po „Vytvoriť novú verziu“ (alebo prepnutí verzie) sa režim úprav zmení – veta „… túto zmenu nespravím …“
+  // starého režimu už neplatí a zahodí sa (pod poľom sa vráti poznámka nového režimu)
+  const [rezimVysledku, setRezimVysledku] = useState(rezim)
+  if (rezimVysledku !== rezim) {
+    setRezimVysledku(rezim)
+    const stara = vetaZakazane(rezimVysledku)
+    if ((vysledok.druh === 'vety' && vysledok.vety.hlavna === stara) || (vysledok.druh === 'neviem' && vysledok.sprava === stara)) setVysledok({ druh: 'nic' })
+  }
   const [ulozenie, setUlozenie] = useState<{ nazov: string | null } | null>(null)
   // kontajner častí obrazovky – iba v prehliadači a až po hydratácii (portál server nevykreslí)
   const [kontajnerCasti] = useState<HTMLDivElement | null>(() => {
