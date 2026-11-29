@@ -66,8 +66,9 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   if (upravy > 0) {
     casti.push(`ručné úpravy pri ${plural(upravy, 'práci', 'prácach', 'prácach')} (vybrané miestnosti, vlastné množstvo alebo prepnuté súčasti – skript použije predvolené)`)
   }
-  // veci (kusy po miestnostiach) ich rečou: skript dá kusy na predvolené miesto
-  if (veci > 0) casti.push(`ručné rozmiestnenie pri ${plural(veci, 'veci', 'veciach', 'veciach')} (kusy v iných miestnostiach alebo prepnuté riadky – skript dá kusy na predvolené miesto s predvolenými riadkami)`)
+  // veci (kusy po miestnostiach) ich rečou – kolo k22 (A1): kusy po miestnostiach skript nesie (`miestaVeci`), nedostanú
+  // sa prepnuté riadky a kusy bez miestnosti
+  if (veci > 0) casti.push(`ručné úpravy pri ${plural(veci, 'veci', 'veciach', 'veciach')} (prepnuté riadky alebo kusy mimo miestností – skript dá predvolené riadky a kusy na predvolené miesto)`)
   // veci v mriežke so zvyčajnými počtami (kolo k15): skript dá zvyčajné počty podľa miestností cieľovej zákazky
   if (zvycajne > 0) casti.push(`ručné úpravy pri ${plural(zvycajne, 'veci', 'veciach', 'veciach')} v mriežke (upravené počty v miestnostiach, počty na kus alebo prepnuté riadky – skript dá zvyčajné počty a predvolené hodnoty)`)
   if (pomenovane.length > 0) casti.push(`úpravy, ktoré skript spraví podľa definície: ${zoznam(pomenovane)}`)
@@ -77,7 +78,10 @@ export function vetaNezahrnutych(n: readonly Nezahrnute[], nazov: (kod: string) 
   // konfigurátor so štartom „Podľa zákazky“, ktorého voľby nie sú tým štartom (kolo k17): uloží sa, ako je
   const bezZakazky = n.filter((x) => x.bezZakazky).map((x) => nazov(x.modul))
   const vetaZakazky = bezZakazky.length > 0 ? `${zoznam(bezZakazky)} sa ${bezZakazky.length === 1 ? 'uloží' : 'uložia'} tak, ako ${bezZakazky.length === 1 ? 'je' : 'sú'} teraz – v inej zákazke sa podľa jej obsahu neprispôsobí.` : null
-  return [veta, vetaZakazky].filter((x): x is string => x !== null).join(' ') || null
+  // kolo k22 (A1): kusy vecí po miestnostiach skript nesie menom a druhom miestnosti – čo v inej zákazke nemá kam, povie
+  const miesta = n.reduce((s, x) => s + (x.miestaVeci ?? 0), 0)
+  const vetaMiest = miesta > 0 ? `Kusy ${plural(miesta, 'veci', 'vecí', 'vecí')} po miestnostiach dá skript v inej zákazke do miestností s rovnakým názvom alebo druhom – čo tam nebude, vynechá a povie to.` : null
+  return [veta, vetaZakazky, vetaMiest].filter((x): x is string => x !== null).join(' ') || null
 }
 
 function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuProps) {

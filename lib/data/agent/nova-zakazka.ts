@@ -45,7 +45,8 @@ export async function zalozZakazkuSoSkriptomDb(db: Databaza, ktoId: string, udaj
     const kontext = await kontextSpusteniaDb(tx, stav.rozpocet, skript.kroky, { definicie, aktivneDefinicie, noveId: randomUUID })
     let v
     try {
-      v = spustiSkript(stav.rozpocet, skript.kroky, kontext)
+      // kolo k22 (A5): pôvod skriptu – skript zo zvyklosti nepridá pôvodnú položku, ktorú rieši dlaždica
+      v = spustiSkript(stav.rozpocet, skript.kroky, { ...kontext, povod: skript.povod })
     } catch (e) {
       if (e instanceof ChybaSkriptu || e instanceof ChybaZosuladenia) throw new ChybaDat('neplatne', `Skript „${skript.nazov}“ sa nepodarilo použiť: ${e.message}`)
       throw e
