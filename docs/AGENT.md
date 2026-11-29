@@ -861,3 +861,56 @@ panel je ako v rozpracovanej verzii a ten istý príkaz sa vykoná.
 **Nevie (zámerne):** výber miestností zo skriptu sa vo voľbách neuchováva – skript bez miestností farebnú stenu
 („prvá obývačka“) nevloží a dlažba dostane predvolené mokré miestnosti, nie kuchyňu („skript ako recept“ – na
 rozhodnutie zadávateľa); rozpočtár skript, ktorý uložil, upraviť ani zmazať nemôže (B7 – otázka pre zadávateľa).
+
+## 20. Kolo k21 – šípka pri zmene voľby, práca, ktorá ostala, Čitateľ, „položky“, príklady a ručná miestnosť
+
+Nálezy tretieho prechodu očami (docs/KOLO-K21.md §4 B11, B13, C2, C3, C5, C6, C11, C12; odchýlky „§3 Odchýlky pri
+stavbe – B3“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení**.
+
+**Šípka pri zmene voľby (C3):** „zmeň obklad na mozaiku“ → „Kúpeľňa: Obklad 60 × 120 → Mozaika 30 × 30.“ (nie „z Obklad
+60 × 120 do Mozaika 30 × 30“) – `vetaPresunu(z, na)` v `lib/konfigurator/dynamicky/pohlad.ts` s nezlomiteľnou medzerou pred
+šípkou (na mobile šípka nezačne riadok); tú istú vetu má oznam obrazovky (Kam pôjde, Na ktoré plochy, Naraz).
+
+**Práca, ktorá ostala (B13):** po zmene karty z plôch práce iného konfigurátora agent povie riadok práce zdroja, ktorý
+ostáva: „V Stavbe – práca ostáva „Montáž obkladu 120 × 60 cm, po strop – Kúpeľňa“ – ak sa má zmeniť aj práca, zmeňte ju
+tam.“ Súvislosť (obklad má montáž) sa po zmene na mozaiku nevypne – spúšťa ju aj tvar voľby: hlavný riadok výskytu
+z plôch práce (`Vyskyt.plochy`) spustí pravidlo, ktorého požiadavku spĺňa riadok práce zdroja (`lib/ai/suvislosti.ts`);
+slovo ostáva druhou cestou. Nesúlad formátu (120 × 60 vs. 30 × 30) sa **nehlási** – formát je iba text v názvoch.
+
+**Čitateľ (C5, C6):** obrazovka pozná Čitateľa zo shellu (`ZakazkaShellu.lenCitanie`), agent mapuje odoslanú verziu
+u Čitateľa na „len na čítanie“ (`rezimAgenta(rezim, rola)` v `components/agent/pohlad.ts`) – vety bez nemožného činu:
+Výmery „Táto verzia je odoslaná. Máte prístup iba na čítanie – výmery nemôžete meniť.“ (krok 1 „… – výber konfigurátorov
+nemôžete meniť.“), Skladanie „Táto verzia je odoslaná. Máte prístup iba na čítanie.“ (`TEXTY.zamknuteCitanie`), panel „Máte prístup len na čítanie – agent vám otvorí
+obrazovku …“. Čitateľ skripty v paneli nevidí; keď napíše názov alebo frázu skriptu, server action `jeSkriptFirmy(text)`
+(`lib/agent/akcie.ts` – vráti iba áno / nie, volá sa iba pri príkaze, ktorý nič bez AI nerozpoznalo) dá vetu „Skript mení
+zákazku – máte prístup len na čítanie.“ (`VETA_SKRIPTU_BEZ_PRAVA`) namiesto „Toto zatiaľ neviem.“. Rozpočtár a admin
+majú vety ako doteraz.
+
+**„Položky“ pri materiáli a výrobkoch (C12):** `druhDlazdice(definicia, dl)` v `lib/agent/texty.ts` – vec = zdroj kusy po
+miestnostiach; **položka** = dlaždica konfigurátora so skupinou materiálu k práci (`zPrace` – 02) alebo s údajmi výrobku
+v riadku (`udajeDoRiadku` – 05, 06 – 16, 18); inak práca (01, 03, 04, 17). Krok skriptu `vetaKroku(krok, nazov, jeVec,
+jePolozka)`: „Zvoliť 3 položky v Stavbe – materiál“, výsledok „Zvolené 2 položky …“, zoznam kroku „Položky (3)“. Správa
+podá položky aktívnych definícií (`polozkyKonfiguratorovDb`, `vetaKrokuSpravy(…, veci, polozky)`) – editor skriptu,
+Zvyklosti a od fázy C aj **História zmien** (stránka podá `polozky:<kód>` rovnako ako `veci:<kód>`; server action
+`veciKonfiguratorov` vracia veci aj položky). Panel Agent, Správa → Agent a História tak hovoria rovnako.
+
+**Príklady iba s miestnosťou, kde pôjdu (C2):** karta z plôch práce nesie v `dlazdicePrikazu` miestnosti s voľnou plochou
+zdroja (`KartaPrikazu.volne` – to isté ako `pridajPlochyPrace`); príklad berie prvú takú miestnosť („pridaj Dlažba 60 × 60
+do miestnosti Kuchyňa“, nie Obývačka), bez nej sa vynechá. „zapni <konfigurátor>“, ktoré v Skladaní sedí na vlastnú
+dlaždicu (05 „zapni podlahy“ by sa pýtal na miestnosti), nahradí zapnutie iného konfigurátora. Každý príklad v 05, 09, 10
+a 17 po ťuknutí niečo urobí (E2E `k21-b3`; AI príklad „pridaj položku Doprava“ ide v E2E na mock).
+
+**Ručná miestnosť v štarte (B11):** miestnosť bez značky, ktorej názov nesedí na žiadnu šablónu firmy, nemá druh – štart
+ju nedostane, ak vyberá podľa druhu (`soZnackou` vo výskyte, predvolené miestnosti dlaždice, návrh kusov so značkou).
+Karta, oznam aj panel Agent povedia tými istými slovami (`vetaBezDruhu`, časť `bezDruhu` v `nepridaneZoStartu`):
+„Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím“; druh sa miestnosti nedáva (otázka pre
+zadávateľa). Chodba a Komora (šablóny bez značiek) druh majú a nehlásia sa; štart, ktorý Pracovni niečo dal, nič nehlási;
+výber „prvá so značkou“ sa nepočíta. Príkaz agenta s návrhom kusov („pridaj klimatizáciu do každej izby“) vetu nemá
+(kontext príkazu šablóny miestností nemá). **Fáza C:** keď admin potom pridá šablónu „Pracovňa“ so značkou izba (kód
+z názvu), nová zákazka ju štartom „Do každej izby“ dostane bez vety; staršia zákazka s ručnou Pracovňou dostane vetu k18
+„Do miestnosti Pracovňa sa nepridá – nie je označená ako pracovňa“ (miestnosť sa volá ako šablóna, značku nemá) – obe
+vety sú pravda podľa toho, čo štart urobí.
+
+**AI a kredit (C11):** „Tento mesiac agent spravil 6 úloh bez AI (skripty a pravidlá) a žiadny voľný príkaz s AI.“
+(`textStatistiky`) a „AI tento mesiac stála 0,27 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch
+cien a voľných príkazoch agenta.“ (`ZA_CO_AI`); rozpis nákladu podľa účelu nie je.

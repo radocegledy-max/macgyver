@@ -15,6 +15,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` | **návrh a stav konfigurátora 03 Zdravotechnika** (veci po miestnostiach: kusy, „Inde“, riadky montáže, prepis ceny podľa položky, odporúčanie z iného konfigurátora, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` | **návrh a stav konfigurátora 04 Elektroinštalácia** (mriežka miestnosti × veci, zvyčajné počty, číslo pravidla v zákazke, deliteľ, zlúčené riadky, predaj podľa cenníka s vlastnou prirážkou položky – migrácia 0017; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-PODLAHA.md` | **návrh a stav konfigurátora 05 Podlaha** (karty výrobkov z cenníka, rezerva výskytu, podložka v baleniach, lišty z obvodu, prepojenie na pokládku v 01, údaje výrobku do ponuky, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
+| `docs/KOLO-K21.md` | **kolo k21**: tretí prechod očami (Správa do hĺbky – 30 nálezov, §4) a nestály test histórie (príčina v ráme – kontexty po hydratácii); editor konfigurátora (otázka pri „Upraviť v cenníku“, vety o dopade na rýchle štarty), Sekcie ponuky a bez Zostáv, kód šablóny miestnosti z názvu, premenovanie v importe, História zmien s rozdielom, ručná miestnosť v štarte, Čitateľ; §3 odchýlky balíkov T, B1 – B3, §5 fáza C |
 | `docs/KOLO-K20.md` | **kolo k20**: druhý prechod očami nad dátami firmy (24 nálezov, §4) – import pôvodného zošita, sprievodca so vzorom s dlaždicou a odhad zo zapnutých, odoslanie a „Vytvoriť novú verziu“ v Skladaní a Výmerách, pásy prác bez miestností a s 0 ks, agent „odober“ bez vypnutia iného konfigurátora, Správa (skripty, miestnosti, tabuľky podľa šírky); §3 odchýlky balíkov, §5 fáza C |
 | `docs/KOLO-K19.md` | **kolo k19**: prechod očami nad dátami firmy (23 nálezov, §4) a dorobky agenta – štart aj podľa názvu (S1), agent a pôvodné položky (S2); §3 odchýlky balíkov, §5 fáza C |
 | `docs/KOLO-K18.md` | **dorobky kola k18**: agent odoberie a zmení bez AI, spätná súvislosť prepojení, štarty povedia, čo nepridajú, „Vrátiť“ z oznamu = krok späť, panel Agent pri 768 – 1 279 px, XLSX 06 – 18; §4 fáza C |
@@ -73,8 +74,16 @@ components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, 
                   sprava/agent – Správa → Agent; k20: `BoxTabulkySpravy.tsx` – `BoxTabulky` Správy s náznakom posunu,
                   stĺpce podľa šírky boxu (container query), `className` ide na obal; `ciselniky/znacky.ts` – značky
                   miestností ľudsky `nazovZnacky`, technický kód = názov bez diakritiky `kodZNazvu` – zoznam, čipy
-                  aj História zmien; vety krokov skriptov s vecami `vetaKrokuSpravy(…, veci)` z aktívnych definícií)
-                · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma)
+                  aj História zmien; vety krokov skriptov s vecami `vetaKrokuSpravy(…, veci)` z aktívnych definícií;
+                  k21: `konfiguratory/zalozky.ts` – `zalozkyKonfiguratora(maDefiniciu)` (konfigurátor s dlaždicami bez Zostáv,
+                  „Sekcie ponuky“ namiesto „Kroky“; kľúč adresy `kroky` ostáva, `?zalozka=zostavy` presmeruje),
+                  `NastavenieKonfiguratora.maDefiniciu`; cenník: import ponúkne pár „Premenovať X na Y?“ (iba súbor so stĺpcami
+                  Sekcia a MJ – tvar exportu, aj CSV; nič predoznačené), zmenená cena s nezmeneným „Platí od“ = dnes; História
+                  zmien – rozdiel časti definície („odstránená voľba Laminát“, „posunutý krok“), bez starej hodnoty iba nová
+                  (bez šípky), filter „Zmazané zákazky“ iba keď také záznamy sú (`ENTITY_ZAKAZIEK` v `lib/sprava/vstupy.ts`))
+                · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma; k21 T: register palety
+                  `vytvorRegisterPalety` mimo hodnoty kontextu, téma `useTema()`, Agent `useModalnyAgent()` – pravidlo
+                  o kontextoch rámu nižšie)
                 · vies (PoleIcDph – IČ DPH s „Overiť vo VIES“ pri firme, dodávateľovi a klientovi)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
                 z volieb, miestnosti, ceny, odhady (100 % pokrytie); `zaokruhlenieSuctu` = riadok „Zaokrúhlenie“
@@ -84,9 +93,11 @@ lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); kon
 lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z); `Obchod.poslednyKrok()` / `StavObchodu.poslednyKrok`
                 = id kroku navrchu histórie – oznam s „Vrátiť“ aj výsledok panela Agent si pamätajú svoj krok a kým je
                 posledný, Vrátiť = krok späť (kolo k18 R4; hĺbka histórie na to nestačí)
-lib/db          schéma Drizzle, dotazy, migrácie
+lib/db          schéma Drizzle, dotazy, migrácie (lib/data/sprava/definicie.ts – `castDoAuditu`: zápis poradia a kroku
+                do AuditLogu nesie od k21 aj názvy krokov, štartov a dlaždíc; porovnanie častí ich neráta)
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
-lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov); k20: `ZakazkaShellu.novaVerzia` (posledná
+lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov); k21: `ZakazkaShellu.lenCitanie` (Čitateľ – vety
+                bez nemožného činu `vetaIbaNaCitanie`, `vetaIbaNaCitanieVymer`); k20: `ZakazkaShellu.novaVerzia` (posledná
                 verzia odoslaná a rola s úpravou), `bezInternych` (porovnanie verzií bez zisku a nákupu, kým nie sú
                 zapnuté interné údaje), `rozpracovanaVerzia` („odoslaná · rozpracovaná v2“)
 lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = definícia (zod), zosúladenie, strážca,
@@ -107,9 +118,15 @@ lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = defi
                 `iba` – pás sa neukáže pod rukou) a hneď pod ním **pás prác s 0 ks** `pasBezKusov` + `doplnKusyPodlaNavrhu`
                 (fáza C – práce na kusy s návrhom „podľa okien“ po takom skripte: „… majú 0 ks · Doplniť podľa návrhu“);
                 obe jedna zmena s Vrátiť, nič sa nedopĺňa samo; **jedno odporúčanie na dlaždicu** v kroku (B2 – to,
-                ktoré pridá viac vecí; jedinečný kľúč `OdporucaniePohladu.kluc`)
+                ktoré pridá viac vecí; jedinečný kľúč `OdporucaniePohladu.kluc`); kolo k21: cena MJ súčasti a riadku
+                `cenaMjNaObrazovke` (2 – 4 miesta ako Rozpočet naživo a PDF), `vetaPresunu` („Obklad 60 × 120 → Mozaika
+                30 × 30“), ručná miestnosť bez druhu v štarte `vetaBezDruhu` (časť `bezDruhu` v `nepridaneZoStartu` – karta,
+                oznam aj panel Agent)
 lib/sprava      server actions Správy; definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb (k17.ts – polia
-                kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`)
+                kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`; k21: `starty.ts` – `dopadZmenyNaStarty`,
+                `vetaDopaduNaStarty` = veta pri odobratí voľby a skrytí dlaždice, ktoré štarty ju budú dávať inak, jadrom pred
+                zmenou a po nej); `vstupy-miestnosti.ts` – kód novej šablóny miestnosti z názvu `kodNovejMiestnosti` (bez
+                diakritiky, najviac 20 znakov, pri zhode „-2“; vytvára ho server, pole Kód vo formulári nie je), `jeKodZNazvu`
 lib/ai          Claude API, nástroje, prompty; suvislosti.ts – spúšťač pravidla bez množstva alebo s množstvom 0
                 súvislosť nespustí (kolo k19 C9)
 lib/asistent    pohľad panela Agent v Skladaní; `pocetNaTlacidleAgenta` = číslo na tlačidle Agent bez položiek, ktoré
@@ -134,7 +151,10 @@ lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.
                 vety krokov skriptu „v Stavbe – práca“, „do konfigurátora Okná“, veci ako „vecí“ (`vetaKroku(…, jeVec)`,
                 `jeVecVZakazke`; Správa podá veci aktívnych definícií – `veciKonfiguratorovDb`); výsledok skriptu
                 v zákazke bez miestností `VETA_BEZ_MIESTNOSTI`; uzamknutá verzia jedna veta, po „Vytvoriť novú verziu“
-                sa zahodí (fáza C)
+                sa zahodí (fáza C). Kolo k21: `druhDlazdice` – materiál a výrobky ako „položky“ (`vetaKroku(…, jeVec,
+                jePolozka)`; Správa a História zmien z `polozkyKonfiguratorovDb`); Čitateľ – `jeSkriptFirmy` (server action,
+                iba áno / nie) a „Skript mení zákazku – máte prístup len na čítanie.“; príklady agenta iba s miestnosťou,
+                kde príkaz pôjde (`KartaPrikazu.volne`)
 lib/import      importér Excelu a seed; k20: pevná cena z opravy vzorca zaokrúhlená na presnosť ceny MJ, kontrola pred
                 založením `chybaUlozenia` (`ulozenie.ts` – číslo, ktoré DB neuloží bez straty presnosti, ľudskou vetou
                 s hárkom a riadkom)
@@ -166,6 +186,13 @@ public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
   prehliadaču; polia v dialógu (panel Agent, dialógy) ostávajú vždy prehliadaču. Rám (k19 C4, C5): `SpodnaLista` pod
   768 px skráti „Ďalej: …“ na „Ďalej“ (prístupný názov celý), kontext Skladania „1 z 10“; bočný panel pod pretečeným
   zoznamom konfigurátorov tichý text „a ďalších N“; krok Výmery „7 miestností · 7 výmer“ (`textKrokuVymery`).
+- **Hodnota kontextu providera v ráme** (`app/layout.tsx`, `app/(rozpocet)/layout.tsx` – téma, paleta, Agent, obchod) sa po
+  hydratácii **nesmie zmeniť bez činu používateľa**. Registrácie (paleta – `usePolozkyPalety`) a hodnoty známe až
+  v prehliadači (šírka – `useModalnyAgent()`, téma podľa systému – `useTema()`, prvok portálu) patria do registra alebo
+  `useSyncExternalStore` v komponente, ktorý ich potrebuje. Inak React obsah stránky, ktorý server dostreamoval za
+  hranicou `loading.tsx`, vykreslí nanovo na klientovi a v DOM je prechodne aj skrytá serverová kópia (dva filtre,
+  zahodený klik – kolo k21 T). Znak hydratácie `data-hydratovane` (`lib/hydratacia.ts`) príde až po odhalení streamu –
+  keď v DOM nie je `NEODHALENE_HRANICE`; E2E naň čakajú (`e2e/priprava/hydratacia.ts`).
 - Interné údaje (náklad, prirážka, zisk) sa ukazujú až po zapnutí „Zobraziť náklad a zisk“ – jedna voľba pre celú aplikáciu (`lib/interne-udaje.ts`, kľúč `macguyver.interne-udaje`).
 - V aplikácii nesmie ostať žiadny odkaz `/_blob/`.
 

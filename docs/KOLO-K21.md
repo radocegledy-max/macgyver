@@ -175,3 +175,79 @@ Plné znenie (čo admin / rozpočtár vidí, príčina `súbor:riadok`, snímky)
 **Pre zadávateľa (pribudne k otázkam k17, k19, k20):** B2 (ceny pri opätovnom pridaní), B4 (poradie v PDF podľa
 krokov skladania), B11 (druh ručnej miestnosti), B13 (jedna vec v dvoch konfigurátoroch – k19 nápad 5), B14 (všetky
 miestnosti v PDF). Dáta firmy: prahová lišta v 09 za 507,58 € (cena ako posuvné sprchové dvere) – overiť v cenníku.
+
+## 5. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k21`, T + B1 + B2 + B3, HEAD e2b496a) prešiel ako celok: brány, šev balíkov v prehliadači nad
+testovacou DB (VZOR a jeho kópia – všetko pôvodné položky; zákazka s 8 miestnosťami vrátane ručnej Pracovne a štartmi
+Kompletná v 01 a 04; odoslaná kópia VZOR; nová zákazka založená cez rozhranie; skripty s materiálom), Správa (editor 01
+a 09, Sekcie ponuky, šablóny miestností, cenník s importom XLSX / CSV, História zmien, Agent → AI a kredit), Čitateľ
+v rozpracovanej aj odoslanej verzii, pri 1 440, 1 024 (zákazka aj s panelom Agent) a 390 px, svetlý, tmavý aj „podľa
+systému“, a celá sada E2E pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev / nález | Čo | Prečo |
+|---|---|---|
+| B3 C12 × História (2.4) | História zmien píše kroky skriptov s materiálom „Zvoliť 3 položky v Stavbe – materiál“ – stránka podá položky aktívnych definícií (`polozky:<kód>` ako `veci:<kód>`; server action `veciKonfiguratorov` vracia aj `polozky` z `polozkyKonfiguratorovDb`), `popisy.ts` podá `vetaKroku` štvrtý argument `jePolozka` | História písala „Zvoliť 3 práce v Stavbe – materiál“, editor skriptu a panel Agent „3 položky“ |
+| B1 A2 × B2 B10 (2.2) | rozdiel v Histórii „odstránená voľba Laminát“ (predtým „odobratá“) – to isté slovo ako veta editora „Voľba „Laminát“ je odstránená – uloží sa s dlaždicou.“; editor „Naposledy zmenené … (podoba 2)“ namiesto „(revízia 2)“ ako História „Stavba – práca · podoba 2“ (E2E `k7-sprava-definicia`, `k14-sprava-zdravotechnika` – nové znenie, to isté správanie) | jedna zmena dvoma slovami; „revízia“ B2 v Histórii nahradil, editor ju mal ďalej |
+| B2 návrh × T (2.2) | `HistoriaZmien` pri `stara === null` ukáže iba novú hodnotu bez šípky; `null` dáva rozdiel pridanej časti definície, prvá podoba („prvá podoba“, v zákazke „podoba k tomuto dňu“) a voľby konfigurátora v zákazke bez predošlej hodnoty (prvá snímka ceny, prvý stav dlaždice) | „— → prvá podoba“ ukazovalo starú hodnotu, ktorá nebola; ostatné polia (kód, množstvo …) „— →“ nechávajú – tam „—“ znamená „prázdne“ |
+| B1 B1 × História (2.2) | operácia `cennik.zmaz` = „Zmazaná položka cenníka“ (predtým všeobecné „Zmazané – položka cenníka“) | položka, ktorú „Zahodiť zmeny“ v Dlaždiciach a voľbách zmazalo, je v Histórii „Nová položka cenníka“ a hneď „Zmazaná položka cenníka“ – pravda; nová operácia by staré vydanie po návrate nepomenovalo |
+| T postreh (2.8) | filter „Zmazané zákazky“ (hodnota `zmazane`, ponúkne sa iba, keď také záznamy sú – `FiltreHistorie.zmazaneZakazky`): záznamy entít zákazky (`ENTITY_ZAKAZIEK` v `lib/sprava/vstupy.ts` – zákazka, klient, verzia, konfigurátor, sekcia, položka, výmera, voľby, miestnosť) bez zákazky; „Mimo zákaziek (Správa)“ ich už neukazuje; záznamy sa nemažú (DB test `dotiahnutie`) | zmazaná zákazka nastaví `audit_log.zakazka_id` na null – jej záznamy sa miešali so zmenami Správy („zákazka už neexistuje“) |
+| B2 B9 × CSV (2.7) | veta v dialógu importu: „… keď v súbore so stĺpcami Sekcia a MJ (ako v exporte) chýba práve jedna položka toho istého konfigurátora, sekcie a MJ, náhľad ponúkne jej premenovanie.“ | CSV z exportu pár ponúkne (overené: export CSV → premenovaná položka → „Možno premenované (1)“, nezmenený export „Bez zmeny 424“), súbor bez stĺpcov Sekcia a MJ nie – veta sľubovala opak |
+| B2 B5 × B3 (2.5) | `lib/pohlady/sprava.ts` – popis obrazovky Konfigurátory, ktorý ukáže iba zoznam, keď niektorý konfigurátor nemá dlaždice: „Položky, dlaždice a voľby so sekciami ponuky alebo zostavy a kroky, prirážka a texty ponuky každého konfigurátora.“ | inde sa popis neukazuje (paleta, rám ani loading ho nečítajú); keď majú dlaždice všetky (ostrá), platí B2 `POPIS_BEZ_ZOSTAV` |
+| B3 C14 × E2E `k17-obrazovka` | očakávanie vety pásu svetiel v novom znení „Obývačka 2×, Kuchyňa 3×, …, WC a Chodba 3× (16 svetiel).“ (ab20bdc) | spec balík B3 nespúšťal; v celej sade desk-1440 jediné zlyhanie – správanie testu rovnaké |
+
+**Overené bez zmeny:**
+
+- **Rám (T) + agent (B3), 2.1:** pri 1 440 / 1 024 / 390 × svetlý / tmavý / podľa systému (bez cookie, tmavý systém
+  → `data-theme="dark"`) VZOR Skladanie a Ponuka, po načítaní aj po obnovení: jeden `h1`, žiadna skrytá kópia `S:…`
+  ani na chvíľu (sonda MutationObserver), obsah hydratovaný (id `_R_`, žiadne `_r_`), bez pretečenia; História zmien
+  (admin) – skrytá kópia iba pred odhalením streamu, potom jeden filter, hydratovaný. Panel Agent v Skladaní s časťami
+  obrazovky (portál `casti-obrazovky`), pri 390 `aria-modal`, Esc zatvorí a focus sa vráti na Agent; paleta Ctrl K
+  („maľ“ → akcia, dlaždice a položky zákazky, „heslo“ → Môj účet, „agent“ → Agent); prepínač témy prepne a po obnovení
+  ostane.
+- **Veta o cenách (B2) ↔ ponuka ⋯ (B3 / k20), 2.3:** panel položky „… alebo celý konfigurátor cez ⋯ → Načítať aktuálne
+  ceny z cenníka.“ – v zákazke tlačidlo s ikonou ⋯ („Ďalšie akcie – Stavba – práca“) a položka „Načítať aktuálne ceny
+  z cenníka“ doslova.
+- **Editor (A2) ↔ História (B10), 2.2:** „Voľba „Laminát“ je odstránená … ju budú pridávať s voľbou Vinyl.“ ↔ „Dlaždica
+  Plávajúca podlaha – odstránená voľba Laminát · Laminát, Vinyl, Drevená → Vinyl, Drevená“; „Dlaždica „Zakrývanie“ je
+  skrytá …“ ↔ „Dlaždica Zakrývanie – skrytá v nových zákazkách · ponúka sa → skrytá“; „Krok „Na záver“ je vyššie.“ ↔
+  „Poradie – posunutý krok Na záver · 7. z 7 → 6. z 7“; „Existujúce zákazky si nechali pôvodnú podobu.“ ↔ „Dlaždice
+  a voľby pre nové zákazky · doterajšia podoba – zákazky si ju nechali → upravená podoba“.
+- **Ručná miestnosť (B11) × šablóna z názvu (B8), 2.6:** zákazka s ručnou Pracovňou – 17 „Do každej izby“: „Pracovňa
+  nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím“ (karta aj oznam); admin pridá „Pracovňa“ so značkou
+  izba (kód `pracovna` z názvu, v zozname bez kódu); nová zákazka (cez rozhranie, Obývačka, Spálňa, Pracovňa z čipov) –
+  karta bez vety a klimatizácie „Obývačka, Spálňa, Pracovňa“ (3 ks); stará zákazka – veta k18 „Do miestnosti Pracovňa sa
+  nepridá – nie je označená ako pracovňa“ a štart do nej nedá nič. Obe vety sú pravda podľa toho, čo štart urobí.
+- **Prechod očami:** zákazka (17 s ručnou miestnosťou, 01 Maľba – „189,16 m² × 1,7968 € = 339,88 €“, 09 „Kúpeľňa:
+  Obklad 60 × 120 → Mozaika 30 × 30.“ + práca, ktorá ostala, „✓ Obklad má montáž“, 10 „Obývačka 2×, …, WC, Chodba
+  a Pracovňa (15 svetiel)“, VZOR 01 „Kompletná rekonštrukcia bytu 30 položiek · 11 479 € · 2 bez ceny“, príklady 05 / 09 /
+  10 / 17 s miestnosťou, kde pôjdu), Čitateľ (rozpracovaná aj odoslaná: krok 1, Výmery, Skladanie, panel – skripty
+  nevidí, „C byt komplet“ → „Skript mení zákazku – máte prístup len na čítanie.“, „pridaj priečky“ → „Zákazku nemením
+  …“), Správa (zoznam bez Zostáv, `?zalozka=zostavy` → Položky a ceny, Sekcie ponuky, A1 otázka, B7, B1 záporná cena,
+  A2 skrytie s Vrátiť, B6 Návrhy v 09, nová šablóna, panel položky, História, AI a kredit). Zákazky bez zmien zo Správy
+  rátajú ako pred kolom: kópia VZOR 66 131,21 € (zlatý súčet), štart Kompletná 11 478,86 €.
+
+**Ostalo vedome:** karta „Obývačka a spálňa“ v 17 má pri ručnej Pracovni tiež vetu „Pracovňa nemá druh miestnosti –
+štart ju vynecháva …“ (B11 ráta každý výber podľa druhu – s druhom spálne by ju štart dostal); pravda, ale pre
+pracovňu nadbytočná – druh ručnej miestnosti je otázka pre zadávateľa (B11). Staršia zákazka s ručnou miestnosťou
+po pridaní šablóny s tým istým názvom hovorí vetou k18 („nie je označená ako pracovňa“), nie vetou B11. Riadok „Nová
+položka cenníka · Cena · — → nákup 3,00 €“ ostal so šípkou (pole položky cenníka, nie časť definície). História pri
+„Zahodiť zmeny“ ukáže dva riadky (nová a zmazaná položka) – nezlučujú sa.
+
+**Merania** (podrobne `docs/ODCHYLKY.md` „Kolo k21“): brány nad zlúčeným e2b496a – typecheck a lint 0 / 0,
+`db:generate` bez migrácie („No schema changes“), Vitest s pokrytím 324 súborov / 3 390 testov, prahy 100 %
+`lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,06 / 87,34 / 94,61 / 96,36 %), build; po opravách
+fázy C Vitest s pokrytím znova 324 / 3 390 (nové očakávania v existujúcich testoch – `popisy`, `dotiahnutie`), prahy
+prešli, typecheck a lint 0 / 0, build. **E2E celá sada** (build s opravami b918505 + 7d00a22, čerstvá testovacia DB pri
+každom projekte; prešlo / preskočené / zlyhalo): desk-1440 **499 / 6 / 1** (22,3 min – `k17-obrazovka` „10 Svietidlá“
+čakal vetu pásu pred C14 „WC 1 a Chodba 3“, dva ďalšie testy toho súboru sa v sériovom režime preskočili; opravené
+očakávanie ab20bdc), lap-1024 **223 / 285 / 0** (9,9 min), mobil-390 **307 / 201 / 0** (12,4 min); preskočené = testy
+viazané na inú šírku. `k4-sprava-historia` v celej sade desk prešiel (nestály jav k19 / k20 sa neukázal). Po oprave
+očakávania a filtri „Zmazané zákazky“ (1d011cb, nový build) dotknuté specy `k17-obrazovka`, `k4-sprava-historia`,
+`k21-b1`, `k21-b2`, `k20-sev`, `k10-agent-sprava`, `k7-sprava-definicia`, `k14-sprava-zdravotechnika` pri troch
+šírkach **77 / 43 / 0** (3,1 min). **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 91 behov, 0 porušení, bez
+vodorovného pretečenia – zákazka (17, 01 Maľba, 09 s panelom, 10) pri 1 440 / 1 024 s panelom / 1 024 / 390 svetlý
+aj tmavý, Čitateľ (rozpracovaná, odoslaná) 1 440 / 1 024 / 390, Správa (zoznam, Sekcie ponuky, A1, B7, B1, A2, B6, nová
+šablóna, panel položky, História – Zmazané zákazky, AI a kredit) 1 440 svetlý aj tmavý, 1 024, 390 svetlý aj tmavý,
+import (výber, pár XLSX aj CSV) 1 440 a 390 tmavý. `db:napln-spravu` nad naplnenou testovacou DB po celej sade: „Nič
+nebolo treba doplniť.“

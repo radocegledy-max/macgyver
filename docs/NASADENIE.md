@@ -308,6 +308,61 @@ a miestnosti bez kódov „obyvacka“, Správa → Položky a ceny pri šírke 
 skript firmy „Byt 2+1 kompletne“ – kroky „v Stavbe – práca“, veci ako „veci“. Text definície 06 „kamenná doska
 nahradí laminovanú“ (nález A4) upraví administrátor v Správe – kód ho nemení.
 
+**Kolo k21 (tretí prechod očami – Správa do hĺbky, nestály test histórie, `docs/KOLO-K21.md`):** **bez migrácie**
+(posledná ostáva 0017), bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** –
+`db:napln-spravu` nad naplnenou databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou
+po celej sade E2E). Schéma (`lib/db`), `lib/operacie` a `lib/kalkulacia` sa nezmenili, `lib/store` iba o jeden text.
+Zápisy, ktoré k21 robí inak než 2bfa3a5:
+- AuditLog zmeny definície konfigurátora: časť „poradie“ a „krok“ nesie navyše názvy (`nazvyKrokov`, `nazvyStartov`,
+  `nazvyDlazdic` – `castDoAuditu` v `lib/data/sprava/definicie.ts`), aby História zmien vedela povedať „posunutý krok
+  Maľovanie“; samotná definícia sa ukladá ako doteraz;
+- import cenníka s ťuknutým „Premenovať“: existujúca položka (to isté id) dostane nový názov a cenu – bežná úprava
+  položky a nová cena (zdroj import); zmenená cena s neupraveným „Platí od“ z exportu platí od dňa importu;
+- nová šablóna miestnosti: kód vytvorí server z názvu (bez diakritiky, slová spojené „-“, najviac 20 znakov, pri zhode
+  „-2“, „-3“), pole Kód vo formulári nie je; úprava kód nemení;
+- „Zahodiť zmeny“ v Dlaždiciach a voľbách zmaže položku cenníka založenú v tej úprave, ktorú nepoužíva žiadna uložená
+  definícia (existujúca cesta zmazania položky – položku v zákazke alebo v zostave nezmaže).
+PDF ani XLSX sa nemenia.
+
+Čo uvidí používateľ po nasadení:
+- Správa → Konfigurátory: bez stĺpca Zostavy (všetkých 18 má dlaždice), pri konfigurátore záložky bez Zostáv
+  a „Sekcie ponuky“ namiesto „Kroky“ (staré odkazy `?zalozka=kroky` platia, `?zalozka=zostavy` presmeruje).
+- Dlaždice a voľby: „Upraviť v cenníku“ pri neuložených zmenách sa opýta ako krížik; odobratie predvolenej voľby
+  a skrytie dlaždice povie, ktoré rýchle štarty ju budú dávať inak (bez potvrdzovania, Vrátiť); nová položka cenníka so
+  zápornou cenou nevznikne; zablokované odobratie voľby ľudskou vetou; značky ľudsky; „(podoba N)“.
+- Jednotky a miestnosti: nová miestnosť bez poľa Kód (Názov povinný). Položky a ceny: veta o cenách v zákazkách
+  („… alebo celý konfigurátor cez ⋯ → Načítať aktuálne ceny z cenníka.“); import ponúkne „Premenovať X na Y?“.
+- História zmien: rozdiel („Dlaždica Plávajúca podlaha – odstránená voľba Laminát“, „Poradie – posunutý krok …“), „podoba“
+  namiesto „revízia“, pri novej časti iba nová hodnota, „Zmazaná položka cenníka“, filter „Zmazané zákazky“ (iba keď také záznamy sú; „Mimo
+  zákaziek (Správa)“ už neukazuje záznamy zákaziek, ktoré neexistujú – záznamy sa nemazali).
+- Zákazka: karta štartu „· 2 bez ceny“, ručná miestnosť bez druhu („Pracovňa nemá druh miestnosti – štart ju vynecháva,
+  pridajte ju ťuknutím“), cena MJ súčasti na 4 miesta, „Obklad 60 × 120 → Mozaika 30 × 30“ a veta o práci v Stavbe –
+  práca, ktorá ostala, príklady agenta iba s miestnosťou, kde pôjdu, materiál ako „položky“; Čitateľ bez vety „vytvorte
+  novú verziu“ a s „Skript mení zákazku – máte prístup len na čítanie.“; Správa → Agent → AI a kredit ľudskou vetou.
+- Po obnovení stránky (História zmien, Skladanie, Ponuka) nič dvakrát ani na chvíľu; vzhľad bez zmeny.
+
+**Návrat na vydanie pred k21 (`20261129-152145-2bfa3a5`):** `scripts/navrat.sh 20261129-152145-2bfa3a5` **bez obnovy
+databázy** – k21 nemá migráciu ani nové polia definícií, volieb, položiek, šablón či krokov skriptu. Staré vydanie
+prečíta aj to, čo zapíše k21 (overené porovnaním kódu dát a schém medzi 2bfa3a5 a k21 a vykonaním `zmeneneVCasti`
+zo 2bfa3a5 nad zápisom k21; staré vydanie nad novými dátami spustené nebolo):
+- záznamy AuditLogu poradia a kroku s názvami: História zmien ich ukáže ako pred k21, iba k poľu pridá slovo „iné“
+  („Poradie krokov a rýchlych štartov – poradie krokov, iné“, „Krok – dlaždice, iné“) – hodnoty sú počty ako doteraz;
+- premenované položky z importu sú bežné položky s novým názvom a cenou;
+- kódy šablón z názvu staré vydanie prijme (kód 1 – 20 znakov); kód rovný názvu bez diakritiky v zozname skryje, kód
+  s príponou „-2“ alebo skrátený (názov dlhší ako 20 znakov) ukáže pred názvom („pracovna-2 Pracovňa“); pri úprave
+  šablóny je pole Kód predvyplnené;
+- filter „Mimo zákaziek (Správa)“ bude znova ukazovať aj záznamy zmazaných zákaziek („zákazka už neexistuje“).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; Správa → Konfigurátory bez
+stĺpca Zostavy a 01 so záložkou „Sekcie ponuky“ (`?zalozka=zostavy` → Položky a ceny); v 01 Dlaždice a voľby
+„(podoba N)“, v dlaždici prepísať názov a ťuknúť „Upraviť v cenníku“ → otázka → „Pokračovať v úprave“, krížik →
+„Zahodiť zmeny“ (nič neuložiť); Jednotky a miestnosti → „Nová miestnosť“ bez poľa Kód (Zrušiť – nič nezakladať);
+panel položky cenníka použitej v zákazkách s vetou „… cez ⋯ → Načítať aktuálne ceny z cenníka.“ a v zákazke ponuka ⋯
+s tou istou položkou; import exportu cenníka bez úprav → náhľad „Bez zmeny“, nič nepotvrdiť; História zmien – filter
+„Zmazané zákazky“ (ak ho ponúkne) a „Mimo zákaziek (Správa)“ bez „zákazka už neexistuje“, posledné zmeny definícií s rozdielom; Správa →
+Agent → AI a kredit veta bez „0 s AI“; v zákazke firmy 2026-001 súčasti Maľby s cenou MJ na 4 miesta a karty štartov
+s „· N bez ceny“; obnoviť História zmien, Skladanie a Ponuku (Ctrl R) – nič dvakrát, konzola bez chýb.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

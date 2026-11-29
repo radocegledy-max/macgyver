@@ -3,12 +3,86 @@
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
 materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
 pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôvodnými položkami a nálezy prechodu očami kolo
-k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20.** Inak
+k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20, tretí prechod očami
+(Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k21 – tretí prechod očami (Správa do hĺbky) a nestály test histórie (29. 11. 2026)
+
+**Prečo:** prvé dva prechody očami (k19, k20) nestihli Správu do hĺbky (editor dlaždice, Kroky, Zostavy, šablóny
+miestností, import cenníka s úpravou), Čitateľa v nových oblastiach a konfigurátory 09, 10 a 17 v novej zákazke; E2E
+`k4-sprava-historia` zlyhával na konci celej sady desk-1440. Tretí prechod nad čerstvou kópiou ostrých dát našiel
+30 nálezov (A 2 · B 14 · C 14); opravených 24 v balíkoch B1 (editor konfigurátora), B2 (ostatná Správa), B3 (zákazka),
+neopravené B14, C4, C13 (menia PDF / XLSX – R3) a otázky pre zadávateľa (B2, B4, B11, B13 – rozhranie o nich povie
+pravdu). Príčinu nestáleho testu našiel balík T v ráme. Rozhodnutia, odchýlky balíkov T, B1, B2, B3 a fáza C:
+`docs/KOLO-K21.md`; agent `docs/AGENT.md` §20.
+
+**Čo platí teraz:**
+
+- **Rám (T):** hodnoty kontextov rámu (paleta, Agent – prvok portálu a modálnosť, téma) sa po hydratácii nemenia; obsah
+  stránky zo streamu sa hydratuje, nevykreslí sa nanovo (žiadne dva filtre ani zahodený klik); znak hydratácie až po
+  odhalení streamu (`NEODHALENE_HRANICE`). Pravidlo pre ďalšie kolá je v `docs/PRAVIDLA-VYVOJA.md`.
+- **Editor konfigurátora (B1):** „Upraviť v cenníku“ pri neuložených zmenách sa opýta ako krížik; odobratie predvolenej
+  voľby a skrytie dlaždice povie, ktoré rýchle štarty ju budú dávať inak (`lib/sprava/definicia/starty.ts`); nová
+  položka cenníka so zápornou cenou nevznikne, „Zahodiť zmeny“ zmaže položku z tejto úpravy, ktorú nič nepoužíva;
+  zablokované odobratie voľby ľudskou vetou; Návrhy podľa konfigurátora aj veci; značky ľudsky; ukážka názvu riadku
+  z miestností, kam dlaždica ide; sloveso podľa čísla; veta pri skrytí raz.
+- **Ostatná Správa (B2):** veta o cenách v zákazkách v paneli položky aj v hlavičke nastavenia; „Sekcie ponuky“ namiesto
+  „Kroky“ a bez Zostáv pri konfigurátore s dlaždicami (`zalozkyKonfiguratora`, `maDefiniciu`); kód šablóny miestnosti
+  z názvu (`kodNovejMiestnosti`); import ponúkne pár „Premenovať X na Y?“ a zmenená cena s neupraveným „Platí od“ platí
+  od dnes; História zmien pri definícii píše rozdiel, „podoba“ namiesto „revízia“, snímka ceny ľudsky.
+- **Zákazka (B3):** ručná miestnosť bez druhu v štarte (karta, oznam, panel Agent), cena MJ súčasti na 4 miesta,
+  kontrola obklad ↔ montáž podľa tvaru voľby a veta o práci, ktorá ostala, karta štartu „· N bez ceny“, príklady agenta
+  iba s miestnosťou, kde pôjdu, „Obklad 60 × 120 → Mozaika 30 × 30“, Čitateľ bez nemožného činu a so „Skript mení
+  zákazku …“, AI a kredit ľudskou vetou, materiál ako „položky“, „v miestnosti Chodba (3 svetlá)“.
+- **Šev (fáza C):** História zmien hovorí ako editor a panel Agent – kroky skriptov s materiálom „položky“, „odstránená
+  voľba“ (ako veta editora), editor „(podoba N)“ (ako História), pri novej časti bez starej hodnoty iba nová hodnota
+  bez šípky, „Zmazaná položka cenníka“, filter „Zmazané zákazky“ (iba keď také záznamy sú; záznamy zákaziek, ktoré
+  neexistujú, už nie sú medzi zmenami Správy); dialóg importu povie, že pár premenovania ponúkne iba súbor so stĺpcami Sekcia a MJ (aj CSV);
+  popis zoznamu Konfigurátorov pri zmiešaných konfigurátoroch bez „zostavy, kroky“.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K21.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| T | oprava v Histórii alebo v teste | oprava v ráme (4 kontexty + znak hydratácie), História bez zmeny | príčina bola v hodnotách kontextov rámu po hydratácii – platila pre každú obrazovku s `loading.tsx` |
+| A1 | otázka krížika alebo cena v paneli | otázka krížika (Uložiť a zavrieť / Zahodiť zmeny / Pokračovať) | panel ceny nad editorom = druhý panel nad panelom, väčšia a menej pokojná zmena |
+| A2 | štarty a čo budú robiť inak | „… ju budú pridávať s voľbou Vinyl“ / „… ju prestanú pridávať“; zmena predvolenej voľby výberom vetu nemá | sloveso podľa druhu dlaždice by bolo napevno; zadanie menuje odobratie a skrytie |
+| B1 | Zahodiť zahodí položku, ak to cenník vie bezpečne | položku zmaže (existujúca cesta), inak pravdivá veta | archivácia by nechala skrytú sirotu |
+| B5 | Zostavy skryť | záložka nie je, `?zalozka=zostavy` presmeruje, stĺpec iba pri konfigurátore bez dlaždíc | skrytá záložka by ostala dostupná odkazom |
+| B8 | kód z názvu, pole skryť | aj kód „slovo-slovo“ a s príponou sa v zozname a Histórii nepíše | kód sa nedá vidieť ani zmeniť |
+| B9 | pár premenovania | iba súbor so stĺpcami Sekcia a MJ (tvar exportu, aj CSV – veta dialógu to od fázy C hovorí) | súbor dodávateľa bez sekcií by ponúkal falošné páry |
+| B10 | rozdiel namiesto „z X → na X“ | rozdiel v poli riadku, stará / nová = hodnoty prvej zmeny; zápis AuditLogu poradia a kroku s názvami; riadky podoby iba pomenované | posunutý krok sa z uloženého poradia (iba id) nedá pomenovať |
+| B11 | oznam štartu povie, ktorú miestnosť vynechal | „vynecháva“; príkaz agenta s návrhom kusov vetu nemá; veta aj pri štarte, ktorý by miestnosť dostal s druhom iného výberu („Obývačka a spálňa“) | kontext príkazu šablóny miestností nemá; každý výber podľa druhu sa ráta zvlášť |
+| B13 | kontrola obklad ↔ montáž podľa tvaru, formát iba ak všeobecne | spúšťač podľa `Vyskyt.plochy`, nesúlad formátu sa nehlási – agent povie prácu, ktorá ostala | formát je iba text v názvoch |
+| C11 | ľudská veta | rozpis nákladu podľa účelu nie je | chcel by zmenu dotazu štatistiky |
+| Fáza C | – | „odstránená voľba“ (nie „odobratá“), editor „(podoba N)“, filter „Zmazané zákazky“, bez šípky pri novej časti | jedna zmena jedným slovom v editore aj v Histórii; záznamy zmazaných zákaziek sa miešali so zmenami Správy |
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; schéma, `lib/operacie`
+a `lib/kalkulacia` sa nezmenili, `lib/store` iba o text; zápis AuditLogu poradia a kroku definície nesie navyše názvy
+(`castDoAuditu`), import s premenovaním upraví existujúcu položku, kód šablóny miestnosti vytvorí server z názvu
+(`docs/NASADENIE.md` – návrat na 2bfa3a5 bez obnovy databázy). Snímky výstupu a zlaté sady 01 – 18 bez úpravy
+očakávaní; PDF a XLSX sa nemenia.
+
+**Merania** (fáza C): brány nad zlúčeným stavom e2b496a – typecheck a lint 0 / 0, `db:generate` bez novej migrácie,
+Vitest s pokrytím 324 súborov / 3 390 testov, prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli
+(celkovo 94,06 / 87,34 / 94,61 / 96,36 %), build; po opravách fázy C Vitest 324 / 3 390 (snímky 01 – 18 a zlaté sady
+bez úpravy očakávaní), prahy prešli. **E2E celá sada** na čerstvej testovacej databáze (prešlo / preskočené / zlyhalo):
+desk-1440 499 / 6 / 1 (22,3 min; `k17-obrazovka` čakal vetu pásu svetiel pred C14 – očakávanie opravené, dva testy toho
+súboru sa po zlyhaní preskočili), lap-1024 223 / 285 / 0 (9,9 min), mobil-390 307 / 201 / 0 (12,4 min); preskočené =
+testy viazané na inú šírku; `k4-sprava-historia` v celej sade prešiel. Po opravách dotknuté specy pri troch šírkach
+77 / 43 / 0. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 91 behov, 0 porušení, bez vodorovného pretečenia.
+Rám po obnovení (VZOR Skladanie a Ponuka, História) pri 1 440 / 1 024 / 390 × svetlý / tmavý / podľa systému: obsah
+hydratovaný, nič dvakrát. `db:napln-spravu` nad naplnenou databázou: „Nič nebolo treba doplniť.“
+
+**Neoverené:** kópia ostrých dát (iba testovacia DB – generálka koordinátora); staré vydanie 2bfa3a5 nad dátami k21
+(iba porovnanie kódu a vykonanie `zmeneneVCasti` zo 2bfa3a5); skutočný netechnický používateľ a čítačka obrazovky
+naživo; Safari / iOS a Firefox; skutočné AI (mock); potvrdenie importu s premenovaním z CSV (náhľad a voľba áno –
+zápis je tá istá cesta ako XLSX, ktorý overil B2).
 
 ## Kolo k20 – druhý prechod očami nad dátami firmy (29. 11. 2026)
 
