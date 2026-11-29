@@ -108,8 +108,10 @@ nezmení. Koordinátor rozhodol:
   pridaj / odober / vypni / zmeň / nastav / prepni / daj preč (`presunMiestnosti`).
 - **k21 B11:** veta „Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.“ (zámeno „ju“ = miestnosť ako
   pri štarte, nie „ho“ – rod miestnosti z názvu nepoznáme). Príde pri návrhu kusov so značkou („do každej izby“) a pri
-  „Naraz:“ s výberom podľa značky; pri menovanej miestnosti nie. Pomocník `lib/agent/bez-druhu.ts` (nepridane.ts
-  sa nemenil – iba číta `sablonaMiestnosti`).
+  „Naraz:“ s výberom podľa značky, iba pri druhu, aký môže ručná miestnosť mať (značky šablón, ktoré sú aspoň v dvoch
+  šablónach – izba áno, kúpeľňa nie; to isté pravidlo ako `druhyRucnejMiestnosti` balíka B4 pre štart, kým sa vetvy
+  nezlúčia, je zdvojené); pri menovanej miestnosti nie. Pomocník `lib/agent/bez-druhu.ts` (nepridane.ts sa nemenil –
+  iba číta `sablonaMiestnosti`).
 
 ## 4. Nálezy prechodu očami a čo sa opraví
 
