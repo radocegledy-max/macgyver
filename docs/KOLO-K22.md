@@ -69,6 +69,23 @@ nezmení. Koordinátor rozhodol:
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B2
+
+Balík B2 (vetva `k22-b2`): Správa – A4, A5 (veta), B4, C5, C8, C10, k21 C11. Logika v `lib/sprava/definicia/upravy.ts`
+(`premenujDlazdicu`, `premenujKrok`, `novyOdpocet`, `zmenDlazdicuOdpoctu`, `popisOdpoctu`), `chyby.ts` (nevybraná sekcia
+a dlaždica odpočtu ľudsky), `texty.ts` (`vetaNazvuRiadku`), `lib/agent/zvyklosti.ts` (`VETA_ZDROJA_ZVYKLOSTI`),
+`lib/ai/naklad.ts` (`rozpisNakladu`) a `lib/data/jadro/nastavenia.ts` (`nakladMesiacaPodlaUcelovDb`).
+
+| Nález | Rozhodnutie (§1, §4) | Stav | Prečo |
+|---|---|---|---|
+| A4 | názov riadku ide za názvom dlaždice, kým ho admin neprepíše | prvý text šablóny sa pri premenovaní dlaždice zmení, keď je to text a rovná sa doterajšiemu názvu dlaždice alebo „Nová práca“ (bez medzier na okrajoch – tie ostávajú); hlavička „Riadok v rozpočte“ aj ukážka idú hneď; veta záložky Názov podľa toho, čo platí: „Prvý text ide za názvom dlaždice, kým ho nezmeníte. Agent podľa názvu riadku hľadá súvislosti – je dobré, keď sa začína ako položka cenníka (…).“ (bez prvej vety, keď text za názvom nejde). **Navyše otázka nového kroku** („Nový krok?“) ide za jeho názvom, kým ju admin neprepíše | ten istý predvolený text ako pri dlaždici (R7, snímka P4 112). Pravidlo platí aj pre existujúcu dlaždicu, ktorej prvý text sa rovná názvu – pri jej premenovaní (úprava admina odteraz); dáta v DB sa nemenia. Súčasti (`novaSucast`) mechanizmus nedostali – mimo nálezu |
+| A5 | pravdivá veta | `VETA_ZDROJA_ZVYKLOSTI` pri prázdnom stave (namiesto „Návrhy pribudnú samé …“) aj nad zoznamom návrhov; veta o malom počte ponúk ostala | návrhy prirážky a textov ponuky sa učia zo všetkých odoslaných ponúk (aj z dlaždíc) – veta preto menuje iba skripty a „zvyčajne aj“ |
+| B4 | popis ide za dlaždicou | popis = názov odpočítanej dlaždice malým začiatočným písmenom (skratka ako „SDK“ ostáva – predtým `toLowerCase` celého názvu); ide za dlaždicou, kým je prázdny alebo rovný popisu doterajšej dlaždice | – |
+| C5 | nový krok bez sekcie, nový parameter bez predvolenej voľby, nový odpočet bez dlaždice | krok: voľba „— vyberte sekciu —“, chyba pri poli aj v pätke, „Pridať krok“ nepustí. Odpočet: „— vyberte dlaždicu —“, chyba pri poli, časti plochy a „Z jej výskytov“ až po výbere; „Od čoho“ ostáva prvá veličina dlaždice. Parameter „Voľby s cenou“ (mimo materiálu k práci): `predvolena: null` **a `bezPredvolenej: true`**; výber „Predvolená voľba“ v editore 01 – 05: „žiadna – vyberie rozpočtár“ = `bezPredvolenej`, parameter s `predvolena: null` bez neho = „prvá voľba v zozname“ | jadro dáva pri `predvolena: null` bez `bezPredvolenej` prvú voľbu (`predvolenaHodnota`) – „žiadna“ bola v 01 – 05 nepravda. `bezPredvolenej` už nie je znak polí k17 (`dlazdicaK17`, upravené očakávanie v `k17.test.ts`) – inak by jeden nový parameter prepol celý editor 01 na polia k17. Varianty materiálu a parametre bez ceny (info, príplatok, výška) ostali – jadro pre ne „nič“ nepozná |
+| C8 | `nazovZnacky` | tučne meno značky s veľkým začiatočným písmenom („Kúpeľňa“, „Mokrá miestnosť“), miestnosti šablóny pod ním iba keď nie sú to isté slovo; ľudsky aj popisy buniek („Zásuvky – kuchyňa“), ponuka riadku, návrhy a vzor nového typu a rada | čítačka by inak čítala kód; nové znenie popisu bunky v `editor04.test.tsx`, `e2e/k15-elektroinstalacia.spec.ts`, `e2e/k15-sprava-elektro.spec.ts` (to isté správanie) |
+| C10 | predaj pod názvom | „predaj 12,00 € / ks“ pod názvom, kým je box užší ako tabuľka (600 px – container query), položka bez ceny ho nemá; stĺpce sa nemenia | – |
+| k21 C11 | rozpis podľa účelu | veta „AI tento mesiac stála 0,27 USD: sprievodca novej zákazky 0,20 USD, texty ponuky 0,05 USD a voľné príkazy agenta 0,02 USD.“ – celok aj časti z jedného dopytu (ten istý mesiac ako štatistika agenta), časti na 4 miesta najväčším zvyškom (súčet ukázaných častí = ukázaný celok), nulová časť sa vynechá. Názvy: texty ponuky = text, poznámky, e-mail, zhrnutie zmien; voľné príkazy agenta = `agent` a `poradca`; ďalej kontrola súvislostí, čítanie ponuky dodávateľa (PDF); neznámy účel (aj `evaluacia`, `overenie`) = „iné“. Rozpis ide v `PrehladSpotreby.mesiac` (`prehladSpotrebyDb`); bez neho veta `ZA_CO_AI` ako doteraz | dopyt štatistiky agenta (`lib/data/agent/ulohy.ts`) je mimo územia – nový dopyt je v `lib/data/jadro/nastavenia.ts`; E2E `k11-agent-prace` – nové znenie vety |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K22/p/NALEZY.md`.
