@@ -164,10 +164,10 @@ test.describe('Admin', () => {
       await otvorSpravu(page, 'konfiguratory')
       const kovovyroba = riadokKonfiguratora(page, 'kovovyroba')
       await expect(kovovyroba.getByText('skrytý v kroku 1')).toBeVisible()
-      // stĺpec „Predvybraný v novej zákazke“ (od 768 px)
-      await expect(kovovyroba.locator('td').nth(6)).toHaveText('áno')
-      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(6)).toHaveText('—')
-      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(5)).toHaveText(/^33,0\s%$/)
+      // stĺpec „Predvybraný v novej zákazke“ (od 768 px); stĺpec Zostavy nie je – všetky konfigurátory majú dlaždice (k21 B5)
+      await expect(kovovyroba.locator('td').nth(5)).toHaveText('áno')
+      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(5)).toHaveText('—')
+      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(4)).toHaveText(/^33,0\s%$/)
 
       // nová zákazka z dialógu dostane prirážku Okien 33 % a predvybranú (zapnutú) iba Kovovýrobu
       await zalozZakazkuVUi(page, { nazov })

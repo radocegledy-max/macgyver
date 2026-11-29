@@ -46,6 +46,9 @@ function nazovSkupiny(skupina: NastavenieKonfiguratora['skupina']): string {
 
 const POMLCKA = <span className="font-medium text-ink-2">—</span>
 
+/** Veta obrazovky, keď žiadny konfigurátor zostavy nepoužíva (všetky majú dlaždice). */
+export const POPIS_BEZ_ZOSTAV = 'Položky, dlaždice a voľby, sekcie ponuky, prirážka a texty ponuky každého konfigurátora.'
+
 /**
  * Správa · Konfigurátory (Vzhľad B §4.7, iba Admin): tabuľka 18 konfigurátorov v poradí čísel v boxe – Č., Konfigurátor
  * (názov, výnimka „skrytý v kroku 1“), Skupina, Položky, Zostavy, Prirážka (vlastná alebo spoločná), Predvybraný v novej
@@ -58,9 +61,11 @@ const POMLCKA = <span className="font-medium text-ink-2">—</span>
  */
 export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfiguratorovProps) {
   const soZostavami = ukazatZostavy(moduly)
+  const obrazovka = obrazovkaSpravy('konfiguratory')
   return (
     <div>
-      <HlavickaSpravy obrazovka={obrazovkaSpravy('konfiguratory')} />
+      {/* bez zostáv veta bez „zostavy, kroky“ (k21 B4, B5) */}
+      <HlavickaSpravy obrazovka={soZostavami ? obrazovka : { nazov: obrazovka.nazov, popis: POPIS_BEZ_ZOSTAV }} />
       <Tabulka nazov="Konfigurátory" className="mt-6" data-rz="zoznam-konfiguratorov">
         <TabulkaHlavicka>
           <TabulkaStlpec className="w-12 pr-0 md:w-14">Č.</TabulkaStlpec>
