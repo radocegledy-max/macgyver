@@ -315,3 +315,26 @@ describe('práva', () => {
     expect(await ulozVolbuDoSpravy({ druh: 'cena', modul: KOD, verziaId: crypto.randomUUID(), kluc: 'dlazba', predajMj: '1', nakupMj: null })).toMatchObject({ ok: false, dovod: 'pristup' })
   })
 })
+
+describe('AuditLog definície s názvami (kolo k21 B10)', () => {
+  it('posun kroku zapíše k poradiu aj názvy krokov a štartov – História zmien povie „posunutý krok …“', async () => {
+    ako('admin')
+    const d = await nacitaj()
+    const def = d.definicia!
+    const [prvy, druhy, ...ostatne] = def.kroky
+    const v = ok(await ulozDefiniciu(KOD, { ...def, kroky: [druhy!, prvy!, ...ostatne] }, d.verziaRiadku!))
+    const poradie = (await auditDefinicie(v.definiciaId)).filter((a) => a.pole === 'poradie').at(-1)!
+    expect(poradie.nova).toMatchObject({ kroky: [druhy!.id, prvy!.id, ...ostatne.map((k) => k.id)], nazvyKrokov: { [prvy!.id]: prvy!.nazov, [druhy!.id]: druhy!.nazov } })
+    expect(poradie.stara).toMatchObject({ kroky: def.kroky.map((k) => k.id), nazvyKrokov: { [druhy!.id]: druhy!.nazov } })
+    // jsonb poradie kľúčov nedrží
+    expect(Object.keys((poradie.nova as { nazvyStartov: object }).nazvyStartov).sort()).toEqual(def.rychleStarty.map((s) => s.id).sort())
+    // názvy sú iba v zápise histórie – definícia ich nemá a porovnanie častí ich neráta (bez zmeny nič nového)
+    const po = await nacitaj()
+    expect(JSON.stringify(po.definicia)).not.toContain('nazvyKrokov')
+    const pred = (await auditDefinicie(v.definiciaId)).length
+    ok(await ulozDefiniciu(KOD, po.definicia!, po.verziaRiadku!))
+    expect(await auditDefinicie(v.definiciaId)).toHaveLength(pred)
+    // poradie späť
+    ok(await ulozDefiniciu(KOD, { ...po.definicia!, kroky: [prvy!, druhy!, ...ostatne] }, (await nacitaj()).verziaRiadku!))
+  })
+})

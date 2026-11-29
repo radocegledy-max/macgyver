@@ -52,6 +52,7 @@ export async function nacitajObrazovkuCennika(stav: StavCennika, upravy: boolean
     vazby,
     prirazky,
     dnes: dnesnyDatum(),
+    sDefiniciou: nastavenia?.ok ? nastavenia.moduly.filter((m) => m.maDefiniciu).map((m) => m.kod) : [],
   }
   return {
     ok: true,

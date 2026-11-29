@@ -12,7 +12,13 @@
  * - stĺpec, ktorý v súbore je, je záväzný (prázdna bunka textu = prázdna hodnota); výnimky: prázdny kód, konfigurátor
  *   a ceny = bez zmeny; stĺpec, ktorý v súbore nie je, sa nemení;
  * - zmenená cena (nákup, cenníková cena, rabat) = nový záznam histórie cien so zdrojom `import` a platnosťou zo stĺpca
- *   „Platí od“ (prázdne = dnes); história sa neprepisuje;
+ *   „Platí od“ (prázdne = dnes); história sa neprepisuje. „Platí od“ zhodné s doterajšou platnou cenou (neupravené
+ *   z exportu) pri zmenenej cene = dnes (kolo k21 B9) – iný dátum zo súboru platí ako doteraz;
+ * - **premenovanie** (kolo k21 B9): riadok bez zhody (nová položka bez kódu) a existujúca aktívna položka toho istého
+ *   konfigurátora, sekcie a MJ, ktorá v súbore chýba, tvoria pár – iba jednoznačný (jediná chýbajúca položka pre riadok
+ *   aj jediný riadok pre ňu) a iba v súbore so stĺpcami Sekcia a MJ (tvar exportu). Náhľad ho ponúkne
+ *   (`premenovania`), bez voľby ostáva nová položka; pri použití s voľbou (`premenovat` = čísla riadkov) sa existujúca
+ *   položka premenuje a zmeny riadku (cena …) sa zapíšu k nej – dlaždice, ktoré ju používajú, ju používajú ďalej;
  * - riadok s cenníkovou cenou bez rabatu (stĺpec chýba alebo je prázdny) dostane **predvolený rabat dodávateľa**
  *   (dodávateľ zo stĺpca, inak dodávateľ položky), ak ho dodávateľ má – náhľad to pri riadku vypíše.
  *
@@ -31,7 +37,16 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { fcislo, fd, fpr, norm, pct } from '@/lib/kalkulacia/format'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
-import type { NahladImportuCennika, PolozkaCennika, RiadokImportuNovy, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
+import type {
+  NahladImportuCennika,
+  PolozkaCennika,
+  RiadokImportuNovy,
+  RiadokImportuPremenovany,
+  RiadokImportuZmeneny,
+  SuborNaStiahnutie,
+  VysledokImportuCennika,
+  ZmenaPolaImportu,
+} from '@/lib/sprava/typy'
 import { cisloZTextu, datumZTextu, podielZPercent, type FilterCennika, type ZmenyPolozkyCennika } from '@/lib/sprava/vstupy'
 import { ChybaDat } from '../jadro/zakazky'
 import { archivujPolozkyCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
@@ -275,12 +290,26 @@ type ZmenaZImportu = {
 /** Nový dodávateľ z importu: kľúč (normalizovaný názov) a názov v prvom tvare zo súboru. */
 type NovyDodavatelImportu = { kluc: string; nazov: string; pocetRiadkov: number }
 
+/** Ponúknuté premenovanie: riadok novej položky a zmena existujúcej položky, ktorá sa použije namiesto nej. */
+type PremenovanieZImportu = { riadok: number; zmena: ZmenaZImportu }
+
 export type PlanImportu = {
   zmeny: (NovaZImportu | ZmenaZImportu)[]
+  /** jednoznačné páry „premenovať X na Y“ – použijú sa iba na výslovnú voľbu (`premenovat`) */
+  premenovania: PremenovanieZImportu[]
   noviDodavatelia: NovyDodavatelImportu[]
   nahlad: Omit<NahladImportuCennika, 'nazovSuboru' | 'odtlacok'>
   odtlacok: string
 }
+
+/** Výsledok riadku nad (prípadnou) položkou cenníka – ešte nezapísaný do plánu. */
+type VysledokRiadku =
+  | { druh: 'nova'; zmena: NovaZImportu; nahlad: RiadokImportuNovy }
+  | { druh: 'zmena'; zmena: ZmenaZImportu; nahlad: RiadokImportuZmeneny }
+  | { druh: 'bez'; nahlad: NahladImportuCennika['bezZmeny'][number] }
+
+/** Nová položka bez kódu – kandidát na premenovanie chýbajúcej položky (`vysledok` ju spočíta nad tou položkou). */
+type KandidatPremenovania = { riadok: number; modulKod: string; sekcia: string; mj: string; vysledok: (p: ExistujucaPolozka) => VysledokRiadku }
 
 const PRAVDA = new Set(['ano', 'a', 'true', '1', 'x', 'yes', 'aktivna', 'aktivny'])
 const NEPRAVDA = new Set(['nie', 'n', 'false', '0', 'no', 'archivovana', 'neaktivna'])
@@ -363,6 +392,9 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   const chybne: NahladImportuCennika['chybne'] = []
   const videneKody = new Map<string, number>()
   const videnePolozky = new Map<string, number>()
+  // položky, o ktorých súbor hovorí (aj riadok s chybou alebo viacerými zhodami) – nechýbajú, nepremenúvajú sa
+  const zmienene = new Set<string>()
+  const naPremenovanie: KandidatPremenovania[] = []
 
   for (const r of t.riadky) {
     const nazov = bunka(r, 'nazov').replace(/\s+/g, ' ')
@@ -403,6 +435,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         continue
       }
       let kandidati = podlaNazvu.get(klucNazvu(modulKod, nazov)) ?? []
+      for (const p of kandidati) zmienene.add(p.id)
       if (kandidati.length > 1 && ma('mj')) kandidati = kandidati.filter((p) => rovnakaMj(p.mj, bunka(r, 'mj')))
       if (kandidati.length > 1) {
         chyba('V cenníku je viac položiek s týmto názvom v konfigurátore – doplňte kód.')
@@ -437,7 +470,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     if (predvoleneMnozstvo !== null && d(predvoleneMnozstvo).isZero()) problemy.push('Predvolené množstvo musí byť väčšie ako 0 (prázdne = 1).')
     const rabatV = podielZPercent(bunka(r, 'rabat'), 100)
     if (!rabatV.ok) problemy.push(`Rabat „${bunka(r, 'rabat')}“ musí byť od 0 do 100 %.`)
-    let rabat = rabatV.ok ? rabatV.hodnota : null
+    const rabat = rabatV.ok ? rabatV.hodnota : null
     // rabat v riadku chýba (stĺpec nie je alebo je prázdny)
     const bezRabatu = !ma('rabat') || bunka(r, 'rabat') === ''
     const platnostText = bunka(r, 'platnostOd')
@@ -481,117 +514,160 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       }
       return u
     }
-    // predvolený rabat dodávateľa riadku (zo stĺpca, inak dodávateľ položky) pri cenníkovej cene bez rabatu
-    const idDodavatelaRiadku = ma('dodavatel') ? (dodavatelZ?.id ?? null) : (polozka?.dodavatelId ?? null)
-    const rabatZDodavatela = cennikovaCena !== null && bezRabatu && idDodavatelaRiadku ? (rabatDodavatela.get(idDodavatelaRiadku) ?? null) : null
-    const zDodavatela = rabatZDodavatela === null ? null : { dodavatel: menoDodavatela.get(idDodavatelaRiadku as string) ?? '', rabat: rabatZDodavatela }
-    if (rabatZDodavatela !== null) rabat = rabatZDodavatela
-    const pouzitRabat = ma('rabat') || rabatZDodavatela !== null
-    const maCenu = ma('nakupMj') || ma('cennikovaCena') || ma('rabat')
-    const cenaZoSuboru = (aktualna: ZakladCeny | null): ZakladCeny | null => {
-      if (!maCenu || (nakupMj === null && cennikovaCena === null && (!ma('rabat') || rabat === null))) return null
-      return {
-        nakupMj: ma('nakupMj') ? nakupMj : (aktualna?.nakupMj ?? null),
-        cennikovaCena: ma('cennikovaCena') ? cennikovaCena : (aktualna?.cennikovaCena ?? null),
-        rabat: pouzitRabat ? rabat : (aktualna?.rabat ?? null),
-      }
-    }
-    const zaznamCeny = (c: ZakladCeny, dodavatelId: string | null): ZaznamCeny => ({
-      ...c,
-      rabat: c.cennikovaCena === null ? null : c.rabat,
-      platnostOd: platnostOd as string,
-      zdrojPopis: '',
-      dodavatelId,
-    })
 
-    if (!polozka) {
-      const cena = cenaZoSuboru(null)
-      const platna = cena && (cena.nakupMj !== null || cena.cennikovaCena !== null) ? cena : null
-      const hodnoty: NovaZImportu['hodnoty'] = {
-        nazov,
-        mj: mjText,
-        modulKod: modulKod as string,
-        sekcia,
-        kod,
-        popis: bunka(r, 'popisAi').slice(0, 4000),
-        udaje: udaje({}),
-        predvoleneMnozstvo,
-        predvolenaVazba: vazba,
-        poznamka: bunka(r, 'poznamka').slice(0, 4000),
-        dodavatelId: dodavatelZ?.id ?? null,
+    /**
+     * Výsledok riadku nad položkou cenníka (null = nová položka) – nič nezapisuje do plánu; premenovanie ho spočíta aj
+     * nad chýbajúcou položkou (kolo k21 B9).
+     */
+    const vysledok = (polozka: ExistujucaPolozka | null): VysledokRiadku => {
+      // predvolený rabat dodávateľa riadku (zo stĺpca, inak dodávateľ položky) pri cenníkovej cene bez rabatu
+      const idDodavatelaRiadku = ma('dodavatel') ? (dodavatelZ?.id ?? null) : (polozka?.dodavatelId ?? null)
+      const rabatZDodavatela = cennikovaCena !== null && bezRabatu && idDodavatelaRiadku ? (rabatDodavatela.get(idDodavatelaRiadku) ?? null) : null
+      const zDodavatela = rabatZDodavatela === null ? null : { dodavatel: menoDodavatela.get(idDodavatelaRiadku as string) ?? '', rabat: rabatZDodavatela }
+      const rabatRiadku = rabatZDodavatela ?? rabat
+      const pouzitRabat = ma('rabat') || rabatZDodavatela !== null
+      const maCenu = ma('nakupMj') || ma('cennikovaCena') || ma('rabat')
+      const cenaZoSuboru = (aktualna: ZakladCeny | null): ZakladCeny | null => {
+        if (!maCenu || (nakupMj === null && cennikovaCena === null && (!ma('rabat') || rabatRiadku === null))) return null
+        return {
+          nakupMj: ma('nakupMj') ? nakupMj : (aktualna?.nakupMj ?? null),
+          cennikovaCena: ma('cennikovaCena') ? cennikovaCena : (aktualna?.cennikovaCena ?? null),
+          rabat: pouzitRabat ? rabatRiadku : (aktualna?.rabat ?? null),
+        }
       }
-      zmeny.push({ druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null, novyDodavatel })
-      nove.push({
-        riadok: r.riadok,
-        nazov,
-        modulKod: hodnoty.modulKod,
-        kod,
-        sekcia,
-        mj: mjText,
-        cena: platna ? { ...platna, platnostOd: platnostOd as string } : null,
-        upozornenia,
-        rabatDodavatela: platna ? zDodavatela : null,
+      // „Platí od“ zhodné s doterajšou platnou cenou (neupravené z exportu) = zmenená cena platí od dnes (k21 B9);
+      // iný dátum zo súboru platí, ako je
+      const platnaDnes = polozka ? aktualnaCena(polozka.ceny, datum) : null
+      const platiOd = polozka && platnostText !== '' && platnaDnes?.platnostOd === platnostOd ? datum : (platnostOd as string)
+      const zaznamCeny = (c: ZakladCeny, dodavatelId: string | null): ZaznamCeny => ({
+        ...c,
+        rabat: c.cennikovaCena === null ? null : c.rabat,
+        platnostOd: platiOd,
+        zdrojPopis: '',
+        dodavatelId,
       })
-      continue
+
+      if (!polozka) {
+        const cena = cenaZoSuboru(null)
+        const platna = cena && (cena.nakupMj !== null || cena.cennikovaCena !== null) ? cena : null
+        const hodnoty: NovaZImportu['hodnoty'] = {
+          nazov,
+          mj: mjText,
+          modulKod: modulKod as string,
+          sekcia,
+          kod,
+          popis: bunka(r, 'popisAi').slice(0, 4000),
+          udaje: udaje({}),
+          predvoleneMnozstvo,
+          predvolenaVazba: vazba,
+          poznamka: bunka(r, 'poznamka').slice(0, 4000),
+          dodavatelId: dodavatelZ?.id ?? null,
+        }
+        return {
+          druh: 'nova',
+          zmena: { druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null, novyDodavatel },
+          nahlad: {
+            riadok: r.riadok,
+            nazov,
+            modulKod: hodnoty.modulKod,
+            kod,
+            sekcia,
+            mj: mjText,
+            cena: platna ? { ...platna, platnostOd: platiOd } : null,
+            upozornenia,
+            rabatDodavatela: platna ? zDodavatela : null,
+          },
+        }
+      }
+
+      // zmeny existujúcej položky (iba stĺpce, ktoré v súbore sú)
+      const z: ZmenyPolozkyCennika = {}
+      const rozdiel: ZmenaPolaImportu[] = []
+      const porovnaj = <K extends keyof ZmenyPolozkyCennika>(pole: K, stara: ZmenyPolozkyCennika[K], nova: ZmenyPolozkyCennika[K], text: (x: ZmenyPolozkyCennika[K]) => string, popis: string) => {
+        const rovne = typeof stara === 'object' && stara !== null ? JSON.stringify(Object.entries(stara).sort()) === JSON.stringify(Object.entries(nova ?? {}).sort()) : pole === 'predvoleneMnozstvo' && stara && nova ? d(stara as string).eq(d(nova as string)) : stara === nova
+        if (rovne) return
+        z[pole] = nova
+        rozdiel.push({ pole, popis, stara: text(stara), nova: text(nova) })
+      }
+      const t2 = (x: unknown) => (x === null || x === undefined || x === '' ? '—' : String(x))
+      if (nazov !== polozka.nazov) porovnaj('nazov', polozka.nazov, nazov, t2, 'Názov')
+      if (modulKod && modulKod !== polozka.modulKod) porovnaj('modulKod', polozka.modulKod ?? '', modulKod, (x) => nazovModulu(x as string), 'Konfigurátor')
+      if (ma('sekcia')) porovnaj('sekcia', polozka.sekcia, sekcia, t2, 'Sekcia')
+      if (ma('mj')) porovnaj('mj', polozka.mj, mjText, t2, 'MJ')
+      if (ma('popisAi')) porovnaj('popis', polozka.popis, bunka(r, 'popisAi').slice(0, 4000), t2, 'Popis')
+      if (POLIA_UDAJOV_CENNIKA.some((p) => ma(p))) {
+        const nove = udaje(polozka.udaje)
+        for (const pole of POLIA_UDAJOV_CENNIKA) {
+          if (ma(pole) && (polozka.udaje[pole] ?? '') !== (nove[pole] ?? '')) rozdiel.push({ pole: `udaje.${pole}`, popis: POPIS_POLA[pole] ?? pole, stara: t2(polozka.udaje[pole]), nova: t2(nove[pole]) })
+        }
+        if (rozdiel.some((x) => x.pole.startsWith('udaje.'))) z.udaje = nove
+      }
+      if (ma('predvoleneMnozstvo')) porovnaj('predvoleneMnozstvo', polozka.predvoleneMnozstvo, predvoleneMnozstvo, (x) => (x === null || x === undefined ? '1 (predvolené)' : fcislo(x as string, 0, 3)), 'Predvolené množstvo')
+      if (ma('predvolenaVazba')) porovnaj('predvolenaVazba', polozka.predvolenaVazba, vazba, t2, 'Väzba na výmeru')
+      if (ma('poznamka')) porovnaj('poznamka', polozka.poznamka, bunka(r, 'poznamka').slice(0, 4000), t2, 'Interná poznámka')
+      if (ma('dodavatel') && novyDodavatel) {
+        rozdiel.push({ pole: 'dodavatelId', popis: 'Dodávateľ', stara: polozka.dodavatelId ? (menoDodavatela.get(polozka.dodavatelId) ?? '?') : '—', nova: `${textDodavatela} (nový)` })
+      } else if (ma('dodavatel')) {
+        porovnaj('dodavatelId', polozka.dodavatelId, dodavatelZ?.id ?? null, (x) => (x ? (menoDodavatela.get(x as string) ?? '?') : '—'), 'Dodávateľ')
+      }
+      const zmenaAktivnej = aktivna !== null && aktivna !== undefined && aktivna !== polozka.aktivna ? aktivna : null
+      if (zmenaAktivnej !== null) rozdiel.push({ pole: 'aktivna', popis: 'Aktívna', stara: polozka.aktivna ? 'áno' : 'nie', nova: zmenaAktivnej ? 'áno' : 'nie' })
+      const aktualna = aktualnaCena(polozka.ceny, platiOd)
+      const zakladAktualnej = aktualna ? { nakupMj: aktualna.nakupMj, cennikovaCena: aktualna.cennikovaCena, rabat: aktualna.rabat } : null
+      const novaCena = cenaZoSuboru(zakladAktualnej)
+      let cena: ZaznamCeny | null = null
+      if (novaCena && (novaCena.nakupMj !== null || novaCena.cennikovaCena !== null) && !rovnakaCena(zakladAktualnej, novaCena)) {
+        cena = zaznamCeny(novaCena, (z.dodavatelId === undefined ? polozka.dodavatelId : z.dodavatelId) ?? null)
+        rozdiel.push({ pole: 'cena', popis: `Cena (od ${fd(platiOd)})`, stara: suhrnCenyText(zakladAktualnej), nova: suhrnCenyText(novaCena) })
+      }
+      if (rozdiel.length === 0) return { druh: 'bez', nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov } }
+      return {
+        druh: 'zmena',
+        zmena: { druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena, novyDodavatel },
+        nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia, rabatDodavatela: cena ? zDodavatela : null },
+      }
     }
 
-    // zmeny existujúcej položky (iba stĺpce, ktoré v súbore sú)
-    const z: ZmenyPolozkyCennika = {}
-    const rozdiel: ZmenaPolaImportu[] = []
-    const porovnaj = <K extends keyof ZmenyPolozkyCennika>(pole: K, stara: ZmenyPolozkyCennika[K], nova: ZmenyPolozkyCennika[K], text: (x: ZmenyPolozkyCennika[K]) => string, popis: string) => {
-      const rovne = typeof stara === 'object' && stara !== null ? JSON.stringify(Object.entries(stara).sort()) === JSON.stringify(Object.entries(nova ?? {}).sort()) : pole === 'predvoleneMnozstvo' && stara && nova ? d(stara as string).eq(d(nova as string)) : stara === nova
-      if (rovne) return
-      z[pole] = nova
-      rozdiel.push({ pole, popis, stara: text(stara), nova: text(nova) })
-    }
-    const t2 = (x: unknown) => (x === null || x === undefined || x === '' ? '—' : String(x))
-    if (nazov !== polozka.nazov) porovnaj('nazov', polozka.nazov, nazov, t2, 'Názov')
-    if (modulKod && modulKod !== polozka.modulKod) porovnaj('modulKod', polozka.modulKod ?? '', modulKod, (x) => nazovModulu(x as string), 'Konfigurátor')
-    if (ma('sekcia')) porovnaj('sekcia', polozka.sekcia, sekcia, t2, 'Sekcia')
-    if (ma('mj')) porovnaj('mj', polozka.mj, mjText, t2, 'MJ')
-    if (ma('popisAi')) porovnaj('popis', polozka.popis, bunka(r, 'popisAi').slice(0, 4000), t2, 'Popis')
-    if (POLIA_UDAJOV_CENNIKA.some((p) => ma(p))) {
-      const nove = udaje(polozka.udaje)
-      for (const pole of POLIA_UDAJOV_CENNIKA) {
-        if (ma(pole) && (polozka.udaje[pole] ?? '') !== (nove[pole] ?? '')) rozdiel.push({ pole: `udaje.${pole}`, popis: POPIS_POLA[pole] ?? pole, stara: t2(polozka.udaje[pole]), nova: t2(nove[pole]) })
-      }
-      if (rozdiel.some((x) => x.pole.startsWith('udaje.'))) z.udaje = nove
-    }
-    if (ma('predvoleneMnozstvo')) porovnaj('predvoleneMnozstvo', polozka.predvoleneMnozstvo, predvoleneMnozstvo, (x) => (x === null || x === undefined ? '1 (predvolené)' : fcislo(x as string, 0, 3)), 'Predvolené množstvo')
-    if (ma('predvolenaVazba')) porovnaj('predvolenaVazba', polozka.predvolenaVazba, vazba, t2, 'Väzba na výmeru')
-    if (ma('poznamka')) porovnaj('poznamka', polozka.poznamka, bunka(r, 'poznamka').slice(0, 4000), t2, 'Interná poznámka')
-    if (ma('dodavatel') && novyDodavatel) {
-      rozdiel.push({ pole: 'dodavatelId', popis: 'Dodávateľ', stara: polozka.dodavatelId ? (menoDodavatela.get(polozka.dodavatelId) ?? '?') : '—', nova: `${textDodavatela} (nový)` })
-    } else if (ma('dodavatel')) {
-      porovnaj('dodavatelId', polozka.dodavatelId, dodavatelZ?.id ?? null, (x) => (x ? (menoDodavatela.get(x as string) ?? '?') : '—'), 'Dodávateľ')
-    }
-    const zmenaAktivnej = aktivna !== null && aktivna !== undefined && aktivna !== polozka.aktivna ? aktivna : null
-    if (zmenaAktivnej !== null) rozdiel.push({ pole: 'aktivna', popis: 'Aktívna', stara: polozka.aktivna ? 'áno' : 'nie', nova: zmenaAktivnej ? 'áno' : 'nie' })
-    const aktualna = aktualnaCena(polozka.ceny, platnostOd as string)
-    const zakladAktualnej = aktualna ? { nakupMj: aktualna.nakupMj, cennikovaCena: aktualna.cennikovaCena, rabat: aktualna.rabat } : null
-    const novaCena = cenaZoSuboru(zakladAktualnej)
-    let cena: ZaznamCeny | null = null
-    if (novaCena && (novaCena.nakupMj !== null || novaCena.cennikovaCena !== null) && !rovnakaCena(zakladAktualnej, novaCena)) {
-      cena = zaznamCeny(novaCena, (z.dodavatelId === undefined ? polozka.dodavatelId : z.dodavatelId) ?? null)
-      rozdiel.push({ pole: 'cena', popis: `Cena (od ${fd(platnostOd)})`, stara: suhrnCenyText(zakladAktualnej), nova: suhrnCenyText(novaCena) })
-    }
-    if (rozdiel.length === 0) {
-      bezZmeny.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov })
-      continue
-    }
-    zmeny.push({ druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena, novyDodavatel })
-    zmenene.push({ riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia, rabatDodavatela: cena ? zDodavatela : null })
+    const v = vysledok(polozka)
+    if (v.druh === 'nova') {
+      zmeny.push(v.zmena)
+      nove.push(v.nahlad)
+      // bez kódu sa dá spárovať s položkou, ktorá v súbore chýba (premenovanie v Exceli)
+      if (kod === null) naPremenovanie.push({ riadok: r.riadok, modulKod: v.zmena.hodnoty.modulKod, sekcia, mj: mjText, vysledok })
+    } else if (v.druh === 'zmena') {
+      zmeny.push(v.zmena)
+      zmenene.push(v.nahlad)
+    } else bezZmeny.push(v.nahlad)
+  }
+
+  // premenovanie (kolo k21 B9): nová položka bez kódu a aktívna položka toho istého konfigurátora, sekcie a MJ, ktorá
+  // v súbore chýba – iba jednoznačný pár (jediná chýbajúca pre riadok a jediný riadok pre ňu) a iba súbor so stĺpcami
+  // Sekcia a MJ (tvar exportu; súbor dodávateľa bez nich pár neponúkne)
+  for (const id of videnePolozky.keys()) zmienene.add(id)
+  const chybajuce = ma('sekcia') && ma('mj') ? existujuce.filter((p) => p.aktivna && p.modulKod !== null && !zmienene.has(p.id) && !(ma('kod') && p.kod)) : []
+  const zhodne = (k: KandidatPremenovania, p: ExistujucaPolozka) => p.modulKod === k.modulKod && klucSekcie(p.sekcia) === klucSekcie(k.sekcia) && rovnakaMj(p.mj, k.mj)
+  const premenovania: PremenovanieZImportu[] = []
+  const nahladPremenovani: RiadokImportuPremenovany[] = []
+  for (const k of naPremenovanie) {
+    const [p, ...dalsie] = chybajuce.filter((x) => zhodne(k, x))
+    if (!p || dalsie.length > 0 || naPremenovanie.filter((x) => zhodne(x, p)).length !== 1) continue
+    const v = k.vysledok(p)
+    if (v.druh !== 'zmena') continue
+    premenovania.push({ riadok: k.riadok, zmena: v.zmena })
+    nahladPremenovani.push({ ...v.nahlad, staryNazov: p.nazov })
   }
 
   const novi = [...noviDodavatelia.values()]
-  const odtlacok = createHash('sha256').update(JSON.stringify({ zmeny, novi, datum })).digest('hex')
+  const odtlacok = createHash('sha256').update(JSON.stringify({ zmeny, novi, datum, premenovania })).digest('hex')
   return {
     zmeny,
+    premenovania,
     noviDodavatelia: novi,
     nahlad: {
       stlpce: { rozpoznane, ignorovane },
       nove,
       zmenene,
+      premenovania: nahladPremenovani,
       bezZmeny,
       chybne,
       noviDodavatelia: novi.map((d) => ({ nazov: d.nazov, pocetRiadkov: d.pocetRiadkov })).sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
@@ -602,9 +678,10 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
 
 /**
  * Zapíše plán importu (v transakcii volajúceho): najprv nových dodávateľov, potom nové položky, zmeny polí, archiváciu
- * a nové ceny (zdroj `import`).
+ * a nové ceny (zdroj `import`). `premenovat` = riadky, pri ktorých Admin v náhľade zvolil premenovanie – namiesto novej
+ * položky sa premenuje existujúca (kolo k21 B9); riadok, ktorý pár nemá, sa ignoruje (overí ho volajúci).
  */
-export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu, nazovSuboru: string, ktoId: string): Promise<VysledokImportuCennika> {
+export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu, nazovSuboru: string, ktoId: string, premenovat: ReadonlySet<number> = new Set()): Promise<VysledokImportuCennika> {
   const k: KontextZapisu = { ktoId, zdroj: 'import', operacia: 'cennik.import' }
   const zdrojPopis = `import ${nazovSuboru}`.slice(0, 300)
   const idDodavatela = new Map<string, string>()
@@ -613,7 +690,9 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
   }
   const dodavatel = (kluc: string | null, inak: string | null) => (kluc ? (idDodavatela.get(kluc) as string) : inak)
   let noveCeny = 0
-  for (const z of plan.zmeny) {
+  const premenovane = new Map(plan.premenovania.filter((x) => premenovat.has(x.riadok)).map((x) => [x.riadok, x.zmena]))
+  for (const zPlanu of plan.zmeny) {
+    const z = zPlanu.druh === 'nova' ? (premenovane.get(zPlanu.riadok) ?? zPlanu) : zPlanu
     if (z.druh === 'nova') {
       const dodavatelId = dodavatel(z.novyDodavatel, z.hodnoty.dodavatelId)
       const id = await zalozPolozkuCennikaDb(tx, { ...z.hodnoty, dodavatelId, poradie: undefined, cena: undefined }, k)
@@ -633,8 +712,9 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
     }
   }
   return {
-    nove: plan.nahlad.nove.length,
+    nove: plan.nahlad.nove.length - premenovane.size,
     zmenene: plan.nahlad.zmenene.length,
+    premenovane: premenovane.size,
     bezZmeny: plan.nahlad.bezZmeny.length,
     chybne: plan.nahlad.chybne.length,
     noveCeny,

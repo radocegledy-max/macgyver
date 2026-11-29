@@ -220,12 +220,21 @@ export type RiadokImportuZmeneny = {
   rabatDodavatela: RabatDodavatelaImportu | null
 }
 
+/**
+ * Ponúknuté premenovanie (kolo k21 B9): riadok novej položky (`riadok`, nový `nazov`) a existujúca položka toho istého
+ * konfigurátora, ktorá v súbore chýba (`katalogPolozkaId`, `staryNazov`); `rozdiel` = čo sa pri premenovaní zmení
+ * (názov, cena …). Bez voľby ostáva riadok novou položkou (je aj v `nove`).
+ */
+export type RiadokImportuPremenovany = RiadokImportuZmeneny & { staryNazov: string }
+
 export type NahladImportuCennika = {
   nazovSuboru: string
   /** rozpoznané stĺpce (hlavičky zo súboru) a stĺpce, ktoré import nepozná (ignorujú sa) */
   stlpce: { rozpoznane: string[]; ignorovane: string[] }
   nove: RiadokImportuNovy[]
   zmenene: RiadokImportuZmeneny[]
+  /** jednoznačné páry „premenovať X na Y?“ – použijú sa iba na voľbu v náhľade (`pouziImportCennika(…, premenovat)`) */
+  premenovania: RiadokImportuPremenovany[]
   bezZmeny: { riadok: number; katalogPolozkaId: string; nazov: string }[]
   chybne: { riadok: number; nazov: string; dovod: string }[]
   /** dodávatelia zo súboru, ktorí v Správe nie sú – použitie importu ich založí (názov, počet platných riadkov), podľa názvu */
@@ -237,6 +246,8 @@ export type NahladImportuCennika = {
 export type VysledokImportuCennika = {
   nove: number
   zmenene: number
+  /** premenované existujúce položky (voľba v náhľade – kolo k21 B9) */
+  premenovane: number
   bezZmeny: number
   chybne: number
   noveCeny: number
@@ -347,6 +358,11 @@ export type NastavenieKonfiguratora = {
   predvolenePoznamky: string[]
   predvolenyTermin: Termin
   predvolenePlatby: Platba[]
+  /**
+   * konfigurátor má aktívnu definíciu (dlaždice a voľby) – skladá sa dlaždicami, zostavy nepoužíva a jeho sekcie sú
+   * iba zoskupenie riadkov v Tabuľke, PDF a Exceli (kolo k21 B4, B5); rozhoduje `nastavenie_modulu.definicia_id`
+   */
+  maDefiniciu: boolean
   /** verzia riadku (súbežná úprava); null = riadok ešte nie je (platia predvolené hodnoty) */
   verziaRiadku: number | null
   zmenene: Zmenene | null

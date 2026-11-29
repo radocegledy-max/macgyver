@@ -11,7 +11,7 @@
  * `{ ok: false, dovod, sprava }` so slovenskou hláškou – nikdy vnútorné detaily. Prehľad: docs/sprava-rozhranie.md.
  */
 import { db } from '@/lib/db/klient'
-import type { z } from '@/lib/zod'
+import { z } from '@/lib/zod'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { formatujCas } from '@/lib/store/texty'
@@ -61,7 +61,7 @@ import {
 } from '@/lib/data/sprava/dodavatelia'
 import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
 import { cenyAPrirazkyDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
-import { citajSuborCennika, exportCennikaDb, naplanujImport, pouziPlanImportu, vzorImportuCennikaDb } from '@/lib/data/sprava/import'
+import { citajSuborCennika, exportCennikaDb, MAX_RIADKOV_IMPORTU, naplanujImport, pouziPlanImportu, vzorImportuCennikaDb } from '@/lib/data/sprava/import'
 import {
   detailKonfiguratoraDb,
   nastaveniaKonfiguratorovDb,
@@ -355,19 +355,28 @@ export async function nahladImportuCennika(formular: FormData): Promise<Odpoved<
   })
 }
 
+/** Riadky súboru, pri ktorých Admin v náhľade zvolil „Premenovať“ (kolo k21 B9). */
+const riadkyPremenovaniaSchema = z.array(z.number().int().positive()).max(MAX_RIADKOV_IMPORTU)
+
 /**
  * Použije import cenníka (ten istý súbor ako v náhľade + `odtlacok` z náhľadu) v jednej transakcii. Ak sa cenník
- * od náhľadu zmenil, odmietne (`konflikt`) – treba nový náhľad. Chybné riadky sa preskočia – Admin.
+ * od náhľadu zmenil, odmietne (`konflikt`) – treba nový náhľad. Chybné riadky sa preskočia – Admin. `premenovat` =
+ * riadky ponúknutých premenovaní, ktoré Admin zvolil (bez voľby nová položka ako doteraz – kolo k21 B9).
  */
-export async function pouziImportCennika(formular: FormData, odtlacok: string): Promise<Odpoved<VysledokImportuCennika>> {
+export async function pouziImportCennika(formular: FormData, odtlacok: string, premenovat: number[] = []): Promise<Odpoved<VysledokImportuCennika>> {
   return zapisSpravy('pouziImportCennika', async (admin) => {
+    const riadky = riadkyPremenovaniaSchema.safeParse(premenovat)
+    if (!riadky.success) return chyba('neplatne', 'Neplatný výber premenovaní. Pozrite si náhľad importu znova.')
     const subor = await suborCennika(formular)
     if (typeof subor === 'string') return chyba('neplatne', subor)
     const tabulka = await citajSuborCennika(subor.data, subor.nazov)
     return db().transaction(async (tx) => {
       const plan = await naplanujImport(tx, tabulka)
-      if (plan.odtlacok !== odtlacok) return chyba('konflikt', 'Cenník alebo súbor sa od náhľadu zmenil. Pozrite si náhľad importu znova.')
-      return { ok: true as const, ...(await pouziPlanImportu(tx, plan, subor.nazov, admin.id)) }
+      const zmena = chyba('konflikt', 'Cenník alebo súbor sa od náhľadu zmenil. Pozrite si náhľad importu znova.')
+      if (plan.odtlacok !== odtlacok) return zmena
+      const zvolene = new Set(riadky.data)
+      if ([...zvolene].some((r) => !plan.premenovania.some((x) => x.riadok === r))) return zmena
+      return { ok: true as const, ...(await pouziPlanImportu(tx, plan, subor.nazov, admin.id, zvolene)) }
     })
   })
 }

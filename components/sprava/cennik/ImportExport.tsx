@@ -9,10 +9,10 @@ import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
-import type { NahladImportuCennika, RabatDodavatelaImportu, SuborNaStiahnutie, VysledokImportuCennika } from '@/lib/sprava/typy'
+import type { NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
-import { noviDodavateliaImportu, textVysledkuImportu } from './formular'
+import { noviDodavateliaImportu, poctyNahladuImportu, textVysledkuImportu } from './formular'
 import { NADPIS_BLOKU } from './polia'
 import { cenaMj, nazovModulu, textRabatu } from './stav'
 
@@ -104,7 +104,8 @@ export function PonukaImportuExportu({ filter, pocet, onImport, onHlasenie }: Po
 
 type Krok =
   | { druh: 'vyber' }
-  | { druh: 'nahlad'; subor: File; nahlad: NahladImportuCennika }
+  /** `premenovat` = riadky ponúknutých premenovaní, ktoré Admin ťukol (nič predoznačené – kolo k21 B9) */
+  | { druh: 'nahlad'; subor: File; nahlad: NahladImportuCennika; premenovat: ReadonlySet<number> }
   | { druh: 'vysledok'; vysledok: VysledokImportuCennika }
 
 /** Koľko riadkov skupiny náhľadu sa ukáže hneď (zvyšok „Ukázať všetky“) – veľký súbor nezahltí stránku. */
@@ -132,6 +133,55 @@ function Skupina<T>({ nazov, polozky, riadok, rz, ton = 'neutralny' }: { nazov: 
 
 /** Riadok náhľadu v boxe skupiny: oddeľovač `line-2` ako riadky tabuľky. */
 const RIADOK = 'border-t border-line-2 px-3.5 py-2.5 text-[13px] font-medium first:border-t-0'
+
+/** Zmenené polia riadku náhľadu: „Cena (od 29. 11. 2026): nákup 220,00 € → nákup 240,00 €“. */
+function RozdielRiadku({ rozdiel }: { rozdiel: readonly ZmenaPolaImportu[] }) {
+  return (
+    <ul className="mt-1">
+      {rozdiel.map((z) => (
+        <li key={z.pole} className="flex flex-wrap gap-x-1.5">
+          <span className="text-ink-2">{z.popis}:</span>
+          <span className="text-ink-2 line-through decoration-ink-3">{z.stara || 'prázdne'}</span>
+          <span aria-hidden="true">→</span>
+          <span className="sr-only">na</span>
+          <span className="font-semibold">{z.nova || 'prázdne'}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Ponúknuté premenovanie (kolo k21 B9): riadok bez zhody a položka, ktorá v súbore chýba. Jedno tlačidlo – bez neho
+ * pribudne nová položka ako doteraz; po ťuknutí sa existujúca položka premenuje (a jej zmeny zo súboru sa zapíšu
+ * k nej), „Vrátiť“ voľbu zruší.
+ */
+function ParPremenovania({ r, zvoleny, onPrepni }: { r: RiadokImportuPremenovany; zvoleny: boolean; onPrepni: () => void }) {
+  const ostatne = r.rozdiel.filter((z) => z.pole !== 'nazov')
+  return (
+    <li className={RIADOK} data-premenovanie={r.riadok} data-zvolene={zvoleny || undefined}>
+      <span className="text-ink-2 num">r. {r.riadok}</span>{' '}
+      <span className="font-semibold">{zvoleny ? `„${r.staryNazov}“ sa premenuje na „${r.nazov}“.` : `Premenovať „${r.staryNazov}“ na „${r.nazov}“?`}</span>
+      <span className="text-ink-2"> · {nazovModulu(r.modulKod)}</span>
+      <span className="mt-1 block text-ink-2">
+        {zvoleny
+          ? 'Dlaždice, ktoré ju používajú, ju budú používať ďalej.'
+          : `„${r.staryNazov}“ v súbore nie je. Bez premenovania pribudne „${r.nazov}“ ako nová položka a „${r.staryNazov}“ ostane.`}
+      </span>
+      {zvoleny && ostatne.length > 0 && <RozdielRiadku rozdiel={ostatne} />}
+      {zvoleny && r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
+      <Button
+        variant={zvoleny ? 'quiet' : 'secondary'}
+        size="sm"
+        onClick={onPrepni}
+        aria-label={zvoleny ? `Vrátiť – „${r.nazov}“ bude nová položka` : `Premenovať „${r.staryNazov}“ na „${r.nazov}“`}
+        className="mt-2"
+      >
+        {zvoleny ? 'Vrátiť' : 'Premenovať'}
+      </Button>
+    </li>
+  )
+}
 
 /** Pri riadku náhľadu: rabat ceny je predvolený rabat dodávateľa (v súbore nebol). */
 function RabatDodavatela({ r }: { r: RabatDodavatelaImportu }) {
@@ -169,7 +219,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
     const v = await nahladImportuCennika(formular)
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie(null)
-    setKrok({ druh: 'nahlad', subor, nahlad: v.nahlad })
+    setKrok({ druh: 'nahlad', subor, nahlad: v.nahlad, premenovat: new Set() })
   }
 
   const pouzi = async () => {
@@ -177,7 +227,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
     setHlasenie({ druh: 'pracuje', text: 'Import sa zapisuje do cenníka…' })
     const formular = new FormData()
     formular.set('subor', krok.subor)
-    const v = await pouziImportCennika(formular, krok.nahlad.odtlacok)
+    const v = await pouziImportCennika(formular, krok.nahlad.odtlacok, [...krok.premenovat])
     if (!v.ok) {
       const subor = krok.subor
       return setHlasenie({
@@ -224,9 +274,18 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
     const n = krok.nahlad
     const noviDodavatelia = noviDodavateliaImportu(n)
     const zmien = n.nove.length + n.zmenene.length + noviDodavatelia.length
+    const premenovania = n.premenovania ?? []
+    const pocty = poctyNahladuImportu(n, krok.premenovat)
+    // riadok s ponúknutým premenovaním je v zozname párov (s tým, čo sa s ním stane), nie medzi novými
+    const vPare = new Set(premenovania.map((p) => p.riadok))
+    const prepni = (riadok: number) => {
+      const premenovat = new Set(krok.premenovat)
+      if (!premenovat.delete(riadok)) premenovat.add(riadok)
+      setKrok({ ...krok, premenovat })
+    }
     const dlazdice: [string, number, string][] = [
-      ['Nové', n.nove.length, 'nove'],
-      ['Zmenené', n.zmenene.length, 'zmenene'],
+      ['Nové', pocty.nove, 'nove'],
+      ['Zmenené', pocty.zmenene, 'zmenene'],
       ['Bez zmeny', n.bezZmeny.length, 'bez-zmeny'],
       ['Chybné', n.chybne.length, 'chybne'],
     ]
@@ -276,6 +335,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
           )}
         />
         <Skupina
+          nazov="Možno premenované"
+          polozky={premenovania}
+          rz="import-premenovania"
+          riadok={(r) => <ParPremenovania key={`p${r.riadok}`} r={r} zvoleny={krok.premenovat.has(r.riadok)} onPrepni={() => prepni(r.riadok)} />}
+        />
+        <Skupina
           nazov="Zmenené"
           polozky={n.zmenene}
           rz="import-zmenene"
@@ -283,17 +348,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
             <li key={`z${r.riadok}`} className={RIADOK}>
               <span className="text-ink-2 num">r. {r.riadok}</span> <span className="font-semibold">{r.nazov}</span>
               <span className="text-ink-2"> · {nazovModulu(r.modulKod)}</span>
-              <ul className="mt-1">
-                {r.rozdiel.map((z) => (
-                  <li key={z.pole} className="flex flex-wrap gap-x-1.5">
-                    <span className="text-ink-2">{z.popis}:</span>
-                    <span className="text-ink-2 line-through decoration-ink-3">{z.stara || 'prázdne'}</span>
-                    <span aria-hidden="true">→</span>
-                    <span className="sr-only">na</span>
-                    <span className="font-semibold">{z.nova || 'prázdne'}</span>
-                  </li>
-                ))}
-              </ul>
+              <RozdielRiadku rozdiel={r.rozdiel} />
               {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
               {r.upozornenia.map((u) => (
                 <span key={u} className="mt-1 block text-warn-ink">
@@ -305,7 +360,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         />
         <Skupina
           nazov="Nové položky"
-          polozky={n.nove}
+          polozky={n.nove.filter((r) => !vPare.has(r.riadok))}
           rz="import-nove"
           riadok={(r) => (
             <li key={`n${r.riadok}`} className={RIADOK}>
@@ -389,8 +444,11 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
       <h3 className={`${NADPIS_BLOKU} mt-6 border-t border-line-2 pt-5`}>Ako má súbor vyzerať</h3>
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] font-medium text-ink-2 marker:text-ink-3">
         <li>Hlavička je prvý riadok so stĺpcom „Názov“; stĺpce sa spoznajú podľa názvu v ľubovoľnom poradí.</li>
-        <li>Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka.</li>
-        <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny = dnes); staré ceny ostávajú.</li>
+        <li>
+          Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka – keď v súbore chýba práve jedna podobná
+          položka, náhľad ponúkne jej premenovanie.
+        </li>
+        <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny alebo dátum doterajšej ceny = dnes); staré ceny ostávajú.</li>
         <li>Cenníková cena bez rabatu dostane predvolený rabat dodávateľa (Správa → Ceny a prirážky), ak ho dodávateľ má.</li>
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>

@@ -35,6 +35,7 @@ const NASTAVENIE: NastavenieKonfiguratora = {
     { podiel: '0.333333', udalost: 'záloha' },
     { podiel: '0.666667', udalost: 'po pokládke' },
   ],
+  maDefiniciu: true,
   verziaRiadku: 3,
   zmenene: null,
 }

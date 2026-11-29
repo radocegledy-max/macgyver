@@ -27,7 +27,7 @@ import { DlazdiceAVolby } from './definicia/DlazdiceAVolby'
 import { useStavZoServera } from '../useStavZoServera'
 import { CISELNE_POLIA_PRIRAZKY, poliaPrirazky, poradiePoPosune, poradieVSkupine, zmenenePolia, type PoliaPrirazky } from './formular'
 import { PredvoleneTexty } from './PredvoleneTexty'
-import { adresaZalozky, ZALOZKY_KONFIGURATORA, type ZalozkaKonfiguratora } from './zalozky'
+import { adresaZalozky, NAZOV_SEKCII_PONUKY, zalozkyKonfiguratora, type ZalozkaKonfiguratora } from './zalozky'
 import { ZostavyKonfiguratora } from './Zostavy'
 import { PataFormulara } from '@/components/ui/PataFormulara'
 
@@ -55,6 +55,9 @@ export type UlozNastavenie = (zmeny: VstupZmienKonfiguratora) => Promise<{ ok: t
  * poradie), Prirážka a zobrazenie (formulár v boxe, vedľa poradie dlaždice v kroku 1), Texty ponuky (poznámky,
  * termín, platby v jednom boxe). Záložka je v adrese (`?zalozka=`); výber sa ukáže hneď a obsah príde zo servera.
  * Verzia riadku nastavenia je spoločná (súbežná úprava).
+ *
+ * Kolo k21: konfigurátor s definíciou (dlaždicami) nemá Zostavy (B5) a jeho sekcie sú záložka „Sekcie ponuky“ (B4) –
+ * `zalozkyKonfiguratora`.
  */
 export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfiguratoraProps) {
   const id = useId()
@@ -102,10 +105,10 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
             {n.nazov}
           </>
         }
-        popis="Zmeny platia pre nové zákazky – tie, ktoré už sú, si svoje položky, ceny a texty nechajú."
+        popis="Zmeny platia pre nové zákazky – existujúce si nechajú svoje položky, ceny a texty. Novú cenu z cenníka v nich dostane iba riadok, ktorý rozpočtár pridá znova."
       />
 
-      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={ZALOZKY_KONFIGURATORA} aktivna={vybrana} onVyber={vyber} className="mt-3.5" />
+      <Zalozky nazov="Nastavenie konfigurátora" zaklad={id} zalozky={zalozkyKonfiguratora(n.maDefiniciu)} aktivna={vybrana} onVyber={vyber} className="mt-3.5" />
       <div role="tabpanel" id={idPanelaZalozky(id, vybrana)} aria-labelledby={idZalozky(id, vybrana)} aria-busy={nacitava || undefined} tabIndex={0} className="mt-5 focus-visible:outline-offset-4" data-zalozka={vybrana}>
         {vybrana !== obsah.zalozka ? (
           <p role="status" className="rounded-card border border-line bg-card px-5 py-4 text-sm font-medium text-ink-2">
@@ -133,7 +136,7 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
         ) : obsah.zalozka === 'zostavy' ? (
           <ZostavyKonfiguratora modulKod={n.kod} nazovModulu={n.nazov} zostavy={obsah.zostavy} bezneVymery={obsah.bezneVymery} cennik={obsah.cennik} />
         ) : obsah.zalozka === 'kroky' ? (
-          <KrokyKonfiguratora modulKod={n.kod} nazovModulu={n.nazov} sablony={obsah.sablony} />
+          <KrokyKonfiguratora modulKod={n.kod} nazovModulu={n.nazov} sablony={obsah.sablony} maDefiniciu={n.maDefiniciu} trasa={trasa} />
         ) : obsah.zalozka === 'prirazka' ? (
           <PrirazkaAZobrazenie n={n} detail={detail} vsetky={obsah.vsetky} uloz={uloz} />
         ) : (
@@ -178,13 +181,43 @@ function NavigaciaKonfiguratorov({ detail }: { detail: DetailKonfiguratora }) {
   )
 }
 
-/** Záložka Kroky: sekcie konfigurátora (= kroky skladania a sekcie novej zákazky) – pridať, premenovať, poradie. */
-function KrokyKonfiguratora({ modulKod, nazovModulu, sablony: zoServera }: { modulKod: string; nazovModulu: string; sablony: SablonaSekcie[] }) {
+/**
+ * Záložka sekcií konfigurátora – pridať, premenovať, poradie. Bez definície sú sekcie kroky skladania a sekcie novej
+ * zákazky („Kroky“). Pri konfigurátore s dlaždicami (kolo k21 B4) idú kroky skladania podľa Dlaždíc a volieb a sekcie
+ * iba zoskupujú a radia riadky v Tabuľke, PDF a Exceli – záložka „Sekcie ponuky“ to povie (či má PDF ísť po krokoch,
+ * rozhodne zadávateľ).
+ */
+function KrokyKonfiguratora({
+  modulKod,
+  nazovModulu,
+  sablony: zoServera,
+  maDefiniciu,
+  trasa,
+}: {
+  modulKod: string
+  nazovModulu: string
+  sablony: SablonaSekcie[]
+  maDefiniciu: boolean
+  trasa: string
+}) {
   const [sablony, setSablony] = useStavZoServera(zoServera)
   return (
     <CastSpravy
-      nadpis="Kroky"
-      popis="Sekcie sú kroky skladania tohto konfigurátora. Nová zákazka ich dostane v tomto poradí, existujúce sa nezmenia. Premenovanie premenuje aj sekciu položiek v cenníku."
+      nadpis={maDefiniciu ? NAZOV_SEKCII_PONUKY : 'Kroky'}
+      popis={
+        maDefiniciu ? (
+          <>
+            Podľa sekcií sa zoskupia a zoradia riadky tohto konfigurátora v Tabuľke, v PDF ponuky a v Exceli. Nová zákazka ich dostane v tomto poradí,
+            existujúce sa nezmenia. Premenovanie premenuje aj sekciu položiek v cenníku. Kroky skladania sa menia v{' '}
+            <Link href={adresaZalozky(trasa, 'dlazdice')} className="font-bold text-accent-ink underline-offset-2 hover:underline">
+              Dlaždiciach a voľbách
+            </Link>
+            .
+          </>
+        ) : (
+          'Sekcie sú kroky skladania tohto konfigurátora. Nová zákazka ich dostane v tomto poradí, existujúce sa nezmenia. Premenovanie premenuje aj sekciu položiek v cenníku.'
+        )
+      }
       data-rz="kroky-konfiguratora"
     >
       <SekcieModulu modulKod={modulKod} nazovModulu={nazovModulu} sablony={sablony} nastavModul={setSablony} upravy />

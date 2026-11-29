@@ -10,9 +10,11 @@
  * Vstupy overujú Zod schémy z lib/sprava/vstupy-miestnosti.ts (tie isté ako vo formulári). Odpoveď `{ ok: true, … }`
  * alebo `{ ok: false, dovod, sprava }` so slovenskou hláškou.
  */
+import { sablonaMiestnosti } from '@/lib/db/schema'
 import { db } from '@/lib/db/klient'
 import type { z } from '@/lib/zod'
 import { chyba, type Odpoved } from '@/lib/data/odpovede'
+import { ChybaDat } from '@/lib/data/jadro/zakazky'
 import type { KontextZapisu } from '@/lib/data/sprava/cennik'
 import { upravSablonuMiestnostiDb, zalozSablonuMiestnostiDb, zoznamSablonMiestnostiDb } from '@/lib/data/sprava/ciselniky'
 import { citaniePrihlaseneho, citanieSpravy, zapisSpravy } from '@/lib/data/sprava/pristup'
@@ -22,6 +24,7 @@ import type { SablonaMiestnosti as SablonaMiestnostiZakazky } from '@/lib/kalkul
 import type { SablonaMiestnosti, VypocetMiestnostiSpravy } from './typy'
 import { idSpravySchema, poleChybySpravy, prvaChybaSpravy } from './vstupy'
 import {
+  kodNovejMiestnosti,
   novaSablonaMiestnostiSchema,
   vypocetMiestnostiFormularSchema,
   zmenySablonyMiestnostiFormularSchema,
@@ -49,13 +52,29 @@ export async function sablonaMiestnostiSpravy(): Promise<Odpoved<SablonaMiestnos
   return citanieSpravy('sablonaMiestnostiSpravy', sablona)
 }
 
-/** Nová miestnosť šablóny s predvolenými údajmi (na koniec poradia) – Admin. */
+/** Pokusy o jedinečný kód, keď iný Admin medzitým založil miestnosť s tým istým kódom. */
+const POKUSY_O_KOD = 3
+
+/**
+ * Nová miestnosť šablóny s predvolenými údajmi (na koniec poradia) – Admin. Kód vznikne z názvu v tej istej
+ * transakcii (`kodNovejMiestnosti` nad kódmi všetkých šablón – kolo k21 B8); súbežné založenie toho istého kódu sa
+ * skúsi znova s ďalšou príponou.
+ */
 export async function zalozMiestnostSablony(vstup: PoliaSablonyMiestnosti): Promise<Odpoved<SablonaMiestnostiSpravy>> {
   return zapisSpravy('zalozMiestnostSablony', async (admin) => {
     const v = novaSablonaMiestnostiSchema.safeParse(vstup)
     if (!v.success) return chybaVstupu(v.error)
-    await db().transaction((tx) => zalozSablonuMiestnostiDb(tx, v.data, kontext(admin.id, 'sablonaMiestnosti.zaloz')))
-    return sablona()
+    for (let pokus = 1; ; pokus++) {
+      try {
+        await db().transaction(async (tx) => {
+          const kody = (await tx.select({ kod: sablonaMiestnosti.kod }).from(sablonaMiestnosti)).map((r) => r.kod)
+          await zalozSablonuMiestnostiDb(tx, { ...v.data, kod: kodNovejMiestnosti(v.data.nazov, kody) }, kontext(admin.id, 'sablonaMiestnosti.zaloz'))
+        })
+        return sablona()
+      } catch (e) {
+        if (!(e instanceof ChybaDat && e.detail.konflikt === 'duplicita') || pokus >= POKUSY_O_KOD) throw e
+      }
+    }
   })
 }
 

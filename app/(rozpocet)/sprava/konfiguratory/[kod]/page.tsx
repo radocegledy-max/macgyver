@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { nacitajObrazovkuCennika } from '@/components/sprava/cennik/nacitanie'
 import { stavZAdresy } from '@/components/sprava/cennik/stav'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { NastaveniaKonfiguratora, type ObsahZalozky } from '@/components/sprava/konfiguratory/NastaveniaKonfiguratora'
-import { zalozkaZAdresy } from '@/components/sprava/konfiguratory/zalozky'
+import { bezZalozky, zalozkaZAdresy } from '@/components/sprava/konfiguratory/zalozky'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { modulPodlaKodu } from '@/lib/moduly'
-import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
+import { obrazovkaSpravy, smieVidietSpravu, trasaKonfiguratora } from '@/lib/pohlady/sprava'
 import { cennikModulu, detailKonfiguratora, nastaveniaKonfiguratorov, zostavyKonfiguratora, zoznamSablonSekcii } from '@/lib/sprava/akcie'
 import { nacitajDefiniciuSpravy } from '@/lib/sprava/akcie-definicie'
 
@@ -71,5 +71,7 @@ export default async function NastaveniaKonfiguratoraStranka({ params, searchPar
     if (!v.ok) return v.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={modul.nazov} sprava={v.sprava} />
   }
   if (!detail.ok || !obsah.ok) return null
+  // záložka, ktorú konfigurátor nemá (Zostavy pri konfigurátore s dlaždicami – kolo k21 B5) → Položky a ceny
+  if (bezZalozky(zalozka, detail.detail.nastavenie.maDefiniciu)) redirect(trasaKonfiguratora(modul.kod))
   return <NastaveniaKonfiguratora key={modul.kod} detail={detail.detail} obsah={obsah.obsah} />
 }
