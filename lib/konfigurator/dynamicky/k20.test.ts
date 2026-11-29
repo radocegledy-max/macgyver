@@ -3,6 +3,7 @@
  * - A3 – práce, ktoré skript alebo štart pridal v zákazke bez miestností, keď zákazka miestnosti už má: pás „… nemajú
  *   miestnosti“ + „Priradiť miestnosti“ (jeden krok – predvolené miestnosti dlaždice, ako prvý výskyt novej dlaždice);
  * - B2 – dve odporúčania na tú istú dlaždicu sú jedno (to, ktoré pridá viac vecí), kľúč odporúčania je jedinečný.
+ * Fáza C: práce na kusy s návrhom, ktoré po takom skripte ostali 0 ks – pás „… majú 0 ks“ + „Doplniť podľa návrhu“.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -16,8 +17,8 @@ import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfi
 import { definicia12, prazdnyKonfig12, PRIRAZKA_12 } from '@/lib/testy/drez'
 import { konfigVyrobkov, definiciaVyrobkov, vyskytV } from '@/lib/testy/vyrobky'
 import { DEFINICIA_03_ID, definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
-import { prepniMiestnost, priradMiestnostiVyskytom, pridajVyskyt, zapniDlazdicu, type KontextAkcie } from './akcie'
-import { odporucaniaKroku, pasBezMiestnosti, pasNovejMiestnosti, vyskytyBezMiestnosti, type ZakladPohladu } from './pohlad'
+import { doplnKusyPodlaNavrhu, nastavKusy, prepniMiestnost, priradMiestnostiVyskytom, pridajVyskyt, zapniDlazdicu, type KontextAkcie } from './akcie'
+import { odporucaniaKroku, pasBezKusov, pasBezMiestnosti, pasNovejMiestnosti, vyskytyBezKusov, vyskytyBezMiestnosti, type ZakladPohladu } from './pohlad'
 import { operacieKonfiguratora, zosuladModul } from './zosuladenie'
 
 const V = { ...VYCHODZI_VYPOCET_MIESTNOSTI }
@@ -279,5 +280,59 @@ describe('B2 – dve odporúčania na tú istú dlaždicu sú jedno, kľúč je 
     const ka: KontextAkcie = { definicia: d12, miestnosti: M, vypocet: V, noveId: idVyskytov('d') }
     const sDrezom = zapniDlazdicu(ka, prazdnyKonfig12(), 'drez').konfig
     expect(odporucaniaKroku(z12({ zdravotechnika, 'vstavany-nabytok': nabytok }, sDrezom), krok).map((x) => x.dlazdica)).toEqual(['kos'])
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fáza C – práce na kusy s 0 ks po skripte v zákazke bez miestností
+// ---------------------------------------------------------------------------------------------------------------
+
+describe('fáza C – práce na kusy s návrhom, ktoré ostali 0 ks', () => {
+  it('štart bez miestností dá Parapetom, Špaletám a Interiérovým dverám 0 ks; bez miestností pás nie je', () => {
+    const k = bezMiestnosti()
+    const nuly = ['parapety', 'spalety', 'intDvere'].filter((id) => k.dlazdice[id]?.vyskyty[0]?.kusy === '0')
+    expect(nuly).toEqual(['parapety', 'spalety', 'intDvere'])
+    expect(vyskytyBezKusov(z(k, []))).toEqual([])
+    expect(pasBezKusov(z(k, []))).toBeNull()
+  })
+
+  it('zákazka s miestnosťami: pás s návrhom; Doplniť = jedna zmena, potom pás nie je; iné dlaždice sa nemenia', () => {
+    const k = bezMiestnosti()
+    const ciele = vyskytyBezKusov(z(k))
+    expect(ciele.map((c) => [c.dlazdica, c.kusy])).toEqual([
+      ['parapety', String(M.reduce((s, m) => s + m.okna, 0))],
+      ['spalety', String(M.reduce((s, m) => s + m.okna, 0))],
+      ['intDvere', String(M.filter((m) => m.znacky.includes('izba')).length)],
+    ])
+    const pas = pasBezKusov(z(k))!
+    expect(pas.veta).toBe('Parapety, Špalety a parapety okien a Interiérové dvere majú 0\u00a0ks.')
+    expect(pas.tlacidlo).toBe('Doplniť podľa návrhu')
+    expect(pas.nazovPristupny).toBe(`Parapety (podľa okien: ${ciele[0]!.kusy}), Špalety a parapety okien (podľa okien: ${ciele[1]!.kusy}) a Interiérové dvere (podľa miestností: ${ciele[2]!.kusy})`)
+    expect(pas.oznam).toBe('Doplnené podľa návrhu: Parapety, Špalety a parapety okien a Interiérové dvere')
+    const po = doplnKusyPodlaNavrhu(k, pas.ciele)
+    expect(pasBezKusov(z(po))).toBeNull()
+    expect(po.dlazdice.parapety!.vyskyty[0]!.kusy).toBe(ciele[0]!.kusy)
+    expect(po.dlazdice.intDvere!.vyskyty[0]!.kusy).toBe(ciele[2]!.kusy)
+    expect(po.dlazdice.omietka).toEqual(k.dlazdice.omietka)
+    // neznámy výskyt sa preskočí
+    expect(doplnKusyPodlaNavrhu(k, [{ dlazdica: 'parapety', vyskyt: 'nie-je', kusy: '3' }])).toEqual(k)
+  })
+
+  it('jedna práca: „…: zatiaľ 0 ks.“; návrh 0 (bez okien) ani ručný počet pás nevyvolajú; ďalší výskyt sa nehlási', () => {
+    const k = bezMiestnosti()
+    const ibaDvere = doplnKusyPodlaNavrhu(k, vyskytyBezKusov(z(k)).filter((c) => c.dlazdica !== 'intDvere'))
+    expect(pasBezKusov(z(ibaDvere))?.veta).toBe('Interiérové dvere: zatiaľ 0\u00a0ks.')
+    // miestnosti bez okien: návrh okien je 0 – Parapety a Špalety sa nehlásia
+    const bezOkien = M.map((m) => ({ ...m, okna: 0 }))
+    expect(vyskytyBezKusov(z(k, bezOkien)).map((c) => c.dlazdica)).toEqual(['intDvere'])
+    // ručne zadaný počet (najmenej 1) pás nevyvolá
+    const vyskyt = k.dlazdice.intDvere!.vyskyty[0]!.id
+    expect(vyskytyBezKusov(z(nastavKusy(ibaDvere, 'intDvere', vyskyt, '2')))).toEqual([])
+    // druhý výskyt s 0 ks (iba prvý výskyt dlaždice ako pri páse bez miestností)
+    const ka: KontextAkcie = { definicia: d, miestnosti: M, vypocet: V, noveId: idVyskytov('p') }
+    const druhy = pridajVyskyt(ka, doplnKusyPodlaNavrhu(k, vyskytyBezKusov(z(k))), 'parapety').konfig
+    const s = druhy.dlazdice.parapety!
+    const sNulou = { ...druhy, dlazdice: { ...druhy.dlazdice, parapety: { ...s, vyskyty: s.vyskyty.map((v, i) => (i === 1 ? { ...v, kusy: '0' } : v)) } } }
+    expect(vyskytyBezKusov(z(sNulou))).toEqual([])
   })
 })

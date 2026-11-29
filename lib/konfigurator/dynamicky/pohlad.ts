@@ -1690,6 +1690,60 @@ export function pasBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' |
   }
 }
 
+/** Výskyt práce na kusy s 0 ks a počet, ktorý mu pás doplní podľa návrhu (kolo k20, fáza C). */
+export type DoplnenieKusov = { dlazdica: Id; vyskyt: string; kusy: Cislo }
+
+/** Pás prác s 0 ks: veta, text tlačidla a čo sa ktorému výskytu doplní. */
+export type PasBezKusov = { ciele: DoplnenieKusov[]; veta: string; tlacidlo: string; nazovPristupny: string; oznam: string }
+
+/**
+ * Práce na kusy s návrhom („podľa okien“, „podľa miestností“), ktoré majú 0 ks (kolo k20, fáza C – nález B1 pri A3):
+ * štart alebo skript v zákazke bez miestností dal návrh 0 a pridanie miestností počet nezmení. **Prvý** výskyt
+ * zapnutej dlaždice so zdrojom kusy a návrhom množstva, s uloženými kusmi 0, keď návrh nad miestnosťami zákazky je
+ * aspoň 1 – dostane návrh (ako čip „podľa okien: 3“). Ručne sa 0 ks zadať nedá (počítadlo začína od 1), preto pás
+ * nevznikne pod rukou. Nič = prázdne.
+ */
+export function vyskytyBezKusov(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): DoplnenieKusov[] {
+  if (z.miestnosti.length === 0) return []
+  const out: DoplnenieKusov[] = []
+  for (const { dlazdica: dl } of dlazdiceModulu(z.definicia, z.konfig)) {
+    const s = z.konfig.dlazdice[dl.id]
+    const v = s?.zapnuta ? s.vyskyty[0] : undefined
+    if (dl.mnozstvo.druh !== 'kusy' || dl.navrhMnozstva === null || !v || v.kusy === null || !d(v.kusy).isZero()) continue
+    const n = navrhMnozstva(dl.navrhMnozstva, z.miestnosti)
+    if (n > 0) out.push({ dlazdica: dl.id, vyskyt: v.id, kusy: String(n) })
+  }
+  return out
+}
+
+/**
+ * Pás „Parapety, Špalety a parapety okien a Interiérové dvere majú 0 ks.“ (jedna práca „Parapety: zatiaľ 0 ks.“) +
+ * „Doplniť podľa návrhu“ (kolo k20, fáza C;
+ * vzhľad a názvy ako pás prác bez miestností) – jeden krok nastaví každému výskytu kusy podľa návrhu dlaždice
+ * (`vyskytyBezKusov`, `doplnKusyPodlaNavrhu` v akcie.ts). Nič sa nedopĺňa samo. Nič = null.
+ */
+export function pasBezKusov(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): PasBezKusov | null {
+  const ciele = vyskytyBezKusov(z)
+  if (ciele.length === 0) return null
+  const prace = ciele.flatMap((c) => {
+    const dl = dlazdicaKonfigu(z.definicia, z.konfig, c.dlazdica)?.dlazdica
+    return dl ? [{ dl, kusy: c.kusy }] : []
+  })
+  const nazvy = [...new Set(prace.map((x) => x.dl.nazov))]
+  const kratko = nazvy.length <= 4 ? zoznam(nazvy) : `${nazvy.slice(0, 3).join(', ')} a ďalšie ${nazvy.length - 3}`
+  const mj = [...new Set(prace.map((x) => x.dl.mj))]
+  const nula = mj.length === 1 ? textMnozstva('0', mj[0] as string) : 'nulové množstvo'
+  return {
+    ciele,
+    // jedna práca bez slovesa – definícia gramatické číslo nemá („Interiérové dvere: zatiaľ 0 ks.“, nie „… má …“)
+    veta: nazvy.length === 1 ? `${kratko}: zatiaľ ${nula}.` : `${kratko} majú ${nula}.`,
+    tlacidlo: 'Doplniť podľa návrhu',
+    // čítačka počuje aj návrh: „Parapety (podľa okien: 3), …“
+    nazovPristupny: zoznam(prace.map((x) => `${x.dl.nazov} (${x.dl.navrhMnozstva?.text ?? 'návrh'}: ${fcislo(x.kusy, 0, 0)})`)),
+    oznam: `Doplnené podľa návrhu: ${kratko}`,
+  }
+}
+
 /**
  * Popis výskytu (riadok výskytu v dlaždici): výskyt, ktorý má všetky miestnosti okrem novej (`noveMiestnosti`), povie
  * „celý byt okrem: Šatník“ (text celého bytu z definície) namiesto „Obývačka, Kuchyňa a 5 ďalších“ (kolo k19 A5); inak

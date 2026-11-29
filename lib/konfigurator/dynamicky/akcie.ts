@@ -339,6 +339,14 @@ export function priradMiestnostiVyskytom(definicia: DefiniciaKonfiguratora, konf
 }
 
 /**
+ * Pás prác s 0 ks (kolo k20, fáza C, `pasBezKusov`): každému výskytu `ciele` nastaví kusy podľa návrhu dlaždice – jedna
+ * zmena volieb, jedno Vrátiť; každý výskyt ako čip návrhu (`nastavKusy`). Neznámy výskyt sa preskočí.
+ */
+export function doplnKusyPodlaNavrhu(konfig: KonfigModulu, ciele: readonly { dlazdica: Id; vyskyt: string; kusy: Cislo }[]): KonfigModulu {
+  return ciele.reduce((k, c) => nastavKusy(k, c.dlazdica, c.vyskyt, c.kusy), konfig)
+}
+
+/**
  * „Všetky“: ak má výskyt všetky miestnosti (a nie vlastné množstvo), odoberie všetky; inak pridá všetky – v skupine
  * miestností ich presunie z iných podláh (vráti počet presunutých miestností).
  */
