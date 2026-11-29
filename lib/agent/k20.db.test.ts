@@ -7,10 +7,13 @@
  * - B5: „odober / zruš / daj preč dlažbu · obklad · podlahu“ v 01 nikdy nevypne iný konfigurátor (09, 05) – ide cestou
  *   dlaždice a pôvodných položiek; „vypni dlažbu“ ostáva vypnutie 09;
  * - B6: „odober parapety“ odoberie riadok s položkou cenníka dlaždice Parapety („Demontáž parapetných dosiek“), nie
- *   „Úpravu okenných špaliet a parapetov“ (tá ostane a veta ju vymenuje); „odober oceľové zárubne“ ako doteraz.
+ *   „Úpravu okenných špaliet a parapetov“ (tá ostane a veta ju vymenuje); „odober oceľové zárubne“ ako doteraz;
+ * - C5: stav panela (`stavAgenta`) nesie počet vypnutých skriptov – panel povie pravdu namiesto „Firma zatiaľ nemá
+ *   skripty“.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
+import { stavAgenta, ulozSkript, upravSkript } from '@/lib/agent/akcie'
 import { cielePrechodov } from '@/lib/agent/obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu, type Rozpoznanie } from '@/lib/agent/prikaz'
 import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, zmenyPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
@@ -147,5 +150,22 @@ describe('nová zákazka bez pôvodných položiek – B5', () => {
     expect(v.vety).toEqual(['V konfigurátore nie je: Dlažba.'])
     expect(v.povodne).toBeUndefined()
     expect((await rozpoznaj('vypni dlažbu')).r).toMatchObject({ druh: 'konfiguratory', vypnut: ['baterie-sanita-obklad-dlazba-radiatory'] })
+  })
+})
+
+describe('C5 – stav panela s vypnutými skriptmi', () => {
+  it('vypnutý skript nie je medzi skriptmi panela, ráta sa vo `vypnuteSkripty`; po zapnutí naopak', async () => {
+    ako('rozpoctar')
+    const s = ok(await ulozSkript({ nazov: 'K20 agent – vypnutý', kroky: [{ druh: 'konfiguratory', kody: [KOD] }] }, 'zakazka')).skript
+    const pred = ok(await stavAgenta()).stav
+    expect(pred.skripty.map((x) => x.id)).toContain(s.id)
+    ako('admin')
+    ok(await upravSkript(s.id, { aktivny: false }))
+    ako('rozpoctar')
+    const vypnuty = ok(await stavAgenta()).stav
+    expect(vypnuty.skripty.map((x) => x.id)).not.toContain(s.id)
+    expect(vypnuty.vypnuteSkripty).toBe(pred.vypnuteSkripty + 1)
+    ako('citatel')
+    expect(ok(await stavAgenta()).stav).toMatchObject({ skripty: [], vypnuteSkripty: 0 })
   })
 })
