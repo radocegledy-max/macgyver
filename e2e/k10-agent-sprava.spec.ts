@@ -91,7 +91,7 @@ test.describe('Admin', () => {
     await zalozSkript(page, SKRIPT)
     await pockajNaHydrataciu(page)
     await pridajKrokPoloziek(page)
-    await expect(krokySkriptu(page)).toHaveText([re('Zapnúť konfigurátory: Podlaha a Okná'), re('Pridať 1 položku do Kovovýroba')])
+    await expect(krokySkriptu(page)).toHaveText([re('Zapnúť konfigurátory: Podlaha a Okná'), re('Pridať 1 položku do konfigurátora Kovovýroba')])
     await expect(stav(page)).toContainText('je pridaný')
     // rozbalenie položiek kroku: názov a množstvo slovami
     await kroky(page).getByRole('button', { name: 'Položky (1)' }).click()
@@ -194,7 +194,7 @@ test.describe('Admin', () => {
     for (let i = 1; i <= 6; i++) await expect(skript.getByRole('link', { name: new RegExp(`${PREDPONA_ZAKAZKY} ${i}$`) })).toBeVisible()
     await skript.getByRole('button', { name: 'Čo skript spraví' }).click()
     await expect(skript).toContainText(`Zapnúť konfigurátor: ${KONFIGURATOR.nazov}`)
-    await expect(skript).toContainText(`Pridať 2 položky do ${KONFIGURATOR.nazov}`)
+    await expect(skript).toContainText(`Pridať 2 položky do konfigurátora ${KONFIGURATOR.nazov}`)
     await expect(skript).toContainText(`${POLOZKY.zabradlie} – vždy 1 ks`)
 
     // Prijať → v Skriptoch; Vrátiť → návrh znova čaká
@@ -209,7 +209,7 @@ test.describe('Admin', () => {
     await navrh(page, `Nový skript: Zvyčajné položky – ${KONFIGURATOR.nazov}`).getByRole('link', { name: 'Upraviť a prijať' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Upraviť a prijať návrh' })).toBeVisible()
     await pockajNaHydrataciu(page)
-    await expect(krokySkriptu(page)).toHaveText([re(`Zapnúť konfigurátor: ${KONFIGURATOR.nazov}`), re(`Pridať 2 položky do ${KONFIGURATOR.nazov}`)])
+    await expect(krokySkriptu(page)).toHaveText([re(`Zapnúť konfigurátor: ${KONFIGURATOR.nazov}`), re(`Pridať 2 položky do konfigurátora ${KONFIGURATOR.nazov}`)])
     await page.getByLabel('Názov skriptu').fill(`${PREDPONA_SKRIPTU} zo zvyklostí`)
     await page.getByRole('button', { name: 'Uložiť a prijať' }).click()
     await expect(page).toHaveURL(/\/sprava\/agent\?zalozka=zvyklosti$/)

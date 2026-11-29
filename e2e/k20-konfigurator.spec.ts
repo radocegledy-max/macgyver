@@ -214,7 +214,7 @@ test('B2: 12 Drez so Zdravotechnikou aj Vstavaným nábytkom – jedno odporúč
   await expect(naDrez).toHaveCount(1)
   await expect(naDrez).toContainText('Vo Vstavanom nábytku je kuchynská linka – drez, batéria a kôš sa rátajú tu.')
   await expect(page.locator('[data-rz="odporucania"]')).not.toContainText('V Zdravotechnike sa montuje kuchynský drez')
-  await expect(naDrez.getByRole('button')).toHaveAccessibleName(/^Pridať ?: Drez$/)
+  await expect(naDrez.getByRole('button')).toHaveAccessibleName('Pridať: Drez')
   await bezPretecenia(page)
 
   await naDrez.getByRole('button').click()

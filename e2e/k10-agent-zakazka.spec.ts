@@ -70,7 +70,7 @@ test('Nová zákazka so skriptom: nič vybrané vopred, jedna transakcia, výsle
   await d.getByRole('button', { name: 'Založiť zákazku', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   const hlaska = page.locator('[data-rz="hlaska-planu"]')
-  await expect(hlaska).toContainText(new RegExp(`Zákazka je založená so skriptom „${znacka} skript“\\. Pridané 2${NB}položky do Podlaha`))
+  await expect(hlaska).toContainText(new RegExp(`Zákazka je založená so skriptom „${znacka} skript“\\. Pridané 2${NB}položky do konfigurátora Podlaha`))
   await expect(hlaska).not.toContainText('Zapnuté:')
   expect(await pocetPoloziekModulu(nazov, 'podlaha')).toBe(2)
   await hlaska.getByRole('button', { name: 'Vrátiť' }).click()
