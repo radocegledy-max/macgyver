@@ -690,6 +690,8 @@ export function ponukaDlazdicu(
  * a oznam („Pridané: Radiátor – zložiť a vrátiť späť (4 ks)“); bez neho klik zapne dlaždicu.
  */
 export type OdporucaniePohladu = {
+  /** jedinečný kľúč v kroku (poradie odporúčania v definícii kroku – kolo k20 B2; dlaždica sama nestačí) */
+  kluc: string
   dlazdica: Id
   text: string
   odhad: string
@@ -718,22 +720,34 @@ function platiZInehoModulu(z: Pick<ZakladPohladu, 'ine'>, o: Odporucanie): boole
   return !!ine && ine.zapnuty && ine.definicia !== null && ine.konfig !== null && platiStav(ine.definicia, ine.konfig, o.zKonfiguratora.podmienka)
 }
 
+/**
+ * Odporúčania kroku, ktoré platia. Dve odporúčania na tú istú dlaždicu (12 Drez: zo Zdravotechniky „drez a batéria“
+ * aj z Vstavaného nábytku „drez, batéria a kôš“) sú jedno – to, ktoré pridá viac vecí (pri rovnakom počte prvé
+ * v definícii), na mieste prvého (kolo k20 B2).
+ */
 export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: OdporucaniePohladu[] = []
-  for (const o of krok.odporucania) {
+  // počet vecí, ktoré pridá odporúčanie na danom mieste `out`
+  const veci: number[] = []
+  for (const [i, o] of krok.odporucania.entries()) {
     if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica) || !platiZInehoModulu(z, o)) continue
     const k = { definicia: z.definicia, miestnosti: z.miestnosti, vypocet: z.vypocet, noveId: idOdhadu(), ...(z.zdroje ? { zdroje: z.zdroje } : {}) }
     // „Pridať oboje“ (`aj`): výskyt odporúčania aj ďalšie dlaždice jedným štartom jadra (jedno Vrátiť)
     const aj = o.aj ?? []
     const start = aj.length > 0 ? startZOdporucania(o) : o.vyskyt ? startOdporucania({ dlazdica: o.dlazdica, vyskyt: o.vyskyt }) : null
     let hypoteza: KonfigModulu
+    let pocet = 1
     if (start) {
       const p = pridajZoStartu(z.definicia, start, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, k.noveId, z.zdroje, z.ine)
       // nič by sa nepridalo (návrh bez miestnosti s oknom) – odporúčanie sa neponúkne
       if (p.pridane.length === 0) continue
       hypoteza = p.konfig
+      pocet = p.pridane.length
     } else hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
+    // na túto dlaždicu už je odporúčanie, ktoré pridá aspoň toľko vecí – toto sa neukáže
+    const skor = out.findIndex((x) => x.dlazdica === o.dlazdica)
+    if (skor >= 0 && (veci[skor] ?? 0) >= pocet) continue
     const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     const ciele = new Set([o.dlazdica, ...aj.map((x) => x.dlazdica)])
     const suma = eur(aj.length > 0 ? sumaDlazdicOdhadu(odhad, z.prirazka, ciele).zaokruhlene : (odhad.dlazdice[o.dlazdica] ?? { zaokruhlene: '0' }).zaokruhlene)
@@ -751,10 +765,16 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
         oznam = `Pridané: ${dl.nazov}${volby ? ` – ${volby}` : ''}${kusy}`
       }
     }
-    const odp: OdporucaniePohladu = { dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
+    const odp: OdporucaniePohladu = { kluc: String(i), dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
     // odporúčanie z iného konfigurátora o pôvodných položkách tohto nevie (okná vo VZOR) – povie, že sa pridá k nim
     if (o.zKonfiguratora && z.povodne) odp.povodne = VETA_NAVRHU_PRI_POVODNYCH
-    out.push(odp)
+    if (skor >= 0) {
+      out[skor] = odp
+      veci[skor] = pocet
+    } else {
+      out.push(odp)
+      veci.push(pocet)
+    }
   }
   return out
 }

@@ -1,20 +1,23 @@
 /**
  * Kolo k20, balík B1 (docs/KOLO-K20.md §4): nálezy druhého prechodu očami v dynamickom konfigurátore.
  * - A3 – práce, ktoré skript alebo štart pridal v zákazke bez miestností, keď zákazka miestnosti už má: pás „… nemajú
- *   miestnosti“ + „Priradiť miestnosti“ (jeden krok – predvolené miestnosti dlaždice, ako prvý výskyt novej dlaždice).
+ *   miestnosti“ + „Priradiť miestnosti“ (jeden krok – predvolené miestnosti dlaždice, ako prvý výskyt novej dlaždice);
+ * - B2 – dve odporúčania na tú istú dlaždicu sú jedno (to, ktoré pridá viac vecí), kľúč odporúčania je jedinečný.
  */
 import { describe, expect, it } from 'vitest'
 
 import { vypocitajModul, type Modul, type Rozpocet } from '@/lib/kalkulacia'
 import { konfigZRychlehoStartu, VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
-import type { DefiniciaKonfiguratora, KonfigModulu } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, KonfigModulu, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost } from '@/lib/kalkulacia/typy'
 import { spustiSkript, type KontextSpustenia } from '@/lib/agent/spustenie'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { DEFINICIA_01_ID, definicia01, idVyskytov, miestnostiVzoru, prazdnyKonfig, rozpocet01, snimka01 } from '@/lib/testy/konfigurator'
-import { DEFINICIA_03_ID, definicia03 } from '@/lib/testy/zdravotechnika'
+import { definicia12, prazdnyKonfig12, PRIRAZKA_12 } from '@/lib/testy/drez'
+import { konfigVyrobkov, definiciaVyrobkov, vyskytV } from '@/lib/testy/vyrobky'
+import { DEFINICIA_03_ID, definicia03, konfig03, vec } from '@/lib/testy/zdravotechnika'
 import { prepniMiestnost, priradMiestnostiVyskytom, pridajVyskyt, zapniDlazdicu, type KontextAkcie } from './akcie'
-import { pasBezMiestnosti, pasNovejMiestnosti, vyskytyBezMiestnosti } from './pohlad'
+import { odporucaniaKroku, pasBezMiestnosti, pasNovejMiestnosti, vyskytyBezMiestnosti, type ZakladPohladu } from './pohlad'
 import { operacieKonfiguratora, zosuladModul } from './zosuladenie'
 
 const V = { ...VYCHODZI_VYPOCET_MIESTNOSTI }
@@ -180,5 +183,80 @@ describe('A3 – práce bez miestností v zákazke, ktorá miestnosti už má', 
     const k3: KonfigModulu = { definiciaId: DEFINICIA_03_ID, dlazdice: {}, vlastneVolby: {}, vlastneDlazdice: [], prepisyCien: {}, ceny: {} }
     const s = konfigZRychlehoStartu(d3, d3.rychleStarty[0]!, k3, [], V, idVyskytov('z'))
     expect(pasBezMiestnosti({ definicia: d3, konfig: s, miestnosti: M })).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// B2 – dve odporúčania na tú istú dlaždicu
+// ---------------------------------------------------------------------------------------------------------------
+
+describe('B2 – dve odporúčania na tú istú dlaždicu sú jedno, kľúč je jedinečný', () => {
+  /** Krok so štyrmi odporúčaniami: dve na omietku (jedno pridá aj stierkovanie a maľbu), jedno na kontajner a jedno na omietku s podmienkou, ktorá neplatí. */
+  function sOdporucaniami(): { def: DefiniciaKonfiguratora; krok: Krok } {
+    const kroky = d.kroky.map((k, i) =>
+      i === 0
+        ? {
+            ...k,
+            odporucania: [
+              { podmienka: { nie: { dlazdica: 'omietka' } }, text: 'Prvé – iba omietka.', dlazdica: 'omietka', tlacidlo: 'Pridať omietku' },
+              { podmienka: { nie: { dlazdica: 'kontajner' } }, text: 'Kontajner.', dlazdica: 'kontajner' },
+              {
+                podmienka: { nie: { dlazdica: 'omietka' } },
+                text: 'Druhé – omietka, stierkovanie a maľba.',
+                dlazdica: 'omietka',
+                aj: [{ dlazdica: 'stierkovanie', miestnosti: null, parametre: {}, mnozstvo: null }, { dlazdica: 'malba', miestnosti: null, parametre: {}, mnozstvo: null }],
+              },
+              { podmienka: { dlazdica: 'kontajner' }, text: 'Tretie – neplatí.', dlazdica: 'omietka', aj: [{ dlazdica: 'nivelizacia', miestnosti: null, parametre: {}, mnozstvo: null }] },
+            ],
+          }
+        : k,
+    )
+    const def = { ...d, kroky }
+    return { def, krok: kroky[0]! }
+  }
+  const zaklad = (def: DefiniciaKonfiguratora, konfig: KonfigModulu): ZakladPohladu => ({ definicia: def, konfig, miestnosti: M, vypocet: V, prirazka: '0.2', cenyDefinicie: snimka01() })
+
+  it('ukáže sa to, ktoré pridá viac vecí, na mieste prvého; kľúče sú jedinečné', () => {
+    const { def, krok } = sOdporucaniami()
+    const o = odporucaniaKroku(zaklad(def, prazdnyKonfig()), krok)
+    expect(o.map((x) => [x.kluc, x.dlazdica, x.text, x.tlacidlo])).toEqual([
+      ['2', 'omietka', 'Druhé – omietka, stierkovanie a maľba.', null],
+      ['1', 'kontajner', 'Kontajner.', null],
+    ])
+    expect(new Set(o.map((x) => x.kluc)).size).toBe(o.length)
+    expect(o[0]?.oznam).toBe('Pridané: Stará omietka, Stierkovanie a Maľba')
+  })
+
+  it('rovnaký počet vecí: prvé v definícii; po pridaní obe zmiznú naraz', () => {
+    const { def, krok } = sOdporucaniami()
+    // stierkovanie aj maľba už sú – druhé by pridalo iba omietku (1 vec = ako prvé) → ostane prvé
+    const ka: KontextAkcie = { definicia: def, miestnosti: M, vypocet: V, noveId: idVyskytov('b') }
+    const k = ['stierkovanie', 'malba'].reduce((x, id) => zapniDlazdicu(ka, x, id).konfig, prazdnyKonfig())
+    expect(odporucaniaKroku(zaklad(def, k), krok).map((x) => [x.kluc, x.text, x.tlacidlo])).toEqual([
+      ['0', 'Prvé – iba omietka.', 'Pridať omietku'],
+      ['1', 'Kontajner.', null],
+    ])
+    // omietka pridaná – na omietku nič neostane, kontajner áno
+    const sOmietkou = zapniDlazdicu(ka, k, 'omietka').konfig
+    expect(odporucaniaKroku(zaklad(def, sOmietkou), krok).map((x) => x.dlazdica)).toEqual(['kontajner'])
+  })
+
+  it('12 Drez: Zdravotechnika (drez a batéria) aj Vstavaný nábytok (drez, batéria a kôš) = jedno odporúčanie – z linky', () => {
+    const d12 = definicia12()
+    const krok = d12.kroky[0]!
+    expect(krok.odporucania.filter((o) => o.dlazdica === 'drez')).toHaveLength(2)
+    const zdravotechnika = { zapnuty: true, definicia: definicia03(), konfig: konfig03({ drez: [vec('x', { m2: 1 })] }) }
+    const nabytok = { zapnuty: true, definicia: definiciaVyrobkov('vstavany-nabytok'), konfig: konfigVyrobkov('vstavany-nabytok', { linka: [vyskytV('l')] }) }
+    const z12 = (ine: ZakladPohladu['ine'], konfig = prazdnyKonfig12()): ZakladPohladu => ({ definicia: d12, konfig, miestnosti: M, vypocet: V, prirazka: PRIRAZKA_12, cenyDefinicie: {}, ine })
+    // iba jeden zdroj – jeho odporúčanie (dnešný stav)
+    expect(odporucaniaKroku(z12({ zdravotechnika }), krok).map((x) => [x.text, x.tlacidlo])).toEqual([['V Zdravotechnike sa montuje kuchynský drez – drez a batéria sa rátajú tu.', 'Pridať drez a batériu']])
+    expect(odporucaniaKroku(z12({ 'vstavany-nabytok': nabytok }), krok).map((x) => [x.text, x.tlacidlo])).toEqual([['Vo Vstavanom nábytku je kuchynská linka – drez, batéria a kôš sa rátajú tu.', null]])
+    // oba zdroje: jedno odporúčanie – to s viac vecami (drez, batéria a kôš), jeden tvar tlačidla („Pridať“)
+    const oba = odporucaniaKroku(z12({ zdravotechnika, 'vstavany-nabytok': nabytok }), krok)
+    expect(oba.map((x) => [x.kluc, x.text, x.tlacidlo, x.oznam])).toEqual([['1', 'Vo Vstavanom nábytku je kuchynská linka – drez, batéria a kôš sa rátajú tu.', null, 'Pridané: Drez, Batéria a Odpadkový kôš pod drez']])
+    // po pridaní drezu: ani jedno na drez, ukáže sa kôš (ak ešte nie je)
+    const ka: KontextAkcie = { definicia: d12, miestnosti: M, vypocet: V, noveId: idVyskytov('d') }
+    const sDrezom = zapniDlazdicu(ka, prazdnyKonfig12(), 'drez').konfig
+    expect(odporucaniaKroku(z12({ zdravotechnika, 'vstavany-nabytok': nabytok }, sDrezom), krok).map((x) => x.dlazdica)).toEqual(['kos'])
   })
 })
