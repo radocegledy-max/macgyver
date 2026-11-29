@@ -20,6 +20,7 @@ import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/s
 import { operacieZostavy, predvoleneVolby, rozvinZostavu, vybraneRiadky } from '@/lib/zostavy'
 import type { BeznaVymera, PolozkaZostavy } from '@/lib/zostavy/typy'
 import type { KrokSkriptu } from './kroky'
+import { druhDlazdice } from './texty'
 import { vlastneZoStartu } from './zo-zakazky'
 
 /** Cenník konfigurátora (aktívne položky) v tvare, s ktorým pracujú zostavy. */
@@ -73,6 +74,8 @@ export type VysledokSpustenia = {
   vyskyty: { modul: string; pocet: number }[]
   /** koľko z výskytov sú veci (kusy po miestnostiach – kolo k20, C2: „84 prác“ → „62 prác a 22 vecí“); chýba = 0 */
   veci?: number
+  /** koľko z výskytov sú položky – materiál a výrobky (`druhDlazdice`, kolo k21 C12: nie „10 prác v Stavbe – materiál“); chýba = 0 */
+  polozky?: number
   prirazky: { modul: string; pred: Cislo; po: Cislo }[]
   texty: { modul: string; polia: ('poznamky' | 'termin' | 'platby')[] }[]
   /** výmery bez hodnoty, na ktoré pridané položky čakajú (aj nové, ktoré skript pridal bez hodnoty) */
@@ -288,6 +291,11 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   const veci = v.pridane.filter((x) => najdiDlazdicu(def.definicia, x.dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach')
   const vyskytyVeci = veci.reduce((n, x) => n + x.vyskyty, 0)
   if (vyskytyVeci > 0) p.v.veci = (p.v.veci ?? 0) + vyskytyVeci
+  const vyskytyPoloziek = v.pridane.reduce((n, x) => {
+    const dl = najdiDlazdicu(def.definicia, x.dlazdica)
+    return dl && druhDlazdice(def.definicia, dl) === 'polozka' ? n + x.vyskyty : n
+  }, 0)
+  if (vyskytyPoloziek > 0) p.v.polozky = (p.v.polozky ?? 0) + vyskytyPoloziek
   if (p.r.miestnosti.length === 0) {
     // bez miestností: práce čakajú na miestnosti, veci (kusy po miestnostiach) idú pod „Inde“; v definícii s vecami bez
     // plôch (03) na miestnosti nečaká nič iné (Rozvody, Pomocný materiál) – veta o prácach by tam nebola pravdivá

@@ -1,5 +1,6 @@
 'use client'
 
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
 import { TEXTY } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
@@ -25,6 +26,9 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
   const hlaska = useRozpocet((s) => s.hlaska)
   const zmenene = useRozpocet((s) => s.historia.spat + s.historia.znova > 0)
   const nova = useNovaVerzia()
+  // Čitateľ v odoslanej verzii novú verziu vytvoriť nemôže – veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
+  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
+  const sprava = ukladanie.stav === 'zamknute' && lenCitanie ? TEXTY.zamknuteCitanie : ukladanie.sprava
 
   let obsah = null
   if (hlaska) {
@@ -56,7 +60,7 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
       </p>
     )
   } else if (ukladanie.stav === 'konflikt' || ukladanie.stav === 'zamknute' || ukladanie.stav === 'stara' || ukladanie.stav === 'iba-citanie') {
-    obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{ukladanie.sprava}</p>
+    obsah = <p className={`${BOX} bg-warn-soft text-warn-ink`}>{sprava}</p>
   } else if (!bezTichehoStavu && (ukladanie.stav === 'uklada' || zmenene)) {
     obsah = <p className="mt-2 px-1 text-right text-[13px] text-ink-3">{ukladanie.sprava}</p>
   }

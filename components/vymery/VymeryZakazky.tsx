@@ -7,6 +7,7 @@ import { useSkokVModule } from '@/components/modul/useSkokVModule'
 import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import { Stranka } from '@/components/ram/Stranka'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
@@ -88,8 +89,10 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
-  const veta = vetaIbaNaCitanieVymer(rezim)
   const nova = useNovaVerzia()
+  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
+  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
+  const veta = vetaIbaNaCitanieVymer(rezim, lenCitanie)
   const vysledok = useVysledok((v) => v)
   // definície zákazky z rámu (jediná cesta na klienta) – ktoré konfigurátory sú dynamické a počítajú z miestností
   const konfiguratory = useKonfiguratoryZakazky()

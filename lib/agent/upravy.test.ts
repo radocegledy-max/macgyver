@@ -176,7 +176,7 @@ describe('05 Podlaha – karty z miestností', () => {
       ['laminat', [kody[2]]],
       ['vinyl', [kody[1], kody[0]]],
     ])
-    expect(v.vety).toEqual([`${nazov(0)}: z Laminát HOME Classic do Vinyl SPC, klik.`])
+    expect(v.vety).toEqual([`${nazov(0)}: Laminát HOME Classic\u00a0→ Vinyl SPC, klik.`])
   })
   it('„zmeň laminát na drevenú“ (celá karta, drevená ešte nie je) → karta zmení voľbu', () => {
     const v = t.vykonaj('zmeň laminát na drevenú', c)
@@ -225,7 +225,7 @@ describe('10 Svietidlá – karta veci', () => {
   it('„zmeň plafoniéru v spálni na bodové“ → kus zo spálne do karty bodových', () => {
     const v = t.vykonaj('zmeň plafoniéru v spálni na bodové', c)
     expect(kusy(v.konfig, 'svietidlo')).toEqual([{ m1: '1' }, { m2: '4', m3: '1' }])
-    expect(bezMedzier(v.vety)).toEqual(['Spálňa: z Plafoniéra LED 10 W do Bodové stropné GU10.'])
+    expect(bezMedzier(v.vety)).toEqual(['Spálňa: Plafoniéra LED 10 W → Bodové stropné GU10.'])
   })
   it('„odober bodové“ → karta preč', () => {
     expect(t.vykonaj('odober bodové', c).konfig.dlazdice.svietidlo?.vyskyty.map((x) => x.id)).toEqual(['p'])

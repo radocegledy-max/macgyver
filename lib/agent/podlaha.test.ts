@@ -114,7 +114,7 @@ describe('podlaha – vykonanie pravidla a vety', () => {
     expect(r.karty[0]).toMatchObject({ novy: false, pridane: ['m2', 'm3'], uz: ['m1'], presunute: [{ kod: 'm2', z: 'Vinyl SPC, klik' }] })
     const v = vetyKariet(r, MIESTNOSTI, null)
     expect(v.hlavna).toBe('Pridané: Laminát HOME Classic – Kuchyňa, Spálňa.')
-    expect(v.dalsie).toEqual(['Kuchyňa: z Vinyl SPC, klik do Laminát HOME Classic.'])
+    expect(v.dalsie).toEqual(['Kuchyňa: Vinyl SPC, klik\u00a0→ Laminát HOME Classic.'])
     // znova: nič nové – tie isté voľby, veta povie, čo karta už má
     const znova = pridajKartyZPrikazu(k(), r.konfig, [{ id: 'podlaha', volba: 'laminat', predvolena: false, miestnosti: ['m1', 'm3'], cast: 'laminát' }])
     expect(znova.konfig).toBe(r.konfig)

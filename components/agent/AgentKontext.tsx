@@ -9,7 +9,7 @@ import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
 import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
-import { hladajZakazky, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
+import { hladajZakazky, jeSkriptFirmy, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
@@ -85,7 +85,7 @@ import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchodAkJe } from '@/lib/store/react'
 import { spustiAiAgenta, type ChybaPrikazuAi, type SpustiPrikazAi } from './aiAgenta'
 import { AgentPanel } from './AgentPanel'
-import { pridanieMiestnosti, prikladPrace, textZhrnutiaZmien, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
+import { pridanieMiestnosti, prikladPrace, rezimAgenta, textZhrnutiaZmien, VETA_SKRIPTU_BEZ_PRAVA, vetaBezPrava, vetaMimoZakazky, vetaZakazane, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 import { UlozenieSkriptu } from './UlozenieSkriptu'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -347,7 +347,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   /** detail zákazky (`/zakazky/<id>`) – „ponuka“, „výmery“ ju otvoria */
   const detailZakazky = obrazovka === 'zakazka' ? zakazkaZCesty(cesta) : null
   const { definicie } = useKonfiguratoryZakazky()
-  const rezim = useRezim(obchod)
+  // Čitateľ v odoslanej verzii: vety o prístupe len na čítanie, nie o novej verzii (kolo k21 C5)
+  const rezim = rezimAgenta(useRezim(obchod), rola)
   const modalny = useSyncExternalStore(odoberajModalny, jeModalny, () => false)
 
   const [otvoreny, setOtvoreny] = useState(false)
@@ -1676,6 +1677,17 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
           return
         case 'nic':
+          // Čitateľ skripty v paneli nevidí: názov skriptu firmy povie, prečo ho nespustí (kolo k21 C6) – server vráti
+          // iba áno / nie, nie názvy ani kroky
+          if (!spusta) {
+            const o = await jeSkriptFirmy(text).catch(() => null)
+            if (odpojeny.current) return
+            if (o?.ok && o.skript) {
+              setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(VETA_SKRIPTU_BEZ_PRAVA), vratit: null })
+              void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+              return
+            }
+          }
           // odoslaná verzia, prístup len na čítanie: AI by aj tak nič nezmenila – pokojná veta s príkladmi
           if (vZakazke && bezPrava) {
             neviem(vetaZakazane(rezim))

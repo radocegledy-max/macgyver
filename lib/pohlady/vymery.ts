@@ -401,10 +401,15 @@ export function textNavratu(n: NavratDoKonfiguratora, rozpocet: Pick<Rozpocet, '
   return p ? `${zaklad} – k položke ${p.predmet || 'Nová položka'}` : zaklad
 }
 
-/** Jedna veta, prečo sa výmery nedajú meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. */
-export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie'): string | null {
+/**
+ * Jedna veta, prečo sa výmery nedajú meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. `lenCitanie` =
+ * používateľ s prístupom iba na čítanie (`ZakazkaShellu.lenCitanie`) – v odoslanej verzii ho veta neposiela robiť novú
+ * verziu, ktorú vytvoriť nemôže (kolo k21 C5).
+ */
+export function vetaIbaNaCitanieVymer(rezim: 'uprava' | 'zamknute' | 'stara' | 'iba-citanie', lenCitanie = false): string | null {
   switch (rezim) {
     case 'zamknute':
+      if (lenCitanie) return 'Táto verzia je odoslaná. Máte prístup iba na čítanie – výmery nemôžete meniť.'
       return 'Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny urobte v novej verzii.'
     case 'stara':
       return 'Prezeráte staršiu verziu zákazky – výmery sa dajú meniť iba v poslednej verzii.'

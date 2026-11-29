@@ -60,6 +60,14 @@ export function vetaSkriptovMimoZakazky(pocet: number, vypnute = 0): string {
 }
 
 /**
+ * Režim úprav pre vety agenta (kolo k21 C5): Čitateľ v odoslanej verzii novú verziu vytvoriť nemôže – dôvodom je jeho
+ * prístup, nie verzia („Pre zmeny vytvorte novú verziu.“ by ho posielala robiť nemožné). Ostatné ako obchod.
+ */
+export function rezimAgenta(rezim: RezimUprav | null, rola: Rola): RezimUprav | null {
+  return rola === 'citatel' && rezim === 'zamknute' ? 'iba-citanie' : rezim
+}
+
+/**
  * Pokojná veta, prečo príkaz nemôže meniť zákazku (null = smie): odoslaná alebo staršia verzia, prístup len na
  * čítanie. Prechody, hľadanie a texty fungujú ďalej.
  */
@@ -76,6 +84,12 @@ export function vetaZakazane(rezim: RezimUprav | null): string {
   if (rezim === 'stara') return 'Toto je staršia verzia – túto zmenu nespravím. Zmeny robte v poslednej verzii.'
   return 'Zákazku nemením – máte prístup len na čítanie.'
 }
+
+/**
+ * Čitateľ napísal názov skriptu firmy (kolo k21 C6): skript existuje, iba ho nesmie spustiť – nie „Toto zatiaľ neviem.“
+ * (Čitateľ skripty v paneli nevidí; zhodu overí server – `jeSkriptFirmy`).
+ */
+export const VETA_SKRIPTU_BEZ_PRAVA = 'Skript mení zákazku – máte prístup len na čítanie.'
 
 /** Pravidlo, ktoré platí iba v otvorenej zákazke (kroky 1 – 4). */
 export function vetaMimoZakazky(co: 'konfiguratory' | 'miestnosti' | 'ulozitSkript' | 'skript'): string {
@@ -193,7 +207,10 @@ function prikladMriezky(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu,
 /**
  * Príklad pri dlaždici s kartami (kolo k16, 05 Podlaha): „pridaj laminát do miestnosti Obývačka“ – prvá karta (krátky
  * názov z definície) a prvá miestnosť zákazky, ktorá ešte nemá žiadnu podlahu (inak prvá, ktorú karta nemá; názov
- * v 1. páde za slovom „miestnosti“ – nič sa neskloňuje). Príklad musí pravidlom prejsť; bez kariet či miestností null.
+ * v 1. páde za slovom „miestnosti“ – nič sa neskloňuje). Karta z plôch práce iného konfigurátora (09 – kolo k21 C2)
+ * berie iba miestnosť, kde má zdroj pre ňu voľnú plochu (`KartaPrikazu.volne`); bez nej (alebo bez stavu zdroja) sa
+ * príklad vynechá – inak by panel odpovedal „nie je voľná plocha“. Príklad musí pravidlom prejsť; bez kariet či
+ * miestností null.
  */
 function prikladKariet(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu, rozpoznaj: (text: string) => ReturnType<typeof rozpoznajPrikaz>): string | null {
   const miestnosti = k.miestnostiZakazky ?? []
@@ -211,7 +228,9 @@ function prikladKariet(dlazdice: readonly DlazdicaPrikazu[], k: KontextPrikazu, 
     }
     const obsadene = new Set(d.karty.volby.flatMap((v) => v.kody))
     for (const v of d.karty.volby) {
-      const m = miestnosti.find((x) => !obsadene.has(x.kod)) ?? miestnosti.find((x) => !v.kody.includes(x.kod))
+      // plochy práce: iba miestnosť s voľnou plochou zdroja (kolo k21 C2)
+      const volne = d.plochy ? (v.volne ?? []) : null
+      const m = volne !== null ? miestnosti.find((x) => volne.includes(x.kod)) : (miestnosti.find((x) => !obsadene.has(x.kod)) ?? miestnosti.find((x) => !v.kody.includes(x.kod)))
       if (!m) continue
       const text = `pridaj ${v.kratko ?? v.nazov} do miestnosti ${m.nazov}`
       const r = rozpoznaj(text)

@@ -22,9 +22,10 @@ export type SumyShellu = {
 /**
  * `oznacenie` = „odoslaná“ / „staršia verzia“ pri verzii iba na čítanie (lib/pohlady/verzia `oznacenieVerzie`);
  * `novaVerzia` = posledná verzia je odoslaná a používateľ smie vytvoriť novú – pás odoslanej verzie v Skladaní a vo
- * Výmerách ponúkne „Vytvoriť novú verziu“ (kolo k20 B4, `components/zakazky/NovaVerzia`).
+ * Výmerách ponúkne „Vytvoriť novú verziu“ (kolo k20 B4, `components/zakazky/NovaVerzia`); `lenCitanie` = používateľ
+ * nesmie zákazku meniť (Čitateľ) – veta odoslanej verzie ho neposiela vytvoriť novú (kolo k21 C5).
  */
-export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string; novaVerzia?: { zakazkaId: string } }
+export type ZakazkaShellu = { nazov: string; verzia: number; oznacenie?: string; novaVerzia?: { zakazkaId: string }; lenCitanie?: true }
 
 export type UdajeShellu = {
   zakazka: ZakazkaShellu | null
@@ -36,9 +37,11 @@ export async function nacitajShell(): Promise<UdajeShellu> {
   if (!aktivny) return { zakazka: null, sumy: null }
   const o = oznacenieVerzie(aktivny.verzia)
   const udaje = udajeShelluZRozpoctu(aktivny.zakazka.nazov, aktivny.verzia.cislo, aktivny.rozpocet, o, aktivny.platitelDph)
-  if (udaje.zakazka && aktivny.verzia.uzamknuta && aktivny.verzia.posledna && (await smieUpravovat())) {
+  const smie = await smieUpravovat()
+  if (udaje.zakazka && aktivny.verzia.uzamknuta && aktivny.verzia.posledna && smie) {
     udaje.zakazka.novaVerzia = { zakazkaId: aktivny.zakazka.id }
   }
+  if (udaje.zakazka && !smie) udaje.zakazka.lenCitanie = true
   return udaje
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useKlavesyHistorie } from '@/components/modul/useKlavesyHistorie'
 import { ODKAZ_STAVU, SpodnaLista } from '@/components/ram/SpodnaLista'
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
 import { DlazdicaVyberu } from '@/components/ui/DlazdicaVyberu'
@@ -73,7 +74,9 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
   const vysledky = useVysledok((v) => v.moduly)
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
-  const veta = vetaIbaNaCitanie(rezim)
+  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
+  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
+  const veta = vetaIbaNaCitanie(rezim, lenCitanie)
   useKlavesyHistorie()
 
   const vstup = useMemo(() => moduly.map((m) => ({ kod: m.kod, zapnuty: m.zapnuty, pocetPoloziek: vysledky[m.kod]?.pocetPoloziek ?? 0 })), [moduly, vysledky])

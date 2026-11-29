@@ -125,7 +125,7 @@ test('pravidlo bez AI: „pridaj laminát do obývačky a spálne“ → Vráti�
   // miestnosť inej podlahy sa presunie a veta to povie; Vrátiť ju vráti
   await prikaz(page, 'pridaj vinyl do kuchyne a obývačky')
   await expect(res(page)).toContainText('Pridané: Vinyl SPC, klik – Obývačka, Kuchyňa.')
-  await expect(res(page)).toContainText('Obývačka: z Laminát HOME Classic do Vinyl SPC, klik.')
+  await expect(res(page)).toContainText('Obývačka: Laminát HOME Classic\u00a0→ Vinyl SPC, klik.')
   await cakajNaUlozenie(page)
   expect((await stav05(id)).podlahy).toEqual([
     ['laminat', ['m3', 'm4'], 'r5'],

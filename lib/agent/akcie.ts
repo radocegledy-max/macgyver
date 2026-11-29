@@ -33,6 +33,7 @@ import { ChybaZosuladenia } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { rozdielDavky, type Operacia } from '@/lib/operacie'
 import { MODULY } from '@/lib/moduly'
 import { frazySkriptuSchema, krokySkriptuSchema, modulySkriptu, nazovSkriptuSchema, novySkriptSchema, popisSkriptuSchema, type KrokSkriptu, type PovodSkriptu, type VstupSkriptu } from './kroky'
+import { skriptyCiastocne, skriptyPrikazu } from './prikaz'
 import { normalizujText, zhodyZakaziek } from './slova'
 import { ChybaSkriptu, spustiSkript } from './spustenie'
 import { vetyVysledku, type VetyVysledku } from './texty'
@@ -126,6 +127,22 @@ export async function stavAgenta(): Promise<Odpoved<{ stav: StavAgenta }>> {
         cisloZakazky: posledna[0]?.cislo || null,
       },
     }
+  })
+}
+
+const TEXT_PRIKAZU = z.string().max(2000)
+
+/**
+ * Je text názvom alebo frázou aktívneho skriptu firmy (kolo k21 C6)? Pre Čitateľa, ktorý skripty v paneli nevidí: panel
+ * povie „Skript mení zákazku – máte prístup len na čítanie.“ namiesto „Toto zatiaľ neviem.“. Porovná ako rozpoznanie
+ * príkazu (`skriptyPrikazu`, časť názvu `skriptyCiastocne`); vráti iba áno / nie – názvy ani kroky skriptov nie.
+ */
+export async function jeSkriptFirmy(text: string): Promise<Odpoved<{ skript: boolean }>> {
+  return sPravom('jeSkriptFirmy', ['admin', 'rozpoctar', 'citatel'], BEZ_SKRIPTOV, async () => {
+    const t = TEXT_PRIKAZU.safeParse(text)
+    if (!t.success || t.data.trim() === '') return { ok: true, skript: false }
+    const skripty = (await zoznamSkriptovDb(db())).filter((s) => s.aktivny && s.kroky !== null).map((s) => ({ id: s.id, nazov: s.nazov, frazy: s.frazy }))
+    return { ok: true, skript: skriptyPrikazu(t.data, skripty).length > 0 || skriptyCiastocne(t.data, skripty).length > 0 }
   })
 }
 

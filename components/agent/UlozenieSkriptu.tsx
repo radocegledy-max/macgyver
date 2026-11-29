@@ -10,7 +10,7 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { navrhSkriptuZoZakazky, ulozSkript } from '@/lib/agent/akcie'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
-import { jeVecVZakazke, vetaKroku, zoznam } from '@/lib/agent/texty'
+import { jePolozkaVZakazke, jeVecVZakazke, vetaKroku, zoznam } from '@/lib/agent/texty'
 import type { Nezahrnute } from '@/lib/agent/zo-zakazky'
 import { plural } from '@/lib/kalkulacia/format'
 import { MODULY } from '@/lib/moduly'
@@ -91,8 +91,11 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>({ druh: 'pracuje', text: 'Pripravujem prehľad zákazky…' })
   const [chybaNazvu, setChybaNazvu] = useState<string | null>(null)
   const nazovModulu = (kod: string) => moduly.find((m) => m.kod === kod)?.nazov ?? MODULY.find((m) => m.kod === kod)?.nazov ?? kod
-  // kolo k20 (C2): výskyty vecí v kroku ako „veci“ („Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“)
-  const jeVec = jeVecVZakazke(moduly, useKonfiguratoryZakazky())
+  // kolo k20 (C2): výskyty vecí v kroku ako „veci“ („Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“); kolo k21 (C12):
+  // materiál a výrobky ako „položky“ („Zvoliť 10 položiek v Stavbe – materiál“)
+  const konfiguratory = useKonfiguratoryZakazky()
+  const jeVec = jeVecVZakazke(moduly, konfiguratory)
+  const jePolozka = jePolozkaVZakazke(moduly, konfiguratory)
 
   useEffect(() => {
     let zruseny = false
@@ -181,7 +184,7 @@ function Otvorene({ nazov: nazovZPrikazu, onZavri, onUlozene }: UlozenieSkriptuP
               </h3>
               <ol className="mt-2 overflow-hidden rounded-card border border-line" data-rz="kroky-skriptu">
                 {kroky.map((k, i) => {
-                  const veta = vetaKroku(k, nazovModulu, jeVec)
+                  const veta = vetaKroku(k, nazovModulu, jeVec, jePolozka)
                   if (vyhodene.has(i)) {
                     return (
                       <li key={i} className="flex min-h-11 items-center gap-2 border-t border-line-2 px-3 text-sm text-ink-2 first:border-t-0" data-rz="vyhodeny-krok">

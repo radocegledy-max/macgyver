@@ -10,7 +10,7 @@ import type { KonfiguratorEditora, ParameterEditora } from '@/lib/data/agent/zvy
 import type { Cislo, Miestnost, Platba, Termin } from '@/lib/kalkulacia'
 import { jeViditelny, textMiestnosti, vyberMiestnosti, type HodnotyVyskytu, type VyberMiestnosti, type VyskytStartu } from '@/lib/kalkulacia/konfigurator'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { fcislo, NB, plural, usd } from '@/lib/kalkulacia/format'
+import { NB, plural, usd } from '@/lib/kalkulacia/format'
 import { formatujCas } from '@/lib/store/texty'
 import { textPravidla } from '@/lib/zostavy/texty'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
@@ -75,10 +75,16 @@ export function riadkyTextov(k: Extract<KrokSkriptu, { druh: 'texty' }>): string
 
 /**
  * Krok skriptu jednou vetou (z jadra) – názov konfigurátora z editora; `veci` = id dlaždíc, ktoré sú veci, po
- * konfigurátoroch (aktívne definície) – „Zvoliť 2 práce a 3 veci v konfigurátore Zdravotechnika“ ako panel Agent (fáza C k20).
+ * konfigurátoroch (aktívne definície) – „Zvoliť 2 práce a 3 veci v konfigurátore Zdravotechnika“ ako panel Agent (fáza C
+ * k20); `polozky` = id dlaždíc, ktoré sú materiál či výrobok – „Zvoliť 10 položiek v Stavbe – materiál“ (kolo k21 C12).
  */
-export function vetaKrokuSpravy(k: KrokSkriptu, nazov: NazovKonfiguratora, veci: Readonly<Record<string, readonly string[]>> = {}): string {
-  return vetaKroku(k, nazov, (modul, dlazdica) => veci[modul]?.includes(dlazdica) ?? false)
+export function vetaKrokuSpravy(k: KrokSkriptu, nazov: NazovKonfiguratora, veci: Readonly<Record<string, readonly string[]>> = {}, polozky: Readonly<Record<string, readonly string[]>> = {}): string {
+  return vetaKroku(
+    k,
+    nazov,
+    (modul, dlazdica) => veci[modul]?.includes(dlazdica) ?? false,
+    (modul, dlazdica) => polozky[modul]?.includes(dlazdica) ?? false,
+  )
 }
 
 /** Veci konfigurátorov editora (kód → id dlaždíc vecí) pre `vetaKrokuSpravy`. */
@@ -86,21 +92,34 @@ export function veciEditora(konfiguratory: readonly { kod: string; veci: readonl
   return Object.fromEntries(konfiguratory.map((k) => [k.kod, k.veci]))
 }
 
-/** Štatistika úloh mesiaca: „Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.“ */
+/** Položky (materiál, výrobky) konfigurátorov editora (kód → id dlaždíc) pre `vetaKrokuSpravy` (kolo k21 C12). */
+export function polozkyEditora(konfiguratory: readonly { kod: string; polozky?: readonly string[] }[]): Record<string, readonly string[]> {
+  return Object.fromEntries(konfiguratory.map((k) => [k.kod, k.polozky ?? []]))
+}
+
+/**
+ * Štatistika úloh agenta za mesiac: „Tento mesiac agent spravil 41 úloh bez AI (skripty a pravidlá) a 6 voľných
+ * príkazov s AI.“ Bez príkazu s AI „… a žiadny voľný príkaz s AI.“ – nie „0 s AI“, ktoré vedľa nákladu za AI (sprievodca,
+ * texty) pôsobilo ako chyba (kolo k21 C11).
+ */
 export function textStatistiky(s: { bezAi: number; sAi: number }): string {
   if (s.bezAi === 0 && s.sAi === 0) return 'Tento mesiac agent zatiaľ nič nerobil.'
-  return `Tento mesiac: ${plural(s.bezAi, 'úloha', 'úlohy', 'úloh')} bez AI (skripty a pravidlá), ${fcislo(String(s.sAi), 0, 0)}${NB}s AI.`
+  const sAi = s.sAi === 0 ? 'žiadny voľný príkaz' : plural(s.sAi, 'voľný príkaz', 'voľné príkazy', 'voľných príkazov')
+  return `Tento mesiac agent spravil ${plural(s.bezAi, 'úlohu', 'úlohy', 'úloh')} bez AI (skripty a pravidlá) a ${sAi} s${NB}AI.`
 }
 
 /**
  * Čo AI tento mesiac stála (súčet `ai_spotreba` za kalendárny mesiac v Bratislave – všetky použitia AI), suma ako
- * v tabuľke Spotreba: „AI tento mesiac stála 0,21 USD (všetky použitia vrátane sprievodcu a textov).“; nula → „AI
- * tento mesiac nestála nič.“
+ * v tabuľke Spotreba, a za čo sa platí (kolo k21 C11): „AI tento mesiac stála 0,21 USD – platí sa pri sprievodcovi
+ * novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.“; nula → „AI tento mesiac nestála nič.“
  */
 export function textNakladuAi(nakladUsd: Cislo): string {
   if (d(nakladUsd).isZero()) return 'AI tento mesiac nestála nič.'
-  return `AI tento mesiac stála ${usd(nakladUsd)} (všetky použitia vrátane sprievodcu a textov).`
+  return `AI tento mesiac stála ${usd(nakladUsd)} – ${ZA_CO_AI}.`
 }
+
+/** Za čo sa AI platí (všetky použitia v `ai_spotreba`) – veta nákladu a vysvetlenie Spotreby. */
+export const ZA_CO_AI = 'platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta'
 
 /** Čas posledného prepočtu: „Naposledy prepočítané 24. 11. 2026 o 10:05.“; ešte nebol → veta, čo tlačidlo robí. */
 export function textPrepoctu(prepocitane: string | null): string {
@@ -233,13 +252,17 @@ export function textMiestnostiStartu(vyber: VyberMiestnosti | null, texty: Konfi
  */
 /**
  * Nadpis zoznamu prác kroku podľa toho, čo v ňom je (fáza C k20 – ladí s vetou kroku „Zvoliť 2 práce a 3 veci …“):
- * „Práce (5)“, „Práce a veci (5)“, iba veci „Veci (3)“. Rátajú sa výskyty, ktoré zoznam ukáže (dlaždica v podkladoch).
+ * „Práce (5)“, „Práce a veci (5)“, iba veci „Veci (3)“; materiál a výrobky „Položky (10)“, „Položky a veci (4)“ (kolo
+ * k21 C12). Rátajú sa výskyty, ktoré zoznam ukáže (dlaždica v podkladoch).
  */
-export function nadpisPracKroku(vyskyty: readonly Pick<VyskytStartu, 'dlazdica'>[], konf: Pick<KonfiguratorEditora, 'dlazdice' | 'veci'> | undefined): string {
+export function nadpisPracKroku(vyskyty: readonly Pick<VyskytStartu, 'dlazdica'>[], konf: Pick<KonfiguratorEditora, 'dlazdice' | 'veci' | 'polozky'> | undefined): string {
   const zname = vyskyty.filter((v) => konf?.dlazdice[v.dlazdica] !== undefined)
   const veci = zname.filter((v) => konf?.veci.includes(v.dlazdica)).length
-  const nazov = veci === 0 ? 'Práce' : veci === zname.length ? 'Veci' : 'Práce a veci'
-  return `${nazov} (${zname.length})`
+  const polozky = zname.filter((v) => !konf?.veci.includes(v.dlazdica) && (konf?.polozky?.includes(v.dlazdica) ?? false)).length
+  const prace = zname.length - veci - polozky
+  const casti = [...(prace > 0 ? ['práce'] : []), ...(polozky > 0 ? ['položky'] : []), ...(veci > 0 ? ['veci'] : [])]
+  const nazov = casti.length === 0 ? 'Práce' : zoznam(casti)
+  return `${nazov.charAt(0).toLocaleUpperCase('sk')}${nazov.slice(1)} (${zname.length})`
 }
 
 export function praceKroku(vyskyty: readonly VyskytStartu[], konf: KonfiguratorEditora | undefined, sablona: readonly MiestnostSablony[]): { prace: string[]; preskocene: number } {

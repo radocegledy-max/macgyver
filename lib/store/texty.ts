@@ -11,6 +11,8 @@ export const TEXTY = {
   uklada: 'Ukladá sa…',
   chyba: 'Zmeny sa nepodarilo uložiť. Skontrolujte pripojenie a skúste to znova.',
   zamknute: 'Táto verzia rozpočtu je odoslaná a je iba na čítanie. Zmeny urobte v novej verzii.',
+  /** odoslaná verzia u používateľa s prístupom iba na čítanie – novú verziu vytvoriť nemôže (kolo k21 C5) */
+  zamknuteCitanie: 'Táto verzia je odoslaná. Máte prístup iba na čítanie.',
   stara: 'Prezeráte staršiu verziu rozpočtu – je iba na čítanie. Zmeny robte v poslednej verzii.',
   ibaCitanie: 'Máte prístup iba na čítanie – zmeny nie je možné uložiť.',
   nicNaVratenie: 'Nie je čo vrátiť.',
