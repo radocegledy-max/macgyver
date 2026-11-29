@@ -1555,7 +1555,8 @@ export type NoveMiestnosti = { kody: string[]; ciele: CielNovejMiestnosti[] }
  * Miestnosť pridaná neskôr (kolo k19 A5): miestnosť zákazky, ktorá nie je v **žiadnom** výskyte otvoreného
  * konfigurátora (miestnosti výskytu bez vlastného množstva, kusy po miestnostiach), kým iný výskyt z plôch miestností
  * (`mnozstvo.druh === 'miestnosti'`, bez vlastného množstva) má **všetky ostatné** miestnosti (aspoň dve – pred pridaním
- * to bol „celý byt“). Úmyselne vynechaná miestnosť (maľba bez kúpeľne – kúpeľňa je v obklade) je v inom výskyte, preto
+ * to bol „celý byt“). Nové miestnosti musia byť v poradí zákazky za všetkými použitými a je ich menej (fáza C k19 – inak
+ * je to výber časti bytu, napr. práce iba v Kúpeľni a WC). Úmyselne vynechaná miestnosť (maľba bez kúpeľne – kúpeľňa je v obklade) je v inom výskyte, preto
  * sa nehlási; konfigurátor, ktorý nič nemá, ani výber časti bytu tiež nie. Nič také = null.
  */
 export function noveMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): NoveMiestnosti | null {
@@ -1572,6 +1573,10 @@ export function noveMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | '
   const kody = zoradene.filter((m) => !pouzite.has(m.kod)).map((m) => m.kod)
   const ostatne = zoradene.filter((m) => pouzite.has(m.kod)).map((m) => m.kod)
   if (kody.length === 0 || ostatne.length < 2) return null
+  // pridaná neskôr = za všetkými miestnosťami, ktoré práce majú (nová miestnosť pribudne na koniec), a menej ich je ako
+  // ostatných; inak je to výber časti bytu – dlažba iba v Kúpeľni a WC nie je „celý byt okrem: Obývačka, …“ (fáza C k19)
+  const posledna = zoradene.findLastIndex((m) => pouzite.has(m.kod))
+  if (zoradene.some((m, i) => i < posledna && !pouzite.has(m.kod)) || kody.length >= ostatne.length) return null
   const ciele: CielNovejMiestnosti[] = []
   for (const x of dlazdiceModulu(z.definicia, z.konfig)) {
     const s = z.konfig.dlazdice[x.dlazdica.id]

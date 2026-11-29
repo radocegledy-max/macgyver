@@ -290,6 +290,14 @@ describe('A5 – miestnosť pridaná neskôr', () => {
     const k: KonfigModulu = { ...kompletna, dlazdice: { ...kompletna.dlazdice, vec: { zapnuta: true, vyskyty: [{ ...vecK17('x', { m7: 1 }) }] } } }
     expect(noveMiestnosti(z(k))).toBeNull()
   })
+
+  it('fáza C k19: výber časti bytu (práce iba v Kúpeľni a WC) nie je miestnosť pridaná neskôr', () => {
+    const kupelna = konfigZRychlehoStartu(d, d.rychleStarty.find((s) => s.id === 'kupelna')!, prazdnyKonfig(), M, V, id)
+    expect(noveMiestnosti(z(kupelna))).toBeNull()
+    // nepoužitá miestnosť pred použitými (Obývačka) – nie je „pridaná neskôr“, ani keď je jediná
+    const bezObyvacky = konfigZRychlehoStartu(d, d.rychleStarty.find((s) => s.id === 'kompletna')!, prazdnyKonfig(), M.filter((m) => m.kod !== 'm1'), V, id)
+    expect(noveMiestnosti(z(bezObyvacky))).toBeNull()
+  })
 })
 
 describe('A2 – prázdna definícia: rozpočet s modulom 01 a pôvodnými položkami v definíciách', () => {
