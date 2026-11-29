@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { priradMiestnostiVyskytom } from '@/lib/konfigurator/dynamicky/akcie'
-import { pasBezMiestnosti } from '@/lib/konfigurator/dynamicky/pohlad'
+import { pasBezMiestnosti, vyskytyBezMiestnosti } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 
 /**
@@ -13,10 +13,17 @@ import { useDynamicky } from './KontextDynamicky'
  * v zákazke bez miestností a pridanie miestností ich nedoplnilo – „Stará omietka, Stierkovanie, Nivelizácia a ďalšie 4
  * nemajú miestnosti.“ a vedľajšie „Priradiť miestnosti“: jedna zmena priradí každej predvolené miestnosti jej dlaždice
  * (oznam s Vrátiť). Iba pri úpravách.
+ *
+ * Do pásu patria iba výskyty, ktoré boli bez miestností pri otvorení konfigurátora alebo pri poslednom pridaní či
+ * odobratí miestnosti zákazky. Keď rozpočtár sám odoberie výskytu všetky miestnosti (napr. „Všetky“), pás sa pod rukou
+ * neukáže – obsah pod ním by poskočil.
  */
 export function PasBezMiestnosti() {
   const { z, konfig, zmen, upravy, definicia } = useDynamicky()
-  const pas = useMemo(() => (upravy ? pasBezMiestnosti(z) : null), [upravy, z])
+  const kody = z.miestnosti.map((m) => m.kod).join(' ')
+  const [zaklad, setZaklad] = useState(() => ({ kody, vyskyty: idVyskytov(z) }))
+  if (zaklad.kody !== kody) setZaklad({ kody, vyskyty: idVyskytov(z) })
+  const pas = useMemo(() => (upravy ? pasBezMiestnosti(z, zaklad.vyskyty) : null), [upravy, z, zaklad.vyskyty])
   const vetaRef = useZvyraznenie<HTMLSpanElement>('pas-bez-miestnosti', pas?.veta ?? '')
   if (!pas) return null
   const prirad = () => {
@@ -37,4 +44,9 @@ export function PasBezMiestnosti() {
       </Button>
     </div>
   )
+}
+
+/** Id výskytov, ktoré sú teraz bez miestností (`vyskytyBezMiestnosti`). */
+function idVyskytov(z: Parameters<typeof vyskytyBezMiestnosti>[0]): ReadonlySet<string> {
+  return new Set(vyskytyBezMiestnosti(z).map((c) => c.vyskyt))
 }

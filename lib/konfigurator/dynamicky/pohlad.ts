@@ -1643,9 +1643,10 @@ export type PasBezMiestnosti = { ciele: PriradenieMiestnosti[]; veta: string; tl
  * zákazke, tak ako prvý výskyt novej dlaždice (`novyVyskyt` – omietka celý byt, obklad kúpeľne); v skupine miestností
  * (podlahy) iba voľné – nič sa nepresúva. Ďalší výskyt dlaždice začína bez miestností aj pri „+ Pridať ďalšiu …“ –
  * nehlási sa (miestnosti mu vyberie rozpočtár). Výskyt, ktorému by nepripadla žiadna miestnosť, sa nehlási (klik by ho
- * nezmenil). Nič = prázdne.
+ * nezmenil). `iba` = iba tieto výskyty (obrazovka: výskyty bez miestností pri poslednej zmene miestností zákazky –
+ * výskyt, z ktorého rozpočtár práve odobral všetky miestnosti, pás pod rukou nevyvolá). Nič = prázdne.
  */
-export function vyskytyBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): PriradenieMiestnosti[] {
+export function vyskytyBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>, iba?: ReadonlySet<string>): PriradenieMiestnosti[] {
   if (z.miestnosti.length === 0) return []
   const out: PriradenieMiestnosti[] = []
   // v skupine miestností sú obsadené aj miestnosti, ktoré pás priradí výskytu skôr
@@ -1653,7 +1654,7 @@ export function vyskytyBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfi
   for (const { dlazdica: dl } of dlazdiceModulu(z.definicia, z.konfig)) {
     const s = z.konfig.dlazdice[dl.id]
     const v = s?.zapnuta ? s.vyskyty[0] : undefined
-    if (dl.mnozstvo.druh !== 'miestnosti' || !v || v.vlastne !== null || v.miestnosti.length > 0) continue
+    if (dl.mnozstvo.druh !== 'miestnosti' || !v || v.vlastne !== null || v.miestnosti.length > 0 || (iba && !iba.has(v.id))) continue
     let kody = vyberMiestnosti(dl.mnozstvo.predvoleneMiestnosti, z.miestnosti)
     const skupina = dl.skupinaMiestnosti
     if (skupina !== null) {
@@ -1672,10 +1673,10 @@ export function vyskytyBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfi
  * vzhľad pásu novej miestnosti) – jeden krok priradí výskytom bez miestností predvolené miestnosti ich dlaždíc
  * (`vyskytyBezMiestnosti`, `priradMiestnostiVyskytom` v akcie.ts). Keď každý dostane všetky miestnosti zákazky,
  * tlačidlo povie „Priradiť všetky miestnosti“. Názvy prác ako pri páse novej miestnosti. Nič sa nedopĺňa samo (či má
- * „celý byt“ rásť sám, je otázka pre zadávateľa). Nič = null.
+ * „celý byt“ rásť sám, je otázka pre zadávateľa). `iba` ako pri `vyskytyBezMiestnosti`. Nič = null.
  */
-export function pasBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): PasBezMiestnosti | null {
-  const ciele = vyskytyBezMiestnosti(z)
+export function pasBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>, iba?: ReadonlySet<string>): PasBezMiestnosti | null {
+  const ciele = vyskytyBezMiestnosti(z, iba)
   if (ciele.length === 0) return null
   const nazvy = [...new Set(ciele.flatMap((c) => dlazdicaKonfigu(z.definicia, z.konfig, c.dlazdica)?.dlazdica.nazov ?? []))]
   const prace = nazvy.length <= 4 ? zoznam(nazvy) : `${nazvy.slice(0, 3).join(', ')} a ďalšie ${nazvy.length - 3}`

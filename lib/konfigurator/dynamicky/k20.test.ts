@@ -125,6 +125,27 @@ describe('A3 – práce bez miestností v zákazke, ktorá miestnosti už má', 
     expect([miestnostiVyskytu(po, 'plavajuca'), miestnostiVyskytu(po, 'dlazba')]).toEqual([['m5'], ['m6']])
   })
 
+  it('`iba`: iba výskyty bez miestností pri poslednej zmene miestností – ručne vyprázdnený výskyt pás nevyvolá', () => {
+    const k = bezMiestnosti()
+    const pri = new Set(vyskytyBezMiestnosti(z(k)).map((c) => c.vyskyt))
+    expect(pasBezMiestnosti(z(k), pri)?.veta).toBe(pasBezMiestnosti(z(k))?.veta)
+    // iba omietka a dlažba
+    const dve = new Set([k.dlazdice.omietka!.vyskyty[0]!.id, k.dlazdice.dlazba!.vyskyty[0]!.id])
+    expect(vyskytyBezMiestnosti(z(k), dve).map((c) => [c.dlazdica, c.kody])).toEqual([
+      ['omietka', VSETKY],
+      ['dlazba', ['m5', 'm6']],
+    ])
+    // Kompletná nad miestnosťami, rozpočtár odoberie omietke všetky miestnosti – pri otvorení mala miestnosti
+    const sMiestnostami = konfigZRychlehoStartu(d, kompletna, prazdnyKonfig(), M, V, idVyskytov('m'))
+    const pri2 = new Set(vyskytyBezMiestnosti(z(sMiestnostami)).map((c) => c.vyskyt))
+    expect(pri2.size).toBe(0)
+    const om = sMiestnostami.dlazdice.omietka!
+    const prazdna: KonfigModulu = { ...sMiestnostami, dlazdice: { ...sMiestnostami.dlazdice, omietka: { ...om, vyskyty: om.vyskyty.map((v, i) => (i === 0 ? { ...v, miestnosti: [] } : v)) } } }
+    expect(pasBezMiestnosti(z(prazdna), pri2)).toBeNull()
+    // bez `iba` (napr. po novom otvorení konfigurátora) sa hlási
+    expect(pasBezMiestnosti(z(prazdna))?.veta).toBe('Stará omietka nemá miestnosti.')
+  })
+
   it('priradenie s neznámym výskytom ho preskočí; prázdny zoznam = tie isté voľby', () => {
     const k = bezMiestnosti()
     expect(priradMiestnostiVyskytom(d, k, [])).toBe(k)
