@@ -6,12 +6,13 @@
  * ostane; prirážku a texty mení iba krok, ktorý to výslovne hovorí. Čo pribudlo, čo sa preskočilo a prečo, povie
  * `VysledokSpustenia` – vetu pre panel skladá `vetyVysledku` (čísla z enginu – `rozdielDavky`).
  */
-import type { Cislo, Rozpocet, Vymera } from '@/lib/kalkulacia'
+import type { Cislo, Miestnost, Rozpocet, Vymera } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { aktivneDlazdice, modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoStartu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
+import { norm } from '@/lib/kalkulacia/format'
+import { aktivneDlazdice, modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoStartu, rozdelenieNavrhu, type MiestoVeci } from '@/lib/kalkulacia/konfigurator'
 import { modulyNaCitanie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, RychlyStart, SnimkaCeny, Uuid, VyskytStartu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
-import { konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, NavrhMnozstva, Rozmiestnenie, RychlyStart, SnimkaCeny, Uuid, VyskytStartu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
+import { jeZapnuta, konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
 import { vetaBezPrepojenia } from '@/lib/konfigurator/dynamicky/prace'
 import { doplnZavisle, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
@@ -19,9 +20,10 @@ import { aplikujDavku, naPresnost } from '@/lib/operacie'
 import type { PolozkaKonfiguratora, SekciaKonfiguratora, Zostava } from '@/lib/sprava/typy'
 import { operacieZostavy, predvoleneVolby, rozvinZostavu, vybraneRiadky } from '@/lib/zostavy'
 import type { BeznaVymera, PolozkaZostavy } from '@/lib/zostavy/typy'
-import type { KrokSkriptu } from './kroky'
+import type { KrokSkriptu, MiestaKusov, MiestoKusov, PovodSkriptu } from './kroky'
 import { druhDlazdice } from './texty'
-import { vlastneZoStartu } from './zo-zakazky'
+import { katalogyDlazdic } from './upravy'
+import { jeKusNaMieste, vlastneZoStartu } from './zo-zakazky'
 
 /** Cenník konfigurátora (aktívne položky) v tvare, s ktorým pracujú zostavy. */
 export type CennikKonfiguratora = { sekcie: readonly SekciaKonfiguratora[]; podlaId: ReadonlyMap<string, PolozkaKonfiguratora> }
@@ -41,6 +43,11 @@ export type KontextSpustenia = {
   /** bežné výmery firmy (názov a MJ výmery, ktorú zákazka nemá) */
   bezneVymery: readonly BeznaVymera[]
   noveId: () => string
+  /**
+   * kolo k22 (A5, R5): odkiaľ skript je – skript zo zvyklosti (`zvyklost`, položky naučené zo starších ponúk) v konfigurátore
+   * s dlaždicami nepridá pôvodnú položku, ktorú rieši dlaždica; skript zo zákazky ju nesie verne (chýba = zo zákazky)
+   */
+  povod?: PovodSkriptu
 }
 
 export type DovodPreskocenia =
@@ -63,6 +70,22 @@ export type DovodPreskocenia =
 
 /** `zdroj` = kód zdrojového konfigurátora pri dôvode `bezPrace` („práca v Stavbe – práca nie je“). */
 export type Preskocena = { dovod: DovodPreskocenia; nazov: string; modul: string | null; zdroj?: string }
+
+/**
+ * Kusy veci zo skriptu v tejto zákazke (kolo k22 A1, R3) – čo povie veta: miestnosť pôvodnej zákazky, ktorú táto
+ * nemá (`chyba` – kusy sa vynechali), počet zo skriptu spred k22 nahradený návrhom dlaždice (`navrh`), alebo počet,
+ * ktorý ostal na predvolenom mieste, lebo skript nevie, kde boli kusy (`predvolene`).
+ */
+export type KusyZoSkriptu =
+  | { druh: 'chyba'; modul: string; vec: string; miestnost: string; kusy: Cislo }
+  | { druh: 'navrh'; modul: string; vec: string; skript: Cislo; tu: Cislo; navrh: Pick<NavrhMnozstva, 'velicina' | 'text'> }
+  | { druh: 'predvolene'; modul: string; vec: string; kusy: Cislo }
+
+/**
+ * Pôvodná položka kroku, ktorú v konfigurátore s dlaždicami rieši dlaždica (kolo k22 A5) – nepridala sa; `zapnuta` =
+ * tá dlaždica už v zákazke je.
+ */
+export type PolozkaVDlazdici = { modul: string; nazov: string; dlazdica: string; zapnuta: boolean }
 
 export type VysledokSpustenia = {
   operacie: Operacia[]
@@ -94,6 +117,10 @@ export type VysledokSpustenia = {
    */
   bezMiesta: { nazov: string; modul: string; miesto: MiestoVeci; veta?: string; zdroj?: { modul: string; dlazdica: string } }[]
   preskocene: Preskocena[]
+  /** kolo k22 (A1): kusy vecí, ktoré skript nedal tam, kde boli v pôvodnej zákazke (vety) */
+  kusyVeci?: KusyZoSkriptu[]
+  /** kolo k22 (A5): pôvodné položky kroku, ktoré rieši dlaždica konfigurátora (nepridali sa) */
+  vDlazdici?: PolozkaVDlazdici[]
 }
 
 /** Operácia skriptu sa nedala aplikovať (nemalo by nastať – kroky sa skladajú nad priebežným stavom). */
@@ -148,7 +175,17 @@ function novaVymera(kod: string, nazov: string, mj: string): Operacia {
  * rozvinutie nad cenníkom a výmerami, chýbajúce výmery sa pridajú bez hodnoty (naviazané položky na ne počkajú),
  * položky, ktoré už v konfigurátore sú, a vynechané sa preskočia.
  */
-function pridajPolozky(p: Priebeh, modul: string, polozky: readonly PolozkaZostavy[], k: KontextSpustenia): void {
+function pridajPolozky(p: Priebeh, modul: string, vsetky: readonly PolozkaZostavy[], k: KontextSpustenia): void {
+  // kolo k22 (A5, R5): skript zo zvyklosti v konfigurátore s dlaždicami nepridá pôvodnú položku, ktorú rieši dlaždica
+  // (podľa položky cenníka, nie názvu) – zdvojila by montáž; výsledok povie, ktorá dlaždica ju rieši
+  const vDlazdici = k.povod === 'zvyklost' ? dlazdicePoloziek(p.r, modul, k) : new Map<string, { dlazdica: string; zapnuta: boolean }>()
+  const polozky = vsetky.filter((x) => {
+    const dl = vDlazdici.get(x.katalogPolozkaId)
+    if (dl === undefined) return true
+    ;(p.v.vDlazdici ??= []).push({ modul, nazov: x.nazov, ...dl })
+    return false
+  })
+  if (polozky.length === 0) return
   const cennik = k.cenniky[modul]
   if (!cennik) {
     for (const x of polozky) p.v.preskocene.push({ dovod: 'mimoKonfiguratora', nazov: x.nazov, modul })
@@ -189,6 +226,29 @@ function pridajPolozky(p: Priebeh, modul: string, polozky: readonly PolozkaZosta
   }
 }
 
+/**
+ * Položky cenníka, z ktorých sa skladá niektorá dlaždica konfigurátora (kolo k22 A5, R5): hlavný riadok, súčasti, cenové
+ * voľby a pásma (`katalogyDlazdic` so všetkými súčasťami) → názov dlaždice (zapnutá v zákazke má prednosť, inak prvá
+ * v poradí definície) a či v zákazke je. Skrytá dlaždica, ktorú zákazka nemá, sa nepočíta (nedá sa pridať); skupina
+ * materiálu z prác iného konfigurátora (`zPrace`) iba keď v zákazke je (pridať sa dá iba cez prácu). Konfigurátor bez
+ * definície = prázdne.
+ */
+function dlazdicePoloziek(r: Rozpocet, modul: string, k: KontextSpustenia): Map<string, { dlazdica: string; zapnuta: boolean }> {
+  const out = new Map<string, { dlazdica: string; zapnuta: boolean }>()
+  const def = definiciaModulu(r, modul, k)
+  if (!def) return out
+  const konfig = r.moduly.find((m) => m.kod === modul)?.konfig ?? null
+  const katalogy = katalogyDlazdic(def.definicia, { vsetkySucasti: true })
+  for (const krok of def.definicia.kroky) {
+    for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
+      const zapnuta = konfig !== null && jeZapnuta(konfig, dl.id)
+      if ((dl.skryta || dl.mnozstvo.druh === 'zPrace') && !zapnuta) continue
+      for (const id of katalogy[dl.id] ?? []) if (!out.has(id) || (zapnuta && !out.get(id)?.zapnuta)) out.set(id, { dlazdica: dl.nazov, zapnuta })
+    }
+  }
+  return out
+}
+
 /** Položky kroku ako položky zostavy (všetky predvolene vybrané, bez alternatív). */
 function polozkyKroku(krok: Extract<KrokSkriptu, { druh: 'polozky' }>, k: KontextSpustenia): PolozkaZostavy[] {
   return krok.polozky.map((x, i) => ({
@@ -220,7 +280,7 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     p.v.preskocene.push({ dovod: 'bezDefinicie', nazov: krok.nazov, modul: krok.modul })
     return
   }
-  let vyskyty: readonly VyskytStartu[]
+  let vyskyty: readonly VyskytStartu[] = []
   let vsetkyZPrace: RychlyStart['vsetkyZPrace']
   let podlaZakazky = false
   if (krok.start.druh === 'definicia') {
@@ -234,11 +294,12 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     vsetkyZPrace = s.vsetkyZPrace
     // štart „Podľa zákazky“ (kolo k17, U11) – v tejto zákazke podľa jej obsahu (kroky skôr v poradí modulov už bežali)
     podlaZakazky = s.podlaZakazky === true
-  } else vyskyty = krok.start.vyskyty
-
+  }
   const m = p.r.moduly.find((x) => x.kod === krok.modul)
   if (!m) return
   const konfig: KonfigModulu = konfigModulu(m, def.id)
+  // kolo k22 (A1): kusy vecí podľa miest z pôvodnej zákazky (skript spred k22 – podľa návrhu dlaždice)
+  if (krok.start.druh === 'vyskyty') vyskyty = vyskytyPodlaMiest(p, krok.modul, krok.start, def.definicia, konfig)
   // materiál z prác (02): práce zdrojov v priebežnom stave skriptu (01 pred 02 – poradie konfigurátorov)
   const zdroje = zdrojeDefinicie(def.definicia).length > 0 ? zdrojeGenerovania(p.r, k.definicie, def.definicia) : undefined
   // nové dlaždice z výskytov štartu; dlaždice zákazky ostávajú (štart iba pridáva – `pridajZoStartu`); „Materiál ku
@@ -302,6 +363,128 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
     if (veci.length < v.pridane.length && (!maZdroj(def.definicia, ['kusyVMiestnostiach']) || maZdroj(def.definicia, ['miestnosti', 'odvodene']))) p.v.bezMiestnosti = true
     if (veci.length > 0) p.v.veciInde ??= def.definicia.texty.inde ?? 'Inde'
   }
+}
+
+/**
+ * Výskyt štartu veci s kusmi po miestnostiach tejto zákazky (kolo k22 A1). Jadro (`konfigZRychlehoStartu`) vloží výskyt
+ * s rozmiestnením, ktoré výskyt štartu nesie – tou istou cestou ide výskyt podľa prepojenia (`VyskytStartuSKodmi`, U4);
+ * definícia ani uložený skript ho nemajú (schéma výskytu štartu je striktná). Overuje `skript-miesta.test.ts`.
+ */
+type VyskytStartuSKusmi = VyskytStartu & { rozmiestnenie: Rozmiestnenie }
+
+const rovnakyNazov = (a: string, b: string) => norm(a.trim()).replace(/\s+/g, ' ') === norm(b.trim()).replace(/\s+/g, ' ')
+const rovnakeZnacky = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((z) => b.includes(z))
+
+/** Kam kusy výskytu zo skriptu pôjdu v tejto zákazke: rozmiestnenie a miestnosti pôvodnej zákazky, ktoré tu nie sú. */
+export type RozmiestnenieZMiest = { rozmiestnenie: Rozmiestnenie; chybaju: MiestoKusov[] }
+
+/**
+ * Miesta kusov zo skriptu (kolo k22 A1, R3) → rozmiestnenie v tejto zákazke pre všetky výskyty jednej veci naraz:
+ * 1. miestnosť s rovnakým názvom (bez diakritiky a veľkosti); 2. inak s rovnakým druhom – tie isté značky šablóny
+ * (Detská izba → Izba); 3. inak miestnosť z návrhu dlaždice („do každej miestnosti s oknom“), ktorá ešte nemá kus tejto
+ * veci z iného výskytu. Každá miestnosť tejto zákazky prijme kusy jednej pôvodnej miestnosti (v rámci výskytu);
+ * čo nemá kam, je v `chybaju` (nepridá sa nikam inam). Kusy „Inde“ ostanú „Inde“. Napevno podľa názvu nič – rozhodujú
+ * názvy, značky a okná miestností.
+ */
+export function rozmiestnenieZMiest(miesta: readonly MiestaKusov[], miestnosti: readonly Miestnost[], dl: Pick<Dlazdica, 'navrhMnozstva'>): RozmiestnenieZMiest[] {
+  const zoradene = [...miestnosti].sort((a, b) => a.poradie - b.poradie)
+  const kam = miesta.map(() => new Map<number, string>())
+  const pouzite = miesta.map(() => new Set<string>())
+  /** miestnosti, kam už kusy tejto veci idú (ktorýkoľvek výskyt) – návrh ich nedopĺňa (okno navyše) */
+  const obsadene = new Set<string>()
+  const prirad = (sedi: (e: MiestoKusov, m: Miestnost) => boolean, iba = false) => {
+    miesta.forEach((x, v) =>
+      x.miestnosti.forEach((e, i) => {
+        if (kam[v]?.has(i)) return
+        const m = zoradene.find((y) => !pouzite[v]?.has(y.kod) && !(iba && obsadene.has(y.kod)) && sedi(e, y))
+        if (!m) return
+        kam[v]?.set(i, m.kod)
+        pouzite[v]?.add(m.kod)
+        obsadene.add(m.kod)
+      }),
+    )
+  }
+  prirad((e, m) => rovnakyNazov(e.nazov, m.nazov))
+  prirad((e, m) => e.znacky.length > 0 && rovnakeZnacky(e.znacky, m.znacky))
+  if (dl.navrhMnozstva) {
+    const vNavrhu = new Set(Object.keys(rozdelenieNavrhu(dl.navrhMnozstva, zoradene)))
+    prirad((_, m) => vNavrhu.has(m.kod), true)
+  }
+  return miesta.map((x, v) => {
+    const r: Rozmiestnenie = { miestnosti: {}, inde: x.inde }
+    const chybaju: MiestoKusov[] = []
+    x.miestnosti.forEach((e, i) => {
+      const kod = kam[v]?.get(i)
+      if (kod) r.miestnosti[kod] = d(r.miestnosti[kod] ?? '0').plus(e.kusy).toString()
+      else chybaju.push(e)
+    })
+    return { rozmiestnenie: r, chybaju }
+  })
+}
+
+/**
+ * Vložené výskyty kroku v tejto zákazke (kolo k22 A1, R3): vec s miestami zo skriptu dostane kusy do miestností tejto
+ * zákazky (`rozmiestnenieZMiest`), čo nemá kam, sa vynechá (veta); výskyt bez kusu sa nevloží. Skript spred k22 (krok bez
+ * `miesta`) nesie pri kusoch v rôznych miestnostiach iba počet na predvolenom mieste (`jeKusNaMieste`): jediný výskyt
+ * veci s návrhom dostane kusy podľa návrhu („v skripte 5, tu 3 miestnosti s oknom – dal som 3“), inak ostane predvolené
+ * miesto a veta to povie. Zákazka bez miestností – všetko ako doteraz (kusy „Inde“).
+ */
+function vyskytyPodlaMiest(
+  p: Priebeh,
+  modul: string,
+  start: Extract<KrokSkriptu, { druh: 'rychlyStart' }>['start'] & { druh: 'vyskyty' },
+  definicia: DefiniciaKonfiguratora,
+  konfig: KonfigModulu,
+): readonly VyskytStartu[] {
+  const miestnosti = p.r.miestnosti
+  if (miestnosti.length === 0) return start.vyskyty
+  // vec, ktorú zákazka už má (skript ju preskočí – „práca už je zvolená“), sa nerozmiestňuje ani nehlási
+  const vec = (vs: VyskytStartu) => {
+    const dl = najdiDlazdicu(definicia, vs.dlazdica)
+    return dl?.mnozstvo.druh === 'kusyVMiestnostiach' && (dl.kartyVolieb !== undefined || !jeZapnuta(konfig, dl.id)) ? dl : null
+  }
+  const out: (VyskytStartu | null)[] = [...start.vyskyty]
+  const kusy: KusyZoSkriptu[] = []
+  if (start.miesta) {
+    // skript od k22: miesta – všetky výskyty jednej veci naraz (návrh dopĺňa až po názvoch a druhoch všetkých)
+    const podlaVeci = new Map<string, number[]>()
+    start.vyskyty.forEach((vs, i) => {
+      if (start.miesta?.[i] && vec(vs)) podlaVeci.set(vs.dlazdica, [...(podlaVeci.get(vs.dlazdica) ?? []), i])
+    })
+    for (const indexy of podlaVeci.values()) {
+      const dl = vec(start.vyskyty[indexy[0] as number] as VyskytStartu) as Dlazdica
+      const r = rozmiestnenieZMiest(
+        indexy.map((i) => start.miesta?.[i] as MiestaKusov),
+        miestnosti,
+        dl,
+      )
+      indexy.forEach((i, j) => {
+        const x = r[j] as RozmiestnenieZMiest
+        for (const e of x.chybaju) kusy.push({ druh: 'chyba', modul, vec: dl.nazov, miestnost: e.nazov, kusy: e.kusy })
+        const spolu = Object.values(x.rozmiestnenie.miestnosti).reduce((s, n) => s.plus(n), d(x.rozmiestnenie.inde))
+        const vs = start.vyskyty[i] as VyskytStartu
+        const sKusmi: VyskytStartuSKusmi = { ...vs, miestnosti: null, mnozstvo: null, rozmiestnenie: x.rozmiestnenie }
+        out[i] = spolu.gt(0) ? sKusmi : null
+      })
+    }
+  } else {
+    // skript spred k22: počet na predvolenom mieste – jediný výskyt veci s návrhom podľa návrhu, inak veta
+    start.vyskyty.forEach((vs, i) => {
+      const dl = vec(vs)
+      if (!dl || !jeKusNaMieste(definicia, vs) || vs.mnozstvo?.druh !== 'pevne') return
+      const pocet = vs.mnozstvo.hodnota
+      const jediny = start.vyskyty.filter((x) => x.dlazdica === vs.dlazdica).length === 1
+      const tu = dl.navrhMnozstva ? Object.values(rozdelenieNavrhu(dl.navrhMnozstva, miestnosti)).reduce((s, n) => s.plus(n), d('0')) : d('0')
+      if (dl.navrhMnozstva && jediny && tu.gt(0)) {
+        out[i] = { ...vs, mnozstvo: { druh: 'navrh' } }
+        if (!tu.eq(pocet)) kusy.push({ druh: 'navrh', modul, vec: dl.nazov, skript: pocet, tu: tu.toString(), navrh: { velicina: dl.navrhMnozstva.velicina, text: dl.navrhMnozstva.text } })
+        return
+      }
+      kusy.push({ druh: 'predvolene', modul, vec: dl.nazov, kusy: pocet })
+    })
+  }
+  if (kusy.length > 0) p.v.kusyVeci = [...(p.v.kusyVeci ?? []), ...kusy]
+  return out.filter((x): x is VyskytStartu => x !== null)
 }
 
 /**

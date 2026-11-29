@@ -115,6 +115,8 @@ describe('Uložiť zákazku ako skript – veci podľa značiek a okien', () => 
         { dlazdica: 'umyvadlo', miestnosti: null, parametre: { bat: 'podom' }, mnozstvo: null },
         { dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '2' } },
       ],
+      // kolo k22 (A1): skript nesie pole miest (WC 2 ks na predvolenom mieste je presne) – v inej zákazke ostane predvolené miesto
+      miesta: [null, null, null, null, null],
     })
     // v inom byte: WC 2 v kúpeľni, umývadlá v kúpeľni (druhé „Inde“ – byt nemá ďalšiu mokrú miestnosť), radiátory v izbách
     const ciel = rozpocet03(null, INY_BYT)
@@ -137,11 +139,17 @@ describe('Uložiť zákazku ako skript – veci podľa značiek a okien', () => 
         { dlazdica: 'radiator', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '3' } },
         { dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '2' } },
       ],
+      // kolo k22 (A1): rôzne počty a kus „Inde“ skript nesie po miestnostiach (názov a druh miestnosti)
+      miesta: [
+        { miestnosti: [{ nazov: 'Obývačka', znacky: ['izba', 'obyvacka'], kusy: '2' }, { nazov: 'Spálňa', znacky: ['izba'], kusy: '1' }], inde: '0' },
+        { miestnosti: [{ nazov: 'WC', znacky: ['mokra', 'izba', 'wc'], kusy: '1' }], inde: '1' },
+      ],
     })
-    expect(s.nezahrnute).toEqual([{ modul: 'zdravotechnika', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 2, upravyVeci: 2 }])
+    // v tej istej zákazke ich skript zopakuje presne – nie sú ručnou úpravou, veta povie, že kusy nesie po miestnostiach
+    expect(s.nezahrnute).toEqual([{ modul: 'zdravotechnika', mimoCennika: 0, opakovane: 0, vlastne: 0, upravy: 0, miestaVeci: 2 }])
     // zákazka bez miestností: kusy „Inde“ = predvolené miesto (presne)
     const bez = skriptZoZakazky(zakazka(konfig03({ wc: [vec('w1', {}, 3)] }), []), ZO_ZAKAZKY)
-    expect(vyskytyKroku(bez.kroky)).toEqual({ druh: 'vyskyty', vyskyty: [{ dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '3' } }] })
+    expect(vyskytyKroku(bez.kroky)).toEqual({ druh: 'vyskyty', vyskyty: [{ dlazdica: 'wc', miestnosti: null, parametre: {}, mnozstvo: { druh: 'pevne', hodnota: '3' } }], miesta: [null] })
     expect(bez.nezahrnute).toEqual([])
   })
 })

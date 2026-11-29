@@ -27,8 +27,21 @@ export const MAX_POPIS_SKRIPTU = 300
 /** Položka kroku `polozky`: položka cenníka a pravidlo jej množstva; `nazov` = snímka názvu z času uloženia. */
 export type PolozkaKroku = { katalogPolozkaId: string; nazov: string; pravidlo: PravidloMnozstva }
 
-/** Zdroj rýchleho štartu dynamického konfigurátora: rýchly štart definície alebo vložené výskyty (bez miestností). */
-export type StartKroku = { druh: 'definicia'; id: Id } | { druh: 'vyskyty'; vyskyty: VyskytStartu[] }
+/** Miestnosť pôvodnej zákazky s kusmi veci (kolo k22 A1): názov, značky šablóny (druh) a kusy v nej. */
+export type MiestoKusov = { nazov: string; znacky: string[]; kusy: Cislo }
+
+/**
+ * Kde boli kusy veci v pôvodnej zákazke (kolo k22 A1) – iba výskyt, ktorého rozmiestnenie sa nedá povedať značkami ani
+ * návrhom (inak by skript v inej zákazke dal všetky kusy na predvolené miesto): miestnosti s kusmi a kusy „Inde“.
+ */
+export type MiestaKusov = { miestnosti: MiestoKusov[]; inde: Cislo }
+
+/**
+ * Zdroj rýchleho štartu dynamického konfigurátora: rýchly štart definície alebo vložené výskyty (bez miestností).
+ * `miesta` (kolo k22 A1) = ku každému výskytu, kde boli kusy veci v pôvodnej zákazke (null = rozmiestnenie povedané
+ * značkami / návrhom alebo nie vec); skript uložený pred k22 ho nemá (vtedy kusy podľa návrhu dlaždice).
+ */
+export type StartKroku = { druh: 'definicia'; id: Id } | { druh: 'vyskyty'; vyskyty: VyskytStartu[]; miesta?: (MiestaKusov | null)[] }
 
 export type KrokSkriptu =
   /** zapne vymenované konfigurátory */
@@ -79,6 +92,21 @@ const polozkaKrokuSchema = z.strictObject({
 
 const poznamkySchema = z.array(z.string().max(4000)).max(50)
 
+/** Miesta kusov veci z pôvodnej zákazky (kolo k22 A1) – názvy a značky miestností, kusy celé kladné, „Inde“ ≥ 0. */
+const miestaKusovSchema = z.strictObject({
+  miestnosti: z
+    .array(
+      z.strictObject({
+        nazov: z.string().max(200),
+        znacky: z.array(z.string().max(60)).max(30),
+        kusy: schemaCisla('mnozstvo', 'Kusy').refine((x) => d(x).gt(0) && d(x).isInteger(), { error: 'Kusy musia byť celé kladné číslo.' }),
+      }),
+    )
+    .max(200),
+  inde: schemaCisla('mnozstvo', 'Kusy inde').refine((x) => d(x).isInteger(), { error: 'Kusy musia byť celé číslo.' }),
+}) as unknown as z.ZodType<MiestaKusov>
+
+
 const krokSchema = z.discriminatedUnion('druh', [
   z.strictObject({ druh: z.literal('konfiguratory'), kody: z.array(kodModuluSchema).min(1).max(30) }),
   z.strictObject({ druh: z.literal('zostava'), modul: kodModuluSchema, zostavaId: uuidSchema, nazov: z.string().max(200) }),
@@ -96,7 +124,7 @@ const krokSchema = z.discriminatedUnion('druh', [
     nazov: z.string().max(200),
     start: z.discriminatedUnion('druh', [
       z.strictObject({ druh: z.literal('definicia'), id: idDefinicieSchema }),
-      z.strictObject({ druh: z.literal('vyskyty'), vyskyty: z.array(vyskytStartuSchema).min(1).max(100) }),
+      z.strictObject({ druh: z.literal('vyskyty'), vyskyty: z.array(vyskytStartuSchema).min(1).max(100), miesta: z.array(miestaKusovSchema.nullable()).max(100).optional() }),
     ]),
   }),
   z.strictObject({ druh: z.literal('prirazka'), modul: kodModuluSchema, prirazka: schemaCisla('prirazka', 'Prirážka') }),

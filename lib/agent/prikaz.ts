@@ -178,7 +178,11 @@ export type Rozpoznanie =
       zapnut: string[]
       uzZapnute: string[]
       nenajdene: string[]
-      nejasne: { cast: string; ids: string[] }[]
+      /**
+       * kolo k22 (A3): `pred` / `za` = počet alebo číslo s jednotkou pred názvom a za ním („2 hodiny“ v „pridaj 2 hodiny
+       * kontroly“) – čip práce ho zopakuje („pridaj 2 hodiny Murárske práce“), aby sa číslo nestratilo
+       */
+      nejasne: { cast: string; ids: string[]; pred?: string; za?: string }[]
       kusy?: KusyPrikazu[]
       pocetNepouzity?: { id: string; dovod: 'nieKusy' | 'zapnuta' }[]
       bezMiesta?: { id: string; pocet: number | null; cast: string }[]
@@ -189,9 +193,15 @@ export type Rozpoznanie =
       karty?: KartaZPrikazu[]
       /**
        * kolo k17 (J-N6-6): číslo s jednotkou MJ dlaždice („pridaj dohľad pri osádzaní okien 3 hodiny“, „pridaj dopravu
-       * 150 km“) – vypnutá sa zapne s týmto číslom, zapnutá ho dostane
+       * 150 km“) – vypnutá sa zapne s týmto číslom, zapnutá ho pripočíta (kolo k22 A3 – „pridaj“ vždy pridáva)
        */
       nastavit?: NastavPrikazu[]
+      /**
+       * kolo k22 (C4): dlaždice, ktoré sa nerátajú po miestnostiach (kusy, ručné množstvo, rozmer – `DlazdicaPrikazu.kusy`,
+       * `rucne`, `bezMiest`), pri ktorých príkaz povedal miestnosť („pridaj stavebné púzdro do kuchyne“) – pridajú sa bez
+       * nej a veta to povie
+       */
+      bezMiestnosti?: string[]
     }
   /**
    * „podlaha ako pokládka“ (kolo k16) – fráza prepojenia dlaždice (`Prepojenie.frazy`): to isté ako pás návrhu
@@ -677,9 +687,19 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
   const bezMiesta: NonNullable<Dlazdice['bezMiesta']> = []
   const pocetNepouzity: NonNullable<Dlazdice['pocetNepouzity']> = []
   const nastavit: NastavPrikazu[] = []
+  const bezMiestnosti: string[] = []
   // vec bez predvoleného miesta bez miestnosti v príkaze: v zákazke s miestnosťami sa nehádá – otázka kam (kolo k15)
   const pytatSa = miestnosti === null && (k.miestnostiZakazky?.length ?? 0) > 0
   const naraz = miestnosti !== null && typeof miestnosti === 'object' && 'naraz' in miestnosti
+  // kolo k22 (C4): miestnosť pri dlaždici, ktorá sa po miestnostiach neráta (kusy, ručné množstvo, rozmer – tvar
+  // definície), koncovku nezhodí – dlaždica sa pridá bez miestnosti a veta to povie
+  const sMiestnostami = Array.isArray(miestnosti) || miestnosti === 'vsetky'
+  const neratanePoMiestnostiach = (d: DlazdicaPrikazu) => sMiestnostami && !d.vec && !d.karty && (d.kusy === true || d.rucne === true || d.bezMiest === true)
+  /** dlaždica bez vecí pri koncovke: tá, čo sa po miestnostiach neráta, koncovku nezhodí (zapamätá sa pre vetu) */
+  const neVec = (d: DlazdicaPrikazu) => {
+    if (!neratanePoMiestnostiach(d)) veci = false
+    else if (!bezMiestnosti.includes(d.id)) bezMiestnosti.push(d.id)
+  }
   let veci = true
   const casti = castiPrikazu(text)
   // časti tak, ako ich používateľ napísal (s diakritikou) – do viet a otázky nad čipmi
@@ -733,10 +753,12 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
     let ids = najsilnejsieZhody(c, kandidati, SLOVA_PRACE)
     let pocet: number | null = null
     let jednotka: string | null = null
+    /** počet pred názvom tak, ako ho príkaz povedal („2 hodiny“) – čip nejasnej práce ho zopakuje (kolo k22 A3) */
+    let pred: string | null = null
     if (ids.length === 0) {
       const p = pocetCasti(c)
       const sPoctom = p ? najsilnejsieZhody(p.zvysok, kandidati, SLOVA_PRACE) : []
-      if (p && sPoctom.length > 0) [ids, pocet, jednotka] = [sPoctom, p.pocet, p.jednotka]
+      if (p && sPoctom.length > 0) [ids, pocet, jednotka, pred] = [sPoctom, p.pocet, p.jednotka, c.slice(0, c.length - p.zvysok.length).trim()]
     }
     // vec s krátkym názvom v inom páde („pridaj vaňu“) – voľnejšia zhoda iba medzi vecami
     if (ids.length === 0) {
@@ -760,7 +782,11 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
     if (ids.length !== 1) {
       veci = false
       if (ids.length === 0) r.nenajdene.push(ako(i, c0))
-      else r.nejasne.push({ cast: ako(i, c0), ids })
+      else {
+        // kolo k22 (A3): počet pred názvom a číslo za ním ostanú pri čipe („pridaj 2 hodiny Murárske práce“)
+        const zaText = za ? c0.slice(za.zvysok.length).trim() : null
+        r.nejasne.push({ cast: ako(i, c0), ids, ...(pocet !== null && pred ? { pred } : {}), ...(zaText ? { za: zaText } : {}) })
+      }
       continue
     }
     const id = ids[0] as string
@@ -773,7 +799,7 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
         continue
       }
       if (!d.vec && (d.kusy || d.rucne) && d.mj !== undefined && jednotkaPrikazu(d.mj) === za.jednotka && pocet === null && (d.rucne || celeCislo(za.hodnota))) {
-        veci = false
+        neVec(d)
         if (!nastavit.some((x) => x.id === id)) nastavit.push({ id, hodnota: za.hodnota })
         continue
       }
@@ -785,7 +811,7 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
       pridajVec(id, pocet, ako(i, c0), volbyVeci)
       continue
     }
-    veci = false
+    neVec(d)
     // počet s jednotkou MJ dlaždice na začiatku („3 hodiny tieniacej techniky“, kolo k17) – ako za názvom
     if (pocet !== null && jednotka !== null && d.kusy && d.mj !== undefined && jednotkaPrikazu(d.mj) === jednotka) {
       if (!nastavit.some((x) => x.id === id)) nastavit.push({ id, hodnota: String(pocet) })
@@ -804,7 +830,8 @@ function castiDlazdic(text: string, povodne: readonly string[], k: KontextPrikaz
   if (bezMiesta.length > 0) r.bezMiesta = bezMiesta
   if (karty.length > 0) r.karty = karty
   if (nastavit.length > 0) r.nastavit = nastavit
-  return { r, veci: veci && kusy.length + karty.length > 0 }
+  if (bezMiestnosti.length > 0) r.bezMiestnosti = bezMiestnosti
+  return { r, veci: veci && kusy.length + karty.length + bezMiestnosti.length > 0 }
 }
 
 /** Hodnota voľby z príkazu (id voľby alebo kanonické číslo). */
@@ -1393,6 +1420,25 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
 }
 
 /**
+ * V rozpočte je dlaždica, ktorú „vypni …“ menuje tým istým slovom (aj v inom tvare – `rovnakyTvar`: „klimatizácie“ =
+ * Klimatizácia; nie iba podobným začiatkom – „kamenárstvo“ ≠ „Kamenné parapety“) – názov, tvary, ďalšie mená, karty
+ * (kolo k22 B2). Dlaždice mimo rozpočtu sa nerátajú.
+ */
+function tymIstymSlovomVRozpocte(n: string, k: KontextPrikazu, odob: Extract<Rozpoznanie, { druh: 'odobrat' }>): boolean {
+  const hladane = slova(zvysokTextu(n, 1)).filter((s) => !SLOVA_PRACE.has(s) && !SLOVA_KONFIGURATORA.has(s) && vyznamneSlova(s).length > 0)
+  if (hladane.length === 0) return false
+  const ids = new Set([...odob.casti.map((x) => x.id), ...odob.nejasne.flatMap((x) => x.ids)])
+  return (k.dlazdice ?? []).some((d) => {
+    if (!ids.has(d.id) || !d.zapnuta) return false
+    const nazvy = [d.nazov, ...(d.vec?.tvary ?? []), ...(d.frazy ?? []), ...(d.karty?.volby ?? []).flatMap((v) => [v.nazov, ...(v.kratko ? [v.kratko] : [])])]
+    return nazvy.some((x) => {
+      const s = vyznamneSlova(x)
+      return hladane.every((h) => s.some((y) => rovnakyTvar(h, y)))
+    })
+  })
+}
+
+/**
  * Odobratie sedí na dlaždicu aj na konfigurátor (kolo k18): doterajšia prednosť – otvorený konfigurátor nesúperí so
  * svojimi dlaždicami (k17), slovo „prácu“ / „konfigurátor“ rozhodne, inak vyhrá to, čo vysvetlí celý príkaz, obe =
  * otázka čipmi. Dlaždica, ktorá v rozpočte nie je, nesúperí – ostáva konfigurátor („vypni dlažbu“ ako doteraz).
@@ -1413,6 +1459,10 @@ function odobratieAleboKonfigurator(t: string, n: string, k: KontextPrikazu, kon
   // v 17 s klimatizáciou = dlaždica); bez nej (kolo k19, fáza C) „odober / zruš / odstráň / daj preč“ ide cestou
   // dlaždice („V konfigurátore nie je: …“, pôvodné položky – S2) a celý konfigurátor vypne iba „vypni …“
   if (bez?.druh !== 'konfiguratory') {
+    // kolo k22 (B2): „vypni kamenárstvo“ v otvorenom Kamenárstve – slovo sedí na jeho názov a v rozpočte nie je dlaždica
+    // s tým istým slovom (iná koncovka áno – „klimatizácie“ = Klimatizácia, k17), iba podobné („kamenné“) alebo nič:
+    // vypne konfigurátor ako z iného konfigurátora (nie otázka bez možností)
+    if (RE_VYPNI.test(n) && !tymIstymSlovomVRozpocte(n, k, odob)) return konf
     if (odob.casti.length + odob.nejasne.length > 0) return odob
     return !RE_VYPNI.test(n) && odob.mimo.length + (odob.povodne?.length ?? 0) > 0 ? odob : konf
   }
@@ -1443,6 +1493,39 @@ function odobratieAleboKonfigurator(t: string, n: string, k: KontextPrikazu, kon
     konfiguratory: [...new Set([...bez.vypnut, ...bez.zapnut, ...bez.nejasne.flatMap((x) => x.kody)])],
     odobrat: true,
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Slovosled (kolo k22 C4) – „v detskej izbe zmeň laminát na vinyl“
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Slovesá príkazov pridaj / odober / zmeň, pred ktorými môže stáť miestnosť (bez diakritiky). */
+const RE_SLOVESO_S_MIESTNOSTOU = new RegExp(`^(?:pridaj|pridat|pridajte|zapni|zapnite|odober|odobrat|odoberte|odstran|odstranit|odstrante|zrus|zrusit|zruste|vypni|vypnite|daj|dajte|${SLOVESA_ZMENY})$`)
+const RE_SLOVESO_ZMENY = new RegExp(`^(?:${SLOVESA_ZMENY})$`)
+
+/**
+ * Miestnosť na začiatku príkazu („v detskej izbe zmeň laminát na vinyl“, „v obývačke zmeň výkon klimatizácie na 3,5 kW“,
+ * „do kuchyne pridaj zásuvku“, „zo spálne odober radiátor“) → ten istý príkaz so slovesom na začiatku a miestnosťou
+ * za vecou („zmeň laminát v detskej izbe na vinyl“) – pri zmene pred posledným „na“, inak na koniec. Predložka
+ * a za ňou iba miestnosti zákazky (alebo „všetkých miestnostiach“, „celom byte“); inak null (príkaz sa číta, ako je).
+ */
+export function presunMiestnosti(t: string, k: Pick<KontextPrikazu, 'miestnostiZakazky'>): string | null {
+  const n = normalizujText(t).replace(/[.,]+$/, '')
+  const p = povodneSlova(t.trim().replace(/[.,]+$/, ''), n)
+  const s = p.norm
+  if (s.length < 3 || !(PREDLOZKY_UPRAVY.has(s[0] as string) || PREDLOZKY_MIESTA.has(s[0] as string))) return null
+  for (let j = 2; j < s.length - 1; j++) {
+    if (!RE_SLOVESO_S_MIESTNOSTOU.test(s[j] as string)) continue
+    const za = s.slice(1, j).join(' ')
+    if (!VSADE_ZA.has(za) && !miestnostiTextu(za, k.miestnostiZakazky ?? [])) return null
+    const miesto = p.povodne.slice(0, j)
+    const prikaz = p.povodne.slice(j)
+    // zmena: miestnosť pred posledné „na“ („zmeň laminát v detskej izbe na vinyl“) – cieľ ostane za ním
+    const na = RE_SLOVESO_ZMENY.test(s[j] as string) ? s.lastIndexOf('na') - j : -1
+    const slova = na > 1 ? [...prikaz.slice(0, na), ...miesto, ...prikaz.slice(na)] : [...prikaz, ...miesto]
+    return slova.join(' ')
+  }
+  return null
 }
 
 /** Najväčší rozmer miestnosti z príkazu (m) – „dlažba 60x60“ nie je miestnosť. */
@@ -1535,6 +1618,12 @@ export function rozpoznajPrikaz(text: string, k: KontextPrikazu): Rozpoznanie {
 
   // 2. pravidlá bez AI
   if (k.obrazovka === 'skladanie' && rozoberPrikaz(t) !== null) return { druh: 'ciel' }
+
+  // miestnosť na začiatku („v detskej izbe zmeň laminát na vinyl“, kolo k22 C4) = ten istý príkaz so slovesom spredu
+  if (k.obrazovka === 'skladanie' && k.vZakazke && k.dlazdice) {
+    const presun = presunMiestnosti(t, k)
+    if (presun) return rozpoznajPrikaz(presun, k)
+  }
 
   if (RE_ULOZ.test(n)) {
     if (!k.vZakazke) return { druh: 'mimoZakazky', co: 'ulozitSkript' }

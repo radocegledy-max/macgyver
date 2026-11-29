@@ -10,6 +10,7 @@ import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
 import { hladajZakazky, jeSkriptFirmy, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
+import { vetaBezDruhuPrikazu } from '@/lib/agent/bez-druhu'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
 import { normalizujText } from '@/lib/agent/slova'
@@ -26,13 +27,14 @@ import {
   vetyPoctu,
   vetyPrepojenia,
   vetyPrepojeniaVeci,
+  vetyNeratanych,
   vetyStartu,
   vetyVeci,
   vetyZvycajnych,
   zoznam,
   type VetyVysledku,
 } from '@/lib/agent/texty'
-import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaBezVolieb, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
@@ -65,6 +67,7 @@ import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { jeZapnuta, konfigModulu, prepniDlazdicu, pridajPodlaPrepojenia, pridajPodlaPrepojeniaKroku, type KontextAkcie, type PridaneZPrepojenia, type PridaneZPrepojeniaKroku } from '@/lib/konfigurator/dynamicky/akcie'
 import {
   kodyNavrhuMiestnosti,
+  mnozstvoBezMiestnosti,
   pridajKartyZPrikazu,
   pridajZPrikazu,
   vetaBezPrepojenia,
@@ -162,7 +165,8 @@ export type AkciaVolby =
   | { druh: 'skript'; id: string; nazov: string }
   | { druh: 'odkaz'; href: string }
   | { druh: 'prikaz'; text: string }
-  | { druh: 'dlazdica'; id: string; nazov: string }
+  /** nejasná práca: zapne dlaždicu ako klik; `text` (kolo k22 A3) = príkaz s počtom z pôvodného príkazu („pridaj 2 hodiny …“) */
+  | { druh: 'dlazdica'; id: string; nazov: string; text?: string }
   /** pôvodné položky (kolo k19, S2): odoberie ich priamo ako ✕ v zozname; `text` = príkaz do poľa */
   | { druh: 'povodne'; ids: readonly string[]; text: string }
 /** Čip výsledku; `doplnok` = tichý údaj za názvom v jednom riadku (množstvo pôvodnej položky – kolo k19). */
@@ -909,15 +913,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           if (!y || dalsie.length > 0 || y.id !== prva.id || y.volba !== prva.volba) return false
           return kluc.startsWith('naraz:') ? !!y.miestnosti && typeof y.miestnosti === 'object' && 'naraz' in y.miestnosti && `naraz:${y.miestnosti.naraz}` === kluc : Array.isArray(y.miestnosti) && y.miestnosti.join(',') === kluc
         }
-        setVysledok({
-          druh: 'volby',
-          ai: false,
-          text: q.text,
-          volby: q.volby.flatMap((x) => {
-            const prikaz = x.prikazy.find((p) => prejde(p, x.kluc))
-            return prikaz ? [{ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: prikaz } }] : []
-          }),
+        const volbyKarty = q.volby.flatMap((x) => {
+          const prikaz = x.prikazy.find((p) => prejde(p, x.kluc))
+          return prikaz ? [{ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: prikaz } }] : []
         })
+        // kolo k22 (B2): otázka bez volieb sa nikdy neukáže – veta, čo napísať
+        if (volbyKarty.length === 0) setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaKartyBezMiesta(prva.cast, miestnosti)), vratit: null })
+        else setVysledok({ druh: 'volby', ai: false, text: q.text, volby: volbyKarty })
         return
       }
       const drz: { x: VysledokPrikazuPrac | null; y: VysledokKarietPrikazu | null } = { x: null, y: null }
@@ -944,9 +946,16 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const vk = vetyKariet(drz.y, miestnosti, dlKariet ? vetaBezPrepojenia(o.definicia, dlKariet.id) : null)
       const prazdne = { zapnute: [], kusy: [], veci: [], nerozdelene: [], chyby: [], ponechane: [] }
       const vv = vetyVeci(drz.x ?? prazdne, r, o.dlazdice, miestnosti, o.definicia.texty.inde ?? 'Inde')
+      // kolo k22 (C4): dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze
+      const xp = drz.x
+      const vn = vetyNeratanych(r.bezMiestnosti, o.dlazdice, (id) => (xp && (xp.zapnute.includes(id) || (xp.nastavene ?? []).some((y) => y.id === id && y.pred === null)) ? mnozstvoBezMiestnosti(o.definicia, drz.y?.konfig ?? xp.konfig, id) : null))
+      // kolo k22 (k21 B11): „pridaj laminát do izieb“ vynechá ručnú miestnosť bez druhu – povie to ako štart
+      const bd = vetaBezDruhuPrikazu(o.definicia, r.kusy ?? [], xp?.veci ?? [], drz.y.karty, miestnosti, o.sablony)
       const casti = [
         ...(vk.hlavna === 'Nič sa nezmenilo.' ? [] : [vk.hlavna, ...vk.dalsie]),
         ...(vv.hlavna === 'Nič sa nezmenilo.' ? [] : [vv.hlavna, ...vv.dalsie]),
+        ...vn,
+        ...(bd ? [bd] : []),
         ...bez.map((x) => vetaKartyBezMiesta(x.cast, miestnosti)),
       ]
       const [hlavna = 'Nič sa nezmenilo.', ...dalsie] = casti
@@ -1188,13 +1197,26 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       // iba nejasná časť („zárubňu“ = Oceľové zárubne aj Vchodové dvere so zárubňou) → výber čipmi, nič sa nehádá
       const nejasna = r.nejasne[0]
       if (r.zapnut.length === 0 && r.uzZapnute.length === 0 && (r.kusy?.length ?? 0) === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
+        // kolo k22 (A3): počet a číslo s jednotkou ostanú pri čipe („pridaj 2 hodiny Murárske práce“) – čip musí pravidlom
+        // prejsť ako tá jedna práca, inak zapne prácu ako klik (ako doteraz)
+        const kp = kontextPrikazu(stav)
+        const sCislom = (d: DlazdicaPrikazu): string | null => {
+          if (!nejasna.pred && !nejasna.za) return null
+          const prikaz = ['pridaj', nejasna.pred, d.nazov, nejasna.za].filter(Boolean).join(' ')
+          const x = rozpoznajPrikaz(prikaz, kp)
+          if (x.druh !== 'dlazdice' || x.nejasne.length + x.nenajdene.length > 0) return null
+          const ids = [...x.zapnut, ...x.uzZapnute, ...(x.kusy ?? []).map((y) => y.id), ...(x.nastavit ?? []).map((y) => y.id)]
+          return ids.length > 0 && ids.every((id) => id === d.id) ? prikaz : null
+        }
         setVysledok({
           druh: 'volby',
           ai: false,
           text: `Ktorú prácu myslíte pri „${nejasna.cast}“?`,
           volby: nejasna.ids.flatMap((id) => {
             const d = o.dlazdice.find((x) => x.id === id)
-            return d ? [{ kluc: id, nazov: d.nazov, popis: d.krok, akcia: { druh: 'dlazdica' as const, id, nazov: d.nazov } }] : []
+            if (!d) return []
+            const prikaz = sCislom(d)
+            return [{ kluc: id, nazov: d.nazov, popis: d.krok, akcia: { druh: 'dlazdica' as const, id, nazov: d.nazov, ...(prikaz ? { text: prikaz } : {}) } }]
           }),
         })
         return
@@ -1220,12 +1242,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           const kusy = x.kusy ?? []
           return kusy.length === bezMiesta.length && kusy.every((y) => (kluc === 'inde' ? y.miestnosti === 'inde' : Array.isArray(y.miestnosti) && y.miestnosti.length === 1 && y.miestnosti[0] === kluc))
         }
-        setVysledok({
-          druh: 'volby',
-          ai: false,
-          text: q.text,
-          volby: q.volby.filter((x) => prejde(x.prikaz, x.kluc)).map((x) => ({ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: x.prikaz } })),
-        })
+        const volby = q.volby.filter((x) => prejde(x.prikaz, x.kluc)).map((x) => ({ kluc: x.kluc, nazov: x.nazov, akcia: { druh: 'prikaz' as const, text: x.prikaz } }))
+        // kolo k22 (B2): otázka bez volieb sa nikdy neukáže – veta, čo napísať
+        if (volby.length === 0) setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaBezMiesta(casti, miestnosti)), vratit: null })
+        else setVysledok({ druh: 'volby', ai: false, text: q.text, volby })
         return
       }
       // veci a kusové dlaždice s počtom (kolo k14): kusy do miestností – jedna zmena volieb ako klik, jedno Vrátiť;
@@ -1246,7 +1266,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
         const vv = vetyVeci(v, r, o.dlazdice, miestnosti, o.definicia.texty.inde ?? 'Inde')
-        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vv, vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
+        // kolo k22 (C4): dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze – veta, čo sa stalo
+        const pridana = (id: string) => v.zapnute.includes(id) || (v.nastavene ?? []).some((x) => x.id === id && x.pred === null)
+        const vn = vetyNeratanych(r.bezMiestnosti, o.dlazdice, (id) => (pridana(id) ? mnozstvoBezMiestnosti(o.definicia, v.konfig, id) : null))
+        // kolo k22 (k21 B11): „do každej izby“ vynechá ručnú miestnosť bez druhu – povie to ako štart
+        const bd = vetaBezDruhuPrikazu(o.definicia, r.kusy ?? [], v.veci, [], miestnosti, o.sablony)
+        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: { ...vv, dalsie: [...vv.dalsie, ...vn, ...(bd ? [bd] : [])] }, vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
         void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
         return
       }
@@ -1261,6 +1286,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const vd = vetyDlazdic(r, o.dlazdice, v.zapnute, v.ponechane, { material: zdrojeMaterialu(o.definicia).length > 0 })
       // počet pri dlaždici, ktorá sa nepočíta na kusy („pridaj 2 maľby“), sa iba povie; vec bez miesta (kolo k15) tiež
       const miestnostiZakazky = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      // kolo k22 (C4): dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze – pridaná s množstvom
+      const konfigPo = obchod.stav().rozpocet.moduly.find((m) => m.kod === o.kod)?.konfig ?? null
+      const vn = vetyNeratanych(r.bezMiestnosti, o.dlazdice, (id) => (konfigPo && v.zapnute.some((d) => d.id === id) ? mnozstvoBezMiestnosti(o.definicia, konfigPo, id) : null))
+      vd.dalsie.push(...vn)
       const poctu = [...vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice), ...(r.bezMiesta ?? []).map((b) => vetaBezMiesta(b.cast, miestnostiZakazky))]
       const vv = poctu.length === 0 ? vd : v.zapnute.length + r.uzZapnute.length + r.nenajdene.length + r.nejasne.length === 0 ? { ...vd, hlavna: poctu[0] as string, dalsie: poctu.slice(1) } : { ...vd, dalsie: [...vd.dalsie, ...poctu] }
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.poslednyKrok() : null })
@@ -1384,21 +1413,24 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           if (x.druh === 'odobrat') return r.druh === 'odobrat' && x.casti.length === 1 && x.nejasne.length + x.nenajdene.length + x.mimo.length === 0 && x.bezMiestnosti === undefined
           return x.druh === 'zmenit' && r.druh === 'zmenit' && x.ciel !== null && x.bezMiestnosti === undefined
         }
-        setVysledok({
-          druh: 'volby',
-          ai: false,
-          text: v.otazka.text,
-          // čip pôvodnej položky (kolo k19) ju odoberie priamo (riadky s rovnakým názvom príkaz nerozlíši)
-          volby: v.otazka.volby
-            .filter((x) => x.ids !== undefined || prejde(x.prikaz))
-            .map((x) => ({
-              kluc: x.kluc,
-              nazov: x.nazov,
-              ...(x.popis ? { popis: x.popis } : {}),
-              ...(x.mnozstvo ? { doplnok: x.mnozstvo } : {}),
-              akcia: x.ids ? { druh: 'povodne' as const, ids: x.ids, text: x.prikaz } : { druh: 'prikaz' as const, text: x.prikaz },
-            })),
-        })
+        // čip pôvodnej položky (kolo k19) ju odoberie priamo (riadky s rovnakým názvom príkaz nerozlíši)
+        const volby = v.otazka.volby
+          .filter((x) => x.ids !== undefined || prejde(x.prikaz))
+          .map((x) => ({
+            kluc: x.kluc,
+            nazov: x.nazov,
+            ...(x.popis ? { popis: x.popis } : {}),
+            ...(x.mnozstvo ? { doplnok: x.mnozstvo } : {}),
+            akcia: x.ids ? { druh: 'povodne' as const, ids: x.ids, text: x.prikaz } : { druh: 'prikaz' as const, text: x.prikaz },
+          }))
+        // kolo k22 (B2): otázka bez volieb sa nikdy neukáže – veta, čo agent vie urobiť
+        if (volby.length === 0) {
+          const nazovKonf = kp.konfiguratory.find((x) => x.kod === o.kod)?.nazov ?? null
+          setVysledok({ druh: 'vety', ai: false, ton: 'tichy', vety: vety(vetaBezVolieb(r, nazovKonf)), vratit: null })
+          void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+          return
+        }
+        setVysledok({ druh: 'volby', ai: false, text: v.otazka.text, volby })
         void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }

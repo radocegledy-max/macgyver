@@ -13,7 +13,7 @@ import type { PridaneZPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
 import type { KartaPridana, VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
 import { vetaPresunu } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { KrokSkriptu } from './kroky'
-import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
+import type { DovodPreskocenia, KusyZoSkriptu, PolozkaVDlazdici, VysledokSpustenia } from './spustenie'
 
 /** Názov konfigurátora podľa kódu (zo zákazky alebo z katalógu modulov); neznámy → kód. */
 export type NazovKonfiguratora = (kod: string) => string
@@ -233,6 +233,10 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
     dalsie.push(veta ? `Nepridané: ${zoznam(nazvy)} – ${malymVeta(veta)}` : `Nepridané: ${zoznam(nazvy)} – zákazka nemá ${TEXT_MIESTA_VECI[(tie[0] as (typeof tie)[number]).miesto]}.`)
   }
   if (v.zapnute.length > 0) dalsie.push(`${ZAPNUTE}${zoznam(v.zapnute.map(nazov))}.`)
+  // kolo k22 (A1, A5): kusy vecí, ktoré nešli tam, kde boli v pôvodnej zákazke, a pôvodné položky, ktoré rieši dlaždica
+  const k22 = [...vetyKusovZoSkriptu(v.kusyVeci ?? []), ...vetyVDlazdici(v.vDlazdici ?? [], nazov)]
+  dalsie.push(...k22)
+  if (k22.length > 0 && v.operacie.length === 0) hlavna = 'Skript nič nepridal.'
   if (hlavna === '') {
     // bez nových položiek a prác: hlavná veta je prvá zmena (prirážka, texty, zapnuté) so zmenou sumy z enginu
     const prva = dalsie.shift() ?? 'Hotovo.'
@@ -240,6 +244,55 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   }
   const preskocene = v.preskocene.map((p) => `${p.nazov} – ${textDovodu(p.dovod, p.zdroj === undefined ? undefined : nazov(p.zdroj))}`)
   return { hlavna, dalsie, preskocene }
+}
+
+/** Najviac tri názvy, ďalšie počtom („A, B, C a ďalšie 2“). */
+const kratkyZoznam = (x: readonly string[]) => (x.length <= 3 ? zoznam(x) : `${x.slice(0, 3).join(', ')} a ďalšie ${x.length - 3}`)
+
+/** „3 miestnosti s oknom“, „3 okná“, inak „3 podľa návrhu „…““ – koľko kusov dá návrh dlaždice v tejto zákazke. */
+function textNavrhu(navrh: Extract<KusyZoSkriptu, { druh: 'navrh' }>['navrh'], n: Cislo): string {
+  const pocet = Number(n)
+  if (navrh.velicina === 'miestnostiSOknom') return plural(pocet, 'miestnosť s oknom', 'miestnosti s oknom', 'miestností s oknom')
+  if (navrh.velicina === 'okna') return plural(pocet, 'okno', 'okná', 'okien')
+  return `${fcislo(n, 0, 0)} podľa návrhu „${malymVeta(navrh.text)}“`
+}
+
+/**
+ * Vety kusov vecí zo skriptu (kolo k22 A1, R3): „Šatník v tejto zákazke nie je – vynechané: Šatníková skriňa 1 ks.“
+ * (všetky veci tej istej miestnosti v jednej vete), „Radiátor: v skripte 5, tu 3 miestnosti s oknom – dal som 3.“,
+ * „Šatníková skriňa: 2 ks som dal na predvolené miesto – ak patria do rôznych miestností, rozdeľte ich v konfigurátore.“
+ * Názvy vecí za dvojbodkou (bez zhody rodu – „vynechané“ ako „Nepridané“).
+ */
+export function vetyKusovZoSkriptu(kusy: readonly KusyZoSkriptu[]): string[] {
+  const out: string[] = []
+  const chyby = kusy.filter((x): x is Extract<KusyZoSkriptu, { druh: 'chyba' }> => x.druh === 'chyba')
+  for (const miestnost of [...new Set(chyby.map((x) => x.miestnost))]) {
+    const veci = chyby.filter((x) => x.miestnost === miestnost).map((x) => `${x.vec} ${fcislo(x.kusy, 0, 0)}${NB}ks`)
+    out.push(`${miestnost} v tejto zákazke nie je – vynechané: ${veci.join(', ')}.`)
+  }
+  for (const x of kusy) {
+    if (x.druh === 'navrh') out.push(`${x.vec}: v skripte ${fcislo(x.skript, 0, 0)}, tu ${textNavrhu(x.navrh, x.tu)} – dal som ${fcislo(x.tu, 0, 0)}.`)
+    else if (x.druh === 'predvolene') out.push(`${x.vec}: ${fcislo(x.kusy, 0, 0)}${NB}ks som dal na predvolené miesto – ak patria do rôznych miestností, rozdeľte ich v konfigurátore.`)
+  }
+  return out
+}
+
+/**
+ * Pôvodné položky, ktoré rieši dlaždica (kolo k22 A5, R5): „Montáž a demontáž okna je v dlaždici Montáž – pridajte ju
+ * tam.“ (dlaždica už v zákazke: „… – tá už je v zákazke.“), viac položiek jednej dlaždice „A a B sú v dlaždici Montáž –
+ * …“, rôzne dlaždice „Pôvodné položky, ktoré riešia dlaždice, som nepridal: A (Montáž), B (Okno) – chýbajúce dlaždice
+ * pridajte tam.“ Pri viacerých konfigurátoroch s miestom („… v konfigurátore Okná“).
+ */
+export function vetyVDlazdici(polozky: readonly PolozkaVDlazdici[], nazov: NazovKonfiguratora): string[] {
+  const moduly = [...new Set(polozky.map((x) => x.modul))]
+  return moduly.map((modul) => {
+    const tie = polozky.filter((x) => x.modul === modul)
+    const kde = moduly.length > 1 ? ` ${vKonfiguratore(nazov(modul))}` : ''
+    const dlazdice = [...new Set(tie.map((x) => x.dlazdica))]
+    const vsetkyZapnute = tie.every((x) => x.zapnuta)
+    if (dlazdice.length === 1) return `${kratkyZoznam(tie.map((x) => x.nazov))} ${tie.length === 1 ? 'je' : 'sú'} v dlaždici ${dlazdice[0]}${kde} – ${vsetkyZapnute ? 'tá už je v zákazke' : 'pridajte ju tam'}.`
+    return `Pôvodné položky, ktoré riešia dlaždice${kde}, som nepridal: ${kratkyZoznam(tie.map((x) => `${x.nazov} (${x.dlazdica})`))} – ${vsetkyZapnute ? 'tie dlaždice už sú v zákazke' : 'chýbajúce dlaždice pridajte tam'}.`
+  })
 }
 
 /** Krátky súhrn preskočených („2 položky sa preskočili“) pre jeden riadok. */
@@ -401,6 +454,27 @@ export function otazkaMiesta(cast: string, zvysok: string, miestnosti: readonly 
       { kluc: 'inde', nazov: inde, prikaz: `pridaj ${zvysok} inde` },
     ],
   }
+}
+
+/**
+ * Dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze (kolo k22 C4 – „pridaj stavebné púzdro do
+ * kuchyne“): „Po miestnostiach sa neráta: Stavebné púzdro pre posuvné dvere – pridal som 1 ks.“; keď ju príkaz nepridal
+ * (už v zákazke bola, alebo jej iba pripočítal), „… – miestnosť som vynechal.“ Názov za dvojbodkou – bez zhody slovesa
+ * s názvom v množnom čísle („Priečky“), ako „Po miestnostiach sa neráta: …“ pri „odober“.
+ */
+export function vetaNeratanaPoMiestnostiach(nazov: string, pridane: string | null): string {
+  return `Po miestnostiach sa neráta: ${nazov} – ${pridane ? `pridal som ${pridane}` : 'miestnosť som vynechal'}.`
+}
+
+/**
+ * Vety `vetaNeratanaPoMiestnostiach` k dlaždiciam z rozpoznania (`Rozpoznanie.bezMiestnosti`): `mnozstvo` = množstvo
+ * pridanej dlaždice slovami (`mnozstvoBezMiestnosti`), null = príkaz ju nepridal (miestnosť sa iba vynechala).
+ */
+export function vetyNeratanych(ids: readonly string[] | undefined, dlazdice: readonly DlazdicaVety[], mnozstvo: (id: string) => string | null): string[] {
+  return (ids ?? []).flatMap((id) => {
+    const x = dlazdice.find((y) => y.id === id)
+    return x ? [vetaNeratanaPoMiestnostiach(x.nazov, mnozstvo(id))] : []
+  })
 }
 
 /** Veta k veci bez miesta v príkaze s ďalšími časťami („pridaj 4 zásuvky a dosku“): pri nej napísať miestnosť. */

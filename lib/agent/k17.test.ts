@@ -135,7 +135,7 @@ describe('k17 – rozpoznanie bez AI', () => {
 })
 
 describe('k17 – vykonanie pravidla a vety', () => {
-  it('„3 hodiny“: vypnutá sa zapne s číslom, zapnutá s jedným výskytom dostane nové číslo (2 → 3 hod), rovnaké číslo povie', () => {
+  it('„3 hodiny“: vypnutá sa zapne s číslom, zapnutá s jedným výskytom ho pripočíta (kolo k22 A3 – „pridaj“ vždy pridáva)', () => {
     const r = pridajZPrikazu(k(), konfigK17(), { zapnut: [], kusy: [], nastavit: [{ id: 'dohlad', hodnota: '3' }] })
     expect(r.konfig.dlazdice.dohlad?.vyskyty.map((v) => v.kusy)).toEqual(['3'])
     expect(r.nastavene).toEqual([{ id: 'dohlad', nazov: 'Dohľad pri osádzaní okien', krok: 'rezia', vyskyt: 'n01', pred: null, po: '3', mj: 'hod' }])
@@ -143,11 +143,12 @@ describe('k17 – vykonanie pravidla a vety', () => {
     expect(vv(r)).toBe('Pridaná práca: Dohľad pri osádzaní okien (rezia) · 3 hod.')
     const zap = konfigK17({ koordinacia: [vyskytK17('k1', { kusy: '4' })] })
     const z = pridajZPrikazu(k(), zap, { zapnut: [], kusy: [], nastavit: [{ id: 'koordinacia', hodnota: '6' }] })
-    expect(z.konfig.dlazdice.koordinacia?.vyskyty[0]?.kusy).toBe('6')
-    expect(vv(z)).toBe('Koordinácia: 4 → 6 hod.')
+    expect(z.konfig.dlazdice.koordinacia?.vyskyty[0]?.kusy).toBe('10')
+    expect(vv(z)).toBe('Koordinácia: 4 → 10 hod.')
+    // rovnaké číslo ako v zákazke sa tiež pripočíta (prepisuje iba „nastav / zmeň … na N“ – `zmenZPrikazu`)
     const rovnako = pridajZPrikazu(k(), zap, { zapnut: [], kusy: [], nastavit: [{ id: 'koordinacia', hodnota: '4' }] })
-    expect(rovnako.konfig).toBe(zap)
-    expect(vv(rovnako)).toBe('Koordinácia už má 4 hod.')
+    expect(rovnako.konfig.dlazdice.koordinacia?.vyskyty[0]?.kusy).toBe('8')
+    expect(vv(rovnako)).toBe('Koordinácia: 4 → 8 hod.')
     // viac výskytov – číslo sa nemení, veta povie prečo
     const dva = konfigK17({ koordinacia: [vyskytK17('k1', { kusy: '4' }), vyskytK17('k2', { kusy: '2' })] })
     const x = pridajZPrikazu(k(), dva, { zapnut: [], kusy: [], nastavit: [{ id: 'koordinacia', hodnota: '6' }] })
