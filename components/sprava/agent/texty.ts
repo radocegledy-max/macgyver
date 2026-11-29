@@ -4,6 +4,7 @@
  * lib/kalkulacia/format, kroky skriptu ako vety `vetaKroku` (lib/agent/texty).
  */
 import type { KrokSkriptu, PolozkaKroku, PovodSkriptu } from '@/lib/agent/kroky'
+import type { RozpisNakladu } from '@/lib/ai/naklad'
 import { percenta, vetaKroku, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
 import type { Dokaz, ObsahNavrhu } from '@/lib/agent/zvyklosti'
 import type { KonfiguratorEditora, ParameterEditora } from '@/lib/data/agent/zvyklosti'
@@ -112,13 +113,19 @@ export function textStatistiky(s: { bezAi: number; sAi: number }): string {
  * Čo AI tento mesiac stála (súčet `ai_spotreba` za kalendárny mesiac v Bratislave – všetky použitia AI), suma ako
  * v tabuľke Spotreba, a za čo sa platí (kolo k21 C11): „AI tento mesiac stála 0,21 USD – platí sa pri sprievodcovi
  * novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.“; nula → „AI tento mesiac nestála nič.“
+ * S rozpisom podľa účelu (kolo k22 – `rozpisNakladu`, to isté obdobie) namiesto vety, za čo sa platí, časti so sumami:
+ * „AI tento mesiac stála 0,27 USD: sprievodca novej zákazky 0,20 USD, texty ponuky 0,05 USD a voľné príkazy agenta
+ * 0,02 USD.“ – celok je súčet častí.
  */
-export function textNakladuAi(nakladUsd: Cislo): string {
-  if (d(nakladUsd).isZero()) return 'AI tento mesiac nestála nič.'
-  return `AI tento mesiac stála ${usd(nakladUsd)} – ${ZA_CO_AI}.`
+export function textNakladuAi(nakladUsd: Cislo, rozpis?: RozpisNakladu): string {
+  const spolu = rozpis?.spolu ?? nakladUsd
+  if (d(spolu).isZero()) return 'AI tento mesiac nestála nič.'
+  if (!rozpis) return `AI tento mesiac stála ${usd(spolu)} – ${ZA_CO_AI}.`
+  if (rozpis.casti.length === 0) return `AI tento mesiac stála ${usd(spolu)}.`
+  return `AI tento mesiac stála ${usd(spolu)}: ${zoznam(rozpis.casti.map((c) => `${c.nazov} ${usd(c.nakladUsd)}`))}.`
 }
 
-/** Za čo sa AI platí (všetky použitia v `ai_spotreba`) – veta nákladu a vysvetlenie Spotreby. */
+/** Za čo sa AI platí (všetky použitia v `ai_spotreba`) – veta nákladu, keď rozpis podľa účelu nie je po ruke. */
 export const ZA_CO_AI = 'platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta'
 
 /** Čas posledného prepočtu: „Naposledy prepočítané 24. 11. 2026 o 10:05.“; ešte nebol → veta, čo tlačidlo robí. */

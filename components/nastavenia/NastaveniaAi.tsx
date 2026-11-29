@@ -21,7 +21,8 @@ export type NastaveniaAiProps = {
 
 /**
  * Správa → Agent → AI a kredit (Vzhľad B §4.7; do kola k10 Správa → AI): hore tichý blok s úlohami agenta tento
- * mesiac (bez AI – skripty a pravidlá – a s AI) a s tým, čo AI tento mesiac stála (kolo k11), pod ním tri časti
+ * mesiac (bez AI – skripty a pravidlá – a s AI) a s tým, čo AI tento mesiac stála (kolo k11) a za čo – rozpis podľa
+ * účelu so súčtom (kolo k22, `PrehladSpotreby.mesiac`), pod ním tri časti
  * v boxoch – AI (vypínač pre celú aplikáciu a denné limity v jednom formulári), vedľa v úzkom stĺpci Pripojenie (stav
  * kľúča a model – hodnota kľúča sa nikdy nezobrazí) a pod nimi Spotreba po používateľoch (tabuľka, dnes / 30 dní).
  * Nadpis kreslí obrazovka Agent (záložky).
@@ -37,7 +38,7 @@ export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba,
         <div className="min-w-0 flex-[1_1_320px] py-0.5">
           <p className="font-extrabold text-ink">{textStatistiky(statistika)}</p>
           <p data-rz="naklad-ai" className="mt-0.5 font-semibold text-ink">
-            {textNakladuAi(statistika.nakladUsd)}
+            {textNakladuAi(statistika.nakladUsd, spotreba.mesiac)}
           </p>
           <p className="mt-0.5 text-[13px] font-medium text-ink-2">Skripty a pravidlá kredit nemíňajú. AI sa použije iba pri voľnom príkaze, ktorý agent bez nej nevie spraviť.</p>
         </div>

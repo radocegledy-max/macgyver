@@ -7,6 +7,7 @@
  * ponuky sú od kola k9 v tabuľke `firma` (`lib/data/sprava/firmy.ts`) – stĺpce `firma_*` / `ponuka_*` sa nečítajú.
  */
 import { and, eq, gte, isNotNull, sql } from 'drizzle-orm'
+import { rozpisNakladu, type NakladUcelu, type RozpisNakladu } from '@/lib/ai/naklad'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { aiSpotreba, nastavenia, nastavenieModulu, pouzivatel } from '@/lib/db/schema'
 import type { Cislo, MinimalnaPrirazka } from '@/lib/kalkulacia'
@@ -134,11 +135,22 @@ export type SpotrebaPouzivatela = {
   za30Dni: SpotrebaObdobia
 }
 
-export type PrehladSpotreby = { pouzivatelia: SpotrebaPouzivatela[]; spolu: { dnes: SpotrebaObdobia; za30Dni: SpotrebaObdobia } }
+export type PrehladSpotreby = {
+  pouzivatelia: SpotrebaPouzivatela[]
+  spolu: { dnes: SpotrebaObdobia; za30Dni: SpotrebaObdobia }
+  /**
+   * Náklad tohto kalendárneho mesiaca (Bratislava) podľa účelu – ľudsky a so súčtom (kolo k22, k21 C11): to isté
+   * obdobie ako veta „AI tento mesiac stála …“ (`statistikaAgentaDb`). Chýba = rozpis nie je po ruke.
+   */
+  mesiac?: RozpisNakladu
+}
 
 /** Začiatok dnešného dňa a dňa pred 29 dňami v Europe/Bratislava (30 kalendárnych dní vrátane dneška). */
 const ZACIATOK_DNA = sql`(date_trunc('day', now() at time zone 'Europe/Bratislava') at time zone 'Europe/Bratislava')`
 const ZACIATOK_30_DNI = sql`((date_trunc('day', now() at time zone 'Europe/Bratislava') - interval '29 days') at time zone 'Europe/Bratislava')`
+
+/** Začiatok tohto kalendárneho mesiaca v Europe/Bratislava – ten istý ako mesiac úloh agenta (`lib/data/agent/ulohy.ts`). */
+const ZACIATOK_MESIACA = sql`(date_trunc('month', now() at time zone 'Europe/Bratislava') at time zone 'Europe/Bratislava')`
 
 const TOKENY = sql`(${aiSpotreba.tokenyVstup} + ${aiSpotreba.tokenyVystup} + ${aiSpotreba.tokenyCacheCitanie} + ${aiSpotreba.tokenyCacheZapis})`
 
@@ -147,8 +159,21 @@ function obdobie(tokeny: string | null, naklad: string | null, volania: number |
 }
 
 /**
+ * Náklad AI tohto kalendárneho mesiaca podľa účelu (`ai_spotreba.ucel`, súčet `naklad_usd`) – iba čítanie, rovnaké
+ * obdobie ako súčet mesiaca v štatistike agenta. Súčet riadkov = náklad mesiaca.
+ */
+export async function nakladMesiacaPodlaUcelovDb(tx: DbAleboTransakcia): Promise<NakladUcelu[]> {
+  const riadky = await tx
+    .select({ ucel: aiSpotreba.ucel, naklad: sql<string>`coalesce(sum(${aiSpotreba.nakladUsd}), 0)::text` })
+    .from(aiSpotreba)
+    .where(sql`${aiSpotreba.kedy} >= ${ZACIATOK_MESIACA}`)
+    .groupBy(aiSpotreba.ucel)
+  return riadky.map((r) => ({ ucel: r.ucel, nakladUsd: d(r.naklad).toFixed() }))
+}
+
+/**
  * Spotreba AI za dnešok a posledných 30 dní po používateľoch (tokeny ako pri limite: vstup + výstup + cache,
- * náklad v USD, počet volaní). Najväčší náklad za 30 dní prvý.
+ * náklad v USD, počet volaní). Najväčší náklad za 30 dní prvý. K tomu rozpis nákladu mesiaca podľa účelu (`mesiac`).
  */
 export async function prehladSpotrebyDb(tx: DbAleboTransakcia): Promise<PrehladSpotreby> {
   const dnes = sql`${aiSpotreba.kedy} >= ${ZACIATOK_DNA}`
@@ -182,5 +207,6 @@ export async function prehladSpotrebyDb(tx: DbAleboTransakcia): Promise<PrehladS
     nakladUsd: pouzivatelia.reduce((s, p) => s.plus(p[k].nakladUsd), d('0')).toFixed(),
     volania: pouzivatelia.reduce((s, p) => s + p[k].volania, 0),
   })
-  return { pouzivatelia, spolu: { dnes: sucet('dnes'), za30Dni: sucet('za30Dni') } }
+  const mesiac = rozpisNakladu(await nakladMesiacaPodlaUcelovDb(tx))
+  return { pouzivatelia, spolu: { dnes: sucet('dnes'), za30Dni: sucet('za30Dni') }, mesiac }
 }
