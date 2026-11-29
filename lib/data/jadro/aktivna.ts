@@ -8,10 +8,10 @@
  *
  * Cookie je iba voľba prehliadača (nie oprávnenie): každý prihlásený vidí všetky zákazky, právo meniť určuje rola.
  */
-import { and, desc, eq, isNull, max, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { auditLog, verziaRozpoctu, zakazka, zakazkaKlient } from '@/lib/db/schema'
-import type { VerziaRozpoctuRiadok, ZakazkaKlientRiadok, ZakazkaRiadok } from '@/lib/db/typy'
+import type { StavVerzie, VerziaRozpoctuRiadok, ZakazkaKlientRiadok, ZakazkaRiadok } from '@/lib/db/typy'
 import { jeUuid } from './prevod'
 
 export const COOKIE_AKTIVNEJ = 'rozpocet.zakazka'
@@ -39,6 +39,8 @@ export type AktivnaZakazka = {
   verzia: VerziaRozpoctuRiadok
   /** číslo poslednej (najnovšej) verzie zákazky */
   cisloPoslednej: number
+  /** stav poslednej verzie – odkaz „Otvoriť verziu 2 (rozpracovaná)“ v staršej verzii (kolo k22 A2) */
+  stavPoslednej: StavVerzie
   /** výber pochádza z cookie (inak náhradná – naposledy zmenená zákazka) */
   zCookie: boolean
 }
@@ -96,8 +98,13 @@ export async function zistiAktivnu(tx: DbAleboTransakcia, volba: VolbaZakazky | 
   }
   if (!z || !verzia) return null
   const [klient] = await tx.select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, z.id))
-  const [posledna] = await tx.select({ cislo: max(verziaRozpoctu.cislo) }).from(verziaRozpoctu).where(eq(verziaRozpoctu.zakazkaId, z.id))
-  return { zakazka: z, klient: klient ?? null, verzia, cisloPoslednej: posledna?.cislo ?? verzia.cislo, zCookie }
+  const [posledna] = await tx
+    .select({ cislo: verziaRozpoctu.cislo, stav: verziaRozpoctu.stav })
+    .from(verziaRozpoctu)
+    .where(eq(verziaRozpoctu.zakazkaId, z.id))
+    .orderBy(desc(verziaRozpoctu.cislo))
+    .limit(1)
+  return { zakazka: z, klient: klient ?? null, verzia, cisloPoslednej: posledna?.cislo ?? verzia.cislo, stavPoslednej: posledna?.stav ?? verzia.stav, zCookie }
 }
 
 /**

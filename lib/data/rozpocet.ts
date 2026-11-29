@@ -47,6 +47,11 @@ export type AktivnyRozpocet = {
     uzamknutaKedy: string | null
     /** je to najnovšia verzia zákazky (inak si používateľ prezerá staršiu) */
     posledna: boolean
+    /**
+     * najnovšia verzia zákazky, keď je otvorená staršia (pás staršej verzie s odkazom „Otvoriť verziu 2 (rozpracovaná)“
+     * – kolo k22 A2); pri najnovšej null
+     */
+    najnovsia: { cislo: number; stav: StavVerzie } | null
   }
   rozpocet: Rozpocet
   /** Verzie riadkov pre kontrolu súbežnej úpravy; kľúče `polozka:<id>`, `sekcia:<id>`, `vymera:<kod>`, `modul:<kod>`, `rozpocet`. */
@@ -109,6 +114,7 @@ const nacitaj = cache(async (): Promise<AktivnyRozpocet | null> => {
       stav: verzia.stav,
       uzamknutaKedy: verzia.uzamknutaKedy?.toISOString() ?? null,
       posledna,
+      najnovsia: posledna ? null : { cislo: aktivna.cisloPoslednej, stav: aktivna.stavPoslednej },
     },
     rozpocet: nacitana.rozpocet,
     verzieRiadkov: nacitana.verzieRiadkov,

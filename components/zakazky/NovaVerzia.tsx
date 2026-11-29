@@ -6,6 +6,8 @@ import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { Button } from '@/components/ui/Button'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { vytvorNovuVerziu } from '@/lib/data/verzie'
+import { aktivujZakazku } from '@/lib/data/zakazky'
+import { textNovsejVerzie } from '@/lib/pohlady/verzia'
 import { useRozpocet } from '@/lib/store/react'
 
 export type NovaVerzia = {
@@ -69,5 +71,43 @@ export function TlacidloNovejVerzie({ nova, className }: { nova: NovaVerzia; cla
     <Button variant="secondary" data-rz="vytvorit-novu-verziu" disabled={nova.pracuje} onClick={() => void nova.vytvor()} className={className}>
       Vytvoriť novú verziu
     </Button>
+  )
+}
+
+/**
+ * „Otvoriť verziu 2 (rozpracovaná)“ v páse staršej verzie – Ponuka, Skladanie, Výmery a krok 1 (kolo k22 A2): aktivuje
+ * zákazku bez pevnej verzie (cookie = vždy najnovšia – ten istý čin ako „Otvoriť zákazku“ a klik v zozname zákaziek)
+ * a obnoví obrazovku; rozpočtár ostane na tej istej obrazovke, už v najnovšej verzii (pás zmizne, focus dostane nadpis
+ * obrazovky). Smie každý prihlásený, aj Čitateľ. Pri najnovšej verzii nič.
+ */
+export function TlacidloNovsejVerzie({ className }: { className?: string }) {
+  const novsia = useUdajeShellu().zakazka?.novsia ?? null
+  const router = useRouter()
+  const [stav, setStav] = useState<Hlasenie | null>(null)
+  if (!novsia) return null
+  const otvor = async () => {
+    setStav({ druh: 'pracuje', text: `Otvára sa verzia ${novsia.cislo}…` })
+    const o = await aktivujZakazku(novsia.zakazkaId)
+    if (!o.ok) return setStav({ druh: 'chyba', text: o.sprava })
+    setStav(null)
+    // tlačidlo s pásom po obnovení zanikne – nadpis obrazovky ostáva (tá istá obrazovka), focus na ňom
+    const nadpis = document.querySelector<HTMLElement>('main h1')
+    if (nadpis) {
+      if (!nadpis.hasAttribute('tabindex')) nadpis.setAttribute('tabindex', '-1')
+      nadpis.focus({ preventScroll: true })
+    }
+    router.refresh()
+  }
+  return (
+    <>
+      <Button variant="secondary" data-rz="otvorit-novsiu-verziu" disabled={stav?.druh === 'pracuje'} onClick={() => void otvor()} className={className}>
+        {textNovsejVerzie(novsia)}
+      </Button>
+      {stav?.druh === 'chyba' && (
+        <span role="alert" className="basis-full text-sm font-medium text-error">
+          {stav.text}
+        </span>
+      )}
+    </>
   )
 }

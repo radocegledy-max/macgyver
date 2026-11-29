@@ -14,6 +14,7 @@ import type { Cislo, Zavaznost } from '@/lib/kalkulacia/typy'
 import { nazovFirmy } from '@/lib/firmy/vstupy'
 import { cisloNaDveMiesta, modulPodlaKodu } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
+import { STAV_VERZIE } from './verzia'
 import { overenePre } from '@/lib/vies/normalizuj'
 import { datumOverenia } from '@/lib/vies/texty'
 
@@ -136,13 +137,6 @@ export function textOvereniaKlienta(k: Pick<PrehladZakazky['klient'], 'icDph' | 
 // ---------------------------------------------------------------------------------------------------------------
 // Verzie
 // ---------------------------------------------------------------------------------------------------------------
-
-const STAV_VERZIE: Record<PrehladVerzie['stav'], string> = {
-  rozpracovana: 'rozpracovaná',
-  odoslana: 'odoslaná',
-  schvalena: 'schválená',
-  zamietnuta: 'zamietnutá',
-}
 
 export type RiadokVerzie = {
   id: string

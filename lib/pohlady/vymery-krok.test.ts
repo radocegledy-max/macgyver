@@ -296,4 +296,11 @@ describe('návrat do konfigurátora z adresy', () => {
     expect(vetaIbaNaCitanieVymer('stara')).toMatch(/staršiu verziu/)
     expect(vetaIbaNaCitanieVymer('iba-citanie')).toBe('Máte prístup iba na čítanie – výmery nemôžete meniť.')
   })
+
+  it('kolo k22 A2: s novšou verziou odoslaná neposiela robiť ďalšiu; Čitateľ v staršej verzii bez zmien', () => {
+    expect(vetaIbaNaCitanieVymer('zamknute', false, true)).toBe('Táto verzia je odoslaná (uzamknutá), preto sa výmery nedajú meniť. Zmeny sa robia v najnovšej verzii.')
+    expect(vetaIbaNaCitanieVymer('zamknute', true, true)).toBe('Táto verzia je odoslaná. Máte prístup iba na čítanie – výmery nemôžete meniť.')
+    expect(vetaIbaNaCitanieVymer('stara', false, true)).toBe('Prezeráte staršiu verziu zákazky – výmery sa dajú meniť iba v poslednej verzii.')
+    expect(vetaIbaNaCitanieVymer('stara', true)).toBe('Prezeráte staršiu verziu zákazky. Máte prístup iba na čítanie – výmery nemôžete meniť.')
+  })
 })

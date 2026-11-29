@@ -16,6 +16,7 @@ import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
+import { TlacidloNovsejVerzie } from '@/components/zakazky/NovaVerzia'
 import type { FokusUpravy } from '@/components/zakazky/UpravaZakazky'
 import { VydanePonuky } from '@/components/zakazky/VydanePonuky'
 import { odosliVerziu, vytvorNovuVerziu } from '@/lib/data/verzie'
@@ -121,7 +122,8 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
 /**
  * Krok 4 – Ponuka (Vzhľad B §4.5, Koncept 3 §4.5) pre aktívnu zákazku a verziu:
  * 1. nadpis „Ponuka pre klienta“, pod ním klient · adresa · číslo ponuky a tiché Upraviť (dialóg klienta a platnosti);
- *    pri odoslanej (alebo staršej) verzii box s jednou vetou stavu a „Vytvoriť novú verziu“;
+ *    pri odoslanej (alebo staršej) verzii box s jednou vetou stavu a „Vytvoriť novú verziu“, v staršej verzii namiesto
+ *    neho „Otvoriť verziu 2 (rozpracovaná)“ (kolo k22 A2);
  * 2. box s tabuľkou konfigurátorov (`ZoznamPonuky`) a pod ňou v tom istom boxe prepínač „Zobraziť náklad a zisk“
  *    (interné údaje – voľbu si pamätá prehliadač, `lib/interne-udaje`) a súčty so **Spolu s DPH** 26 px / 800;
  *    vypnuté konfigurátory s položkami v tichom rozbalení pod boxom;
@@ -336,6 +338,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 Vytvoriť novú verziu
               </Button>
             )}
+            {/* staršia verzia: odkaz na najnovšiu (kolo k22 A2) */}
+            <TlacidloNovsejVerzie />
           </TichyBlok>
         )}
       </div>

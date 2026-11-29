@@ -7,6 +7,7 @@ import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { Stranka } from '@/components/ram/Stranka'
 import { cx } from '@/components/ui/cx'
 import { DlazdicaVyberu } from '@/components/ui/DlazdicaVyberu'
+import { TlacidloNovsejVerzie } from '@/components/zakazky/NovaVerzia'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
@@ -74,9 +75,11 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
   const vysledky = useVysledok((v) => v.moduly)
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
-  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5)
-  const lenCitanie = useUdajeShellu().zakazka?.lenCitanie === true
-  const veta = vetaIbaNaCitanie(rezim, lenCitanie)
+  // Čitateľ v odoslanej verzii: veta bez „Zmeny urobte v novej verzii“ (kolo k21 C5); staršia verzia s odkazom na
+  // najnovšiu (kolo k22 A2)
+  const zakazka = useUdajeShellu().zakazka
+  const novsia = zakazka?.novsia !== undefined
+  const veta = vetaIbaNaCitanie(rezim, zakazka?.lenCitanie === true, novsia)
   useKlavesyHistorie()
 
   const vstup = useMemo(() => moduly.map((m) => ({ kod: m.kod, zapnuty: m.zapnuty, pocetPoloziek: vysledky[m.kod]?.pocetPoloziek ?? 0 })), [moduly, vysledky])
@@ -150,11 +153,19 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
     <>
       <Stranka data-rz="vyber-konfiguratorov" data-rezim={rezim}>
         <HlavickaObrazovky nadpis="Čo sa bude v tejto zákazke robiť?" popis="Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr." />
-        {veta && (
-          <TichyBlok as="p" data-rz="iba-na-citanie" className="mt-5 text-sm font-medium text-ink-2">
-            {veta}
-          </TichyBlok>
-        )}
+        {veta &&
+          (novsia ? (
+            <TichyBlok className="mt-5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+              <p data-rz="iba-na-citanie" className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
+                {veta}
+              </p>
+              <TlacidloNovsejVerzie />
+            </TichyBlok>
+          ) : (
+            <TichyBlok as="p" data-rz="iba-na-citanie" className="mt-5 text-sm font-medium text-ink-2">
+              {veta}
+            </TichyBlok>
+          ))}
         <HlaskyUkladania />
         <div onKeyDown={sipky} className="mt-2">
           {pohlad.skupiny.map((g) => (
