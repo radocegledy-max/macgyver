@@ -16,6 +16,8 @@ import { useDynamicky } from './KontextDynamicky'
  * a oznam po ťuku to zopakuje; štart, ktorý by nepridal nič, je stíšená karta bez kliku s vetou, čo treba urobiť
  * („Najprv pridajte miestnosť s oknom.“). Modul s pôvodnými položkami (staršia zákazka) má nad kartami tichú vetu „V tomto
  * konfigurátore sú pôvodné položky (51 · 9 133,58 €). Štart sa pridá k nim – …“ a oznam po ťuku ju zopakuje (kolo k19 A1).
+ * Tri karty v rade iba od 560 px šírky sekcie (container query) – pri 1 024 px s panelom Agent dve, aby sa „rekonštrukcia“
+ * zmestila do karty (fáza C k20).
  */
 export function RychleStarty() {
   const { z, konfig, zmen, akcia, otvor, definicia, prace, upravy } = useDynamicky()
@@ -24,7 +26,7 @@ export function RychleStarty() {
   if (starty.length === 0) return null
   const povodne = z.povodne ?? null
   return (
-    <section aria-labelledby="rychle-starty" aria-describedby={povodne ? 'rychle-starty-povodne' : undefined} className="flex flex-col gap-2" data-rz="rychle-starty">
+    <section aria-labelledby="rychle-starty" aria-describedby={povodne ? 'rychle-starty-povodne' : undefined} className="@container flex flex-col gap-2" data-rz="rychle-starty">
       <h2 id="rychle-starty" className="stitok-stlpca text-ink-2">
         Začnite jedným klikom
       </h2>
@@ -33,7 +35,7 @@ export function RychleStarty() {
           {vetaPovodnychStartu(povodne)}
         </p>
       )}
-      <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+      <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 md:@min-[560px]:grid-cols-3'}`}>
         {starty.map((s) =>
           s.nedostupny !== null ? (
             // štart by nepridal nič (vec nemá kam ísť) – stíšená karta bez kliku, namiesto „0 položiek“ čo treba urobiť
@@ -48,7 +50,7 @@ export function RychleStarty() {
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
               </span>
               <span className="min-w-0">
-                <span className="block hyphens-auto font-bold leading-tight text-ink-2 wrap-break-word">{s.nazov}</span>
+                <span className="block font-bold leading-tight text-ink-2 wrap-break-word">{s.nazov}</span>
                 <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-nedostupny">
                   {s.nedostupny}
                 </span>
@@ -77,7 +79,7 @@ export function RychleStarty() {
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
               </span>
               <span className="min-w-0">
-                <span className="block hyphens-auto font-bold leading-tight text-ink wrap-break-word">{s.nazov}</span>
+                <span className="block font-bold leading-tight text-ink wrap-break-word">{s.nazov}</span>
                 <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
                 {/* štart „Podľa zákazky“ (kolo k17 U11): podľa ktorých konfigurátorov pridá */}
                 {s.podla !== undefined && (
