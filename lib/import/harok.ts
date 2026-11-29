@@ -16,6 +16,7 @@ import type { Cislo, Modul, Platba, Polozka, RezimCeny, Sekcia, Termin, Vysledok
 import { eur, parseNum, pct, vypocitajModul } from '@/lib/kalkulacia'
 import type { Desatinne } from '@/lib/kalkulacia/desatinne'
 import { centy, cislo, d, JEDNA } from '@/lib/kalkulacia/desatinne'
+import { naPresnost } from '@/lib/operacie/cisla'
 
 import { jePrazdna, miestnostText, txt, txtViacriadkovy } from './texty'
 import type { KodProblemu, KonfiguraciaHarku, ProblemImportu, RolaStlpca, ZdrojPolozky } from './typy'
@@ -397,7 +398,9 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
         problem('info', 'odkazNaInyRiadok', adresa, `${nazovPola}: vzorec ${vzorec} odkazuje na riadok ${iny.riadok}${dovetok}.`, id)
       } else if (stlpec === sPredajCelkom && mnozstvo !== null && !mnozstvo.isZero()) {
         const spravna = ocakavane as Desatinne
-        const p = d(String(celkom)).div(mnozstvo)
+        // uložená hodnota Excelu je číslo s plávajúcou čiarkou („30.800000000000004“) – pevná cena na presnosť ceny MJ
+        // v databáze (4 desatinné miesta), inak by sa zákazka z náhľadu nedala založiť
+        const p = d(naPresnost(cislo(d(String(celkom)).div(mnozstvo)), 'cena'))
         const poznamka =
           `Chyba vzorca v Exceli: ${adresa} ${vzorec} odkazuje na riadok ${iny.riadok}. Excel predáva za ` +
           `${eur(cislo(d(String(celkom))))} namiesto ${eur(cislo(spravna))}; pre zhodu so súčtom Excelu je položka ` +
@@ -581,7 +584,9 @@ export function rozoberHarok(harok: Harok, konfig: KonfiguraciaHarku, predvolena
     ] as const
     for (const [engine, excel, stlpec] of rozdiely) {
       const uzHlasene = problemy.some((x) => x.kod === 'rozdielRiadku' && x.bunka === `${stlpec}${p.riadok}`)
-      if (excel !== null && !uzHlasene && d(engine).minus(d(String(excel))).abs().gt(TOLERANCIA)) {
+      // pevná cena z opravy vzorca je zaokrúhlená na 4 miesta – riadok sa porovná na centy (inak „30,80 € / 30,80 €“)
+      const ine = (a: Desatinne, b: Desatinne) => (p.oprava ? centy(a) !== centy(b) : a.minus(b).abs().gt(TOLERANCIA))
+      if (excel !== null && !uzHlasene && ine(d(engine), d(String(excel)))) {
         problem('varovanie', 'rozdielRiadku', `${stlpec}${p.riadok}`, `Riadok sa líši od Excelu: výpočet ${eur(engine)}, Excel ${eur(String(excel))}.`, v.id)
       }
     }

@@ -5,6 +5,7 @@
  * aj na „import ľubovoľného Excelu v rovnakej štruktúre s náhľadom pred uložením“.
  */
 export { importujExcel, importujZosit } from './importer'
+export { chybaUlozenia } from './ulozenie'
 export { KONFIGURACIA_HARKOV, KONFIGURACIA_ZHRNUTIA } from './konfiguracia'
 export { nacitajZositExcel } from './zosit'
 export type { Bunka, Harok, HodnotaBunky, Zosit } from './zosit'

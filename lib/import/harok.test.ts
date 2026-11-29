@@ -381,6 +381,40 @@ describe('rozbor hárku – okrajové prípady', () => {
     expect(v.problemy.map((x) => `${x.bunka} ${x.kod}`)).toEqual(['E6 chybaMj', 'F6 nulovaCena', 'B13 bezTerminu'])
   })
 
+  it('chybný vzorec s uloženou hodnotou s plávajúcou čiarkou: pevná cena na 4 desatinné miesta (kolo k20 A1)', () => {
+    // ROZPOCET_VZOR.xlsx, Elektroinštalácia I38: Excel uložil 30.800000000000004 – databáza drží cenu MJ na 4 miesta
+    const h = harokTestu('X', {
+      bunky: {
+        B3: 'predmet',
+        C3: 'množstvo',
+        B5: 'Hrebeň',
+        C5: 1,
+        D5: 'ks',
+        F5: 11,
+        H5: { f: '=F5*1.4', v: 15.4 },
+        I5: { f: '=H5*C6', v: 30.800000000000004 },
+        B6: 'Tri kusy',
+        C6: 3,
+        D6: 'ks',
+        F6: 10,
+        H6: { f: '=F6*1.2', v: 12 },
+        I6: { f: '=H6*C5', v: 30.800000000000004 },
+        B8: 'CELKOVÁ SUMA bez DPH',
+        I8: { f: '=SUM(I5:I6)', v: 61.60000000000001 },
+      },
+    })
+    const v = rozoberHarok(h, KONFIG, '0.25')
+    const [hreben, tri] = v.modul.polozky
+    expect(hreben).toMatchObject({ rezim: 'fixed', pevnaCena: '30.8' })
+    // 30,800000000000004 / 3 = 10,2666… → 10,2667 €/MJ (riadok 30,80 € ako v Exceli)
+    expect(tri).toMatchObject({ rezim: 'fixed', pevnaCena: '10.2667' })
+    expect(tri?.internaPoznamka).toContain(`importovaná s pevnou cenou 10,27${NB}€/MJ`)
+    const vysledok = vypocitajModul(v.modul, { vymery: null, sadzbaDph: '0' })
+    expect(vysledok.predaj.zaokruhlene).toBe('61.60')
+    // riadok s pevnou cenou na 4 miesta sa s Excelom porovná na centy – žiadny „rozdiel 30,80 € / 30,80 €“
+    expect(v.problemy.map((x) => `${x.bunka} ${x.kod}`)).toEqual(['I5 chybnyVzorecRiadka', 'I6 chybnyVzorecRiadka', 'null prirazkaZParametra'])
+  })
+
   it('konfigurácia bez povinného stĺpca je chyba', () => {
     expect(() => rolyStlpcov({ ...KONFIG, stlpce: { B: 'predmet', C: 'mnozstvo' } })).toThrow(
       'Konfigurácia hárku „Test“: chýba stĺpec pre nakupMj, nakupCelkom, predajMj, predajCelkom.',
