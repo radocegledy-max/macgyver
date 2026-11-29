@@ -204,7 +204,7 @@ function Navrh({
           <ol className="mb-1 ml-2 mt-1 flex flex-col gap-1.5 border-l-2 border-line pl-3">
             {kroky.map((k, i) => (
               <li key={i} className="text-sm font-semibold text-ink">
-                {vetaKrokuSpravy(k, nazovKonf, stav.veci)}
+                {vetaKrokuSpravy(k, nazovKonf, stav.veci, stav.polozkyDlazdic)}
                 {k.druh === 'polozky' && (
                   <ul className="mt-0.5 flex flex-col gap-0.5">
                     {k.polozky.map((p) => (

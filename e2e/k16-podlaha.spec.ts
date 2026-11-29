@@ -177,7 +177,7 @@ test('celá cesta v jednom ťahu: štart → Vrátiť → pás → Vrátiť → 
   await meta(page, 'vinyl', '17,35 m² · spolu 499,68 €')
   await cipKam(page, 'm1').click()
   await cakajNaUlozenie(page)
-  await vratOznam(page, 'Obývačka: z Laminát HOME Classic do Vinyl SPC, klik')
+  await vratOznam(page, 'Obývačka: Laminát HOME Classic\u00a0→ Vinyl SPC, klik')
   await stav(page, '2 položky · 1 553,60 €')
 
   // krok 2 „Pridať všetky tri“ (2 099,29 € / 5)
@@ -255,7 +255,7 @@ test('celá cesta v jednom ťahu: štart → Vrátiť → pás → Vrátiť → 
   await cakajNaUlozenie(page)
   await cipKam(page, 'm4').click()
   await cakajNaUlozenie(page)
-  await expect(lista(page).oznam).toContainText('Detská izba: z Laminát HOME Classic do Korok')
+  await expect(lista(page).oznam).toContainText('Detská izba: Laminát HOME Classic\u00a0→ Korok')
   await expect(page.locator('[data-rz="pridane-karty"] [data-rz="vyskyt"][data-otvoreny] [data-rz="meta-bloku"]')).toHaveText(presne('11,34 m² · spolu 396,90 €'))
 
   // editor miestností: Obývačka 6 × 4,2, Pracovňa, odobrať Spálňu → Ctrl Z

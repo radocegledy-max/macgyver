@@ -5,7 +5,7 @@ import { cx } from '@/components/ui/cx'
 import { DOPLNOK_CIPU } from '@/components/ui/Volba'
 import type { Dlazdica, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { pridajMiestnosti, prepniMiestnost } from '@/lib/konfigurator/dynamicky/akcie'
-import { cipyKamPojde, malym, navrhyKarty, type CipKamPojde } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cipyKamPojde, malym, navrhyKarty, vetaPresunu, type CipKamPojde } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca, RiadokEditora } from './ParameterVolby'
 
@@ -15,7 +15,7 @@ const zoznam = (casti: readonly string[]) => (casti.length <= 1 ? (casti[0] ?? '
 /**
  * „Kam pôjde“ (docs/KONFIGURATOR-PODLAHA.md §5 `KamPojde`): čipy všetkých miestností zákazky s plochou (`aria-pressed`);
  * miestnosť inej voľby tej istej skupiny miestností je tlmená s jej krátkym menom („Kuchyňa · vinyl“) a ťuk ju presunie
- * (`prepniMiestnost` – oznam „Kuchyňa: z Vinyl SPC, klik do Laminát HOME Classic“ s Vrátiť). Bez miestnosti tichá veta.
+ * (`prepniMiestnost` – oznam „Kuchyňa: Vinyl SPC, klik → Laminát HOME Classic“ s Vrátiť – kolo k21 C3). Bez miestnosti tichá veta.
  * Pod čipmi „Naraz:“ – tiché čipy návrhov s počtom („Izby · 3“) – `pridajMiestnosti` (iba pridáva, presunie z iných
  * podláh). Komponent nič nepočíta – plochy a návrhy sú z pohľadu.
  */
@@ -29,7 +29,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby, popis = 'Kam pôjde', veta }:
 
   const klik = (c: CipKamPojde) => {
     const p = prepniMiestnost(definicia, konfig, dl.id, vyskyt.id, c.kod)
-    zmen(p.konfig, p.presun && c.inde ? { oznam: `${c.nazov}: z ${c.inde.nazov} do ${nazovVolby}`, fokus: fokusCipu(c.kod) } : undefined)
+    zmen(p.konfig, p.presun && c.inde ? { oznam: `${c.nazov}: ${vetaPresunu(c.inde.nazov, nazovVolby)}`, fokus: fokusCipu(c.kod) } : undefined)
   }
 
   if (z.miestnosti.length === 0)
@@ -87,7 +87,7 @@ export function KamPojde({ dl, vyskyt, nazovVolby, popis = 'Kam pôjde', veta }:
                   r.presunute.length === 0
                     ? undefined
                     : r.presunute.length === 1
-                      ? `${mena.get(r.presunute[0]!.kod) ?? ''}: z ${odkial(r.presunute[0]!)} do ${nazovVolby}`
+                      ? `${mena.get(r.presunute[0]!.kod) ?? ''}: ${vetaPresunu(odkial(r.presunute[0]!), nazovVolby)}`
                       : `Presunuté do ${nazovVolby}: ${zoznam(r.presunute.map((x) => mena.get(x.kod) ?? x.kod))}`
                 zmen(r.konfig, oznam ? { oznam, fokus: `[data-rz="vyskyt"][data-vyskyt="${CSS.escape(vyskyt.id)}"] [data-rz="naraz-navrh"][data-kod="${CSS.escape(n.id)}"]` } : undefined)
               }}

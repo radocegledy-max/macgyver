@@ -95,7 +95,8 @@ export function SpotrebaAi({ spotreba }: { spotreba: PrehladSpotreby }) {
         </div>
       )}
       <p className={cx('px-5 pb-[18px] text-sm font-medium text-ink-2', riadky.length === 0 ? 'pt-3' : 'border-t border-line-2 pt-3')}>
-        Tokeny = vstup, výstup a cache, rovnako ako pri dennom limite. Náklad je v USD podľa cenníka Claude API. Deň sa počíta podľa času v Bratislave.
+        {/* kolo k21 C11: tokeny ľudsky, bez „cache“ */}
+        Tokeny = koľko textu AI prečítala a napísala (aj text, ktorý si pamätá z predošlých volaní) – tak sa ráta aj denný limit. Náklad je v USD podľa cenníka Claude API. Deň sa počíta podľa času v Bratislave.
       </p>
     </BoxCasti>
   )

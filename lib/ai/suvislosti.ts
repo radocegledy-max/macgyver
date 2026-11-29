@@ -34,6 +34,11 @@
  * nikdy nemení ani neodstraňuje. Od kola k12 panel v Skladaní dynamického konfigurátora namiesto neho ponúkne
  * „Pridať prácu“, keď zapnutie dlaždice chýbajúcu požiadavku naozaj splní – overí to nasucho týmto istým porovnaním
  * (`stavPoziadaviek`, `lib/konfigurator/dynamicky/suvislosti.ts`); pravidlá, texty viet ani návrhy sa tým nemenia.
+ *
+ * Kolo k21 (B13): spúšťač aj **podľa tvaru voľby**, nie iba podľa slova – hlavný riadok výskytu z plôch práce iného
+ * konfigurátora (`Vyskyt.plochy` – 09 Obklad z plôch obkladu v 01) spustí pravidlo, ktorého požiadavku spĺňa práca, z ktorej
+ * plôch sa ráta (montáž obkladu v Stavbe – práca). Po zmene „Obklad 60 × 120“ na „Mozaika 30 × 30“ sa tak kontrola
+ * „Obklad má montáž“ nevypne potichu. Ostatné riadky ako doteraz.
  */
 import type { Modul, Polozka, Rozpocet, VysledokModulu, VysledokZakazky } from '@/lib/kalkulacia'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
@@ -430,6 +435,9 @@ export function vyhodnotSuvislosti(
     return kody.length === 1 && kody[0] !== modulKod ? (kody[0] as string) : null
   }
 
+  /** riadky prác iného konfigurátora, z ktorých plôch sa riadok ráta (kolo k21 B13) */
+  const prace = riadkyPlochPrace(rozpocet, modul)
+
   /** položka s kladným množstvom (engine – aj naviazaná na výmeru); bez množstva alebo 0 = v rozpočte nič nie je */
   const sMnozstvom = (p: Polozka) => {
     const q = vysledok?.polozky[p.id]?.mnozstvo ?? p.mnozstvo
@@ -440,7 +448,7 @@ export function vyhodnotSuvislosti(
   for (const pravidlo of pravidla) {
     // spúšťač bez množstva (alebo 0) súvislosť nespustí (kolo k19 C9 – zákazka spred konfigurátora: 36 položiek
     // klimatizácií bez množstva by inak dali „✓ Potrubie … má drážkovanie“ nad rozpočtom 0,00 €)
-    const spustace = spustacePravidla(polozky, pravidlo).filter(sMnozstvom)
+    const spustace = spustacePravidla(polozky, pravidlo, modulKod, prace).filter(sMnozstvom)
     if (spustace.length === 0) continue
 
     const chybajuce: Poziadavka[] = []
@@ -506,10 +514,41 @@ export function vyhodnotSuvislosti(
   return out
 }
 
-/** Spúšťače pravidla: započítané položky so vzorom spúšťača, ktoré nie sú samy požiadavkou („Špárovanie obkladu“). */
-function spustacePravidla(polozky: readonly Polozka[], pravidlo: Pravidlo): Polozka[] {
+/**
+ * Spúšťače pravidla: započítané položky so vzorom spúšťača, ktoré nie sú samy požiadavkou („Špárovanie obkladu“). Kolo
+ * k21 (B13): aj hlavný riadok výskytu z plôch práce iného konfigurátora (`prace` – `riadkyPlochPrace`), keď práca, z ktorej
+ * plôch sa ráta, spĺňa niektorú požiadavku pravidla v tom konfigurátore – materiál patrí k tej práci, nech sa volá
+ * akokoľvek („Mozaika 30 × 30“ k „Montáž obkladu 120 × 60 cm“).
+ */
+function spustacePravidla(polozky: readonly Polozka[], pravidlo: Pravidlo, modulKod: string, prace: ReadonlyMap<string, readonly NajdenaPolozka[]> = new Map()): Polozka[] {
   const jePoziadavkou = (p: Polozka) => pravidlo.poziadavky.some((z) => zodpoveda(p.predmet, z))
-  return polozky.filter((p) => p.zapocitana && zodpoveda(p.predmet, pravidlo.spustac) && !jePoziadavkou(p))
+  const zPrace = (p: Polozka) => (prace.get(p.id) ?? []).some((x) => pravidlo.poziadavky.some((z) => (z.moduly ?? [modulKod]).includes(x.kod) && zodpoveda(x.p.predmet, z)))
+  return polozky.filter((p) => p.zapocitana && !jePoziadavkou(p) && (zodpoveda(p.predmet, pravidlo.spustac) || zPrace(p)))
+}
+
+/**
+ * Riadky prác iného konfigurátora, z ktorých plôch sa ráta hlavný riadok výskytu modulu (kolo k21 B13): výskyt so zdrojom
+ * plochy práce má v `plochy` id výskytov práce zdroja (`Vyskyt.plochy`), hlavný riadok práce je `<výskyt>:hl`. Iba
+ * zapnutý zdroj; id riadku modulu → riadky prác. Bez plôch prázdne.
+ */
+function riadkyPlochPrace(rozpocet: Rozpocet, modul: Modul): Map<string, NajdenaPolozka[]> {
+  const out = new Map<string, NajdenaPolozka[]>()
+  if (!modul.konfig) return out
+  const plochy = new Map<string, readonly string[]>()
+  for (const stav of Object.values(modul.konfig.dlazdice)) for (const v of stav.zapnuta ? stav.vyskyty : []) if ((v.plochy?.length ?? 0) > 0) plochy.set(`${v.id}:hl`, v.plochy as string[])
+  if (plochy.size === 0) return out
+  for (const p of modul.polozky) {
+    const ids = p.konfigKluc === null ? undefined : plochy.get(p.konfigKluc)
+    if (!ids) continue
+    const kluce = new Set(ids.map((id) => `${id}:hl`))
+    const najdene: NajdenaPolozka[] = []
+    for (const m of rozpocet.moduly) {
+      if (m.kod === modul.kod || !m.zapnuty) continue
+      for (const x of m.polozky) if (x.konfigKluc !== null && kluce.has(x.konfigKluc)) najdene.push({ p: x, kod: m.kod, zapnuty: true })
+    }
+    if (najdene.length > 0) out.set(p.id, najdene)
+  }
+  return out
 }
 
 type NajdenaPolozka = { p: Polozka; kod: string; zapnuty: boolean }
@@ -539,7 +578,7 @@ export type StavPoziadavky = { poziadavka: Poziadavka; stav: 'chyba' | 'inde' | 
  */
 export function stavPoziadaviek(rozpocet: Rozpocet, modulKod: string, pravidlo: Pravidlo): StavPoziadavky[] | null {
   const modul = rozpocet.moduly.find((m) => m.kod === modulKod)
-  if (!modul || spustacePravidla(modul.polozky, pravidlo).length === 0) return null
+  if (!modul || spustacePravidla(modul.polozky, pravidlo, modulKod, riadkyPlochPrace(rozpocet, modul)).length === 0) return null
   const polozkyModulu = (kod: string) => {
     const m = kod === modulKod ? modul : rozpocet.moduly.find((x) => x.kod === kod)
     return m ? { m, polozky: m.polozky } : null

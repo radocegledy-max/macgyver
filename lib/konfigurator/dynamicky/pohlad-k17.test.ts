@@ -225,9 +225,9 @@ describe('U4 – pás prepojenia za krok', () => {
   const krok = D.kroky.find((k) => k.id === 'veci')!
   it('veci s počtami po miestnostiach a tvarom zdroja; viac dlaždíc = vety za sebou a „Pridať to isté“', () => {
     const p = pasPrepojenia(z(konfigK17(), { ine: ine03 }), krok)
-    expect(p && [p.dlazdice, t(p.veta), p.tlacidlo]).toEqual([['umyvadlo'], 'V Zdravotechnike sú umývadlá v miestnostiach Kúpeľňa 2 a WC 1 (3 ks).', 'Pridať umývadlá'])
+    expect(p && [p.dlazdice, t(p.veta), p.tlacidlo]).toEqual([['umyvadlo'], 'V Zdravotechnike sú umývadlá v miestnostiach Kúpeľňa 2× a WC (3 ks).', 'Pridať umývadlá'])
     const s = pasPrepojenia(z(konfigK17(), { ine: ine04 }), krok)
-    expect(s && t(s.veta)).toMatch(/^V Elektroinštalácii sú svetlá v miestnostiach Obývačka 2, Kuchyňa 3 a Kúpeľňa 1 \(6 \S+\)\.$/)
+    expect(s && t(s.veta)).toMatch(/^V Elektroinštalácii sú svetlá v miestnostiach Obývačka 2×, Kuchyňa 3× a Kúpeľňa \(6 \S+\)\.$/)
     const obe = pasPrepojenia(z(konfigK17(), { ine: { ...ine03, ...ine04 } }), krok)
     expect(obe && [obe.dlazdice, obe.tlacidlo]).toEqual([['umyvadlo', 'svietidlo'], 'Pridať to isté'])
     // už pridané kusy: „aj v …“

@@ -589,10 +589,19 @@ export type SucastPohladu = {
   predajPola: Cislo | null
   snimka: SnimkaCeny | undefined
   bezCeny: boolean
-  /** „3,60 €“; bez ceny null */
+  /** „3,60 €“, „1,8716 €“ (2 – 4 desatinné miesta ako Rozpočet naživo a PDF – `cenaMjNaObrazovke`); bez ceny null */
   cena: string | null
   /** zapnutá: „34,27 €“; vypnutá s cenou: „+ 139,20 €“; inak '' */
   suma: string
+}
+
+/**
+ * Cena MJ na obrazovke ako v PDF a Tabuľke (2 – 4 desatinné miesta – `fpr`): „7,7916 €“, „12,00 €“. Najprv na 4 miesta
+ * ako `cenaMj` objektu ponuky (lib/klient/zostav.ts) – inak by 145,00004 € bolo „145,0000 €“ (fáza C k19). Rozpočet
+ * naživo (kolo k19 B2) aj súčasti výskytu (kolo k21 B12) – násobenie na obrazovke sedí na sumu riadku.
+ */
+export function cenaMjNaObrazovke(predajMj: Cislo): string {
+  return `${fpr(cislo(d(predajMj).toDecimalPlaces(4, D.ROUND_HALF_UP)))}${NB}€`
 }
 
 export function sucastiPohladu(z: ZakladPohladu, sucasti: readonly SucastVyskytu[]): SucastPohladu[] {
@@ -617,10 +626,19 @@ export function sucastiPohladu(z: ZakladPohladu, sucasti: readonly SucastVyskytu
         predajPola: prepis?.predajMj ?? null,
         snimka: s.katalog === null ? undefined : ceny[s.katalog],
         bezCeny: r.bezCeny,
-        cena: r.predajMj === null ? null : eur(r.predajMj),
+        // cena MJ ako Rozpočet naživo a PDF (2 – 4 desatinné miesta – kolo k21 B12): „70,64 m² × 1,8716 €“ sedí na sumu
+        cena: r.predajMj === null ? null : cenaMjNaObrazovke(r.predajMj),
         suma: r.predaj === null ? '' : s.zapnuta ? eur(r.predaj) : `+${NB}${eur(r.predaj)}`,
       }
     })
+}
+
+/**
+ * Presun miestnosti alebo plochy medzi kartami jednou šípkou (kolo k21 C3): „Obklad 60 × 120 → Mozaika 30 × 30“ –
+ * bez predložiek („z Obklad … do Mozaika“ by chcelo skloňovať názvy výrobkov). Oznam obrazovky aj veta agenta.
+ */
+export function vetaPresunu(z: string, na: string): string {
+  return `${z}${NB}→ ${na}`
 }
 
 /** Text riadku súčtu výskytu („Spolu so súčasťami“ pri viac ako jednom zapnutom riadku, inak „Spolu“). */
@@ -836,15 +854,17 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
 
 /**
  * Popis karty štartu (odhad enginu): „30 položiek · 11 479 €“; pri súčte v MJ množstvo namiesto počtu („52 hod · 1 820 €“,
- * U12); všetky riadky bez ceny (N5 O-4) „4 položky · ceny doplníte“.
+ * U12); všetky riadky bez ceny (N5 O-4) „4 položky · ceny doplníte“, niektoré „30 položiek · 11 329 € · 2 bez ceny“
+ * (ako Správa – kolo k21 C1).
  */
 function popisStartu(definicia: DefiniciaKonfiguratora, o: ReturnType<typeof odhadVolieb>): string {
   const mj = definicia.sucetMnozstva?.mj
   const vMj = mj === undefined ? null : sucetRiadkovVMj(o.generovanie.riadky, mj)
   const pocet = vMj !== null && d(vMj).gt(0) ? textMnozstva(vMj, mj as string) : plural(o.pocetRiadkov, 'položka', 'položky', 'položiek')
-  // iba keď sú bez ceny všetky (štart 01 „Kompletná rekonštrukcia“ má 2 riadky bez ceny – jeho text sa nemení)
   if (o.pocetRiadkov > 0 && o.bezCeny >= o.pocetRiadkov) return `${pocet} · ${o.pocetRiadkov === 1 ? 'cenu doplníte' : 'ceny doplníte'}`
-  return `${pocet} · ${eur0(o.predaj.zaokruhlene)}`
+  // niektoré bez ceny – ako karta v Správe a lišta po kliku („30 položiek · 11 329 € · 2 bez ceny“, kolo k21 C1)
+  const bez = o.bezCeny > 0 ? ` · ${o.bezCeny} bez ceny` : ''
+  return `${pocet} · ${eur0(o.predaj.zaokruhlene)}${bez}`
 }
 
 /** „Podľa: Stavba – práca, Zdravotechnika“ (konfigurátory v poradí katalógu); bez zdrojov čo štart pridá. */
@@ -926,9 +946,8 @@ function riadokRozpoctu(p: Polozka, vp: VysledokPolozky | undefined, vzorka: str
     konfigKluc: p.konfigKluc,
     predmet: p.predmet,
     mnozstvo: textMnozstvaRiadku(vp?.mnozstvo ?? p.mnozstvo ?? '0', p.mj),
-    // cena MJ ako v PDF (2 – 4 desatinné miesta): „64,19 m² × 7,7916 €“ sedí na sumu riadku (kolo k19 B2); na 4 miesta
-    // ako `cenaMj` objektu ponuky (lib/klient/zostav.ts) – inak by 145,00004 € bolo „145,0000 €“ (fáza C)
-    cena: vp?.predajMj == null ? null : `${fpr(cislo(d(vp.predajMj).toDecimalPlaces(4, D.ROUND_HALF_UP)))}${NB}€`,
+    // cena MJ ako v PDF (2 – 4 desatinné miesta): „64,19 m² × 7,7916 €“ sedí na sumu riadku (kolo k19 B2)
+    cena: vp?.predajMj == null ? null : cenaMjNaObrazovke(vp.predajMj),
     suma: vp?.predaj == null ? '—' : eur(vp.predaj),
     bezCeny: vp?.bezCeny ?? true,
     vzorka,
@@ -2788,17 +2807,16 @@ function pasPrepojeniaKroku(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'mie
   return { dlazdica: prva.dlazdica, dlazdice: casti.map((c) => c.dlazdica), veta: casti.map((c) => c.veta).join(' '), tlacidlo: 'Pridať to isté' }
 }
 
-/** Miestnosti s počtom („Obývačka 2, Kuchyňa 3 a WC 1“); keď je všade jeden kus, iba mená. */
-function miestnostiSPoctom(miestnosti: readonly Miestnost[], kusy: Readonly<Record<string, Cislo>>): string {
-  // všade po jednom kuse („v miestnosti Kúpeľňa (1 ks)“) bez čísel pri menách
-  const pocty = miestnosti.some((m) => d(kusy[m.kod] ?? '0').gt(1))
-  return zoznam(miestnosti.flatMap((m) => (kusy[m.kod] === undefined ? [] : [pocty ? `${m.nazov}${NB}${fcislo(kusy[m.kod] as Cislo, 0, 0)}` : m.nazov])))
-}
+/**
+ * Miesto s počtom („Obývačka 2×“, „WC“ – jeden kus bez čísla, ako „Kúpeľňa 2×“ v agentovi); jediné miesto bez čísla
+ * (počet je v zátvorke vety – „v miestnosti Chodba (3 svetlá)“, kolo k21 C14: „Chodba 3“ znelo ako názov miestnosti).
+ */
+const miestoSPoctom = (nazov: string, n: Cislo, jedine: boolean) => (jedine || !d(n).gt(1) ? nazov : `${nazov}${NB}${fcislo(n, 0, 0)}×`)
 
 /**
- * Veta pásu pri veci (U4, J-N4-1): „V Elektroinštalácii sú svetlá v miestnostiach Obývačka 2, Kuchyňa 3 a Chodba 3
- * (16 svetiel).“ – tvar čísla z dlaždice tam (`tvary`, inak „ks“), kusy bez miestnosti „Inde 2“; „aj v …“, keď niektoré
- * miestnosti vec už majú.
+ * Veta pásu pri veci (U4, J-N4-1): „V Elektroinštalácii sú svetlá v miestnostiach Obývačka 2×, Kuchyňa 3× a Chodba 3×
+ * (16 svetiel).“ – tvar čísla z dlaždice tam (`tvary`, inak „ks“), kusy bez miestnosti „inde 2×“; „aj v …“, keď niektoré
+ * miestnosti vec už majú; jedno miesto bez čísla („v miestnosti Chodba (3 svetlá)“ – kolo k21 C14).
  */
 function vetaPrepojeniaVeci(z: Pick<ZakladPohladu, 'definicia' | 'ine'>, dl: Dlazdica, navrh: readonly { kody: string[]; rozmiestnenie?: { miestnosti: Record<string, Cislo>; inde: Cislo } }[], vsetky: readonly { kody: string[] }[], zoradene: readonly Miestnost[]): string {
   const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
@@ -2814,12 +2832,14 @@ function vetaPrepojeniaVeci(z: Pick<ZakladPohladu, 'definicia' | 'ine'>, dl: Dla
   const tvary = def ? najdiDlazdicu(def, p.dlazdica)?.tvary : undefined
   const pocet = tvary ? plural(spolu.toNumber(), ...tvary) : textMnozstva(cislo(spolu), 'ks')
   const casti: string[] = []
+  // jediné miesto (jedna miestnosť, alebo iba „inde“) bez čísla – počet je v zátvorke
+  const jedine = miestnosti.length + (inde.gt(0) ? 1 : 0) === 1
   if (miestnosti.length > 0) {
     const vsetkyKody = new Set(vsetky.flatMap((g) => g.kody))
     const aj = vsetkyKody.size > miestnosti.length ? 'aj ' : ''
-    casti.push(`${aj}${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${miestnostiSPoctom(miestnosti, kusy)}`)
+    casti.push(`${aj}${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => miestoSPoctom(m.nazov, kusy[m.kod] as Cislo, jedine)))}`)
   }
-  if (inde.gt(0)) casti.push(`${miestnosti.length > 0 ? 'a ' : ''}${malym(z.definicia.texty.inde ?? 'Inde')} ${fcislo(cislo(inde), 0, 0)}`)
+  if (inde.gt(0)) casti.push(`${miestnosti.length > 0 ? 'a ' : ''}${miestoSPoctom(malym(z.definicia.texty.inde ?? 'Inde'), cislo(inde), jedine)}`)
   return `${p.veta} ${casti.join(' ')} (${pocet}).`
 }
 

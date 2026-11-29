@@ -21,6 +21,7 @@ import {
   kusyVyskytu,
   parameterKariet,
   volbaKarty,
+  generujModul,
   volbyParametra,
   zdrojPlochVolieb,
 } from '@/lib/kalkulacia/konfigurator'
@@ -41,10 +42,11 @@ import {
 } from '@/lib/konfigurator/dynamicky/akcie'
 import { plural, type Modul, type VysledokModulu } from '@/lib/kalkulacia'
 import { jednotkaPrikazu } from '@/lib/konfigurator/dynamicky/prace'
-import { textMnozstvaRiadku } from '@/lib/konfigurator/dynamicky/pohlad'
+import { textMnozstvaRiadku, vetaPresunu } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { CastPovodnych, CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, PovodnaPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
 import { vecVHlaveNazvu } from './prikaz'
-import { pocetVeci, zoznam } from './texty'
+import { modulPodlaKodu } from '@/lib/moduly'
+import { pocetVeci, vKonfiguratore, zoznam } from './texty'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Parametre pre rozpoznanie „zmeň … na …“
@@ -780,9 +782,9 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
         c = p.konfig
         if (p.vyskyt) zmenene.push(p.vyskyt)
       }
-      // ako oznam presunu medzi kartami („Obývačka: z Laminát HOME Classic do Vinyl SPC, klik.“)
+      // ako oznam presunu medzi kartami („Obývačka: Laminát HOME Classic → Vinyl SPC, klik.“ – kolo k21 C3)
       const predNazov = nazovVolby(konfig, dl, par.id, volbaKarty(konfig, dl, v) ?? '') ?? predText
-      vety.push(kde.length > 0 ? `${zoznam(kde.map((x) => nazovMiesta(k, x)))}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.` : `${dl.nazov}: z ${vRiadku(predNazov)} do ${vRiadku(naco)}.`)
+      vety.push(`${kde.length > 0 ? zoznam(kde.map((x) => nazovMiesta(k, x))) : dl.nazov}: ${vetaPresunu(vRiadku(predNazov), vRiadku(naco))}.`)
       continue
     }
     if (presun === null) c = zvolParameter(c, dl.id, v.id, par.id, hodnota)
@@ -798,5 +800,27 @@ export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<R
     if (presun === null) zmenene.push(v.id)
     vety.push(`${dl.nazov}${kdeVety(k, kde)}: ${malym(par.nazov)} ${predText} → ${poText}.`)
   }
-  return { konfig: c, vety: [...new Set(c === konfig ? vety : vety.filter((_, i) => !uz.has(i)))], otazka: null, ukaz: zmenene.length > 0 ? ukazanie(c, dl.id, zmenene.slice(-1), true) : null }
+  const hotove = [...new Set(c === konfig ? vety : vety.filter((_, i) => !uz.has(i)))]
+  // karta z plôch práce iného konfigurátora (kolo k21 B13): práca tam ostala – povie sa, ktorá
+  const praca = karta && c !== konfig ? vetaPraceZdroja(k, dl, c, zmenene) : null
+  return { konfig: c, vety: praca ? [...hotove, praca] : hotove, otazka: null, ukaz: zmenene.length > 0 ? ukazanie(c, dl.id, zmenene.slice(-1), true) : null }
+}
+
+/**
+ * Po zmene karty z plôch práce iného konfigurátora (kolo k21 B13 – „zmeň obklad na mozaiku“ v 09): práca, z ktorej plôch
+ * sa m² berú, sa nemení – veta povie, ktorá ostala, podľa jej riadku („V Stavbe – práca ostáva „Montáž obkladu 120 × 60
+ * cm, po strop – Kúpeľňa“ – ak sa má zmeniť aj práca, zmeňte ju tam.“). Iná dlaždica, vypnutý zdroj alebo bez riadku null.
+ */
+function vetaPraceZdroja(k: KontextAkcie, dl: Dlazdica, konfig: KonfigModulu, vyskyty: readonly string[]): string | null {
+  if (dl.mnozstvo.druh !== 'plochyPrace') return null
+  const z = dl.mnozstvo
+  const zdroj = zdrojPlochVolieb(z.modul, k.zdroje, k.ine)?.[z.modul]
+  if (!zdroj?.zapnuty || !zdroj.definicia || !zdroj.konfig) return null
+  const plochy = new Set((konfig.dlazdice[dl.id]?.vyskyty ?? []).filter((v) => vyskyty.includes(v.id)).flatMap((v) => v.plochy ?? []))
+  if (plochy.size === 0) return null
+  const g = generujModul({ definicia: zdroj.definicia, konfig: zdroj.konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: {} })
+  const predmety = [...new Set(g.riadky.filter((r) => plochy.has(r.vyskyt) && r.konfigKluc === `${r.vyskyt}:hl`).map((r) => r.predmet))]
+  if (predmety.length === 0) return null
+  const kde = vKonfiguratore(modulPodlaKodu(z.modul)?.nazov ?? z.modul)
+  return `${kde.charAt(0).toLocaleUpperCase('sk')}${kde.slice(1)} ${predmety.length === 1 ? 'ostáva' : 'ostávajú'} ${zoznam(predmety.map((p) => `„${p}“`))} – ak sa má zmeniť aj práca, zmeňte ju tam.`
 }

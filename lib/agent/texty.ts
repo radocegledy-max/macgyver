@@ -8,9 +8,10 @@ import { d, STO } from '@/lib/kalkulacia/desatinne'
 import { eur, fcislo, NB, plural } from '@/lib/kalkulacia/format'
 import { najdiDlazdicu, TEXT_MIESTA_VECI } from '@/lib/kalkulacia/konfigurator/volby'
 import type { MiestoVeci } from '@/lib/kalkulacia/konfigurator/volby'
-import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica } from '@/lib/kalkulacia/konfigurator/typy'
 import type { PridaneZPrepojenia } from '@/lib/konfigurator/dynamicky/akcie'
 import type { KartaPridana, VysledokPrikazuPrac } from '@/lib/konfigurator/dynamicky/prace'
+import { vetaPresunu } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { KrokSkriptu } from './kroky'
 import type { DovodPreskocenia, VysledokSpustenia } from './spustenie'
 
@@ -24,14 +25,50 @@ export type NazovKonfiguratora = (kod: string) => string
 export type JeVec = (modul: string, dlazdica: string) => boolean
 
 /**
+ * Čo dlaždica konfigurátora je, podľa tvaru definície (kolo k21 C12 – nie podľa kódu modulu): **vec** = zdroj kusy po
+ * miestnostiach (k20 C2); **položka** = materiál alebo výrobok – dlaždica konfigurátora, ktorý počíta materiál z prác
+ * (má skupinu materiálu k práci, zdroj `zPrace` – 02 Stavba – materiál, aj jeho Ostatný materiál), alebo ktorého riadky
+ * nesú údaje výrobku z cenníka (`udajeDoRiadku` – výrobca, dekor, rozmer: 05 Podlaha, 06 – 16, 18); inak **práca** (01,
+ * 03, 04, 17). Krok skriptu potom nepíše materiál ako „práce“ („Zvoliť 10 položiek v Stavbe – materiál“).
+ */
+export type DruhDlazdice = 'praca' | 'vec' | 'polozka'
+
+export function druhDlazdice(definicia: Pick<DefiniciaKonfiguratora, 'udajeDoRiadku' | 'kroky'>, dl: Pick<Dlazdica, 'mnozstvo'>): DruhDlazdice {
+  if (dl.mnozstvo.druh === 'kusyVMiestnostiach') return 'vec'
+  return jeKonfiguratorVyrobkov(definicia) ? 'polozka' : 'praca'
+}
+
+/** Konfigurátor materiálu alebo výrobkov (`druhDlazdice`): skupina materiálu k práci (`zPrace`) alebo údaje výrobku v riadku. */
+function jeKonfiguratorVyrobkov(definicia: Pick<DefiniciaKonfiguratora, 'udajeDoRiadku' | 'kroky'>): boolean {
+  return definicia.udajeDoRiadku === true || definicia.kroky.some((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])].some((x) => x.mnozstvo.druh === 'zPrace'))
+}
+
+/** Definícia modulu zákazky: pripnutá revízia modulu, inak aktívna (ako `KonfiguratoryZakazky` rámu). */
+function definiciaVZakazke(moduly: readonly { kod: string; konfig: { definiciaId: string } | null }[], k: { definicie: Readonly<Record<string, DefiniciaKonfiguratora>>; aktivne: Readonly<Record<string, string>> }, modul: string): DefiniciaKonfiguratora | undefined {
+  const id = moduly.find((m) => m.kod === modul)?.konfig?.definiciaId ?? k.aktivne[modul]
+  return id ? k.definicie[id] : undefined
+}
+
+/**
  * `JeVec` nad definíciami zákazky (pripnutá revízia modulu, inak aktívna – ako `KonfiguratoryZakazky` rámu); dlaždica,
  * ktorú definícia nemá, nie je vec.
  */
 export function jeVecVZakazke(moduly: readonly { kod: string; konfig: { definiciaId: string } | null }[], k: { definicie: Readonly<Record<string, DefiniciaKonfiguratora>>; aktivne: Readonly<Record<string, string>> }): JeVec {
   return (modul, dlazdica) => {
-    const id = moduly.find((m) => m.kod === modul)?.konfig?.definiciaId ?? k.aktivne[modul]
-    const definicia = id ? k.definicie[id] : undefined
+    const definicia = definiciaVZakazke(moduly, k, modul)
     return definicia ? najdiDlazdicu(definicia, dlazdica)?.mnozstvo.druh === 'kusyVMiestnostiach' : false
+  }
+}
+
+/**
+ * Dlaždica konfigurátora zákazky je položka – materiál alebo výrobok, nie práca ani vec (`druhDlazdice`, kolo k21 C12);
+ * dlaždica, ktorú definícia nemá, nie je položka.
+ */
+export function jePolozkaVZakazke(moduly: readonly { kod: string; konfig: { definiciaId: string } | null }[], k: { definicie: Readonly<Record<string, DefiniciaKonfiguratora>>; aktivne: Readonly<Record<string, string>> }): JeVec {
+  return (modul, dlazdica) => {
+    const definicia = definiciaVZakazke(moduly, k, modul)
+    const dl = definicia ? najdiDlazdicu(definicia, dlazdica) : null
+    return definicia !== undefined && dl !== null && druhDlazdice(definicia, dl) === 'polozka'
   }
 }
 
@@ -50,9 +87,10 @@ const POLIA_TEXTOV = { poznamky: 'poznámky', termin: 'termín', platby: 'splát
 
 /**
  * Krok skriptu jednou vetou („Zapnúť konfigurátory: Stavba – práca, Batérie a sanita“, „Zvoliť 19 prác v Stavbe –
- * práca“, „Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“ – kolo k20, C2). `jeVec` = ktoré výskyty sú veci.
+ * práca“, „Zvoliť 6 vecí v konfigurátore Elektrospotrebiče“ – kolo k20, C2). `jeVec` = ktoré výskyty sú veci,
+ * `jePolozka` = ktoré sú materiál či výrobok („Zvoliť 10 položiek v Stavbe – materiál“ – kolo k21 C12).
  */
-export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora, jeVec?: JeVec): string {
+export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora, jeVec?: JeVec, jePolozka?: JeVec): string {
   switch (k.druh) {
     case 'konfiguratory':
       return `Zapnúť ${k.kody.length === 1 ? 'konfigurátor' : 'konfigurátory'}: ${zoznam(k.kody.map(nazov))}`
@@ -63,8 +101,13 @@ export function vetaKroku(k: KrokSkriptu, nazov: NazovKonfiguratora, jeVec?: JeV
     case 'rychlyStart': {
       if (k.start.druh === 'definicia') return `Rýchly štart „${k.nazov}“ ${vKonfiguratore(nazov(k.modul))}`
       const veci = jeVec ? k.start.vyskyty.filter((v) => jeVec(k.modul, v.dlazdica)).length : 0
-      const prace = k.start.vyskyty.length - veci
-      const casti = [...(prace > 0 ? [plural(prace, 'prácu', 'práce', 'prác')] : []), ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : [])]
+      const polozky = jePolozka ? k.start.vyskyty.filter((v) => !jeVec?.(k.modul, v.dlazdica) && jePolozka(k.modul, v.dlazdica)).length : 0
+      const prace = k.start.vyskyty.length - veci - polozky
+      const casti = [
+        ...(prace > 0 ? [plural(prace, 'prácu', 'práce', 'prác')] : []),
+        ...(polozky > 0 ? [plural(polozky, 'položku', 'položky', 'položiek')] : []),
+        ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : []),
+      ]
       return `Zvoliť ${zoznam(casti)} ${vKonfiguratore(nazov(k.modul))}`
     }
     case 'prirazka':
@@ -82,7 +125,7 @@ function pridanych(n: number): string {
 }
 
 /** Miesto v konfigurátore: „v Stavbe – práca“ (Stavba → v Stavbe), iný názov „v konfigurátore Okná“. */
-function vKonfiguratore(nazov: string): string {
+export function vKonfiguratore(nazov: string): string {
   return /^Stavba(\s|$)/.test(nazov) ? `v ${nazov.replace(/^Stavba/, 'Stavbe')}` : `v konfigurátore ${nazov}`
 }
 
@@ -151,14 +194,18 @@ export function vetyVysledku(v: VysledokSpustenia, nazov: NazovKonfiguratora, ro
   const jeden = moduly.length === 1 ? nazov(moduly[0] as string) : null
   const kde = jeden === null ? `v ${moduly.length}${NB}konfigurátoroch` : pocet > 0 ? doKonfiguratora(jeden) : vKonfiguratore(jeden)
   const veci = Math.min(v.veci ?? 0, vyskyty)
-  const prace = vyskyty - veci
+  // kolo k21 C12: materiál a výrobky (`druhDlazdice` – položky) nie sú „práce“
+  const polozky = Math.min(v.polozky ?? 0, vyskyty - veci)
+  const prace = vyskyty - veci - polozky
   const vyber = [...(prace > 0 ? [plural(prace, 'práca', 'práce', 'prác')] : []), ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : [])]
   let hlavna: string
   if (pocet > 0) {
-    hlavna = `${pridanych(pocet)} ${zoznam([plural(pocet, 'položka', 'položky', 'položiek'), ...vyber])} ${kde}${suma}.`
+    // položky cenníka a dlaždice-položky v jednom čísle („Pridaných 17 položiek …“ – nie „14 položiek a 3 položky“)
+    hlavna = `${pridanych(pocet + polozky)} ${zoznam([plural(pocet + polozky, 'položka', 'položky', 'položiek'), ...vyber])} ${kde}${suma}.`
   } else if (vyskyty > 0) {
-    const prvy = prace > 0 ? prace : veci
-    hlavna = `${prvy === 1 ? 'Zvolená' : prvy <= 4 ? 'Zvolené' : 'Zvolených'} ${zoznam(vyber)} ${kde}${suma}.`
+    const s = [...(prace > 0 ? [plural(prace, 'práca', 'práce', 'prác')] : []), ...(polozky > 0 ? [plural(polozky, 'položka', 'položky', 'položiek')] : []), ...(veci > 0 ? [plural(veci, 'vec', 'veci', 'vecí')] : [])]
+    const prvy = prace > 0 ? prace : polozky > 0 ? polozky : veci
+    hlavna = `${prvy === 1 ? 'Zvolená' : prvy <= 4 ? 'Zvolené' : 'Zvolených'} ${zoznam(s)} ${kde}${suma}.`
   } else if (v.operacie.length > 0) {
     hlavna = '' // doplní sa prvou vetou o zmene nižšie (zapnuté konfigurátory, prirážka, texty)
   } else {
@@ -373,7 +420,7 @@ function miestnostiVety(kody: readonly string[], miestnosti: readonly { kod: str
 
 /**
  * Vety pravidla s kartami („pridaj laminát do obývačky a spálne“, „pridaj podlahu do izieb“): „Pridané: Laminát HOME
- * Classic – Obývačka, Spálňa.“, presun z inej podlahy („Kuchyňa: z Vinyl SPC, klik do Laminát HOME Classic.“), čo karta
+ * Classic – Obývačka, Spálňa.“, presun z inej podlahy („Kuchyňa: Vinyl SPC, klik → Laminát HOME Classic.“), čo karta
  * už mala, predvolená karta („Laminát HOME Classic je predvolená voľba – inú vyberiete v konfigurátore.“), návrh „Naraz:“
  * bez miestnosti (`bezPrepojenia` = veta návrhu z iného konfigurátora, ktorý nič nemá), predvolené voľby nových kariet.
  * Nič = „Nič sa nezmenilo.“
@@ -387,10 +434,10 @@ export function vetyKariet(
   const pridane = v.karty.filter((x) => x.pridane.length > 0)
   if (pridane.length > 0) casti.push(`Pridané: ${pridane.map((x) => `${x.nazov} – ${miestnostiVety(x.pridane, miestnosti)}`).join('; ')}.`)
   for (const x of v.karty) {
-    // presun z inej podlahy – ako oznam obrazovky („Kuchyňa: z Vinyl SPC do Laminát HOME Classic“)
+    // presun z inej podlahy – ako oznam obrazovky („Kuchyňa: Vinyl SPC → Laminát HOME Classic“, kolo k21 C3)
     const podlaZdroja = new Map<string, string[]>()
     for (const p of x.presunute) podlaZdroja.set(p.z, [...(podlaZdroja.get(p.z) ?? []), p.kod])
-    for (const [z, kody] of podlaZdroja) casti.push(`${zoznam(nazvyMiestnosti(kody, miestnosti))}: z ${z} do ${x.nazov}.`)
+    for (const [z, kody] of podlaZdroja) casti.push(`${zoznam(nazvyMiestnosti(kody, miestnosti))}: ${vetaPresunu(z, x.nazov)}.`)
   }
   for (const x of v.karty) {
     if (x.uz.length === 0 || x.pridane.length > 0) continue

@@ -85,7 +85,8 @@ describe('krok rýchly štart v 02 (skript)', () => {
     expect(chybaStrazcu(r, po, DEF, AKTIVNE)).toBeNull()
     const vety = vetyVysledku(v, nazov(r), null)
     expect(vety.preskocene).toEqual(['Materiál na dlažbu – práca v Stavbe – práca nie je'])
-    expect(bez(vety.hlavna)).toBe('Zvolené 2 práce v Stavbe – materiál.')
+    // kolo k21 C12: materiál k práci nie je „práca“
+    expect(bez(vety.hlavna)).toBe('Zvolené 2 položky v Stavbe – materiál.')
   })
 
   it('„Materiál ku všetkým prácam“ sa rozvinie nad aktuálnymi prácami; skupina, ktorú zákazka má, ostane', () => {

@@ -5,7 +5,7 @@ import { DOPLNOK_CIPU } from '@/components/ui/Volba'
 import { parseNum } from '@/lib/kalkulacia'
 import type { Dlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { nastavVlastneMnozstvo, prepniPlochu } from '@/lib/konfigurator/dynamicky/akcie'
-import { cipyPloch, doPolaMnozstva, vetyPloch, type CipPlochy } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cipyPloch, doPolaMnozstva, vetaPresunu, vetyPloch, type CipPlochy } from '@/lib/konfigurator/dynamicky/pohlad'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { CipPrepinaca, RiadokEditora } from './ParameterVolby'
@@ -14,7 +14,7 @@ import { PoleCisla } from './PoleCisla'
 /**
  * „Na ktoré plochy“ (docs/KONFIGURATOR-SANITA.md §2.1 krok 1, kolo k17 U1): čipy plôch práce iného konfigurátora
  * (`aria-pressed`, „60 × 60 · Kúpeľňa, WC · 5,67 m²“); plocha iného výrobku tej istej dlaždice je tlmená s jeho menom
- * a ťuk ju presunie (`prepniPlochu` – oznam „…: z Iná dlažba do Dlažba 60 × 60“ s Vrátiť). Tiché vety: čo ťuknúť,
+ * a ťuk ju presunie (`prepniPlochu` – oznam „…: Iná dlažba → Dlažba 60 × 60“ s Vrátiť – kolo k21 C3). Tiché vety: čo ťuknúť,
  * zaniknuté plochy, chýbajúce rozmery. Bez plôch (zdroj vypnutý alebo bez práce) alebo so zadanými m² pole m²
  * (`nastavVlastneMnozstvo` – rezerva a balenia platia ďalej). Komponent nič nepočíta – plochy sú z pohľadu.
  */
@@ -25,7 +25,7 @@ export function NaKtorePlochy({ dl, vyskyt, vysledok, nazovVolby }: { dl: Dlazdi
   const fokusCipu = (plocha: string) => `[data-rz="vyskyt"][data-vyskyt="${CSS.escape(vyskyt.id)}"] [data-rz="plocha"][data-kod="${CSS.escape(plocha)}"]`
   const klik = (c: CipPlochy) => {
     const p = prepniPlochu(konfig, dl.id, vyskyt.id, c.plocha)
-    zmen(p.konfig, p.presun && c.inde ? { oznam: `${c.text}: z ${c.inde.nazov} do ${nazovVolby}`, fokus: fokusCipu(c.plocha) } : undefined)
+    zmen(p.konfig, p.presun && c.inde ? { oznam: `${c.text}: ${vetaPresunu(c.inde.nazov, nazovVolby)}`, fokus: fokusCipu(c.plocha) } : undefined)
   }
   return (
     <RiadokEditora popis="Na ktoré plochy" skupina={cipy.length > 0} rz="na-ktore-plochy">

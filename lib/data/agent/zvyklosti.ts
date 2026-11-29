@@ -21,6 +21,7 @@ import { z } from '@/lib/zod'
 import type { Zmenene } from '@/lib/sprava/typy'
 import type { BeznaVymera, PravidloMnozstva } from '@/lib/zostavy/typy'
 import { krokySkriptuSchema, novySkriptSchema, pravidloKrokuSchema, type KrokSkriptu, type VstupSkriptu } from '@/lib/agent/kroky'
+import { druhDlazdice } from '@/lib/agent/texty'
 import { rozborZvyklosti, textDokazu, vetaMalaPonuk, type Dokaz, type DruhNavrhu, type KontextRozboru, type ModulPonuky, type ObsahNavrhu, type PonukaNaRozbor } from '@/lib/agent/zvyklosti'
 import { zapisAudit } from '../jadro/audit'
 import { aktivneDefinicieDb, nacitajDefinicie, sablonaMiestnostiDb } from '../jadro/definicie'
@@ -276,6 +277,8 @@ export type StavZvyklosti = {
   bezneVymery: BeznaVymera[]
   /** veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov návrhov skriptov (fáza C k20) */
   veci: Record<string, string[]>
+  /** dlaždice-položky (materiál, výrobky – `druhDlazdice`) aktívnych definícií po konfigurátoroch – nie „práce“ (kolo k21 C12) */
+  polozkyDlazdic?: Record<string, string[]>
 }
 
 const PORADIE_DRUHOV: Record<DruhNavrhu, number> = { skript: 0, zvycajne: 1, prirazka: 2, texty: 3, prikaz: 4 }
@@ -349,6 +352,7 @@ export async function stavZvyklostiDb(tx: DbAleboTransakcia): Promise<StavZvyklo
     polozky: await polozkyCennikaDb(tx, [...ids]),
     bezneVymery,
     veci: await veciKonfiguratorovDb(tx),
+    polozkyDlazdic: await polozkyKonfiguratorovDb(tx),
   }
 }
 
@@ -568,6 +572,8 @@ export type KonfiguratorEditora = {
   textyMiestnosti: { vsetky: string; ziadne: string } | null
   /** id dlaždíc, ktoré sú veci (zdroj kusy po miestnostiach) – „Zvoliť 2 práce a 8 vecí“ ako panel Agent (fáza C k20) */
   veci: string[]
+  /** id dlaždíc, ktoré sú materiál či výrobok (`druhDlazdice`) – „Zvoliť 10 položiek v Stavbe – materiál“ (kolo k21 C12) */
+  polozky?: string[]
 }
 
 export type PodkladyEditora = {
@@ -603,6 +609,21 @@ function parametreNaOdlisenie(dl: Dlazdica): ParameterEditora[] {
  */
 function veciDefinicie(def: DefiniciaKonfiguratora | undefined): string[] {
   return (def?.kroky ?? []).flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).flatMap((d) => (d.mnozstvo.druh === 'kusyVMiestnostiach' ? [d.id] : []))
+}
+
+/** Položky aktívnej definície (materiál, výrobky – `druhDlazdice`, kolo k21 C12), aj v detailoch kroku a skryté. */
+function polozkyDefinicie(def: DefiniciaKonfiguratora | undefined): string[] {
+  return def ? def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).flatMap((d) => (druhDlazdice(def, d) === 'polozka' ? [d.id] : [])) : []
+}
+
+/** Položky aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov návrhov skriptov (kolo k21 C12). */
+export async function polozkyKonfiguratorovDb(tx: DbAleboTransakcia): Promise<Record<string, string[]>> {
+  const aktivne = await aktivneDefinicieDb(tx)
+  const definicie = await nacitajDefinicie(tx, Object.values(aktivne))
+  return Object.fromEntries(Object.entries(aktivne).flatMap(([kod, id]) => {
+    const polozky = polozkyDefinicie(definicie[id])
+    return polozky.length > 0 ? [[kod, polozky] as const] : []
+  }))
 }
 
 /** Veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov skriptov v Správe (fáza C k20). */
@@ -645,6 +666,7 @@ export async function podkladyEditoraDb(tx: DbAleboTransakcia, kroky: readonly (
         ),
         textyMiestnosti: def ? { vsetky: def.texty.vsetkyMiestnosti, ziadne: def.texty.bezMiestnosti } : null,
         veci: veciDefinicie(def),
+        polozky: polozkyDefinicie(def),
       }
     }),
     bezneVymery,

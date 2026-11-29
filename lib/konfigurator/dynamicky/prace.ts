@@ -983,8 +983,15 @@ export type DlazdicaPrikazu = {
   odporucanie?: { krok: Id; frazy: readonly string[] }
 }
 
-/** Karta pre pravidlo príkazu: voľba, ako ju vidí rozpočtár, krátky názov („laminát“) a miestnosti jej výskytu. */
-export type KartaPrikazu = { id: Id; nazov: string; kratko: string | null; kody: readonly string[] }
+/**
+ * Karta pre pravidlo príkazu: voľba, ako ju vidí rozpočtár, krátky názov („laminát“) a miestnosti jej výskytu. Karta
+ * z plôch práce iného konfigurátora (09) so stavom zdroja má aj `volne` = miestnosti, kde jej zdroj dáva voľnú plochu –
+ * príklad pod poľom agenta berie iba také (kolo k21 C2); bez stavu zdroja chýba.
+ */
+export type KartaPrikazu = { id: Id; nazov: string; kratko: string | null; kody: readonly string[]; volne?: readonly string[] }
+
+/** Stav zdroja plôch pre karty z plôch práce (`KontextAkcie` – zdroje, iné konfigurátory, konštanty výpočtu). */
+export type ZdrojKarietPrikazu = Pick<KontextAkcie, 'zdroje' | 'ine' | 'vypocet'>
 
 /** Návrh „Naraz:“ pre pravidlo príkazu: id, text čipu a tvary pre agenta (`slova`). */
 export type NavrhPrikazu = { id: Id; text: string; slova: readonly string[] }
@@ -996,20 +1003,43 @@ export type CisloPrikazu = { id: Id; nazov: string; jednotka: string }
 export type VolbaVPrikaze = { parameter: Id; id: Id; nazov: string; kratko: string | null }
 
 /** Karty dlaždice pre pravidlo príkazu (`dlazdicePrikazu`); dlaždica bez kariet = undefined. */
-function kartyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dl: Dlazdica): DlazdicaPrikazu['karty'] {
+function kartyPrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dl: Dlazdica, miestnosti: readonly Miestnost[] | null, zdroj?: ZdrojKarietPrikazu): DlazdicaPrikazu['karty'] {
   const par = parameterKariet(dl)
   if (!dl.kartyVolieb || !par) return undefined
   const stav = konfig.dlazdice[dl.id]
   const vyskyty = stav?.zapnuta ? stav.vyskyty.filter((v) => v.vlastne === null) : []
-  const volby = volbyParametra(konfig, dl.id, par).map((o) => ({
-    id: o.id,
-    nazov: o.nazov,
-    kratko: o.kratko,
-    kody: vyskyty.find((v) => volbaKarty(konfig, dl, v) === o.id)?.miestnosti ?? [],
-  }))
+  const volne = (volba: Id) => volneMiestnostiKarty(konfig, dl, volba, miestnosti, zdroj)
+  const volby = volbyParametra(konfig, dl.id, par).map((o) => {
+    const v = volne(o.id)
+    return {
+      id: o.id,
+      nazov: o.nazov,
+      kratko: o.kratko,
+      kody: vyskyty.find((x) => volbaKarty(konfig, dl, x) === o.id)?.miestnosti ?? [],
+      ...(v ? { volne: v } : {}),
+    }
+  })
   const navrhy = (dl.navrhyMiestnosti ?? []).map((n) => ({ id: n.id, text: n.text, slova: n.slova ?? [] }))
   const predvolena = (predvolenaHodnota(par) as Id | null) ?? null
   return { volby, predvolena, navrhy, frazy: dl.prepojenie?.frazy ?? [] }
+}
+
+/**
+ * Miestnosti, kde má karta z plôch práce voľnú plochu zdroja (kolo k21 C2): plochy pre túto kartu (`plochyPreKartu` –
+ * podľa prepojenia), ktoré ešte nemá iný výskyt dlaždice, a ich miestnosti v poradí zákazky – to isté, čo pravidlo
+ * „pridaj <karta> do miestnosti …“ (`pridajPlochyPrace`) naozaj pridá. Iná dlaždica alebo bez stavu zdroja undefined.
+ */
+function volneMiestnostiKarty(konfig: KonfigModulu, dl: Dlazdica, volba: Id, miestnosti: readonly Miestnost[] | null, zdroj?: ZdrojKarietPrikazu): string[] | undefined {
+  if (dl.mnozstvo.druh !== 'plochyPrace' || miestnosti === null || zdroj === undefined) return undefined
+  const z = dl.mnozstvo
+  const zdroje = zdrojPlochVolieb(z.modul, zdroj.zdroje, zdroj.ine)
+  const stav = konfig.dlazdice[dl.id]
+  const ina = new Set(stav?.zapnuta ? stav.vyskyty.filter((v) => volbaKarty(konfig, dl, v) !== volba).flatMap((v) => v.plochy ?? []) : [])
+  const uz = new Set(stav?.zapnuta ? stav.vyskyty.filter((v) => volbaKarty(konfig, dl, v) === volba).flatMap((v) => v.plochy ?? []) : [])
+  const plochy = plochyPreKartu(dl, volba, zdroje, miestnosti, zdroj.vypocet, new Set([...ina, ...uz]))
+  const vyskytyZdroja = zdroje?.[z.modul]?.konfig?.dlazdice[z.dlazdica]?.vyskyty ?? []
+  const kody = new Set(plochy.flatMap((p) => vyskytyZdroja.find((v) => v.id === p)?.miestnosti ?? []))
+  return [...miestnosti].sort((a, b) => a.poradie - b.poradie).flatMap((m) => (kody.has(m.kod) ? [m.kod] : []))
 }
 
 /** Odporúčania kroku s frázami agenta podľa hlavnej dlaždice (`Odporucanie.frazy`, kolo k16). */
@@ -1032,7 +1062,7 @@ function kusyNavrhu(dl: Pick<Dlazdica, 'navrhMnozstva'>, miestnosti: readonly Mi
  * `praceZdrojov` so stavom zdrojov zákazky); bez `prace` žiadna – pravidlo by inak zaplo stíšenú skupinu. Dlaždice bez
  * väzby na práce (Ostatný materiál) a 01 sa nemenia. S `miestnosti` (zákazka) dostane vec s návrhom aj `kusyNavrhu`.
  */
-export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null, miestnosti: readonly Miestnost[] | null = null): DlazdicaPrikazu[] {
+export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, prace: PraceZdrojov | null = null, miestnosti: readonly Miestnost[] | null = null, zdroj?: ZdrojKarietPrikazu): DlazdicaPrikazu[] {
   const odporucania = odporucaniaSFrazami(definicia)
   return dlazdiceModulu(definicia, konfig)
     .filter((x) => x.dlazdica.skryta !== true || jeZapnuta(konfig, x.dlazdica.id))
@@ -1066,7 +1096,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
       const mj = (z.druh === 'kusy' || z.druh === 'rucne') && !x.vlastna && jednotkaPrikazu(dl.mj) !== null && jednotkaPrikazu(dl.mj) !== 'ks' ? { mj: dl.mj, ...(z.druh === 'rucne' ? { rucne: true as const } : {}) } : {}
       const druh = z.druh === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z.druh === 'kusy' ? { kusy: true as const } : {}
       // karty volieb a odporúčanie s frázami (05, kolo k16) – iba pri dlaždici, ktorá ich má (01 – 04 bez zmeny)
-      const karty = x.vlastna ? undefined : kartyPrikazu(definicia, konfig, dl)
+      const karty = x.vlastna ? undefined : kartyPrikazu(definicia, konfig, dl, miestnosti, zdroj)
       const odporucanie = odporucania.get(dl.id)
       const frazy = !x.vlastna && (dl.frazy?.length ?? 0) > 0 ? { frazy: dl.frazy as string[] } : {}
       // prepojenie veci bez kariet s frázami (kolo k17): pás kroku; karty (05, 09, 10) nesú frázy v `karty`

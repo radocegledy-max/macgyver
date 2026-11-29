@@ -161,8 +161,9 @@ export function prikladyObrazovky(o: ObrazovkaAgenta, k: KontextPrikladov): stri
     .flatMap((p) => {
       if (p.text === OTVOR) return k.cisloZakazky ? [`otvor ${k.cisloZakazky}`] : []
       if (p.text === PRACA) return k.pracaKonfiguratora ? [k.pracaKonfiguratora] : []
-      // „zapni podlahy“ pri zapnutej Podlahe nič nespraví – iný vypnutý konfigurátor, alebo nič (kolo k19 C2)
-      if (k.prikaz && p.text.startsWith('zapni ') && zapnutieNicNespravi(p.text, k.prikaz)) {
+      // „zapni podlahy“ pri zapnutej Podlahe nič nespraví – iný vypnutý konfigurátor, alebo nič (kolo k19 C2); v Skladaní
+      // 05 je „podlahy“ jeho vlastná dlaždica – príkaz by sa pýtal na miestnosti, nie zapol konfigurátor (kolo k21 C2)
+      if (k.prikaz && p.text.startsWith('zapni ') && (zapnutieNicNespravi(p.text, k.prikaz) || rozpoznajPrikaz(p.text, k.prikaz).druh === 'dlazdice')) {
         const ina = prikladZapnutia(k.prikaz)
         return ina ? [ina] : []
       }

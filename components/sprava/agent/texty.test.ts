@@ -77,12 +77,14 @@ describe('texty Správy → Agent', () => {
   })
 
   it('štatistika mesiaca a čas prepočtu', () => {
-    expect(t(textStatistiky({ bezAi: 41, sAi: 6 }))).toBe('Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.')
-    expect(t(textStatistiky({ bezAi: 1, sAi: 0 }))).toBe('Tento mesiac: 1 úloha bez AI (skripty a pravidlá), 0 s AI.')
+    // kolo k21 C11: bez „0 s AI“ vedľa nákladu za AI
+    expect(t(textStatistiky({ bezAi: 41, sAi: 6 }))).toBe('Tento mesiac agent spravil 41 úloh bez AI (skripty a pravidlá) a 6 voľných príkazov s AI.')
+    expect(t(textStatistiky({ bezAi: 1, sAi: 0 }))).toBe('Tento mesiac agent spravil 1 úlohu bez AI (skripty a pravidlá) a žiadny voľný príkaz s AI.')
+    expect(t(textStatistiky({ bezAi: 0, sAi: 2 }))).toBe('Tento mesiac agent spravil 0 úloh bez AI (skripty a pravidlá) a 2 voľné príkazy s AI.')
     expect(textStatistiky({ bezAi: 0, sAi: 0 })).toBe('Tento mesiac agent zatiaľ nič nerobil.')
     // náklad AI tento mesiac – suma ako v tabuľke Spotreba (usd: 2 – 4 desatinné miesta)
-    expect(t(textNakladuAi('0.21'))).toBe('AI tento mesiac stála 0,21 USD (všetky použitia vrátane sprievodcu a textov).')
-    expect(t(textNakladuAi('0.012345'))).toBe('AI tento mesiac stála 0,0123 USD (všetky použitia vrátane sprievodcu a textov).')
+    expect(t(textNakladuAi('0.21'))).toBe('AI tento mesiac stála 0,21 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.')
+    expect(t(textNakladuAi('0.012345'))).toBe('AI tento mesiac stála 0,0123 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.')
     expect(textNakladuAi('0')).toBe('AI tento mesiac nestála nič.')
     expect(textNakladuAi('0.000000')).toBe('AI tento mesiac nestála nič.')
     expect(textPrepoctu('2026-11-24T09:05:00.000Z')).toBe('Naposledy prepočítané 24. 11. 2026 o 10:05.')

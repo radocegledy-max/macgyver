@@ -151,10 +151,14 @@ export function vratenieVyberu(kody: readonly string[], moduly: readonly ModulVy
   return moduly.filter((m) => !m.zapnuty && kody.includes(m.kod)).flatMap((m) => zmenaVPonuke(m.kod, true))
 }
 
-/** Jedna veta, prečo sa výber v kroku 1 nedá meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null. */
-export function vetaIbaNaCitanie(rezim: RezimUprav): string | null {
+/**
+ * Jedna veta, prečo sa výber v kroku 1 nedá meniť (verzia alebo rola iba na čítanie); upraviteľná verzia null.
+ * `lenCitanie` = používateľ s prístupom iba na čítanie – v odoslanej verzii bez „Zmeny urobte v novej verzii“ (kolo k21 C5).
+ */
+export function vetaIbaNaCitanie(rezim: RezimUprav, lenCitanie = false): string | null {
   switch (rezim) {
     case 'zamknute':
+      if (lenCitanie) return 'Táto verzia je odoslaná. Máte prístup iba na čítanie – výber konfigurátorov nemôžete meniť.'
       return 'Táto verzia je odoslaná (uzamknutá), preto sa výber konfigurátorov nedá meniť. Zmeny urobte v novej verzii.'
     case 'stara':
       return 'Prezeráte staršiu verziu zákazky – výber konfigurátorov sa dá meniť iba v poslednej verzii.'
