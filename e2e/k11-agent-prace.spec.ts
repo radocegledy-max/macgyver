@@ -266,7 +266,9 @@ test.describe('Admin', () => {
     await otvorStranku(page, '/sprava/agent?zalozka=ai')
     await pockajNaHydrataciu(page)
     const naklad = await nakladAiTentoMesiac()
-    const veta = Number(naklad) === 0 ? 'AI tento mesiac nestála nič.' : `AI tento mesiac stála ${usd(naklad)} – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.`
+    // kolo k22: za čo – rozpis podľa účelu so súčtom („… stála 0,27 USD: sprievodca novej zákazky 0,20 USD, …“)
+    const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const veta = Number(naklad) === 0 ? /^AI tento mesiac nestála nič\.$/ : new RegExp(`^${esc(`AI tento mesiac stála ${usd(naklad)}`)}: .+\\s\\d[\\d,]*\\sUSD\\.$`)
     const blok = page.locator('[data-rz="statistika-agenta"]')
     await expect(blok.locator('p').first()).toContainText('Tento mesiac')
     await expect(blok.locator('[data-rz="naklad-ai"]')).toHaveText(veta)
