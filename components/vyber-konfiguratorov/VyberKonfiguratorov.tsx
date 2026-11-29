@@ -12,6 +12,7 @@ import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { plural } from '@/lib/kalkulacia/format'
+import { cisloKonfiguratora } from '@/lib/konfigurator/skladanie'
 import { dalsiaDlazdica, jeSipka } from '@/lib/klavesnica/dlazdice'
 import { TRASY } from '@/lib/moduly'
 import {
@@ -53,8 +54,9 @@ const VRATIT = '[data-rz="oznam-listy"] button'
 
 /**
  * Krok 1 zákazky – Konfigurátory (Vzhľad B §4.2, Koncept 3 §4.2): otázka „Čo sa bude v tejto zákazke robiť?“,
- * dlaždice 18 konfigurátorov v štyroch skupinách so štítkom skupiny (11 px / 800 verzálky) a spodná lišta (Zákazky ·
- * „Vybrané: 3 konfigurátory“ · **Ďalej: Výmery**).
+ * dlaždice 18 konfigurátorov v štyroch skupinách so štítkom skupiny (11 px / 800 verzálky) – na dlaždici vľavo hore
+ * číslo konfigurátora 01 – 18 ako v bočnom paneli (kolo k22 C6) – a spodná lišta (Zákazky · „Vybrané: 3 konfigurátory“
+ * · **Ďalej: Výmery**).
  *
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
  * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu je
@@ -180,7 +182,15 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
                     data-tile={d.cislo}
                     data-kod={d.kod}
                     data-skryta={d.skryta || undefined}
-                    nazov={d.nazov}
+                    nazov={
+                      <>
+                        {/* číslo konfigurátora 01 – 18 ako bočný panel a Ponuka (kolo k22 C6) – vľavo hore oproti zaškrtnutiu */}
+                        <span data-rz="cislo-dlazdice" className="absolute left-3 top-2.5 text-[13px] font-extrabold leading-[22px] text-ink-2 num">
+                          {cisloKonfiguratora(d.cislo)}
+                        </span>{' '}
+                        {d.nazov}
+                      </>
+                    }
                     obrazok={d.ikona}
                     popis={d.popis ?? undefined}
                     vybrana={d.vybrana}

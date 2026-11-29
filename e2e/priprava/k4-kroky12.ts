@@ -45,9 +45,12 @@ export function krok1(page: Page): Locator {
   return page.locator('[data-rz="vyber-konfiguratorov"]')
 }
 
-/** Dlaždica konfigurátora v kroku 1 podľa viditeľného názvu (prepínacie tlačidlo s `aria-pressed`). */
+/**
+ * Dlaždica konfigurátora v kroku 1 podľa viditeľného názvu (prepínacie tlačidlo s `aria-pressed`); pred názvom je od
+ * kola k22 (C6) číslo konfigurátora („05 Podlaha“).
+ */
 export function dlazdica(page: Page, nazov: string): Locator {
-  return krok1(page).getByRole('button', { name: new RegExp(`^${nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) })
+  return krok1(page).getByRole('button', { name: new RegExp(`^(\\d{2} )?${nazov.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) })
 }
 
 /** Dlaždica podľa kódu konfigurátora (`data-kod`). */

@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { susediaKonfiguratora } from '@/components/ram/kroky'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
+import { SpodnaLista } from '@/components/ram/SpodnaLista'
 import { Stranka } from '@/components/ram/Stranka'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { TichyBlok } from '@/components/ui/TichyBlok'
@@ -11,7 +13,7 @@ import { ZalozkyOdkazy } from '@/components/ui/Zalozky'
 import { cx } from '@/components/ui/cx'
 import type { Polozka } from '@/lib/kalkulacia'
 import { plural } from '@/lib/kalkulacia/format'
-import { adresaSkladania, cisloKonfiguratora, indexKrokuSekcie, krokySkladania, maPlochuObrazka, zZo } from '@/lib/konfigurator/skladanie'
+import { adresaSkladania, cisloKonfiguratora, indexKrokuSekcie, krokySkladania, maPlochuObrazka, POSLEDNY_KROK, textDalej, zZo } from '@/lib/konfigurator/skladanie'
 import { obsahKroku, polozkySekcie, sekciaPredKrokom, sekcieSNalezom, suhrnKroku } from '@/lib/konfigurator/vyber'
 import { TRASY } from '@/lib/moduly'
 import { zmenaVPonuke } from '@/lib/pohlady/ponuka'
@@ -239,38 +241,55 @@ export function Skladanie() {
 }
 
 /**
- * Vypnutý konfigurátor otvorený priamou adresou: jedna veta a „Zapnúť v zákazke“ (tá istá operácia ako dlaždica
- * v kroku 1 a prepínač v Ponuke) alebo späť na krok 1. Čitateľ iba späť.
+ * Vypnutý konfigurátor (priama adresa, bočný panel alebo vypnutie agentom na jeho obrazovke): jedna veta, „Zapnúť
+ * v zákazke“ (tá istá operácia ako dlaždica v kroku 1 a prepínač v Ponuke) alebo späť na krok 1; Čitateľ iba späť. Dole
+ * spodná lišta ako pri ostatných konfigurátoroch (kolo k22 C6): Späť na predošlý zapnutý konfigurátor (inak Výmery)
+ * a hlavné „Ďalej: Okná“ – ďalší zapnutý v poradí modulov, inak Ponuka. Hlavné tlačidlo je iba Ďalej (Zapnúť je
+ * vedľajšie – jedno hlavné tlačidlo na obrazovke).
  */
 export function VypnutyKonfigurator() {
   const { kod, katalog, upravy, vykonaj } = useKonfigurator()
+  const moduly = useRozpocet((s) => s.rozpocet.moduly)
+  const poradie = useVysledok((v) => v.poradieModulov)
+  const { predosly, dalsi } = susediaKonfiguratora(kod, moduly, poradie)
   return (
-    <Stranka>
-      <HlavickaRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`}>
-        <div className="min-w-0">
-          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-            Tento konfigurátor je v zákazke vypnutý
-          </h1>
-          <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
+    <>
+      <Stranka>
+        <HlavickaRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`}>
+          <div className="min-w-0">
+            <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+              Tento konfigurátor je v zákazke vypnutý
+            </h1>
+            <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
+          </div>
+        </HlavickaRamu>
+        <div className="mt-6 flex flex-wrap gap-2">
+          {upravy && (
+            <Button
+              variant="secondary"
+              data-rz="zapnut-konfigurator"
+              onClick={() => {
+                vykonaj(zmenaVPonuke(kod, true))
+                // obrazovka sa zmení na prvú sekciu – focus na nadpis
+                requestAnimationFrame(() => document.querySelector<HTMLElement>(SEL_NADPISU)?.focus())
+              }}
+            >
+              Zapnúť v zákazke
+            </Button>
+          )}
+          <ButtonLink href={TRASY.konfiguratory} variant={upravy ? 'quiet' : 'secondary'}>
+            Späť na krok 1
+          </ButtonLink>
         </div>
-      </HlavickaRamu>
-      <div className="mt-6 flex flex-wrap gap-2">
-        {upravy && (
-          <Button
-            data-rz="zapnut-konfigurator"
-            onClick={() => {
-              vykonaj(zmenaVPonuke(kod, true))
-              // obrazovka sa zmení na prvú sekciu – focus na nadpis
-              requestAnimationFrame(() => document.querySelector<HTMLElement>(SEL_NADPISU)?.focus())
-            }}
-          >
-            Zapnúť v zákazke
-          </Button>
-        )}
-        <ButtonLink href={TRASY.konfiguratory} variant={upravy ? 'quiet' : 'secondary'}>
-          Späť na krok 1
-        </ButtonLink>
-      </div>
-    </Stranka>
+      </Stranka>
+      <SpodnaLista
+        spat={{ href: predosly ? adresaSkladania(predosly, { krok: POSLEDNY_KROK }) : TRASY.vymery, rz: 'spat-kroku' }}
+        dalej={{
+          href: dalsi ? adresaSkladania(dalsi) : TRASY.ponuka,
+          text: textDalej(dalsi ? { druh: 'konfigurator', kod: dalsi } : { druh: 'ponuka' }, []),
+          rz: 'dalej-kroku',
+        }}
+      />
+    </>
   )
 }

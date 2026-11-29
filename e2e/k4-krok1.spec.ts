@@ -87,8 +87,8 @@ test('klik iba vyberá a ruší výber (nenaviguje); počet v lište; Vrátiť z
   const s = spodnaLista(page)
   await expect(s.stav).toHaveText(/^Vybrané:\s2\skonfigurátory$/)
   expect(await vybraneDlazdice(page)).toEqual(['podlaha', 'dvere'])
-  // prázdny konfigurátor nemá počet položiek
-  await expect(dlazdica(page, 'Okná')).toHaveText('Okná')
+  // prázdny konfigurátor nemá počet položiek (pred názvom číslo konfigurátora – kolo k22 C6)
+  await expect(dlazdica(page, 'Okná')).toHaveText('07 Okná')
 
   await dlazdica(page, 'Okná').click()
   await expect(dlazdica(page, 'Okná')).toHaveAttribute('aria-pressed', 'true')
