@@ -147,7 +147,7 @@ describe('posledné zmeny – voľby konfigurátora a miestnosti (kolo k20 C6)',
     const d = await detailZakazky(z.zakazkaId)
     const zmeny = d?.zmeny.filter((x) => x.kedy.startsWith('2026-11-29T10:')) ?? []
     expect(zmeny.map((x) => [x.operacia, x.modul, x.predmet, x.entit])).toEqual([
-      ['miestnost.odstran', null, 'Komora', 2],
+      ['miestnost.odstran', null, 'Kuchyňa', 2],
       ['miestnost.pridaj', 'kovovyroba', 'Kuchyňa', 1],
       ['konfig.nastav', 'kovovyroba', 'HÁČIKY – Kúpeľňa 3×, Chodba 3×', 1],
     ])
