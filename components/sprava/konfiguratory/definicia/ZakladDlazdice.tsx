@@ -15,7 +15,7 @@ import { CenaEditor } from './CenaEditor'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PodmienkaPraceEditor } from './PodmienkaPrace'
-import { Blok, ikonyNaVyber, PoleCisla, PoleFraz, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
+import { Blok, ikonyNaVyber, PoleCisla, PoleFraz, PoleZnaciek, RadaOkrem, RadaZnaciek, RIADOK_PANELA, TlacidlaRiadku, VyberIkony, Zaskrtni } from './prvky'
 import { VazbaNaZakazkuEditor } from './VazbaNaZakazku'
 import { KamIdePrvyKus, TvaryVeci, ZnackyDlazdice } from './Veci'
 
@@ -236,7 +236,7 @@ export function VyberMiestnostiEditor({ popis, hodnota, onZmen, navrhy, sPrvou =
           znacky={hodnota.znacky}
           navrhy={navrhy}
           onZmen={(znacky) => onZmen({ ...hodnota, znacky: znacky.length ? znacky : hodnota.znacky })}
-          napoveda="Značky má miestnosť zo šablóny (Správa › Jednotky a miestnosti) – napríklad mokra, izba, kuchyna."
+          napoveda={<RadaZnaciek navrhy={navrhy} priklady={['mokra', 'izba', 'kuchyna']} />}
         />
       )}
       {hodnota.druh === 'soZnackou' && (sOkrem || hodnota.okrem !== undefined) && (
@@ -245,7 +245,7 @@ export function VyberMiestnostiEditor({ popis, hodnota, onZmen, navrhy, sPrvou =
           znacky={hodnota.okrem ?? []}
           navrhy={navrhy}
           onZmen={(z) => onZmen(nastavOkrem(hodnota, z))}
-          napoveda="Napríklad izby bez kúpeľne a kuchyne: izba okrem mokra, kuchyna."
+          napoveda={<RadaOkrem />}
           rz="okrem"
         />
       )}
@@ -456,7 +456,7 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                       znacky={dl.navrhMnozstva.okrem ?? []}
                       navrhy={navrhy}
                       onZmen={(z) => dl.navrhMnozstva && zmen({ ...dl, navrhMnozstva: nastavOkremNavrhu(dl.navrhMnozstva, z) })}
-                      napoveda="Napríklad do každej izby okrem kúpeľne a kuchyne: izba okrem mokra, kuchyna."
+                      napoveda={<RadaOkrem uvod="Napríklad do každej izby okrem kúpeľne a kuchyne" />}
                       rz="okrem-navrhu"
                     />
                   )}

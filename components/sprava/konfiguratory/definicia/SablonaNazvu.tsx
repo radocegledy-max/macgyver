@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
 import type { Dlazdica, Sablona, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { nahladNazvu, popisTokenu, sablonaZTokenov, tokenyZoSablony, type Token } from '@/lib/sprava/definicia/sablona'
+import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
 import { posunVZozname } from '@/lib/sprava/definicia/upravy'
+import { useEditor, useMenoZnacky } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
 
@@ -37,9 +39,13 @@ export type SablonaNazvuProps = {
 
 /**
  * Šablóna názvu riadku ako tokeny (text, voľba parametra, miestnosti, rozmer, text s podmienkou) s náhľadom na
- * ukážkovom výskyte (predvolené voľby, Kúpeľňa a WC). Prázdny text sa pri uložení vynechá, susedné texty sa zlúčia.
+ * ukážkovom výskyte (predvolené voľby; miestnosti šablóny, kam dlaždica ide – kolo k21 C8). Prázdny text sa pri
+ * uložení vynechá, susedné texty sa zlúčia. Značky v podmienkach ľudsky (k21 C7).
  */
 export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMaterialom = false, ajMaterial = false, material, rz }: SablonaNazvuProps) {
+  const { definicia, data } = useEditor()
+  const meno = useMenoZnacky()
+  const miestnosti = useMemo(() => miestnostiNahladu(data.sablonaMiestnosti, definicia), [data.sablonaMiestnosti, definicia])
   const [tokeny, setTokeny] = useState<Token[]>(() => tokenyZoSablony(sablona))
   const [posledna, setPosledna] = useState<Sablona>(sablona)
   // šablóna zvonka (Vrátiť, iná dlaždica) – tokeny znova
@@ -54,7 +60,7 @@ export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMate
     onZmen(s)
   }
   const parametre = dlazdica.parametre
-  const nahlad = nahladNazvu(sablonaZTokenov(tokeny, nahradny), dlazdica, texty, {}, material)
+  const nahlad = nahladNazvu(sablonaZTokenov(tokeny, nahradny), dlazdica, texty, {}, material, { miestnosti, def: definicia })
   const pridaj = (druh: Token['druh']) => {
     const p = parametre[0]
     const novy: Token | null =
@@ -82,7 +88,7 @@ export function SablonaNazvu({ sablona, onZmen, dlazdica, texty, nahradny, sMate
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 text-sm font-bold text-ink">
                 {i + 1}. {NAZVY[t.druh]}
-                {t.druh !== 'text' && <span className="ml-2 font-medium text-ink-2">{popisTokenu(t, dlazdica)}</span>}
+                {t.druh !== 'text' && <span className="ml-2 font-medium text-ink-2">{popisTokenu(t, dlazdica, meno)}</span>}
               </p>
               <TlacidlaRiadku
                 nazov={`časť ${i + 1}`}

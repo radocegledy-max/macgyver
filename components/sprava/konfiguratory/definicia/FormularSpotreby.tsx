@@ -34,7 +34,7 @@ import { jednotkaZakladu, textSpotrebyNaJednotku, ZAKLADY_SPOTREBY } from '@/lib
 import { nahradParameter, nastavSpotrebuVolby } from '@/lib/sprava/definicia/upravy'
 import { useEditor } from './kontext'
 import { PodmienkaPraceEditor } from './PodmienkaPrace'
-import { PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
+import { PoleCisla, PoleZnaciek, RadaZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { zname } from './ZakladDlazdice'
 
 export type FormularSpotrebyProps = {
@@ -101,7 +101,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
           znacky={z.vyber.znacky}
           navrhy={navrhy}
           onZmen={(znacky) => zmen(zmenVyberMiestnosti(s, z.vyber!.druh, znacky.length ? znacky : z.vyber!.znacky))}
-          napoveda="Značky má miestnosť zo šablóny (Správa › Jednotky a miestnosti) – napríklad mokra."
+          napoveda={<RadaZnaciek navrhy={navrhy} priklady={['mokra']} />}
         />
       )}
 

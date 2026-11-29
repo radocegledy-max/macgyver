@@ -7,8 +7,8 @@ import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { idPanelaZalozky, idZalozky, Zalozky } from '@/components/ui/Zalozky'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, ParameterCeny } from '@/lib/kalkulacia/konfigurator/typy'
 import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type CastDlazdice } from '@/lib/sprava/definicia/chyby'
-import { cenaDlazdice } from '@/lib/sprava/definicia/nahlad'
-import { nahladNazvu } from '@/lib/sprava/definicia/sablona'
+import { cenaDlazdice, miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
+import { nahladNazvu, type UkazkaNazvu } from '@/lib/sprava/definicia/sablona'
 import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
@@ -41,9 +41,9 @@ function novaVKroku(def: DefiniciaKonfiguratora, krokId: Id, zdroje: readonly Zd
  * Príklad názvu riadku veci pre vetu náhľadu: názov prvého riadku zo šablóny; keď šablóna bez zvolenej voľby dá iba
  * príponu („ – Kúpeľňa“ – výrobok bez predvolenej voľby, k17), predsadí sa názov súčasti.
  */
-function prikladRiadku(dl: Dlazdica, texty: DefiniciaKonfiguratora['texty']): string {
+function prikladRiadku(dl: Dlazdica, texty: DefiniciaKonfiguratora['texty'], ukazka?: UkazkaNazvu): string {
   const s = dl.sucasti[0]!
-  const n = nahladNazvu(s.nazovRiadku, dl, texty)
+  const n = nahladNazvu(s.nazovRiadku, dl, texty, {}, undefined, ukazka)
   if (!n.trim()) return s.nazov
   return /^\s*[–-]/.test(n) ? `${s.nazov} ${n.trim()}` : n
 }
@@ -172,6 +172,8 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     return (v?.katalog ? polozky[v.katalog]?.nazov : undefined) ?? v?.nazov ?? dl.nazov
   }, [dl, polozky])
   const aktivna = zalozky.some((z) => z.kluc === zalozka) ? zalozka : 'zaklad'
+  // ukážka názvu riadku: miestnosti šablóny, kam dlaždica ide (k21 C8)
+  const ukazka = useMemo<UkazkaNazvu>(() => ({ miestnosti: miestnostiNahladu(data.sablonaMiestnosti, definicia), def: novaDef }), [data.sablonaMiestnosti, definicia, novaDef])
 
   return (
     <PanelEditora
@@ -210,7 +212,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
             {dl.sucasti.length > 0 ? (
               <>
                 Riadky v rozpočte: <strong className="font-bold text-ink">{dl.sucasti.filter((x) => x.zapnuta).length}</strong> pri každom kuse
-                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{prikladRiadku(dl, definicia.texty)}“.
+                {dl.sucasti.some((x) => !x.zapnuta) && `, ďalšie ${dl.sucasti.filter((x) => !x.zapnuta).length} v „Ešte sa hodí“`} – napríklad „{prikladRiadku(dl, definicia.texty, ukazka)}“.
               </>
             ) : (
               'Vec zatiaľ nemá riadky – pridajte ich v záložke Z čoho sa skladá.'
@@ -218,7 +220,7 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
           </p>
         ) : (
           <p className="mt-2 text-[13px] font-medium text-ink-2">
-            Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty, {}, sMaterialom ? materialNahladu : undefined) || '—'}</strong>
+            Riadok v rozpočte: <strong className="font-bold text-ink">{nahladNazvu(dl.nazovRiadku, dl, definicia.texty, {}, sMaterialom ? materialNahladu : undefined, ukazka) || '—'}</strong>
           </p>
         )}
       </Blok>

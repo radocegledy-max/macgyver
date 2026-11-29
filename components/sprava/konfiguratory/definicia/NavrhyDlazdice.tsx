@@ -23,13 +23,13 @@ import {
   parametreTu,
   zmenDlazdicuTam,
 } from '@/lib/sprava/definicia/k17'
-import { ineNahladu, miestnostiNahladu, nahladNavrhu, textPredpokladu, uvodNahladu } from '@/lib/sprava/definicia/nahlad'
+import { ineNahladu, miestnostiNahladu, nahladNavrhu, predpokladPrepojenia, textPredpokladu, uvodNahladu } from '@/lib/sprava/definicia/nahlad'
 import { bezPoli, posunVZozname, sFrazami, vsetkyDlazdice, znackyPravidiel } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { MODULY } from '@/lib/moduly'
-import { useEditor } from './kontext'
+import { useEditor, useMenoZnacky } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
-import { Blok, PoleCisla, PoleFraz, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
+import { Blok, PoleCisla, PoleFraz, PoleZnaciek, RadaOkrem, RadaZnaciek, RIADOK_PANELA, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { zname } from './ZakladDlazdice'
 
 /**
@@ -51,7 +51,7 @@ export function NavrhyDlazdice({ dl, zmen, def }: { dl: Dlazdica; zmen: (dl: Dla
   return (
     <div data-rz="navrhy-dlazdice">
       {(dl.mnozstvo.druh === 'miestnosti' || dl.navrhyMiestnosti !== undefined) && <NavrhyNaraz dl={dl} zmen={zmen} def={def} miestnosti={miestnosti} ine={nahlad.ine} />}
-      <PrepojenieEditor dl={dl} zmen={zmen} def={def} ine={ine} predpoklad={nahlad.predpoklady.find((p) => p.modul === dl.prepojenie?.modul) ?? null} miestnosti={miestnosti} stavIne={nahlad.ine} k17={k17} />
+      <PrepojenieEditor dl={dl} zmen={zmen} def={def} ine={ine} predpoklad={predpokladPrepojenia(nahlad.predpoklady, dl.prepojenie)} miestnosti={miestnosti} stavIne={nahlad.ine} k17={k17} />
       <PoznamkyEditor dl={dl} zmen={zmen} def={def} k17={k17} />
     </div>
   )
@@ -144,7 +144,7 @@ function ZnackyVyberu({ vyber, navrhy, onZmen }: { vyber: Extract<VyberMiestnost
         znacky={vyber.znacky}
         navrhy={navrhy}
         onZmen={(z) => onZmen({ ...vyber, znacky: z.length ? z : vyber.znacky })}
-        napoveda="Značky má miestnosť zo šablóny (Správa › Jednotky a miestnosti) – napríklad izba, mokra, kuchyna."
+        napoveda={<RadaZnaciek navrhy={navrhy} priklady={['izba', 'mokra', 'kuchyna']} />}
       />
       {vyber.druh === 'soZnackou' && (
         <PoleZnaciek
@@ -152,7 +152,7 @@ function ZnackyVyberu({ vyber, navrhy, onZmen }: { vyber: Extract<VyberMiestnost
           znacky={vyber.okrem ?? []}
           navrhy={navrhy}
           onZmen={(z) => onZmen(nastavOkrem(vyber, z))}
-          napoveda="Napríklad izby bez kúpeľne a kuchyne: izba okrem mokra, kuchyna."
+          napoveda={<RadaOkrem />}
           rz="okrem"
         />
       )}
@@ -388,7 +388,8 @@ function PrepojenieEditor({
                 .
               </>
             )}
-            {predpoklad && skupiny.length === 0 && ' Pri tejto voľbe sa nenavrhne nič – skontrolujte tabuľku vyššie.'}
+            {/* bez miestností tam sa nenavrhne nič už podľa prvej vety – tabuľka za to nemôže (k21 B6) */}
+            {predpoklad && skupiny.length === 0 && (predpoklad.miestnosti.length > 0 || predpoklad.bezMiestnosti) && ' Pri tejto voľbe sa nenavrhne nič – skontrolujte tabuľku vyššie.'}
           </p>
         </div>
       )}
@@ -401,6 +402,7 @@ function PrepojenieEditor({
  * [Nástenné]“ v poradí (prvá zhoda vyhráva), pridať, posunúť, odobrať; ostatné miestnosti idú podľa riadku „Ostatné“.
  */
 function PodlaMiestnosti({ pr, nastav, volbyTu, znacky }: { pr: Prepojenie; nastav: (p: Prepojenie) => void; volbyTu: readonly { id: Id; nazov: string }[]; znacky: readonly string[] }) {
+  const meno = useMenoZnacky()
   const pravidla = pr.podlaMiestnosti ?? []
   const zmenPravidlo = (i: number, x: { znacka: string; volba: Id }) => nastav(nastavPodlaMiestnosti(pr, pravidla.map((y, j) => (j === i ? x : y))))
   const volna = znacky.find((z) => !pravidla.some((x) => x.znacka === z)) ?? 'mokra'
@@ -415,7 +417,7 @@ function PodlaMiestnosti({ pr, nastav, volbyTu, znacky }: { pr: Prepojenie; nast
               <VyberPola popis={`${i + 1}. miestnosť so značkou`} value={x.znacka} onChange={(e) => zmenPravidlo(i, { ...x, znacka: e.currentTarget.value })} className="min-w-0 flex-1 basis-40">
                 {[...new Set([x.znacka, ...znacky])].map((z) => (
                   <option key={z} value={z}>
-                    {z}
+                    {meno(z)}
                   </option>
                 ))}
               </VyberPola>
