@@ -59,6 +59,8 @@ describe('popis operácie', () => {
   it('neznáma operácia podľa entity (založenie, zmazanie, zmena)', () => {
     expect(popisOperacie(zaznam({ operacia: 'nieco.nove', entita: 'dodavatel', pole: null, stara: null, nova: { nazov: 'X' } }))).toBe('Založené – dodávateľ')
     expect(popisOperacie(zaznam({ operacia: null, entita: 'katalog_polozka', pole: null, stara: { nazov: 'X' }, nova: null }))).toBe('Zmazané – položka cenníka')
+    // zmazaná položka cenníka (aj tá, ktorú „Zahodiť zmeny“ v Dlaždiciach a voľbách zmazalo – k21 B1) ľudsky, nie „Zmazané – …“
+    expect(popisOperacie(zaznam({ operacia: 'cennik.zmaz', entita: 'katalog_polozka', pole: null, stara: { nazov: 'X' }, nova: null }))).toBe('Zmazaná položka cenníka')
     expect(popisOperacie(zaznam({ operacia: null, entita: 'nieco', pole: 'x' }))).toBe('Zmena – nieco')
   })
 })
@@ -310,7 +312,7 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
         nova: { id: 'dlazba', nazov: 'Dlažba', parametre: [{ id: 'format', nazov: 'Formát', volby: formaty.slice(0, 1), predvolena: 'a' }], sucasti: [{ id: 's', nazov: 'Špárovanie' }] },
       }),
     )
-    expect(r).toMatchObject({ co: 'Upravené dlaždice a voľby', predmet: 'Stavba – práca · podoba 2', pole: 'Dlaždica Dlažba – odobratá voľba 30 × 30', stara: '60 × 60, 30 × 30', nova: '60 × 60' })
+    expect(r).toMatchObject({ co: 'Upravené dlaždice a voľby', predmet: 'Stavba – práca · podoba 2', pole: 'Dlaždica Dlažba – odstránená voľba 30 × 30', stara: '60 × 60, 30 × 30', nova: '60 × 60' })
     // časť bez id (neúplný starý záznam) – súhrn ako doteraz
     expect(
       riadokHistorie(zaznam({ entita: 'konfigurator_definicia', pole: 'dlazdica:x', stara: { nazov: 'Dlažba', parametre: [{}, {}], sucasti: [{}] }, nova: { nazov: 'Dlažba', parametre: [{}, {}, {}], sucasti: [{}] } })),
@@ -385,7 +387,7 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
     const r = riadokHistorie(
       zaznam({ entita: 'konfig', entitaId: 'stavba-praca/dlazba', operacia: 'konfig.nastav', pole: 'dlazdica', stara: null, nova: { zapnuta: true, vyskyty: [{}, {}] }, zakazka: { id: 'z', nazov: 'Byt', cislo: '2026-001' } }),
     )
-    expect(r).toMatchObject({ co: 'Voľby v konfigurátore', predmet: 'Stavba – práca', pole: 'Dlaždica', stara: '—', nova: 'zapnutá · 2\u00a0výskyty' })
+    expect(r).toMatchObject({ co: 'Voľby v konfigurátore', predmet: 'Stavba – práca', pole: 'Dlaždica', stara: null, nova: 'zapnutá · 2\u00a0výskyty' })
     expect(t(hodnotaHistorie('konfig', 'prepisCeny', { predajMj: '50', nakupMj: '41.6667' }))).toBe('50,00 € (nákup 41,6667 €)')
     expect(hodnotaHistorie('konfig', 'vlastneVolby', [{ nazov: '90 × 90' }, { nazov: 'Rybia kosť' }])).toBe('90 × 90, Rybia kosť')
     expect(hodnotaHistorie('konfig', 'vlastnaDlazdica', { nazov: 'Montáž lišty' })).toBe('Montáž lišty')
@@ -427,7 +429,7 @@ describe('História definície – rozdiel z uložených hodnôt (kolo k21 B10)'
   ]
   const podlaha = (z: Record<string, unknown> = {}) => ({ id: 'podlaha', nazov: 'Plávajúca podlaha', parametre: [{ id: 'typ', nazov: 'Typ', volby: VOLBY, predvolena: 'laminat' }], sucasti: [], ...z })
 
-  it('odobratá predvolená voľba: obe zmeny v poli, hodnoty prvej (nie „z X → na X“)', () => {
+  it('odstránená predvolená voľba: obe zmeny v poli, hodnoty prvej (nie „z X → na X“)', () => {
     const r = riadokHistorie(
       zaznam({
         entita: 'konfigurator_definicia',
@@ -437,7 +439,7 @@ describe('História definície – rozdiel z uložených hodnôt (kolo k21 B10)'
         nova: podlaha({ parametre: [{ id: 'typ', nazov: 'Typ', volby: VOLBY.slice(1), predvolena: null }] }),
       }),
     )
-    expect(r).toMatchObject({ pole: 'Dlaždica Plávajúca podlaha – odobratá voľba Laminát, bez predvolenej voľby', stara: 'Laminát, Vinyl', nova: 'Vinyl' })
+    expect(r).toMatchObject({ pole: 'Dlaždica Plávajúca podlaha – odstránená voľba Laminát, bez predvolenej voľby', stara: 'Laminát, Vinyl', nova: 'Vinyl' })
     expect(r.stara).not.toBe(r.nova)
   })
 
@@ -461,7 +463,7 @@ describe('História definície – rozdiel z uložených hodnôt (kolo k21 B10)'
       stara: 'Laminát, Vinyl',
       nova: 'Laminát, Vinyl, Parkety',
     })
-    expect(rozdielCastiDefinicie('dlazdica:podlaha', podlaha({ sucasti: [{ id: 's', nazov: 'Podložka' }] }), podlaha({ sucasti: [] }))?.pole).toBe('Dlaždica Plávajúca podlaha – odobratá súčasť Podložka')
+    expect(rozdielCastiDefinicie('dlazdica:podlaha', podlaha({ sucasti: [{ id: 's', nazov: 'Podložka' }] }), podlaha({ sucasti: [] }))?.pole).toBe('Dlaždica Plávajúca podlaha – odstránená súčasť Podložka')
     expect(rozdielCastiDefinicie('dlazdica:podlaha', podlaha({ mj: 'm²' }), podlaha({ mj: 'bm' }))).toEqual({ pole: 'Dlaždica Plávajúca podlaha – zmenené: jednotka', stara: 'm²', nova: 'bm' })
     expect(rozdielCastiDefinicie('dlazdica:podlaha', podlaha({ mnozstvo: { druh: 'a' } }), podlaha({ mnozstvo: { druh: 'b' } }))).toEqual({ pole: 'Dlaždica Plávajúca podlaha – zmenené: množstvo', stara: 'pôvodné', nova: 'upravené' })
     expect(rozdielCastiDefinicie('dlazdica:podlaha', podlaha(), podlaha({ parametre: [{ id: 'typ', nazov: 'Typ', volby: VOLBY, predvolena: 'laminat', podmienka: { x: 1 } }] }))?.pole).toBe(
@@ -519,21 +521,23 @@ describe('História definície – rozdiel z uložených hodnôt (kolo k21 B10)'
     expect(t(rozdielCastiDefinicie('rychlyStart:k', start(), start({ vyskyty: [{}] }))?.pole ?? null)).toBe('Rýchly štart Kúpeľňa – zmenené výskyty')
     expect(t(rozdielCastiDefinicie('rychlyStart:k', start(), start({ vyskyty: [{}] }))?.nova ?? null)).toBe('1 výskyt')
     expect(rozdielCastiDefinicie('rychlyStart:k', null, start())?.pole).toBe('Rýchly štart Kúpeľňa – pridaný')
+    // pridaná časť: stará hodnota nie je – História ukáže iba novú, bez „— →“ (fáza C k21)
+    expect(rozdielCastiDefinicie('rychlyStart:k', null, start())?.stara).toBeNull()
     expect(rozdielCastiDefinicie('krok:k', { nazov: 'Búranie', dlazdice: [] }, null)?.pole).toBe('Krok Búranie – odstránený')
   })
 
   it('podoba dlaždíc a volieb ľudsky: v Správe pre nové zákazky, v zákazke zo Správy; automatická snímka ceny', () => {
     const sprava = riadokHistorie(zaznam({ entita: 'nastavenie_modulu', entitaId: 'stavba-praca', operacia: 'definicia.uloz', pole: 'definiciaId', stara: 'r3', nova: 'r4' }))
     expect(sprava).toMatchObject({ pole: 'Dlaždice a voľby pre nové zákazky', stara: 'doterajšia podoba – zákazky si ju nechali', nova: 'upravená podoba' })
-    expect(riadokHistorie(zaznam({ entita: 'nastavenie_modulu', entitaId: 'okna', pole: 'definiciaId', stara: null, nova: 'r1' }))).toMatchObject({ stara: '—', nova: 'prvá podoba' })
+    expect(riadokHistorie(zaznam({ entita: 'nastavenie_modulu', entitaId: 'okna', pole: 'definiciaId', stara: null, nova: 'r1' }))).toMatchObject({ stara: null, nova: 'prvá podoba' })
     const zakazka = riadokHistorie(zaznam({ entita: 'konfig', entitaId: 'stavba-praca', operacia: 'konfig.nastav', pole: 'definiciaId', stara: null, nova: 'r4', zakazka: { id: 'z', nazov: 'Byt', cislo: '' } }))
-    expect(zakazka).toMatchObject({ pole: 'Dlaždice a voľby zo Správy', stara: '—', nova: 'podoba k tomuto dňu' })
+    expect(zakazka).toMatchObject({ pole: 'Dlaždice a voľby zo Správy', stara: null, nova: 'podoba k tomuto dňu' })
     expect(riadokHistorie(zaznam({ entita: 'konfig', entitaId: 'stavba-praca', pole: 'definiciaId', stara: 'r3', nova: 'r4' }))).toMatchObject({ stara: 'predošlá podoba' })
     expect(JSON.stringify([sprava, zakazka])).not.toMatch(/revízi|pripnut/)
     const cena = riadokHistorie(
       zaznam({ entita: 'konfig', entitaId: 'stavba-praca/k1', operacia: 'konfig.nastav', pole: 'cena', stara: null, nova: { nakupMj: '4', cennikovaCena: null, rabat: null, platnostOd: '2026-11-29', nazov: 'Biela farba' } }),
     )
-    expect(cena).toMatchObject({ co: 'Cena z cenníka zapamätaná automaticky', predmet: 'Stavba – práca · Biela farba', pole: 'Cena v zákazke', stara: '—' })
+    expect(cena).toMatchObject({ co: 'Cena z cenníka zapamätaná automaticky', predmet: 'Stavba – práca · Biela farba', pole: 'Cena v zákazke', stara: null })
     expect(t(cena.nova)).toBe('nákup 4,00 € · od 29. 11. 2026')
     expect(riadokHistorie(zaznam({ entita: 'konfig', entitaId: 'stavba-praca/k1', operacia: 'konfig.nastav', pole: 'cena', stara: { nakupMj: '4' }, nova: null })).predmet).toBe('Stavba – práca')
   })
@@ -563,6 +567,9 @@ describe('agent – skripty a pravidlá „zvyčajne aj“ (kolo k10)', () => {
     const start = [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Z', start: { druh: 'vyskyty', vyskyty: ['merace', 'wc', 'umyvadlo'].map((dlazdica) => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null })) } }]
     expect(t(hodnotaHistorie('agent_skript', 'kroky', start, { 'veci:zdravotechnika': 'wc umyvadlo sprcha' }))).toBe('1 krok: Zvoliť 1 prácu a 2 veci v konfigurátore Zdravotechnika')
     expect(t(hodnotaHistorie('agent_skript', 'kroky', start))).toBe('1 krok: Zvoliť 3 práce v konfigurátore Zdravotechnika')
+    // položky (materiál, výrobky – `polozky:<kód>`) ako editor skriptu a panel Agent, nie „práce“ (fáza C k21, C12)
+    const material = [{ druh: 'rychlyStart', modul: 'stavba-material', nazov: '', start: { druh: 'vyskyty', vyskyty: ['matDlazba', 'matObklad', 'pur'].map((dlazdica) => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null })) } }]
+    expect(t(hodnotaHistorie('agent_skript', 'kroky', material, { 'polozky:stavba-material': 'matDlazba matObklad pur matPodlaha' }))).toBe('1 krok: Zvoliť 3 položky v Stavbe – materiál')
     expect(hodnotaHistorie('agent_skript', 'frazy', ['kúpeľňa', 'wc'])).toBe('„kúpeľňa“, „wc“')
     expect(hodnotaHistorie('agent_skript', 'frazy', [])).toBe('bez fráz')
     expect(hodnotaHistorie('agent_skript', 'povod', 'zakazka')).toBe('zo zákazky')

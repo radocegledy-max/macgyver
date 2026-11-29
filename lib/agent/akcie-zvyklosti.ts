@@ -17,6 +17,7 @@ import {
   nastavPravidloDb,
   pocetCakajucichNavrhovDb,
   podkladyEditoraDb,
+  polozkyKonfiguratorovDb,
   prepocitajZvyklostiDb,
   prijmiNavrhDb,
   stavZvyklostiDb,
@@ -150,9 +151,14 @@ export async function podkladyEditoraSkriptov(kroky: KrokSkriptu[][] = []): Prom
   })
 }
 
-/** Veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov skriptov v Histórii zmien (fáza C k20). */
-export async function veciKonfiguratorov(): Promise<Odpoved<{ veci: Record<string, string[]> }>> {
-  return admin('veciKonfiguratorov', async () => ({ ok: true, veci: await db().transaction((tx) => veciKonfiguratorovDb(tx), CITANIE) }))
+/**
+ * Veci a položky (materiál, výrobky) aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov skriptov
+ * v Histórii zmien ako panel Agent a editor skriptu (veci fáza C k20, položky fáza C k21).
+ */
+export async function veciKonfiguratorov(): Promise<Odpoved<{ veci: Record<string, string[]>; polozky: Record<string, string[]> }>> {
+  return admin('veciKonfiguratorov', async () =>
+    db().transaction(async (tx) => ({ ok: true as const, veci: await veciKonfiguratorovDb(tx), polozky: await polozkyKonfiguratorovDb(tx) }), CITANIE),
+  )
 }
 
 /** Návrh skriptu z čakajúceho návrhu na „Upraviť a prijať“ (editor s predvyplnenými krokmi); rozhodnutý → neexistuje. */

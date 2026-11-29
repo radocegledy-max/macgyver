@@ -44,7 +44,7 @@ test.describe('Admin', () => {
     const chyby = sledujChyby(page)
     await otvorStranku(page, ADRESA)
     await expect(page.getByRole('tab', { name: 'Dlaždice a voľby', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(revízia 1)')
+    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(podoba 1)')
     await expect(page.locator('[data-krok-id]')).toHaveCount(7)
     await expect(page.locator('[data-krok-id]').first().getByRole('heading', { level: 2 })).toHaveText('1. Búranie')
     expect(nb((await page.getByRole('button', { name: 'Upraviť dlaždicu Stará omietka' }).textContent()) ?? '')).toContain('4,80 € / m²')
@@ -112,7 +112,7 @@ test.describe('Admin', () => {
     const po = (await rozpocetZakazkyK7(stara)).moduly.find((m) => m.kod === KOD)!
     expect(po.konfig).toEqual(pred.konfig)
     expect(po.polozky).toEqual(pred.polozky)
-    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(revízia 2)')
+    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(podoba 2)')
 
     // nová zákazka dostane novú podobu: 90 × 90 diagonálne = položka „formát do 90 cm“ × 1,20
     const nova = await zalozZakazkuSMiestnostami(`${PREDPONA} nová`)

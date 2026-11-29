@@ -3,12 +3,12 @@
  * typ operácie – presne alebo predponou „cennik.“, entita, zdroj) a hodnoty pre filtre. Bez kontroly oprávnení
  * (iba Admin – lib/sprava/akcie.ts). Osobné údaje klienta v AuditLogu nie sú (lib/data/jadro/zakazky.ts).
  */
-import { and, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { auditLog, pouzivatel, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import { modulPodlaKodu } from '@/lib/moduly'
 import type { FiltreHistorie, Strana, ZaznamHistorie } from '@/lib/sprava/typy'
-import type { FilterHistorie } from '@/lib/sprava/vstupy'
+import { ENTITY_ZAKAZIEK, type FilterHistorie } from '@/lib/sprava/vstupy'
 import { jsonbAkoText } from '../jadro/audit'
 
 /** Operácia presne, alebo s bodkou na konci predpona („cennik.“ = všetky operácie cenníka). */
@@ -60,7 +60,9 @@ function podmienky(f: FilterHistorie): SQL | undefined {
   if (f.do) p.push(sql`${auditLog.kedy} < ((${f.do}::date + 1)::timestamp at time zone 'Europe/Bratislava')`)
   if (f.operacia) p.push(podmienkaOperacie(f.operacia))
   if (f.operacie) p.push(or(...f.operacie.map(podmienkaOperacie)) as SQL)
-  if (f.mimoZakaziek) p.push(isNull(auditLog.zakazkaId))
+  // mimo zákaziek = zmeny Správy; záznamy zmazanej zákazky (entita zákazky bez zákazky) majú vlastný filter (fáza C k21)
+  if (f.mimoZakaziek) p.push(isNull(auditLog.zakazkaId), notInArray(auditLog.entita, [...ENTITY_ZAKAZIEK]))
+  if (f.zmazaneZakazky) p.push(isNull(auditLog.zakazkaId), inArray(auditLog.entita, [...ENTITY_ZAKAZIEK]))
   if (f.entita) p.push(eq(auditLog.entita, f.entita))
   if (f.zdroj) p.push(eq(auditLog.zdroj, f.zdroj))
   return p.length ? and(...p) : undefined

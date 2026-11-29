@@ -11,6 +11,7 @@ import { modulPodlaKodu } from '@/lib/moduly'
 import { nazovStavu, STAVY_ZAKAZKY } from '@/lib/pohlady/evidencia'
 import { hodnotaPola, nazovPola } from '@/lib/pohlady/zakazky'
 import type { ZaznamHistorie } from '@/lib/sprava/typy'
+import { ENTITY_ZAKAZIEK } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { kodZNazvu, nazovZnacky } from '@/components/sprava/ciselniky/znacky'
 
@@ -108,6 +109,8 @@ const OPERACIE: Record<string, string> = {
   'cennik.uprav': 'Upravená položka cenníka',
   'cennik.archivuj': 'Archivovaná položka cenníka',
   'cennik.obnov': 'Obnovená položka cenníka',
+  // aj položka založená v Dlaždiciach a voľbách, ktorú „Zahodiť zmeny“ zmazalo (k21 B1)
+  'cennik.zmaz': 'Zmazaná položka cenníka',
   'cennik.duplikuj': 'Kópia položky cenníka',
   'cennik.cena': 'Nová cena v cenníku',
   'cennik.zmenaCien': 'Hromadná zmena cien',
@@ -465,7 +468,8 @@ const POVOD_SKRIPTU: Record<string, string> = { rucne: 'v Správe', zakazka: 'zo
 
 /**
  * Skript agenta v histórii: kroky ako vety („2 kroky: Zapnúť konfigurátor: Okná · …“), frázy a pôvod slovami. Veci
- * konfigurátorov dodá stránka v `mena` (`veci:<kód>` → id dlaždíc oddelené medzerou) – „1 prácu a 3 veci“ (fáza C k20).
+ * a položky konfigurátorov dodá stránka v `mena` (`veci:<kód>`, `polozky:<kód>` → id dlaždíc oddelené medzerou) –
+ * „1 prácu a 3 veci“ (fáza C k20), „3 položky v Stavbe – materiál“ ako panel Agent a editor skriptu (fáza C k21).
  */
 function textSkriptu(pole: string, x: unknown, mena: Readonly<Record<string, string>>): string | null {
   if (pole === 'kroky' && Array.isArray(x)) {
@@ -473,7 +477,8 @@ function textSkriptu(pole: string, x: unknown, mena: Readonly<Record<string, str
     if (!kroky) return plural(x.length, 'krok', 'kroky', 'krokov')
     const nazov = (kod: string) => modulPodlaKodu(kod)?.nazov ?? kod
     const jeVec = (modul: string, dlazdica: string) => (mena[`veci:${modul}`] ?? '').split(' ').includes(dlazdica)
-    return skrat(`${plural(kroky.length, 'krok', 'kroky', 'krokov')}: ${kroky.map((k) => vetaKroku(k, nazov, jeVec)).join(' · ')}`)
+    const jePolozka = (modul: string, dlazdica: string) => (mena[`polozky:${modul}`] ?? '').split(' ').includes(dlazdica)
+    return skrat(`${plural(kroky.length, 'krok', 'kroky', 'krokov')}: ${kroky.map((k) => vetaKroku(k, nazov, jeVec, jePolozka)).join(' · ')}`)
   }
   if (pole === 'frazy' && Array.isArray(x)) return x.length ? skrat(x.filter((f) => typeof f === 'string').map((f) => `„${f}“`).join(', ')) : 'bez fráz'
   if (pole === 'povod' && typeof x === 'string') return POVOD_SKRIPTU[x] ?? x
@@ -563,7 +568,8 @@ const NAZVY_V_AUDITE = new Set(['nazvyKrokov', 'nazvyStartov', 'nazvyDlazdic'])
  * Laminát“), `stara` → `nova` = konkrétne hodnoty prvej zmeny („Laminát, Vinyl → Vinyl“, „6. z 7 → 5. z 7“). Nie súhrn
  * „Plávajúca podlaha · 1 parameter → to isté“.
  */
-export type RozdielCasti = { pole: string; stara: string; nova: string }
+/** `stara` null = predtým nebolo nič (pridaná časť, prvá podoba) – História ukáže iba novú hodnotu bez šípky. */
+export type RozdielCasti = { pole: string; stara: string | null; nova: string }
 
 type Zmena = { veta: string; stara: string; nova: string }
 type Obj = Record<string, unknown>
@@ -613,7 +619,8 @@ function zmenyZoznamu(vsetkyStare: readonly Obj[], vsetkyNove: readonly Obj[], s
   const nove = vsetkyNove.filter(idZ)
   const a = new Map(stare.map((o) => [idZ(o), o]))
   const b = new Map(nove.map((o) => [idZ(o), o]))
-  for (const o of stare) if (!b.has(idZ(o))) out.push({ veta: veta(tvar(s, 'odobratá', 'odobratý'), s.slovo, menoZ(o)), stara: vymenuj(stare, s), nova: vymenuj(nove, s) })
+  // „odstránená voľba“ – tým istým slovom ako veta editora („Voľba „Laminát“ je odstránená“, fáza C k21)
+  for (const o of stare) if (!b.has(idZ(o))) out.push({ veta: veta(tvar(s, 'odstránená', 'odstránený'), s.slovo, menoZ(o)), stara: vymenuj(stare, s), nova: vymenuj(nove, s) })
   for (const o of nove) if (!a.has(idZ(o))) out.push({ veta: veta(tvar(s, 'pridaná', 'pridaný'), s.slovo, menoZ(o)), stara: vymenuj(stare, s), nova: vymenuj(nove, s) })
   for (const o of premenovanie ? nove : []) {
     const p = a.get(idZ(o))
@@ -736,7 +743,7 @@ export function rozdielCastiDefinicie(pole: string, stara: unknown, nova: unknow
   const hlavicka = veta(cast, druh === 'poradie' ? '' : menoZ(a ?? b))
   if (!a || !b) {
     const s = druh === 'dlazdica' ? DLAZDICA : druh === 'krok' ? KROK : START
-    return { pole: `${hlavicka} – ${a ? tvar(s, 'odstránená', 'odstránený') : tvar(s, 'pridaná', 'pridaný')}`, stara: hodnotaHistorie('konfigurator_definicia', pole, stara), nova: hodnotaHistorie('konfigurator_definicia', pole, nova) }
+    return { pole: `${hlavicka} – ${a ? tvar(s, 'odstránená', 'odstránený') : tvar(s, 'pridaná', 'pridaný')}`, stara: a ? hodnotaHistorie('konfigurator_definicia', pole, stara) : null, nova: hodnotaHistorie('konfigurator_definicia', pole, nova) }
   }
   const zmeny = druh === 'dlazdica' ? zmenyDlazdice(a, b) : druh === 'krok' ? zmenyKroku(a, b) : druh === 'rychlyStart' ? zmenyStartu(a, b) : zmenyPoradia(a, b)
   const [prva] = zmeny
@@ -750,9 +757,9 @@ export function rozdielCastiDefinicie(pole: string, stara: unknown, nova: unknow
  */
 function zmenaPodoby(z: Pick<ZaznamHistorie, 'entita' | 'stara' | 'nova'>): RozdielCasti | null {
   if (z.entita === 'nastavenie_modulu') {
-    return { pole: 'Dlaždice a voľby pre nové zákazky', stara: z.stara ? 'doterajšia podoba – zákazky si ju nechali' : '—', nova: z.nova ? (z.stara ? 'upravená podoba' : 'prvá podoba') : '—' }
+    return { pole: 'Dlaždice a voľby pre nové zákazky', stara: z.stara ? 'doterajšia podoba – zákazky si ju nechali' : null, nova: z.nova ? (z.stara ? 'upravená podoba' : 'prvá podoba') : '—' }
   }
-  if (z.entita === 'konfig') return { pole: 'Dlaždice a voľby zo Správy', stara: z.stara ? 'predošlá podoba' : '—', nova: z.nova ? 'podoba k tomuto dňu' : '—' }
+  if (z.entita === 'konfig') return { pole: 'Dlaždice a voľby zo Správy', stara: z.stara ? 'predošlá podoba' : null, nova: z.nova ? 'podoba k tomuto dňu' : '—' }
   return null
 }
 
@@ -867,7 +874,7 @@ const HLAVNA_ENTITA: Record<string, string> = {
 }
 
 /** Entity zákazky – bez zákazky v zázname (zákazka bola zmazaná) sa to povie, nie „Správa“. */
-const ENTITY_ZAKAZKY = new Set(['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera', 'konfig', 'miestnost'])
+const ENTITY_ZAKAZKY = new Set<string>(ENTITY_ZAKAZIEK)
 
 const velke = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
 
@@ -916,6 +923,14 @@ function popisPolaZaznamu(z: ZaznamHistorie): string {
   return zmenene.length ? `${pole} – ${zmenene.join(', ')}` : pole
 }
 
+/**
+ * Voľby konfigurátora v zákazke (stav dlaždice, snímka ceny …), ktoré predtým neboli – „— → zapnutá“ by bola stará hodnota,
+ * ktorá neexistovala; História ukáže iba novú (fáza C k21). Ostatné polia (kód, množstvo …) „—“ ako „prázdne“ nechávajú.
+ */
+function bezStarejHodnoty(z: Pick<ZaznamHistorie, 'entita' | 'stara' | 'nova'>): boolean {
+  return z.entita === 'konfig' && (z.stara === null || z.stara === undefined) && z.nova !== null && z.nova !== undefined
+}
+
 /** Záznam AuditLogu → riadok histórie na zobrazenie. */
 export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, string>> = {}): RiadokHistorie {
   const zalozenie = z.pole === null
@@ -939,7 +954,7 @@ export function riadokHistorie(z: ZaznamHistorie, mena: Readonly<Record<string, 
     co: popisOperacie(z),
     predmet: predmetRiadku(z, mena),
     pole: zalozenie ? null : (rozdiel?.pole ?? popisPolaZaznamu(z)),
-    stara: zalozenie ? null : (rozdiel?.stara ?? hodnotaHistorie(z.entita, z.pole, z.stara, mena)),
+    stara: zalozenie || (rozdiel === null && bezStarejHodnoty(z)) ? null : rozdiel ? rozdiel.stara : hodnotaHistorie(z.entita, z.pole, z.stara, mena),
     nova: zalozenie ? null : (rozdiel?.nova ?? hodnotaHistorie(z.entita, z.pole, z.nova, mena)),
   }
 }

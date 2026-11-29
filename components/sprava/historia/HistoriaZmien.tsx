@@ -90,6 +90,8 @@ export function HistoriaZmien({ strana, filtre, mena, vybrane }: HistoriaZmienPr
           >
             <option value="">Všetky zákazky</option>
             <option value="mimo">Mimo zákaziek (Správa)</option>
+            {/* záznamy zákaziek, ktoré už neexistujú – nie medzi zmenami Správy (fáza C k21) */}
+            <option value="zmazane">Zmazané zákazky</option>
             {filtre.zakazky.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.cislo ? `${z.cislo} · ${z.nazov}` : z.nazov}
@@ -296,15 +298,20 @@ function RiadokZmeny({ r }: { r: RiadokHistorie }) {
         {r.pole !== null && (
           <>
             <span className="block text-[13px] font-medium text-ink-2">{r.pole}</span>
-            <span className="block">
-              <span className="sr-only">z </span>
-              <span className="text-ink-2">{r.stara}</span>
-              <span aria-hidden="true" className="px-1.5 text-ink-2">
-                →
+            {/* bez starej hodnoty (pridaná časť, prvá podoba, prvá snímka ceny) iba nová – bez „— →“ (fáza C k21) */}
+            {r.stara === null ? (
+              <span className="block font-bold">{r.nova}</span>
+            ) : (
+              <span className="block">
+                <span className="sr-only">z </span>
+                <span className="text-ink-2">{r.stara}</span>
+                <span aria-hidden="true" className="px-1.5 text-ink-2">
+                  →
+                </span>
+                <span className="sr-only"> na </span>
+                <span className="font-bold">{r.nova}</span>
               </span>
-              <span className="sr-only"> na </span>
-              <span className="font-bold">{r.nova}</span>
-            </span>
+            )}
           </>
         )}
       </td>

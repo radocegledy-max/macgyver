@@ -9,7 +9,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { poctyFiltrov, type FilterPoctov } from '@/lib/cennik'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, katalogPolozka, mernaJednotka, polozka, sablonaMiestnosti } from '@/lib/db/schema'
+import { auditLog, katalogPolozka, mernaJednotka, polozka, sablonaMiestnosti, zakazka } from '@/lib/db/schema'
 import {
   detailDodavatela,
   historiaZmien,
@@ -37,7 +37,7 @@ import { textZmenyZakazky } from '@/lib/pohlady/evidencia'
 import { detailZakazky } from '../evidencia'
 import { nacitajVerziu } from '../jadro/riadky'
 import { ulozDavkuDb } from '../jadro/ukladanie'
-import { KTO_SYSTEM, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
+import { KTO_SYSTEM, zalozPrazdnuZakazkuDb, zalozZakazkuZoVzoruDb } from '../jadro/zakazky'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from './testy'
 
 vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')).nextHeaders)
@@ -220,6 +220,17 @@ describe('História zmien: názov entity, číslo zákazky, celý rozpočet a mi
     const mimo = ok(await historiaZmien({ mimoZakaziek: true, naStranu: 200 }))
     expect(mimo.spolu).toBeGreaterThan(0)
     expect(mimo.polozky.every((z) => z.zakazka === null)).toBe(true)
+    // zmazaná zákazka: jej záznamy nie sú medzi zmenami Správy, ale pod „Zmazané zákazky“ (fáza C k21)
+    const zmazana = await db().transaction((tx) => zalozPrazdnuZakazkuDb(tx, { nazov: 'Zákazka na zmazanie' }, pouzivatelia.admin.id))
+    const jejZaznamy = (await db().select({ id: auditLog.id }).from(auditLog).where(eq(auditLog.zakazkaId, zmazana.zakazkaId))).map((r) => r.id)
+    expect(jejZaznamy.length).toBeGreaterThan(0)
+    await db().delete(zakazka).where(eq(zakazka.id, zmazana.zakazkaId))
+    const idMimo = new Set(ok(await historiaZmien({ mimoZakaziek: true, naStranu: 500 })).polozky.map((z) => z.id))
+    expect(jejZaznamy.some((id) => idMimo.has(id))).toBe(false)
+    const zmazane = ok(await historiaZmien({ zmazaneZakazky: true, naStranu: 500 }))
+    expect(zmazane.polozky.every((z) => z.zakazka === null)).toBe(true)
+    const idZmazane = new Set(zmazane.polozky.map((z) => z.id))
+    expect(jejZaznamy.every((id) => idZmazane.has(id))).toBe(true)
     const rozpocet = ok(await historiaZmien({ operacie: ['polozka.', 'sekcia.', 'vymera.', 'modul.', 'rozpocet.'], naStranu: 200 }))
     expect(rozpocet.polozky.every((z) => /^(polozka|sekcia|vymera|modul|rozpocet)\./.test(z.operacia ?? ''))).toBe(true)
     const zakazky = ok(await historiaZmien({ operacia: 'zakazka.', naStranu: 5 }))

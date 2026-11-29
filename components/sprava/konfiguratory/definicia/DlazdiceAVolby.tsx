@@ -184,7 +184,8 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     <PoskytovatelEditora hodnota={kontext}>
       <div data-rz="dlazdice-a-volby">
         <p className="text-[13px] font-medium text-ink-2" data-rz="naposledy-zmenene">
-          {stav.zmenene ? `Naposledy zmenené ${formatujCas(stav.zmenene.kedy)}${stav.zmenene.kto ? ` · ${stav.zmenene.kto}` : ''}` : 'Zatiaľ bez zmien'} (revízia {stav.revizia}).{' '}
+          {/* „podoba N“ – tým istým slovom ako História zmien („Stavba – práca · podoba 2“, k21 B10, fáza C) */}
+          {stav.zmenene ? `Naposledy zmenené ${formatujCas(stav.zmenene.kedy)}${stav.zmenene.kto ? ` · ${stav.zmenene.kto}` : ''}` : 'Zatiaľ bez zmien'} (podoba {stav.revizia}).{' '}
           {vetaPouzitiaPodoby(stav.pouziva)}{' '}
           Ceny sa upravujú v cenníku – tu sú na čítanie.
         </p>

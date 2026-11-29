@@ -13,7 +13,7 @@ import { nacitajAktivnyRozpocetAkJe } from './rozpocet'
 export type KonfiguratorModulu = {
   definicia: DefiniciaKonfiguratora
   definiciaId: Uuid
-  /** revízia: číslo pre „Naposledy zmenené … (revízia 4)“ */
+  /** revízia: číslo pre „Naposledy zmenené … (podoba 4)“ */
   revizia: number
   /** zobrazená revízia je aktívna v Správe (zákazka na staršej revízii = false) */
   aktivna: boolean

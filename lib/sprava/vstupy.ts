@@ -530,6 +530,12 @@ export const textyPonukySchema = z.strictObject({
 
 export type VstupTextovPonuky = z.input<typeof textyPonukySchema>
 
+/**
+ * Entity AuditLogu, ktoré patria zákazke (rozpočet, miestnosti, voľby konfigurátora, klient). Bez zákazky (`zakazka_id`
+ * null) sú to záznamy zmazanej zákazky – História ich ukáže pod „Zmazané zákazky“, nie medzi zmenami Správy (fáza C k21).
+ */
+export const ENTITY_ZAKAZIEK = ['zakazka', 'zakazka_klient', 'verzia', 'modul', 'sekcia', 'polozka', 'vymera', 'konfig', 'miestnost'] as const
+
 export const filterHistorieSchema = z.strictObject({
   zakazkaId: idSpravySchema.optional(),
   /** id používateľa (Better Auth – text) */
@@ -542,8 +548,10 @@ export const filterHistorieSchema = z.strictObject({
   operacia: z.string().min(1).max(100).optional(),
   /** viac typov operácií naraz (stačí jedna zhoda), každá ako `operacia` – napr. celý rozpočet zákazky */
   operacie: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
-  /** iba zmeny mimo zákaziek (cenník, číselníky, nastavenia, používatelia) */
+  /** iba zmeny mimo zákaziek (cenník, číselníky, nastavenia, používatelia) – bez záznamov zmazaných zákaziek */
   mimoZakaziek: z.boolean().optional(),
+  /** iba záznamy zmazaných zákaziek (entity zákazky `ENTITY_ZAKAZIEK` bez zákazky) */
+  zmazaneZakazky: z.boolean().optional(),
   /** typ entity, napr. „katalog_polozka“ */
   entita: z.string().min(1).max(60).optional(),
   zdroj: z.enum(['rucne', 'ai', 'import', 'system']).optional(),

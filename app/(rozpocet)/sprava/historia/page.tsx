@@ -15,6 +15,8 @@ export const metadata: Metadata = { title: OBRAZOVKA.nazov }
 const NA_STRANU = 50
 /** hodnota filtra zákazky „mimo zákaziek“ (cenník, číselníky, nastavenia, používatelia) */
 const MIMO_ZAKAZIEK = 'mimo'
+/** hodnota filtra zákazky „zmazané zákazky“ (záznamy zákaziek, ktoré už neexistujú – fáza C k21) */
+const ZMAZANE_ZAKAZKY = 'zmazane'
 
 type Parametre = Record<string, string | string[] | undefined>
 const prvy = (x: string | string[] | undefined) => (Array.isArray(x) ? x[0] : x) ?? ''
@@ -28,7 +30,7 @@ function vybranyFilter(p: Parametre): VybranyFilter {
   const doDna = prvy(p.do)
   const druh = prvy(p.druh)
   return {
-    zakazka: RE_UUID.test(zakazka) || zakazka === MIMO_ZAKAZIEK ? zakazka : '',
+    zakazka: RE_UUID.test(zakazka) || zakazka === MIMO_ZAKAZIEK || zakazka === ZMAZANE_ZAKAZKY ? zakazka : '',
     kto: prvy(p.kto).slice(0, 100),
     druh: druhZmeny(druh) ? druh : '',
     od: RE_DATUM.test(od) ? od : '',
@@ -53,12 +55,18 @@ async function menaDodavatelov(zaznamy: readonly ZaznamHistorie[]): Promise<Reco
   return Object.fromEntries(dodavatelia.dodavatelia.filter((d) => pouzite.has(d.id)).map((d) => [`dodavatel:${d.id}`, d.nazov]))
 }
 
-/** Veci konfigurátorov pri krokoch skriptov (`veci:<kód>` → id dlaždíc) – „1 prácu a 3 veci“ ako panel Agent (fáza C k20). */
+/**
+ * Veci a položky konfigurátorov pri krokoch skriptov (`veci:<kód>`, `polozky:<kód>` → id dlaždíc) – „1 prácu a 3 veci“,
+ * „3 položky v Stavbe – materiál“ ako panel Agent (fáza C k20, k21).
+ */
 async function veciSkriptov(zaznamy: readonly ZaznamHistorie[]): Promise<Record<string, string>> {
   if (!zaznamy.some((z) => z.entita === 'agent_skript' && z.pole === 'kroky')) return {}
   const v = await veciKonfiguratorov()
   if (!v.ok) return {}
-  return Object.fromEntries(Object.entries(v.veci).map(([kod, ids]) => [`veci:${kod}`, ids.join(' ')]))
+  return Object.fromEntries([
+    ...Object.entries(v.veci).map(([kod, ids]) => [`veci:${kod}`, ids.join(' ')]),
+    ...Object.entries(v.polozky).map(([kod, ids]) => [`polozky:${kod}`, ids.join(' ')]),
+  ])
 }
 
 /** Filter operácie druhu zmeny: jedna operácia, alebo viac naraz (celý rozpočet zákazky). */
@@ -77,8 +85,9 @@ export default async function HistoriaStranka({ searchParams }: { searchParams: 
   const strana = Math.max(1, Number.parseInt(prvy(parametre.strana), 10) || 1)
   const [zaznamy, filtre] = await Promise.all([
     historiaZmien({
-      zakazkaId: vybrane.zakazka && vybrane.zakazka !== MIMO_ZAKAZIEK ? vybrane.zakazka : undefined,
+      zakazkaId: RE_UUID.test(vybrane.zakazka) ? vybrane.zakazka : undefined,
       mimoZakaziek: vybrane.zakazka === MIMO_ZAKAZIEK || undefined,
+      zmazaneZakazky: vybrane.zakazka === ZMAZANE_ZAKAZKY || undefined,
       ktoId: vybrane.kto || undefined,
       od: vybrane.od || undefined,
       do: vybrane.do || undefined,

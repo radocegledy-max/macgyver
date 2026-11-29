@@ -140,7 +140,7 @@ test.describe('Admin', () => {
     expect(sucast03(aktivna.definicia, 'wc', 'Rohový ventil – bidet')).toMatchObject({ mnozstvo: { druh: 'hlavne', krat: '2' }, podmienka: { parameter: p.id, je: [bidet.id] }, cena: { druh: 'katalog', katalog: ventil } })
     expect(sucast03(await definiciaRevizie(revizia1), 'wc', 'Rohový ventil – bidet')).toBeUndefined()
     expect((await rozpocetZakazkyK7(stara)).moduly.find((m) => m.kod === KOD_03)?.konfig?.definiciaId).toBe(revizia1)
-    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(revízia 2)')
+    await expect(page.locator('[data-rz="naposledy-zmenene"]')).toContainText('(podoba 2)')
 
     // nová zákazka dostane novú podobu: WC s bidetom v kúpeľni (m5) = riadok ventilu 2 ks
     const nova = await zakazkaS03(`${PREDPONA} nová`)
