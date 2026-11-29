@@ -61,17 +61,22 @@ export function Odporucania({ krok }: { krok: Krok }) {
                 </span>
               )}
             </span>
-            <Button variant="secondary" size="sm" className={o.tlacidlo ? 'max-md:whitespace-normal max-md:text-left' : undefined} onClick={() => pridaj(o, nazov, ciel)} data-rz="pridat-odporucanie">
+            {/* prístupný názov celý v aria-label – „Pridať: Drez“ (s sr-only časťou Chromium čítal „Pridať : Drez“, fáza C k20) */}
+            <Button
+              variant="secondary"
+              size="sm"
+              className={o.tlacidlo ? 'max-md:whitespace-normal max-md:text-left' : undefined}
+              onClick={() => pridaj(o, nazov, ciel)}
+              aria-label={`${o.tlacidlo ? `${o.tlacidlo} · ${o.odhad}` : 'Pridať'}: ${nazov}`}
+              data-rz="pridat-odporucanie"
+            >
               <Icon name="plus" size={16} />
               {o.tlacidlo ? (
                 <>
                   {o.tlacidlo} · <span className="num">{o.odhad}</span>
-                  <span className="sr-only">: {nazov}</span>
                 </>
               ) : (
-                <>
-                  Pridať<span className="sr-only">: {nazov}</span>
-                </>
+                'Pridať'
               )}
             </Button>
           </div>

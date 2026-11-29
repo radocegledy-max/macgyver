@@ -48,7 +48,7 @@ export function RychleStarty() {
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
               </span>
               <span className="min-w-0">
-                <span className="block font-bold leading-tight text-ink-2">{s.nazov}</span>
+                <span className="block hyphens-auto font-bold leading-tight text-ink-2 wrap-break-word">{s.nazov}</span>
                 <span className="mt-px block text-[12.5px] text-ink-2" data-rz="start-nedostupny">
                   {s.nedostupny}
                 </span>
@@ -77,7 +77,7 @@ export function RychleStarty() {
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
               </span>
               <span className="min-w-0">
-                <span className="block font-bold leading-tight text-ink">{s.nazov}</span>
+                <span className="block hyphens-auto font-bold leading-tight text-ink wrap-break-word">{s.nazov}</span>
                 <span className="mt-px block text-[12.5px] text-ink-2 num">{s.popis}</span>
                 {/* štart „Podľa zákazky“ (kolo k17 U11): podľa ktorých konfigurátorov pridá */}
                 {s.podla !== undefined && (
