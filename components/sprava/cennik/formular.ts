@@ -370,10 +370,20 @@ export function noviDodavateliaImportu(n: Pick<NahladImportuCennika, 'noviDodava
   return [...(n.noviDodavatelia ?? [])].sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk'))
 }
 
+/**
+ * Počty náhľadu pri zvolených premenovaniach (kolo k21 B9): zvolený pár nie je nová položka, ale zmenená (premenovaná)
+ * existujúca. Bez voľby ako doteraz.
+ */
+export function poctyNahladuImportu(n: Pick<NahladImportuCennika, 'nove' | 'zmenene' | 'premenovania'>, zvolene: ReadonlySet<number>): { nove: number; zmenene: number } {
+  const pocet = (n.premenovania ?? []).filter((p) => zvolene.has(p.riadok)).length
+  return { nove: n.nove.length - pocet, zmenene: n.zmenene.length + pocet }
+}
+
 /** Súhrn výsledku importu jednou vetou. */
 export function textVysledkuImportu(v: VysledokImportuCennika): string {
   const casti: string[] = []
   if (v.nove > 0) casti.push(plural(v.nove, 'nová položka', 'nové položky', 'nových položiek'))
+  if ((v.premenovane ?? 0) > 0) casti.push(plural(v.premenovane, 'premenovaná položka', 'premenované položky', 'premenovaných položiek'))
   if (v.zmenene > 0) casti.push(plural(v.zmenene, 'zmenená položka', 'zmenené položky', 'zmenených položiek'))
   if (v.noveCeny > 0) casti.push(plural(v.noveCeny, 'nová cena', 'nové ceny', 'nových cien'))
   if (v.noviDodavatelia > 0) casti.push(plural(v.noviDodavatelia, 'nový dodávateľ', 'noví dodávatelia', 'nových dodávateľov'))

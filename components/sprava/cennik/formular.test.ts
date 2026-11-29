@@ -14,6 +14,7 @@ import {
   nahladZmenyCien,
   noviDodavateliaImportu,
   podielPrirazky,
+  poctyNahladuImportu,
   poleHlaskyServera,
   poliaUdajovFormulara,
   prazdnaCena,
@@ -190,6 +191,7 @@ describe('import', () => {
     stlpce: { rozpoznane: [], ignorovane: [] },
     nove: [],
     zmenene: [],
+    premenovania: [],
     bezZmeny: [],
     chybne: [],
     noviDodavatelia: [],
@@ -205,11 +207,22 @@ describe('import', () => {
   })
 
   it('výsledok jednou vetou', () => {
-    expect(t(textVysledkuImportu({ nove: 1, zmenene: 5, bezZmeny: 300, chybne: 2, noveCeny: 4, noviDodavatelia: 0 }))).toBe(
+    expect(t(textVysledkuImportu({ nove: 1, zmenene: 5, premenovane: 0, bezZmeny: 300, chybne: 2, noveCeny: 4, noviDodavatelia: 0 }))).toBe(
       'Import je hotový: 1 nová položka, 5 zmenených položiek, 4 nové ceny. 2 chybné riadky sa preskočili.',
     )
-    expect(t(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 2 }))).toBe('Import je hotový: 2 noví dodávatelia.')
-    expect(textVysledkuImportu({ nove: 0, zmenene: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 0 })).toBe('Import je hotový, v cenníku sa nič nezmenilo.')
+    expect(t(textVysledkuImportu({ nove: 0, zmenene: 0, premenovane: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 2 }))).toBe('Import je hotový: 2 noví dodávatelia.')
+    expect(textVysledkuImportu({ nove: 0, zmenene: 0, premenovane: 0, bezZmeny: 3, chybne: 0, noveCeny: 0, noviDodavatelia: 0 })).toBe('Import je hotový, v cenníku sa nič nezmenilo.')
+    // k21 B9: premenovaná položka (voľba v náhľade)
+    expect(t(textVysledkuImportu({ nove: 0, zmenene: 1, premenovane: 1, bezZmeny: 3, chybne: 0, noveCeny: 2, noviDodavatelia: 0 }))).toBe('Import je hotový: 1 premenovaná položka, 1 zmenená položka, 2 nové ceny.')
+  })
+
+  it('počty náhľadu pri zvolenom premenovaní (k21 B9): zvolený pár je zmenená, nie nová položka', () => {
+    const par = { riadok: 7, katalogPolozkaId: 'p', nazov: 'Zakrývanie a ochrana podláh', staryNazov: 'Zakrývanie', modulKod: 'stavba-praca', rozdiel: [], upozornenia: [], rabatDodavatela: null }
+    const nova = { riadok: 7, nazov: 'Zakrývanie a ochrana podláh', modulKod: 'stavba-praca', kod: null, sekcia: '', mj: 'm2', cena: null, upozornenia: [], rabatDodavatela: null }
+    const n = nahlad({ nove: [nova], zmenene: [{ ...par, riadok: 9 }], premenovania: [par] })
+    expect(poctyNahladuImportu(n, new Set())).toEqual({ nove: 1, zmenene: 1 })
+    expect(poctyNahladuImportu(n, new Set([7]))).toEqual({ nove: 0, zmenene: 2 })
+    expect(poctyNahladuImportu(n, new Set([8]))).toEqual({ nove: 1, zmenene: 1 })
   })
 })
 
