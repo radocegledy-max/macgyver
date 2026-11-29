@@ -29,6 +29,7 @@ import { DynamickyProvider, useDynamicky, type DataDynamicka, type SlotUlozenia 
 import { KrokyKonfiguratora } from './KrokyKonfiguratora'
 import { MriezkaVeci, viditelnyPrvok } from './MriezkaVeci'
 import { Odporucania } from './Odporucania'
+import { PasBezMiestnosti } from './PasBezMiestnosti'
 import { PasDoplnenia } from './PasDoplnenia'
 import { PasMiestnosti } from './PasMiestnosti'
 import { PasNovejMiestnosti } from './PasNovejMiestnosti'
@@ -271,6 +272,8 @@ function Obrazovka() {
             {pas.ukaz && <PasMiestnosti plochy={pas.plochy} okna={pas.okna} />}
             {/* miestnosť pridaná neskôr, ktorá nie je v žiadnej práci, kým iná práca má celý byt (kolo k19 A5) */}
             <PasNovejMiestnosti />
+            {/* práce bez miestností (skript alebo štart v zákazke bez miestností), kým zákazka miestnosti má (kolo k20 A3) */}
+            <PasBezMiestnosti />
             {material && <PasPrac />}
             {/* kým nie je nič pridané – prázdny stĺpec mriežky (04) nie je nič pridané (`nicNiePridane` jadra) */}
             {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
