@@ -1,5 +1,13 @@
 /**
- * Názvy stiahnutých súborov: „Ponuka-CP-2026-001-v2.pdf“, „Ponuka-VZOR-s-klimatizaciami-v1-stavba-praca.pdf“.
+ * Názvy stiahnutých súborov: „Ponuka-Byt-Kovacova-3-1-v1.pdf“, „Rozpocet-Byt-Kovacova-3-1-v1.xlsx“,
+ * „Ponuka-VZOR-s-klimatizaciami-v1-stavba-praca.pdf“.
+ *
+ * Jeden tvar pre rozpracovanú aj vydanú verziu (kolo k22 C11): názov zákazky a číslo verzie. Rozpočtár hľadá súbor
+ * v priečinku podľa zákazky (klient, byt – tak ju pomenoval a tak ju vidí v Zákazkách), verzia „v1“ je tá istá ako
+ * „Verzia 1“ v Údajoch a verziách. To isté PDF verzie 1 má rovnaké meno, či ho stiahne pred odoslaním, po ňom
+ * (Ponuka → Stiahnuť) alebo z Vydaných ponúk – prehliadač druhé stiahnutie označí „(1)“, nevzniknú dva rôzne názvy toho
+ * istého dokumentu. Číslo ponuky („Cenová ponuka 2026-005/1“) je v PDF; vydaná ponuka berie názov zákazky z času
+ * odoslania (ako hlavička PDF).
  */
 
 /** Text do názvu súboru: bez diakritiky, iba písmená, číslice a pomlčky, najviac `max` znakov. */
@@ -14,10 +22,14 @@ export function castNazvu(text: string, max = 60): string {
   return cast || 'ponuka'
 }
 
-export type PodkladyNazvu = { cisloPonuky: string | null; zakazka: string; verzia: number; modul?: string }
+/**
+ * Podklady mena súboru: názov zákazky, číslo verzie, voliteľne kód modulu. `cisloPonuky` posielajú volajúci (podklady
+ * ponuky) – do mena sa od kola k22 (C11) nedáva, je v PDF.
+ */
+export type PodkladyNazvu = { cisloPonuky?: string | null; zakazka: string; verzia: number; modul?: string }
 
 function zaklad(p: PodkladyNazvu): string {
-  return castNazvu(p.cisloPonuky?.trim() || p.zakazka)
+  return castNazvu(p.zakazka)
 }
 
 export function nazovSuboruPdf(p: PodkladyNazvu): string {
