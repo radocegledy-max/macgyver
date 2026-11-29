@@ -16,6 +16,7 @@ import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPIN
 import {
   bezPoli,
   maKarty,
+  nahradDlazdicu,
   nahradParameter,
   nastavVlastnuRezervu,
   nastavZnacku,
@@ -31,10 +32,11 @@ import {
   type ZnackaPravidla,
 } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { dopadZmenyNaStarty, vetaDopaduNaStarty } from '@/lib/sprava/definicia/starty'
 import { dlazdicaK17 as dlazdicaK17Tvar, hodnotaPredvolenejK17, maBalenieVolieb, maPoliaK17, nastavBalenieVolby, nastavCenuPriCipe, nastavPlaceholder, nastavPredvolenuK17, nastavUkazCenu, nastavVPrikaze } from '@/lib/sprava/definicia/k17'
 import { PravidloEditor } from './CenaEditor'
 import { PasmaPlochy, UdajTextu, VyrobokZCennika } from './ParametreK17'
-import { useEditor } from './kontext'
+import { useEditor, useMenoZnacky } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { Blok, PoleCisla, PoleZnaciek, RozbalovaciRiadok, TlacidlaRiadku, Zaskrtni } from './prvky'
 import { textCenyPolozky, VyberPolozky } from './VyberPolozky'
@@ -294,6 +296,7 @@ function VolbyParametra({
   k17: boolean
 }) {
   const { data, definicia, polozky } = useEditor()
+  const meno = useMenoZnacky()
   const variant = dl.mnozstvo.druh === 'zPrace' && p.typ === 'cena'
   // vec bez hlavného riadku: cenu voľby nesie súčasť s cenou podľa voľby (teleso radiátora) – položka pri voľbe nie je
   const cenuNesieSucast = p.typ === 'cena' && dl.bezHlavnehoRiadku === true
@@ -332,8 +335,11 @@ function VolbyParametra({
                 }}
                 onOdober={() => {
                   const predtym = p
-                  zmen({ ...p, volby: (p.volby as Volba[]).filter((x) => x.id !== v.id), predvolena: p.predvolena === v.id ? null : p.predvolena } as Parameter)
-                  onOdstranena(`Voľba „${v.nazov}“ je odstránená – uloží sa s dlaždicou.`, () => zmen(predtym))
+                  const bez = { ...p, volby: (p.volby as Volba[]).filter((x) => x.id !== v.id), predvolena: p.predvolena === v.id ? null : p.predvolena } as Parameter
+                  zmen(bez)
+                  // k21 A2: voľbu, ktorú štart berie ako predvolenú, nahradí iná – veta povie, ktoré štarty a čo dajú
+                  const dopad = vetaDopaduNaStarty(dopadZmenyNaStarty(nahradDlazdicu(definicia, dl), nahradDlazdicu(definicia, nahradParameter(dl, bez)), dl.id, data, p.id))
+                  onOdstranena(`Voľba „${v.nazov}“ je odstránená – uloží sa s dlaždicou.${dopad ? ` ${dopad}` : ''}`, () => zmen(predtym))
                 }}
               />
             </div>
@@ -371,7 +377,11 @@ function VolbyParametra({
                 znacky={v.znacky.filter((z) => !pravidla.some((x) => x.znacka === z))}
                 navrhy={navrhy}
                 onZmen={(znacky) => zmenVolbu(i, { ...v, znacky: [...v.znacky.filter((z) => pravidla.some((x) => x.znacka === z)), ...znacky] })}
-                napoveda="Podmienky sa na ne môžu pýtať (napr. farebna)."
+                napoveda={(() => {
+                  // príklad z volieb parametra (ľudsky – k21 C7), inak bez príkladu
+                  const z = p.volby.flatMap((x) => x.znacky).find((x) => !pravidla.some((r) => r.znacka === x))
+                  return z ? `Podmienky sa na ne môžu pýtať (napr. ${meno(z)}).` : 'Podmienky sa na ne môžu pýtať.'
+                })()}
               />
             </Rozbalenie>
           </li>

@@ -246,7 +246,7 @@ test.describe('Admin', () => {
     const prva = await wc.getByRole('button', { name: /^Odobrať značku / }).first().getAttribute('aria-label')
     await wc.getByRole('combobox', { name: 'Pridať značku – Aspoň jedna z týchto značiek' }).fill('mokra')
     await wc.getByRole('button', { name: 'Pridať značku – Aspoň jedna z týchto značiek' }).click()
-    if (prva !== 'Odobrať značku mokra') await wc.getByRole('button', { name: prva!, exact: true }).click()
+    if (prva !== 'Odobrať značku mokrá miestnosť') await wc.getByRole('button', { name: prva!, exact: true }).click()
     await expect(wc.getByRole('button', { name: /^Odobrať značku / })).toHaveCount(1)
     await wc.locator('[data-rz="kusy-vyskytu"]').fill('2')
     await expect(wc.locator('[data-rz="nahlad-vyskytu"]')).toHaveText(/^Na šablóne miestností: 4\s?ks – Kúpeľňa 2×, WC 2×$/)

@@ -325,7 +325,7 @@ describe('náhľady nad šablónou miestností (§6.3, §10.1 bod 10)', () => {
 
   it('prepojenie: pokládka 01 v predvolených miestnostiach plávajúcej podlahy (bez mokrých, kuchyne a balkóna)', () => {
     const { ine, predpoklady } = ineNahladu(def, INE, miestnosti, VYCHODZI_VYPOCET_MIESTNOSTI)
-    expect(predpoklady).toEqual([{ modul: 'stavba-praca', nazovModulu: 'Stavba – práca', dlazdica: 'Plávajúca podlaha', volba: 'Laminát', miestnosti: ['Obývačka', 'Spálňa', 'Detská izba', 'Chodba', 'Komora'] }])
+    expect(predpoklady).toEqual([{ modul: 'stavba-praca', nazovModulu: 'Stavba – práca', dlazdica: 'Plávajúca podlaha', dlazdicaId: 'plavajuca', volba: 'Laminát', miestnosti: ['Obývačka', 'Spálňa', 'Detská izba', 'Chodba', 'Komora'] }])
     expect(textPredpokladu(predpoklady[0]!)).toBe('Predpokladá, že v konfigurátore Stavba – práca je Plávajúca podlaha (Laminát) v jej predvolených miestnostiach: Obývačka, Spálňa, Detská izba, Chodba, Komora.')
     expect(ine['stavba-praca']?.zapnuty).toBe(true)
     // bez 01 v Správe nič

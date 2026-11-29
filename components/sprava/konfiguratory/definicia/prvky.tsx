@@ -10,7 +10,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { parseNum } from '@/lib/kalkulacia/format'
 import { frazyZTextu, znackaZTextu } from '@/lib/sprava/definicia/upravy'
-import { useHlasenieNeplatneho } from './kontext'
+import { useHlasenieNeplatneho, useMenoZnacky } from './kontext'
 
 /**
  * Spoločné prvky editora definície (Správa → Dlaždice a voľby), poskladané z components/ui: číslo so slovenskou
@@ -106,12 +106,26 @@ export type PoleZnaciekProps = {
   rz?: string
 }
 
-/** Značky ako čipy s „×“ a pole „Pridať značku“ (Enter alebo tlačidlo); text sa upraví na tvar značky. */
+/**
+ * Značka z napísaného textu: známa značka, ktorej ľudské meno sa zhoduje („mokrá miestnosť“ → mokra, „kúpeľňa“ →
+ * kupelna), inak tvar značky z textu (bez diakritiky, pomlčky).
+ */
+export function znackaZVstupu(text: string, navrhy: readonly string[], meno: (z: string) => string): string | null {
+  const z = znackaZTextu(text)
+  if (z === null || navrhy.includes(z)) return z
+  return navrhy.find((n) => znackaZTextu(meno(n)) === z) ?? z
+}
+
+/**
+ * Značky ako čipy s „×“ a pole „Pridať značku“ (Enter alebo tlačidlo); text sa upraví na tvar značky. Čipy, návrhy
+ * aj vzor v poli ukazujú značku ľudsky (`nazovZnacky` – kolo k21 C7); uložená hodnota sa nemení.
+ */
 export function PoleZnaciek({ popis, znacky, onZmen, navrhy, napoveda, rz }: PoleZnaciekProps) {
   const id = useId()
+  const meno = useMenoZnacky()
   const [text, setText] = useState('')
   const pridaj = () => {
-    const z = znackaZTextu(text)
+    const z = znackaZVstupu(text, navrhy, meno)
     if (z && !znacky.includes(z)) onZmen([...znacky, z])
     setText('')
   }
@@ -122,8 +136,8 @@ export function PoleZnaciek({ popis, znacky, onZmen, navrhy, napoveda, rz }: Pol
         {znacky.length === 0 && <span className="text-sm font-medium text-ink-2">žiadna</span>}
         {znacky.map((z) => (
           <span key={z} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-card-2 pl-2.5 text-[13px] font-bold text-ink ramik">
-            {z}
-            <button type="button" aria-label={`Odobrať značku ${z}`} onClick={() => onZmen(znacky.filter((x) => x !== z))} className="grid size-9 place-items-center rounded-lg text-ink-2 hover:text-ink">
+            {meno(z)}
+            <button type="button" aria-label={`Odobrať značku ${meno(z)}`} onClick={() => onZmen(znacky.filter((x) => x !== z))} className="grid size-9 place-items-center rounded-lg text-ink-2 hover:text-ink">
               <Icon name="zavriet" size={14} />
             </button>
           </span>
@@ -138,7 +152,7 @@ export function PoleZnaciek({ popis, znacky, onZmen, navrhy, napoveda, rz }: Pol
           list={`${id}-n`}
           value={text}
           autoComplete="off"
-          placeholder="napr. mokra"
+          placeholder={`napr. ${meno(navrhy.find((n) => !znacky.includes(n)) ?? navrhy[0] ?? 'kupelna')}`}
           onChange={(e) => setText(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -152,7 +166,7 @@ export function PoleZnaciek({ popis, znacky, onZmen, navrhy, napoveda, rz }: Pol
           {navrhy
             .filter((n) => !znacky.includes(n))
             .map((n) => (
-              <option key={n} value={n} />
+              <option key={n} value={meno(n)} />
             ))}
         </datalist>
         <Button variant="secondary" size="sm" onClick={pridaj} aria-label={`Pridať značku – ${popis}`}>
@@ -162,6 +176,23 @@ export function PoleZnaciek({ popis, znacky, onZmen, navrhy, napoveda, rz }: Pol
       {napoveda && <p className="mt-1 text-sm font-medium text-ink-2">{napoveda}</p>}
     </fieldset>
   )
+}
+
+/**
+ * Rada pod značkami miestností s príkladmi ľudsky (kolo k21 C7): príklady, ktoré šablóna alebo definícia pozná (inak
+ * prvé známe značky) – „… – napríklad „mokrá miestnosť“, „izba“, „kuchyňa“.“
+ */
+export function RadaZnaciek({ navrhy, priklady }: { navrhy: readonly string[]; priklady: readonly string[] }) {
+  const meno = useMenoZnacky()
+  const zname = priklady.filter((x) => navrhy.includes(x))
+  const zoznam = (zname.length > 0 ? zname : navrhy.slice(0, 3)).map((x) => `„${meno(x)}“`)
+  return <>Značky má miestnosť zo šablóny (Správa › Jednotky a miestnosti){zoznam.length > 0 ? ` – napríklad ${zoznam.join(', ')}` : ''}.</>
+}
+
+/** Rada pri „Okrem miestností so značkou“: „Napríklad izby bez kúpeľne a kuchyne: „izba“ okrem „mokrá miestnosť“ a „kuchyňa“.“ */
+export function RadaOkrem({ uvod = 'Napríklad izby bez kúpeľne a kuchyne' }: { uvod?: string }) {
+  const meno = useMenoZnacky()
+  return <>{`${uvod}: „${meno('izba')}“ okrem „${meno('mokra')}“ a „${meno('kuchyna')}“.`}</>
 }
 
 // ---------------------------------------------------------------------------------------------------------------

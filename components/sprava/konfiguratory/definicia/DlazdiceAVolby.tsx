@@ -11,10 +11,10 @@ import { Pole } from '@/components/ui/Pole'
 import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { DataDefinicieSpravy, PolozkaDefinicieSpravy } from '@/lib/data/sprava/definicie'
-import { plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Id, Krok, SnimkaCeny, TextyDefinicie } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaDlazdice, type CenaNahladu } from '@/lib/sprava/definicia/nahlad'
-import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
+import { textPodmienkyStavu, vetaPouzitiaPodoby } from '@/lib/sprava/definicia/texty'
+import { dopadZmenyNaStarty, vetaDopaduNaStarty } from '@/lib/sprava/definicia/starty'
 import { bezPoli, dlazdicaKariet, maKarty, maVeci, odkazyNa, odstranDlazdicu, posunDlazdicu, posunKrok, prepniSkrytie, ratanieZPloch, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
@@ -79,7 +79,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
   }, [zoServera.verziaRiadku])
 
   const uloz = useCallback(
-    (def: DefiniciaKonfiguratora, moznosti: { oznam?: string; vratit?: DefiniciaKonfiguratora } = {}): Promise<VysledokUlozenia> =>
+    (def: DefiniciaKonfiguratora, moznosti: { oznam?: string; vratit?: DefiniciaKonfiguratora; bezDovetku?: boolean } = {}): Promise<VysledokUlozenia> =>
       new Promise((resolve) => {
         fronta.current = fronta.current.then(async () => {
           let v: Awaited<ReturnType<typeof ulozDefiniciu>>
@@ -99,7 +99,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
             const vratit = moznosti.vratit
             setOznam({
               druh: 'ok',
-              text: `${moznosti.oznam}${v.novaRevizia ? ' Existujúce zákazky si nechali pôvodnú podobu.' : ''}`,
+              text: `${moznosti.oznam}${v.novaRevizia && !moznosti.bezDovetku ? ' Existujúce zákazky si nechali pôvodnú podobu.' : ''}`,
               akcia: vratit ? { text: 'Vrátiť', onClick: () => void ulozRef.current?.(vratit, { oznam: 'Zmena je vrátená.' }) } : undefined,
             })
           }
@@ -167,6 +167,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
     ceny: { ...extra.ceny, ...stav.ceny },
     pridajPolozky: (polozky, ceny) => setExtra((e) => ({ polozky: { ...e.polozky, ...polozky }, ceny: { ...e.ceny, ...ceny } })),
     uloz,
+    oznam: setOznam,
   }
 
   const posunKroku = async (k: Krok, smer: -1 | 1) => {
@@ -184,9 +185,7 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
       <div data-rz="dlazdice-a-volby">
         <p className="text-[13px] font-medium text-ink-2" data-rz="naposledy-zmenene">
           {stav.zmenene ? `Naposledy zmenené ${formatujCas(stav.zmenene.kedy)}${stav.zmenene.kto ? ` · ${stav.zmenene.kto}` : ''}` : 'Zatiaľ bez zmien'} (revízia {stav.revizia}).{' '}
-          {stav.pouziva > 0
-            ? `Túto podobu používa ${plural(stav.pouziva, 'zákazka', 'zákazky', 'zákaziek')} – zmena platí pre nové, tie si nechajú svoju.`
-            : 'Zmena platí pre nové zákazky.'}{' '}
+          {vetaPouzitiaPodoby(stav.pouziva)}{' '}
           Ceny sa upravujú v cenníku – tu sú na čítanie.
         </p>
         <RiadokStavu hlasenie={oznam} />
@@ -443,11 +442,17 @@ function MriezkaDlazdic({
     if (!v.ok) setDefinicia(def)
   }
 
-  /** Skrytá dlaždica sa v novej zákazke neponúka; zákazky, ktoré ju majú zapnutú, si ju nechajú (oznam s Vrátiť). */
+  /**
+   * Skrytá dlaždica sa v novej zákazke neponúka; zákazky, ktoré ju majú zapnutú, si ju nechajú (oznam s Vrátiť). Oznam
+   * vymenuje rýchle štarty, ktoré ju prestanú (alebo znova začnú) pridávať (k21 A2); pri skrytí bez dovetku
+   * „Existujúce zákazky si nechali …“ – veta to už povedala (k21 C10).
+   */
   async function skry(dl: Dlazdica) {
     nastavFokus(`[data-dlazdica-id="${dl.id}"] > button`)
+    const novy = prepniSkrytie(def, dl.id)
+    const dopad = vetaDopaduNaStarty(dopadZmenyNaStarty(def, novy, dl.id, data))
     const text = dl.skryta ? `Dlaždica „${dl.nazov}“ sa znova ponúka v nových zákazkách.` : `Dlaždica „${dl.nazov}“ je skrytá – nové zákazky ju neponúknu, existujúce si ju nechajú.`
-    await uloz(prepniSkrytie(def, dl.id), { oznam: text, vratit: def })
+    await uloz(novy, { oznam: dopad ? `${text} ${dopad}` : text, vratit: def, bezDovetku: !dl.skryta })
   }
 
   async function odstran(dl: Dlazdica) {

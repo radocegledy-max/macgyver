@@ -28,6 +28,13 @@ import type { TypParametra } from './upravy'
 import { bezPoli, vsetkyDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
+/**
+ * Značka ľudsky (kolo k21 C7): editor podá `nazovZnacky` šablón miestností („mokra“ → „mokrá miestnosť“, „farebna“ →
+ * „farebná“); bez neho sa značka ukáže, ako je. Uložená hodnota sa nemení.
+ */
+export type MenoZnacky = (znacka: string) => string
+const TAK_AKO_JE: MenoZnacky = (z) => z
+
 export const ZDROJE_MNOZSTVA: readonly { druh: ZdrojMnozstva['druh']; nazov: string; popis: string }[] = [
   { druh: 'miestnosti', nazov: 'Z miestností', popis: 'Plocha alebo obvod vybraných miestností zákazky.' },
   { druh: 'kusy', nazov: 'Kusy', popis: 'Počítadlo − 1 + (parapety, dvere).' },
@@ -131,21 +138,21 @@ export const textInde = (texty: Pick<DefiniciaKonfiguratora['texty'], 'inde'>) =
  * Kritérium miesta prvého kusu ľudsky: značka, ktorú má v šablóne miestností práve jedna miestnosť, jej názvom („WC“,
  * „kúpeľňa“), inak „miestnosť so značkou kupelna“; „miestnosť s oknom“, „ktorákoľvek miestnosť“.
  */
-export function textMiestaKusu(k: MiestoKusu, sablona: readonly { nazov: string; znacky: readonly string[] }[] = []): string {
+export function textMiestaKusu(k: MiestoKusu, sablona: readonly { nazov: string; znacky: readonly string[] }[] = [], meno: MenoZnacky = TAK_AKO_JE): string {
   if ('okno' in k) return 'miestnosť s oknom'
   if ('kazda' in k) return 'ktorákoľvek miestnosť'
   // k17 (J-N2-3 = J-N5-2): „miestnosť so značkou izba okrem mokra, kuchyna“
-  const okrem = k.okrem?.length ? ` okrem ${k.okrem.join(', ')}` : ''
+  const okrem = k.okrem?.length ? ` okrem ${k.okrem.map(meno).join(', ')}` : ''
   const s = sablona.filter((x) => x.znacky.includes(k.znacka) && !(k.okrem ?? []).some((z) => x.znacky.includes(z)))
-  if (s.length !== 1) return `miestnosť so značkou ${k.znacka}${okrem}`
+  if (s.length !== 1) return `miestnosť so značkou ${meno(k.znacka)}${okrem}`
   const n = s[0]!.nazov.trim()
   return n.length > 1 && n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)
 }
 
 /** „najprv WC, potom kúpeľňa, inak Inde“ – kam ide prvý kus (prázdne kritériá = „vždy Inde“). */
-export function textKamIdePrvyKus(predvolene: readonly MiestoKusu[], inde = 'Inde', sablona: readonly { nazov: string; znacky: readonly string[] }[] = []): string {
+export function textKamIdePrvyKus(predvolene: readonly MiestoKusu[], inde = 'Inde', sablona: readonly { nazov: string; znacky: readonly string[] }[] = [], meno: MenoZnacky = TAK_AKO_JE): string {
   if (predvolene.length === 0) return `vždy ${inde}`
-  const casti = predvolene.map((k) => textMiestaKusu(k, sablona))
+  const casti = predvolene.map((k) => textMiestaKusu(k, sablona, meno))
   return `najprv ${casti[0]}${casti.slice(1).map((c) => `, potom ${c}`).join('')}, inak ${inde}`
 }
 
@@ -153,11 +160,11 @@ export const nazovZdroja = (druh: ZdrojMnozstva['druh']) => ZDROJE_MNOZSTVA.find
 export const nazovVeliciny = (v: VelicinaMiestnosti) => VELICINY.find((x) => x.velicina === v)?.nazov ?? v
 export const nazovTypu = (t: TypParametra) => TYPY_PARAMETROV.find((x) => x.typ === t)?.nazov ?? t
 
-/** „mokra, kupelna“ → „mokrá miestnosť“? Nie – značky sú slová Admina; ukážu sa tak, ako sú. */
-export const textZnaciek = (znacky: readonly string[]) => znacky.join(', ')
+/** „mokra, kupelna“; s `meno` ľudsky „mokrá miestnosť, kúpeľňa“ (kolo k21 C7 – editor definície). */
+export const textZnaciek = (znacky: readonly string[], meno: MenoZnacky = TAK_AKO_JE) => znacky.map(meno).join(', ')
 
-/** „Miestnosti so značkou mokra“, „Všetky miestnosti“. */
-export function textVyberu(v: VyberMiestnosti | null): string {
+/** „Miestnosti so značkou mokra“ (s `meno` „… mokrá miestnosť“), „Všetky miestnosti“. */
+export function textVyberu(v: VyberMiestnosti | null, meno: MenoZnacky = TAK_AKO_JE): string {
   if (v === null) return 'predvolené miestnosti dlaždice'
   switch (v.druh) {
     case 'vsetky':
@@ -165,11 +172,11 @@ export function textVyberu(v: VyberMiestnosti | null): string {
     case 'ziadne':
       return 'žiadna miestnosť'
     case 'soZnackou':
-      return `miestnosti so značkou ${textZnaciek(v.znacky)}${v.okrem?.length ? ` okrem ${textZnaciek(v.okrem)}` : ''}`
+      return `miestnosti so značkou ${textZnaciek(v.znacky, meno)}${v.okrem?.length ? ` okrem ${textZnaciek(v.okrem, meno)}` : ''}`
     case 'bezZnaciek':
-      return `miestnosti bez značiek ${textZnaciek(v.znacky)}`
+      return `miestnosti bez značiek ${textZnaciek(v.znacky, meno)}`
     case 'prvaSoZnackou':
-      return `prvá miestnosť so značkou ${v.znacka}`
+      return `prvá miestnosť so značkou ${meno(v.znacka)}`
   }
 }
 
@@ -229,29 +236,29 @@ export function textParametra(p: Parameter): string {
 
 const nazovVolby = (p: Parameter | undefined, id: string) => (p && 'volby' in p ? (p.volby.find((v) => v.id === id)?.nazov ?? id) : id)
 
-/** „Farba je Farebná“, „Rozsah nie je Jedna stena“, „Stropy zaškrtnuté“. */
-export function textPodmienky(dl: Pick<Dlazdica, 'parametre'>, p: PodmienkaVyskytu | null): string {
+/** „Farba je Farebná“, „Rozsah nie je Jedna stena“, „Stropy zaškrtnuté“, „Farba má značku farebna“ (s `meno` „farebná“). */
+export function textPodmienky(dl: Pick<Dlazdica, 'parametre'>, p: PodmienkaVyskytu | null, meno: MenoZnacky = TAK_AKO_JE): string {
   if (p === null) return 'vždy'
-  if ('vsetky' in p) return p.vsetky.map((x) => obal(dl, x)).join(' a ')
-  if ('niektora' in p) return p.niektora.map((x) => obal(dl, x)).join(' alebo ')
+  if ('vsetky' in p) return p.vsetky.map((x) => obal(dl, x, meno)).join(' a ')
+  if ('niektora' in p) return p.niektora.map((x) => obal(dl, x, meno)).join(' alebo ')
   if ('nie' in p) {
     const x = p.nie
-    if ('parameter' in x) return zakladna(dl, x, true)
-    return `neplatí (${textPodmienky(dl, x)})`
+    if ('parameter' in x) return zakladna(dl, x, true, meno)
+    return `neplatí (${textPodmienky(dl, x, meno)})`
   }
-  return zakladna(dl, p, false)
+  return zakladna(dl, p, false, meno)
 }
 
-function obal(dl: Pick<Dlazdica, 'parametre'>, p: PodmienkaVyskytu): string {
-  const t = textPodmienky(dl, p)
+function obal(dl: Pick<Dlazdica, 'parametre'>, p: PodmienkaVyskytu, meno: MenoZnacky): string {
+  const t = textPodmienky(dl, p, meno)
   return 'vsetky' in p || 'niektora' in p ? `(${t})` : t
 }
 
-function zakladna(dl: Pick<Dlazdica, 'parametre'>, p: Extract<PodmienkaVyskytu, { parameter: string }>, nie: boolean): string {
+function zakladna(dl: Pick<Dlazdica, 'parametre'>, p: Extract<PodmienkaVyskytu, { parameter: string }>, nie: boolean, meno: MenoZnacky = TAK_AKO_JE): string {
   const par = dl.parametre.find((x) => x.id === p.parameter)
   const nazov = par?.nazov ?? 'parameter'
   if ('zapnuty' in p) return `${nazov} ${p.zapnuty !== nie ? 'zaškrtnuté' : 'nezaškrtnuté'}`
-  if ('znacka' in p) return `${nazov} ${nie ? 'nemá' : 'má'} značku ${p.znacka}`
+  if ('znacka' in p) return `${nazov} ${nie ? 'nemá' : 'má'} značku ${meno(p.znacka)}`
   const volby = p.je.map((v) => nazovVolby(par, v))
   return `${nazov} ${nie ? 'nie je' : 'je'} ${volby.join(' alebo ')}`
 }
@@ -460,4 +467,15 @@ function obalPrace(praca: Pick<Dlazdica, 'parametre' | 'sucasti'> | null, p: Pod
 function textSucastiPrace(praca: Pick<Dlazdica, 'sucasti'> | null, id: string, zapnuta: boolean): string {
   const nazov = praca?.sucasti.find((s) => s.id === id)?.nazov ?? 'súčasť, ktorá už nie je'
   return `práca má ${zapnuta ? 'zapnuté' : 'vypnuté'} ${nazov}`
+}
+
+/**
+ * Veta pod nadpisom Dlaždíc a volieb (kolo k21 C9 – sloveso podľa čísla): „Túto podobu používa 1 zákazka – zmena platí
+ * pre nové, tá si nechá svoju.“, „… používajú 2 zákazky – … tie si nechajú svoju.“, „… používa 5 zákaziek …“; 0 = „Zmena
+ * platí pre nové zákazky.“
+ */
+export function vetaPouzitiaPodoby(pouziva: number): string {
+  if (pouziva <= 0) return 'Zmena platí pre nové zákazky.'
+  const sloveso = pouziva >= 2 && pouziva <= 4 ? 'používajú' : 'používa'
+  return `Túto podobu ${sloveso} ${plural(pouziva, 'zákazka', 'zákazky', 'zákaziek')} – zmena platí pre nové, ${pouziva === 1 ? 'tá si nechá svoju' : 'tie si nechajú svoju'}.`
 }

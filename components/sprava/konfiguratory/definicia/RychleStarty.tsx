@@ -19,7 +19,7 @@ import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { textInde, textKamIdePrvyKus, textVyberu } from '@/lib/sprava/definicia/texty'
 import { bezPoli, maKarty, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maSkupiny } from '@/lib/sprava/definicia/zdroje'
-import { useEditor } from './kontext'
+import { useEditor, useMenoZnacky } from './kontext'
 import { PanelEditora } from './PanelEditora'
 import { Segmented } from '@/components/ui/Segmented'
 import { PodmienkaStavuEditor } from './Podmienka'
@@ -196,6 +196,7 @@ export function TeloVyskytuStartu({
   vypocet: VypocetMiestnosti
 }) {
   const { data } = useEditor()
+  const meno = useMenoZnacky()
   const navrhy = zname(def, data.sablonaMiestnosti)
   const kusyV = dl.mnozstvo.druh === 'kusyVMiestnostiach' ? dl.mnozstvo : null
   const kde = kdeStartu(v)
@@ -212,7 +213,7 @@ export function TeloVyskytuStartu({
   const napovedaKde = vecZPrepojenia
     ? `Kusy a miestnosti podľa ${ina ? `konfigurátora ${ina.nazov}` : 'iného konfigurátora'} – kde je tam vec, tam sa pridá aj tu. V zákazke bez nej sa nepridá nič (veta, keď štart nemá kam).`
     : kde === 'predvolene' && kusyV
-      ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti)}.`
+      ? `Ako pri dlaždici: ${textKamIdePrvyKus(kusyV.predvolene, textInde(def.texty), data.sablonaMiestnosti, meno)}.`
       : kde === 'navrh'
         ? 'Kusy do miestností podľa návrhu dlaždice – v zákazke bez takej miestnosti sa vec nepridá.'
         : kde === 'zvycajne'
@@ -222,7 +223,7 @@ export function TeloVyskytuStartu({
     <div className="mt-2 grid gap-2" data-rz="telo-vyskytu">
       {dl.mnozstvo.druh === 'miestnosti' && !podlahove && (
         <>
-          <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => onZmen({ ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
+          <Zaskrtni popis="Miestnosti ako pri dlaždici" napoveda={dl.mnozstvo.predvoleneMiestnosti ? `Teraz: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti, meno)}.` : undefined} checked={v.miestnosti === null} onZmen={(x) => onZmen({ ...v, miestnosti: x ? null : { druh: 'vsetky' } })} />
           {v.miestnosti && <VyberMiestnostiEditor popis="Miestnosti výskytu" hodnota={v.miestnosti} onZmen={(m) => onZmen({ ...v, miestnosti: m })} navrhy={navrhy} sPrvou />}
         </>
       )}
@@ -236,7 +237,7 @@ export function TeloVyskytuStartu({
               kdeM === 'prepojenie'
                 ? `Miestnosti a výrobok podľa ${ina ? `konfigurátora ${ina.nazov}` : 'iného konfigurátora'} – za každý navrhnutý výrobok jedna podlaha. V zákazke bez takej práce sa nepridá nič (veta, keď štart nemá kam).`
                 : kdeM === 'predvolene'
-                  ? `Ako pri dlaždici: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti)}.`
+                  ? `Ako pri dlaždici: ${textVyberu(dl.mnozstvo.predvoleneMiestnosti, meno)}.`
                   : 'Miestnosti zákazky podľa značiek zo šablóny – napríklad izby bez kúpeľne a kuchyne.'
             }
             data-rz="kde-vyskytu-miestnosti"

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
@@ -17,7 +17,7 @@ import { hladajVCenniku, zalozPolozkuCennika } from '@/lib/sprava/akcie'
 import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { vetaInejMj } from '@/lib/sprava/definicia/texty'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
-import { useEditor } from './kontext'
+import { PoskytovatelNeplatnych, useEditor, useHlasenieNeplatneho, useNeplatnePolia, usePanelEditora } from './kontext'
 import { PoleCisla } from './prvky'
 
 /** Odkaz „Upraviť v cenníku“: položka tohto konfigurátora v jeho záložke Položky a ceny, inak celý cenník. */
@@ -31,8 +31,18 @@ export function textCenyPolozky(p: Pick<PolozkaDefinicieSpravy, 'predajMj' | 'na
   return `${eur(p.predajMj)} / ${mjL(p.mj)}${p.nakupMj !== null ? ` · nákup ${eur(p.nakupMj)}` : ''}`
 }
 
-/** Položka cenníka s cenou na čítanie a odkazom do cenníka (ceny sa upravujú iba v cenníku). */
+/**
+ * Položka cenníka s cenou na čítanie a odkazom do cenníka (ceny sa upravujú iba v cenníku). V paneli editora
+ * s neuloženými zmenami sa odkaz najprv opýta ako krížik (Uložiť a zavrieť / Zahodiť / Pokračovať) a potom pokračuje
+ * na položku (kolo k21 A1); bez zmien, mimo panela a do novej karty (Ctrl, stredné tlačidlo) ide ako doteraz.
+ */
 export function PolozkaNaCitanie({ p, kod, kompaktne = false }: { p: PolozkaDefinicieSpravy; kod: string; kompaktne?: boolean }) {
+  const panel = usePanelEditora()
+  const adresa = odkazDoCennika(kod, p)
+  const klik = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!panel || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (panel.odist(adresa)) e.preventDefault()
+  }
   return (
     <div className="min-w-0" data-rz="polozka-cennika">
       <p className={cx('font-bold text-ink [overflow-wrap:anywhere]', kompaktne ? 'text-sm' : 'text-[14px]')}>{p.nazov}</p>
@@ -40,7 +50,7 @@ export function PolozkaNaCitanie({ p, kod, kompaktne = false }: { p: PolozkaDefi
         <span data-rz="cena-polozky">{textCenyPolozky(p)}</span>
         {p.priklad && <Chip tone="estimate">príklad – overte</Chip>}
         {!p.aktivna && <Chip tone="upozornenie">archivovaná</Chip>}
-        <Link href={odkazDoCennika(kod, p)} className="inline-flex min-h-11 items-center font-bold text-accent underline-offset-2 hover:underline" data-rz="upravit-v-cenniku">
+        <Link href={adresa} onClick={klik} className="inline-flex min-h-11 items-center font-bold text-accent underline-offset-2 hover:underline" data-rz="upravit-v-cenniku">
           Upraviť v cenníku<span className="sr-only"> – {p.nazov}</span>
         </Link>
       </p>
@@ -194,22 +204,41 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
   )
 }
 
-/** Nová položka cenníka priamo z výberu: názov, MJ, sekcia a nákup (predaj pri prirážke konfigurátora na čítanie). */
+/**
+ * Nová položka cenníka priamo z výberu: názov, MJ, sekcia a nákup (predaj pri prirážke konfigurátora na čítanie).
+ * S neplatným číslom (záporný nákup …) sa nezaloží – ako Uložiť panela (kolo k21 B1); založenú si panel zapamätá
+ * (Zahodiť zmeny ju zahodí, ak ju nič nepoužíva).
+ */
 function NovaPolozkaCennika({ navrh, onZalozena, onZrus }: { navrh?: { nazov: string; mj: string; sekcia: string }; onZalozena: (id: string) => void; onZrus: () => void }) {
+  const id = useId()
   const { kod, data } = useEditor()
+  const panel = usePanelEditora()
   const [nazov, setNazov] = useState(navrh?.nazov ?? '')
   const [mj, setMj] = useState(navrh?.mj ?? data.jednotky[0]?.znacka ?? 'ks')
   const [sekcia, setSekcia] = useState(navrh?.sekcia ?? data.sekcie[0] ?? '')
   const [nakup, setNakup] = useState<Cislo | null>(null)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  const [skusil, setSkusil] = useState(false)
+  // neplatné číslo poľa Nákup: vlastné počítadlo (tlačidlo nižšie) a zároveň panel (Uložiť) ako doteraz
+  const { pocet: neplatne, nastav } = useNeplatnePolia()
+  const vonkajsie = useHlasenieNeplatneho()
+  const nastavOboje = useCallback((x: string, neplatne: boolean) => {
+    nastav(x, neplatne)
+    vonkajsie(x, neplatne)
+  }, [nastav, vonkajsie])
   const predaj = nakup === null ? null : predajCennika({ nakupMj: nakup, cennikovaCena: null, rabat: null }, data.prirazka).predajMj
   const sekcie = data.sekcie.includes(sekcia) || sekcia === '' ? data.sekcie : [sekcia, ...data.sekcie]
+  // kým je číslo neplatné, veta iba po pokuse pridať (pole samo povie, čo je zle)
+  const stav: Hlasenie | null = neplatne > 0 ? (skusil ? { druh: 'chyba', text: 'Opravte označené číslo – až potom sa položka pridá.' } : null) : hlasenie
   const zaloz = async () => {
+    if (hlasenie?.druh === 'pracuje') return
+    if (neplatne > 0) return setSkusil(true)
     if (!nazov.trim()) return setHlasenie({ druh: 'chyba', text: 'Doplňte názov položky.' })
     setHlasenie({ druh: 'pracuje', text: 'Zakladá sa položka…' })
     const v = await zalozPolozkuCennika({ nazov, mj, modulKod: kod, sekcia, ...(nakup !== null ? { cena: { nakupMj: nakup.replace('.', ',') } } : {}) })
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie(null)
+    panel?.zalozena({ id: v.polozka.id, nazov: v.polozka.nazov })
     onZalozena(v.polozka.id)
   }
   return (
@@ -234,24 +263,36 @@ function NovaPolozkaCennika({ navrh, onZalozena, onZrus }: { navrh?: { nazov: st
           ))}
         </VyberPola>
       </div>
-      <PoleCisla
-        popis="Nákup / MJ (nepovinné)"
-        hodnota={nakup}
-        onZmen={setNakup}
-        prazdne
-        miest={4}
-        jednotka="€"
-        napoveda={predaj !== null ? `Predaj pri prirážke ${pct(data.prirazka)}: ${eur(predaj)} / ${mjL(mj)}` : 'Bez ceny sa voľba v zákazke ukáže „bez ceny“.'}
-      />
+      <PoskytovatelNeplatnych nastav={nastavOboje}>
+        <PoleCisla
+          popis="Nákup / MJ (nepovinné)"
+          hodnota={nakup}
+          onZmen={setNakup}
+          prazdne
+          miest={4}
+          jednotka="€"
+          napoveda={predaj !== null ? `Predaj pri prirážke ${pct(data.prirazka)}: ${eur(predaj)} / ${mjL(mj)}` : 'Bez ceny sa voľba v zákazke ukáže „bez ceny“.'}
+        />
+      </PoskytovatelNeplatnych>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" onClick={() => void zaloz()} aria-disabled={hlasenie?.druh === 'pracuje' || undefined}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void zaloz()}
+          aria-disabled={hlasenie?.druh === 'pracuje' || neplatne > 0 || undefined}
+          aria-describedby={stav ? `${id}-stav` : undefined}
+          className="aria-disabled:opacity-50"
+          data-rz="pridat-do-cennika"
+        >
           Pridať do cenníka a vybrať
         </Button>
         <Button variant="quiet" size="sm" onClick={onZrus}>
           Zrušiť
         </Button>
       </div>
-      <RiadokStavu hlasenie={hlasenie} />
+      <div id={`${id}-stav`}>
+        <RiadokStavu hlasenie={stav} />
+      </div>
     </div>
   )
 }

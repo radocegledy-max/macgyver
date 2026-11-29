@@ -3,9 +3,10 @@ import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, ParameterCeny, PravidloSpotreby, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01, miestnostiVzoru, snimka01 } from '@/lib/testy/konfigurator'
 import { definicia02, snimka02 } from '@/lib/testy/material'
+import { definicia09 } from '@/lib/testy/sanita'
 import { definicia03 } from '@/lib/testy/zdravotechnika'
-import { cenaDlazdice, miestnostiNahladu, nahladSpotreby, nahladStartu, zavisiOdPrac } from './nahlad'
-import { miestoDlazdice } from './upravy'
+import { cenaDlazdice, ineNahladu, miestnostiNahladu, nahladSpotreby, nahladStartu, predpokladPrepojenia, textPredpokladu, zavisiOdPrac } from './nahlad'
+import { miestoDlazdice, vsetkyDlazdice } from './upravy'
 
 const def = definicia01()
 const dl = (id: string) => miestoDlazdice(def, id)?.dlazdica as Dlazdica
@@ -102,5 +103,43 @@ describe('materiál k práci', () => {
     // práca už nie je: násobok podľa voľby nemá číslo → 0
     expect(text(nahladSpotreby(niv, sucast(niv, 'hmota'), null))).toEqual(['Pri 10 m²: 10 m² × 1,6 kg = 0 kg + 10 % rezerva → *0 vriec* po 25 kg · Voľba práce nemá v Správe spotrebu – materiál sa zaň neráta.'])
     expect(nahladSpotreby(niv, { ...sucast(niv, 'hmota'), mnozstvo: { druh: 'hlavne' } }, praca('nivelizacia'))).toEqual([])
+  })
+})
+
+describe('návrh z iného konfigurátora – predpoklad podľa konfigurátora aj veci (kolo k21 B6)', () => {
+  const d09 = definicia09()
+  const INE_09 = [
+    { kod: 'zdravotechnika', nazov: 'Zdravotechnika', definicia: definicia03() },
+    { kod: 'stavba-praca', nazov: 'Stavba – práca', definicia: definicia01() },
+  ]
+  const miestnosti = miestnostiVzoru()
+  const { predpoklady } = ineNahladu(d09, INE_09, miestnosti, VYCHODZI_VYPOCET_MIESTNOSTI)
+  const dl09 = (id: string) => miestoDlazdice(d09, id)?.dlazdica as Dlazdica
+
+  it('Sprchový kút, Vaňa a WC hovoria o svojej veci v Zdravotechnike, Umývadlo o umývadle', () => {
+    for (const [id, tam] of [
+      ['umyvadlo', 'Umývadlo'],
+      ['sprcha', 'Sprchový kút'],
+      ['vana', 'Vaňa'],
+      ['wc', 'WC závesné'],
+    ] as const) {
+      const p = predpokladPrepojenia(predpoklady, dl09(id).prepojenie)
+      expect(p?.dlazdica, id).toBe(tam)
+      expect(p?.nazovModulu, id).toBe('Zdravotechnika')
+    }
+  })
+
+  it('vec tam má miestnosti podľa kusov – veta si neprotirečí („žiadnu miestnosť“ a zároveň Kúpeľňa)', () => {
+    const umyvadlo = predpokladPrepojenia(predpoklady, dl09('umyvadlo').prepojenie)!
+    expect(umyvadlo.miestnosti.length).toBeGreaterThan(0)
+    expect(textPredpokladu(umyvadlo)).toMatch(/^Predpokladá, že v konfigurátore Zdravotechnika je Umývadlo( \([^)]+\))? v jej predvolených miestnostiach: /)
+    for (const id of ['sprcha', 'vana', 'wc']) expect(textPredpokladu(predpokladPrepojenia(predpoklady, dl09(id).prepojenie)!), id).not.toMatch(/žiadnu miestnosť/)
+    // vec z kusov bez miestností (vešiak v 01): veta bez „žiadnej miestnosti“
+    const vesiak = vsetkyDlazdice(d09).find((m) => m.dlazdica.prepojenie?.dlazdica === 'vesiak')!.dlazdica
+    const p = predpokladPrepojenia(predpoklady, vesiak.prepojenie)!
+    expect(p.bezMiestnosti).toBe(true)
+    expect(textPredpokladu(p)).toMatch(/v konfigurátore Stavba – práca – tam sa ráta na kusy bez miestností\.$/)
+    // bez prepojenia nič
+    expect(predpokladPrepojenia(predpoklady, undefined)).toBeNull()
   })
 })

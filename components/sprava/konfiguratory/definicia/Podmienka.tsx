@@ -11,6 +11,7 @@ import type { DefiniciaKonfiguratora, Dlazdica, Id, Parameter, PodmienkaStavu, P
 import { doCnf, jednoduchyStav, zCnf, zJednoduchehoStavu, type Atom, type Cnf, type Literal, type PrvokStavu } from '@/lib/sprava/definicia/podmienky'
 import { textPodmienky, textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
 import { maKarty, znackaZTextu } from '@/lib/sprava/definicia/upravy'
+import { useMenoZnacky } from './kontext'
 
 /** Parametre, ktoré sa dajú dať do podmienky (s voľbami alebo zaškrtnutie). */
 const doPodmienky = (p: Parameter) => 'volby' in p || p.typ === 'prepinac'
@@ -236,6 +237,7 @@ function dlazdicaSVolbou(def: DefiniciaKonfiguratora, p: PrvokStavu): Dlazdica |
 }
 
 function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: PrvokStavu[]; onZmen: (p: PrvokStavu[]) => void; def: DefiniciaKonfiguratora }) {
+  const meno = useMenoZnacky()
   const id = useId()
   const [volba, setVolba] = useState<string | null>(null)
   const dlazdica = (p: PrvokStavu) => def.kroky.flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).find((d) => d.id === p.id)
@@ -255,7 +257,7 @@ function VyberPrvkov({ popis, prvky, onZmen, def }: { popis: string; prvky: Prvo
         {prvky.length === 0 && <span className="text-sm font-medium text-ink-2">nič</span>}
         {prvky.map((p) => {
           const dl = dlazdicaSVolbou(def, p)
-          const ak = p.druh === 'dlazdica' && p.ak && dl ? textPodmienky(dl, p.ak) : null
+          const ak = p.druh === 'dlazdica' && p.ak && dl ? textPodmienky(dl, p.ak, meno) : null
           return (
             <span key={kluc(p)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-card-2 pl-2.5 text-[13px] font-bold text-ink ramik" data-prvok={nazov(p)}>
               {nazov(p)}

@@ -1,11 +1,14 @@
 /**
  * Šablóna názvu riadku v editore Správy ako „tokeny“ (docs/KONFIGURATOR-DYNAMICKY.md §3.4 `Sablona`): text, voľba
  * parametra, miestnosti, rozmer a text s podmienkou. Prevod šablóna ↔ tokeny, popis tokenu názvami (nie id) a
- * náhľad názvu na ukážkovom výskyte (predvolené voľby, Kúpeľňa a WC) cez `nazovZoSablony` enginu.
+ * náhľad názvu na ukážkovom výskyte (predvolené voľby; miestnosti šablóny, kam dlaždica ide – bez šablóny Kúpeľňa
+ * a WC) cez `nazovZoSablony` enginu.
  */
-import { hodnotyVyskytu, nazovZoSablony, predvolenaHodnota } from '@/lib/kalkulacia/konfigurator'
-import type { CastSablony, Dlazdica, HodnotaParametra, Id, PodmienkaVyskytu, Sablona, Sucast, TextyDefinicie, VolbaZaklad } from '@/lib/kalkulacia/konfigurator/typy'
-import { textPodmienky } from './texty'
+import type { Miestnost } from '@/lib/kalkulacia'
+import { hodnotyVyskytu, miestoKusu, nazovZoSablony, predvolenaHodnota, type MiestnostiNazvu } from '@/lib/kalkulacia/konfigurator'
+import { najdiDlazdicu, vyberMiestnosti } from '@/lib/kalkulacia/konfigurator/volby'
+import type { CastSablony, DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, PodmienkaVyskytu, Sablona, Sucast, TextyDefinicie, VolbaZaklad } from '@/lib/kalkulacia/konfigurator/typy'
+import { textPodmienky, type MenoZnacky } from './texty'
 
 export type Token =
   | { druh: 'text'; text: string }
@@ -67,8 +70,11 @@ export function sablonaZTokenov(t: readonly Token[], nahradny: string): Sablona 
   return out.length > 0 ? out : [nahradny]
 }
 
-/** Popis tokenu na čipe: „Formát“, „Kladenie (malými)“, „miestnosti“, „rozmer“, „„, 1 stena“ keď …“. */
-export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>): string {
+/**
+ * Popis tokenu na čipe: „Formát“, „Kladenie (malými)“, „miestnosti“, „rozmer“, „„, 1 stena“ keď …“; `meno` = značka
+ * ľudsky (editor – `nazovZnacky`, kolo k21 C7).
+ */
+export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>, meno?: MenoZnacky): string {
   switch (t.druh) {
     case 'text':
       return `„${t.text}“`
@@ -81,23 +87,51 @@ export function popisTokenu(t: Token, dl: Pick<Dlazdica, 'parametre'>): string {
     case 'rozmer':
       return 'rozmer'
     case 'podmienka':
-      return `„${t.text}“ keď ${textPodmienky(dl, t.ak)}`
+      return `„${t.text}“ keď ${textPodmienky(dl, t.ak, meno)}`
     case 'material':
       return 'názov položky cenníka'
   }
 }
 
-/** Ukážkové miestnosti náhľadu názvu (dve z celého bytu). */
+/** Ukážkové miestnosti náhľadu názvu bez šablóny miestností (dve z celého bytu). */
 export const UKAZKA_MIESTNOSTI = { nazvy: ['Kúpeľňa', 'WC'], pocetVsetkych: 7, vlastne: false } as const
 
-/** Ukážkový kus veci náhľadu názvu (kusy po miestnostiach): jeden kus v Kúpeľni. */
+/** Ukážkový kus veci náhľadu názvu bez šablóny (kusy po miestnostiach): jeden kus v Kúpeľni. */
 export const UKAZKA_KUSU = { nazvy: ['Kúpeľňa'], pocty: [1], inde: 0, pocetVsetkych: 7, vlastne: false } as const
 
+/** Miestnosti náhľadu (šablóna – `miestnostiNahladu`) a definícia (odvodené množstvo berie miestnosti svojho zdroja). */
+export type UkazkaNazvu = { miestnosti: readonly Miestnost[]; def?: DefiniciaKonfiguratora }
+
 /**
- * Náhľad názvu riadku: predvolené voľby dlaždice (prípadne `hodnoty` navyše), miestnosti Kúpeľňa a WC pri zdroji
- * z miestností, rozmer 4,00 × 2,60 m pri zdroji rozmer; `material` = názov materiálu riadku skupiny (položka cenníka).
+ * Miestnosti ukážky názvu riadku (kolo k21 C8): kam dlaždica podľa svojich pravidiel ide na miestnostiach šablóny –
+ * predvolené miestnosti dlaždice (odvodené množstvo: dlaždice, z ktorej sa ráta), vec do miesta prvého kusu – tým
+ * istým jadrom ako náhľad štartov. Nejde nikam = prvé dve miestnosti šablóny (vec prvá); bez šablóny Kúpeľňa a WC.
  */
-export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinicie, hodnoty: Record<Id, HodnotaParametra> = {}, material?: string): string {
+export function ukazkaMiestnosti(dl: Dlazdica, u?: UkazkaNazvu): MiestnostiNazvu | null {
+  const m = dl.mnozstvo
+  const naMiestnosti = m.druh === 'miestnosti' || m.druh === 'odvodene'
+  if (!naMiestnosti && m.druh !== 'kusyVMiestnostiach') return null
+  const zoradene = [...(u?.miestnosti ?? [])].sort((a, b) => a.poradie - b.poradie)
+  if (zoradene.length === 0) return naMiestnosti ? UKAZKA_MIESTNOSTI : UKAZKA_KUSU
+  const nazov = (kod: string) => {
+    const x = zoradene.find((y) => y.kod === kod)
+    return x?.nazov || kod
+  }
+  if (m.druh === 'kusyVMiestnostiach') {
+    const kod = miestoKusu(m.predvolene, zoradene) ?? (zoradene[0] as Miestnost).kod
+    return { nazvy: [nazov(kod)], pocty: [1], inde: 0, pocetVsetkych: zoradene.length, vlastne: false }
+  }
+  const zdroj = m.druh === 'odvodene' && u?.def ? najdiDlazdicu(u.def, m.zDlazdice) : dl
+  const kody = zdroj?.mnozstvo.druh === 'miestnosti' ? vyberMiestnosti(zdroj.mnozstvo.predvoleneMiestnosti, zoradene) : []
+  return { nazvy: (kody.length > 0 ? kody : zoradene.slice(0, 2).map((x) => x.kod)).map(nazov), pocetVsetkych: zoradene.length, vlastne: false }
+}
+
+/**
+ * Náhľad názvu riadku: predvolené voľby dlaždice (prípadne `hodnoty` navyše), miestnosti ukážky (`ukazkaMiestnosti` –
+ * bez `ukazka` Kúpeľňa a WC) pri zdroji z miestností, rozmer 4,00 × 2,60 m pri zdroji rozmer; `material` = názov
+ * materiálu riadku skupiny (položka cenníka).
+ */
+export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinicie, hodnoty: Record<Id, HodnotaParametra> = {}, material?: string, ukazka?: UkazkaNazvu): string {
   const parametre: Record<Id, HodnotaParametra> = {}
   for (const p of dl.parametre) {
     const h = hodnoty[p.id] ?? predvolenaHodnota(p)
@@ -107,7 +141,7 @@ export function nahladNazvu(sablona: Sablona, dl: Dlazdica, texty: TextyDefinici
     dlazdica: dl,
     hodnoty: hodnotyVyskytu({ vlastneVolby: {} }, dl, { parametre }),
     texty,
-    miestnosti: dl.mnozstvo.druh === 'miestnosti' || dl.mnozstvo.druh === 'odvodene' ? UKAZKA_MIESTNOSTI : dl.mnozstvo.druh === 'kusyVMiestnostiach' ? UKAZKA_KUSU : null,
+    miestnosti: ukazkaMiestnosti(dl, ukazka),
     rozmer: dl.mnozstvo.druh === 'rozmer' ? { dlzka: dl.mnozstvo.dlzka, vyska: '2.6' } : null,
     ...(material !== undefined ? { material } : {}),
   }).trim()
