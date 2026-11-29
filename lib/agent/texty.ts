@@ -403,6 +403,27 @@ export function otazkaMiesta(cast: string, zvysok: string, miestnosti: readonly 
   }
 }
 
+/**
+ * Dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze (kolo k22 C4 – „pridaj stavebné púzdro do
+ * kuchyne“): „Po miestnostiach sa neráta: Stavebné púzdro pre posuvné dvere – pridal som 1 ks.“; keď ju príkaz nepridal
+ * (už v zákazke bola, alebo jej iba pripočítal), „… – miestnosť som vynechal.“ Názov za dvojbodkou – bez zhody slovesa
+ * s názvom v množnom čísle („Priečky“), ako „Po miestnostiach sa neráta: …“ pri „odober“.
+ */
+export function vetaNeratanaPoMiestnostiach(nazov: string, pridane: string | null): string {
+  return `Po miestnostiach sa neráta: ${nazov} – ${pridane ? `pridal som ${pridane}` : 'miestnosť som vynechal'}.`
+}
+
+/**
+ * Vety `vetaNeratanaPoMiestnostiach` k dlaždiciam z rozpoznania (`Rozpoznanie.bezMiestnosti`): `mnozstvo` = množstvo
+ * pridanej dlaždice slovami (`mnozstvoBezMiestnosti`), null = príkaz ju nepridal (miestnosť sa iba vynechala).
+ */
+export function vetyNeratanych(ids: readonly string[] | undefined, dlazdice: readonly DlazdicaVety[], mnozstvo: (id: string) => string | null): string[] {
+  return (ids ?? []).flatMap((id) => {
+    const x = dlazdice.find((y) => y.id === id)
+    return x ? [vetaNeratanaPoMiestnostiach(x.nazov, mnozstvo(id))] : []
+  })
+}
+
 /** Veta k veci bez miesta v príkaze s ďalšími časťami („pridaj 4 zásuvky a dosku“): pri nej napísať miestnosť. */
 export function vetaBezMiesta(cast: string, miestnosti: readonly { nazov: string }[]): string {
   const prva = miestnosti[0]?.nazov

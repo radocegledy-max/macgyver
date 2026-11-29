@@ -801,8 +801,36 @@ export function popisVyskytu(
 }
 
 /**
+ * Množstvo dlaždice, ktorá sa neráta po miestnostiach, slovami (kolo k22 C4 – „pridal som 1 ks“): kusy alebo ručné
+ * množstvo s MJ dlaždice, rozmer „3,00 × 2,60 m“ – prvý výskyt zapnutej dlaždice. Iný zdroj, vypnutá = null.
+ */
+export function mnozstvoBezMiestnosti(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dlazdica: Id): string | null {
+  const dl = dlazdicaKonfigu(definicia, konfig, dlazdica)?.dlazdica
+  const v = jeZapnuta(konfig, dlazdica) ? konfig.dlazdice[dlazdica]?.vyskyty[0] : undefined
+  if (!dl || !v) return null
+  const z = dl.mnozstvo
+  if (z.druh === 'kusy') return `${fcislo(v.kusy ?? z.predvolene, 0, 0)}${NB}${dl.mj}`
+  if (z.druh === 'rucne') return `${fcislo(v.vlastne ?? z.predvolene, 0, 2)}${NB}${dl.mj}`
+  return z.druh === 'rozmer' && v.rozmer ? textRozmeru(v.rozmer) : null
+}
+
+/**
+ * Voľba alebo názov parametra uprostred vety (kolo k22 C3): prvé písmeno malé iba vtedy, keď je prvé slovo bežné slovo
+ * („Stojanková páková“ → „stojanková páková“, „S vyťahovacou sprškou“ → „s vyťahovacou sprškou“, „Do sadrokartónu
+ * (Aktive Standard)“ → „do sadrokartónu (Aktive Standard)“, „Vstavaná – Electrolux EW7W368SI“ → „vstavaná – …“).
+ * Skratka („LED pás“, „WC“) a značka s modelom alebo menom („Electrolux EW7W368SI“, „Aktive Standard“, „Laminát HOME
+ * Classic“ – druhé slovo veľkým písmenom alebo kód) ostávajú, ako ich má cenník; ostatné písmená sa nemenia nikdy.
+ */
+export function malymVolba(t: string): string {
+  const [prve = '', druhe = ''] = t.trim().split(/\s+/)
+  if (!/^\p{Lu}\p{Ll}*\p{P}?$/u.test(prve)) return t
+  if (/^\p{Lu}/u.test(druhe) || (/\d/.test(druhe) && /\p{Lu}/u.test(druhe))) return t
+  return `${t.charAt(0).toLocaleLowerCase('sk')}${t.slice(1)}`
+}
+
+/**
  * Voľby výskytu slovami (popis výskytu, karta návrhu): nie neutrálne voľby viditeľných parametrov, zapnuté prepínače,
- * vyplnené texty, čísla s jednotkou.
+ * vyplnené texty, čísla s jednotkou. Voľba s malým prvým písmenom iba ako bežné slovo (`malymVolba`, kolo k22 C3).
  */
 function volbySlovami(konfig: KonfigModulu, dl: Dlazdica, v: Vyskyt): string[] {
   const h = hodnotyVyskytu(konfig, dl, v)
@@ -810,10 +838,10 @@ function volbySlovami(konfig: KonfigModulu, dl: Dlazdica, v: Vyskyt): string[] {
   for (const p of dl.parametre) {
     if (!jeViditelny(p, h)) continue
     const z = h[p.id]
-    if (z?.typ === 'volba' && z.volba && !z.volba.neutralna) volby.push((z.volba.kratko ?? z.volba.nazov).toLowerCase())
+    if (z?.typ === 'volba' && z.volba && !z.volba.neutralna) volby.push(malymVolba(z.volba.kratko ?? z.volba.nazov))
     else if (z?.typ === 'prepinac' && z.hodnota && p.typ === 'prepinac') volby.push(p.kratko)
     else if (z?.typ === 'text' && z.hodnota.trim()) volby.push(z.hodnota.trim())
-    else if (z?.typ === 'cislo' && p.typ === 'cislo') volby.push(`${p.nazov.toLowerCase()} ${fcislo(z.hodnota, 0, 2)}${NB}${p.jednotka}`)
+    else if (z?.typ === 'cislo' && p.typ === 'cislo') volby.push(`${malymVolba(p.nazov)} ${fcislo(z.hodnota, 0, 2)}${NB}${p.jednotka}`)
   }
   // vypnutý hlavný riadok (05 – „neráta sa, podlahu kupuje klient“); 01 – 04 ho nemajú
   if (v.hlavnyVypnuty === true) volby.push('neráta sa')
@@ -956,6 +984,11 @@ export type DlazdicaPrikazu = {
    */
   mj?: string
   rucne?: true
+  /**
+   * kolo k22 (C4): množstvo sa zadáva priamo alebo rozmerom (zdroj `rucne`, `rozmer`) – dlaždica sa po miestnostiach
+   * neráta („pridaj priečky do kuchyne“ pridá bez miestnosti a povie to); kusovú dlaždicu hovorí `kusy`
+   */
+  bezMiest?: true
   /** kolo k17 (U18): ďalšie mená dlaždice pre príkaz (`Dlazdica.frazy` – synonymá aj frázy, normalizované) */
   frazy?: readonly string[]
   /**
@@ -1094,7 +1127,7 @@ export function dlazdicePrikazu(definicia: DefiniciaKonfiguratora, konfig: Konfi
       }
       // MJ dlaždice na kusy / s ručným množstvom (kolo k17 – „3 hodiny“, „150 km“): iba keď nie je „ks“ (01 – 05 bez zmeny)
       const mj = (z.druh === 'kusy' || z.druh === 'rucne') && !x.vlastna && jednotkaPrikazu(dl.mj) !== null && jednotkaPrikazu(dl.mj) !== 'ks' ? { mj: dl.mj, ...(z.druh === 'rucne' ? { rucne: true as const } : {}) } : {}
-      const druh = z.druh === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z.druh === 'kusy' ? { kusy: true as const } : {}
+      const druh = z.druh === 'kusyVMiestnostiach' && !x.vlastna ? { vec } : z.druh === 'kusy' ? { kusy: true as const } : z.druh === 'rucne' || z.druh === 'rozmer' ? { bezMiest: true as const } : {}
       // karty volieb a odporúčanie s frázami (05, kolo k16) – iba pri dlaždici, ktorá ich má (01 – 04 bez zmeny)
       const karty = x.vlastna ? undefined : kartyPrikazu(definicia, konfig, dl, miestnosti, zdroj)
       const odporucanie = odporucania.get(dl.id)
@@ -1159,7 +1192,10 @@ export function zapniDlazdice(k: KontextAkcie, konfig: KonfigModulu, ids: readon
   return { konfig: c, zapnute, vyskyty }
 }
 
-/** Predvolené voľby nových výskytov slovami („Typ – Laminát“) – veta „Ponechané: …“ pod pridanou prácou. */
+/**
+ * Predvolené voľby nových výskytov slovami („Typ – laminát“) – veta „Ponechané: …“ pod pridanou prácou; značky a kódy
+ * výrobkov ostávajú („Model – vstavaná – Electrolux EW7W368SI“, `malymVolba` – kolo k22 C3).
+ */
 export function predvoleneVolbyVyskytu(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, dlazdica: Id, vyskyt: string): string[] {
   const n = dlazdicaKonfigu(definicia, konfig, dlazdica)
   const v = konfig.dlazdice[dlazdica]?.vyskyty.find((x) => x.id === vyskyt)
@@ -1168,7 +1204,7 @@ export function predvoleneVolbyVyskytu(definicia: DefiniciaKonfiguratora, konfig
   return n.dlazdica.parametre.flatMap((p) => {
     if (!jeParameterSVolbami(p) || !jeViditelny(p, h)) return []
     const z = h[p.id]
-    return z?.typ === 'volba' && z.volba ? [`${p.nazov} – ${z.volba.nazov.toLowerCase()}`] : []
+    return z?.typ === 'volba' && z.volba ? [`${p.nazov} – ${malymVolba(z.volba.nazov)}`] : []
   })
 }
 
@@ -1196,7 +1232,8 @@ export type KusyPrikazu = {
 /**
  * Počet alebo množstvo s jednotkou MJ dlaždice z príkazu (kolo k17, J-N6-6 – „pridaj dohľad pri osádzaní okien
  * 3 hodiny“, „pridaj dopravu 150 km“): dlaždica na kusy dostane kusy, s ručným množstvom množstvo; vypnutá sa zapne
- * ako klik, zapnutá s jedným výskytom dostane nové číslo (veta „2 → 3 hod“).
+ * ako klik s tým číslom, zapnutá s jedným výskytom ho pripočíta (kolo k22 A3 – veta „4 → 6 hod.“; prepisuje iba
+ * „nastav / zmeň … na N“).
  */
 export type NastavPrikazu = { id: Id; hodnota: Cislo }
 
@@ -1241,7 +1278,7 @@ function popisVeciPrikazu(c: KonfigModulu, dl: Dlazdica, vyskyt: string, volby: 
   for (const p of dl.parametre) {
     const h = volby[p.id]
     // číslo, ktoré sa pri voľbách výskytu neuplatní (výrobok z cenníka namiesto odhadu podľa dĺžky), veta nepovie
-    if (p.typ === 'cislo' && typeof h === 'string' && hodnoty !== null && jeViditelny(p, hodnoty)) casti.push(`${p.nazov.toLocaleLowerCase('sk')} ${fcislo(h, 0, 2)}${NB}${p.jednotka}`)
+    if (p.typ === 'cislo' && typeof h === 'string' && hodnoty !== null && jeViditelny(p, hodnoty)) casti.push(`${malymVolba(p.nazov)} ${fcislo(h, 0, 2)}${NB}${p.jednotka}`)
   }
   const plocha = parameterPodlaPlochy(dl)
   if (plocha && v && !Object.hasOwn(volby, plocha.id)) {
@@ -1264,7 +1301,9 @@ function vKazdej(pocet: number, n: number): number | null {
  * - vec – kusy jadrom `pridajKusy` (aj keď je zapnutá – pridá kusy): miestnosti z príkazu (počet rovnako do každej),
  *   návrh, všetky; počet bez miestnosti = návrh, ak má návrh presne toľko kusov, inak predvolené miesto podľa značiek
  *   a okien; bez počtu jeden kus;
- * - kusová dlaždica s počtom – zapne ako klik a nastaví kusy (zapnutú pravidlo nemení – povie to rozpoznanie).
+ * - kusová dlaždica s počtom – zapne ako klik a nastaví kusy (zapnutú pravidlo nemení – povie to rozpoznanie);
+ * - `nastavit` – číslo s jednotkou MJ dlaždice („2 hodiny“): vypnutá sa zapne s ním, zapnutá s jedným výskytom ho
+ *   pripočíta („4 → 6 hod.“, kolo k22 A3), s viacerými výskytmi sa nemení (`nenastavene`).
  */
 export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnut: readonly Id[]; kusy: readonly KusyPrikazu[]; nastavit?: readonly NastavPrikazu[] }): VysledokPrikazuPrac {
   const z = zapniDlazdice(k, konfig, p.zapnut)
@@ -1272,8 +1311,9 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
   const out: VysledokPrikazuPrac = { konfig: c, zapnute: [...z.zapnute], vyskyty: [...z.vyskyty], kusy: [], veci: [], nerozdelene: [], chyby: [], ponechane: [], ukaz: null }
   const nove: { dlazdica: Id; vyskyt: string; nazov: string }[] = z.zapnute.map((id, i) => ({ dlazdica: id, vyskyt: z.vyskyty[i] as string, nazov: dlazdicaKonfigu(k.definicia, c, id)?.dlazdica.nazov ?? id }))
   const kroky = new Map(dlazdiceModulu(k.definicia, c).map((x) => [x.dlazdica.id, x.krok.nazov]))
-  // čísla s jednotkou MJ dlaždice (kolo k17 – „3 hodiny“, „150 km“): vypnutá sa zapne ako klik, zapnutá s jedným
-  // výskytom dostane nové číslo, s viacerými sa nemení (povie veta)
+  // čísla s jednotkou MJ dlaždice (kolo k17 – „3 hodiny“, „150 km“): vypnutá sa zapne ako klik s tým číslom, zapnutá
+  // s jedným výskytom ho **pripočíta** (kolo k22 A3 – „pridaj“ vždy pridáva: „4 → 6 hod.“; prepisuje iba „nastav / zmeň
+  // … na N“ – `zmenZPrikazu`), s viacerými sa nemení (povie veta)
   for (const x of p.nastavit ?? []) {
     const dl = najdiDlazdicu(k.definicia, x.id)
     if (!dl || (dl.mnozstvo.druh !== 'kusy' && dl.mnozstvo.druh !== 'rucne')) continue
@@ -1295,11 +1335,7 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
       c = zap.konfig
       vyskyt = zap.vyskyt
     }
-    const hodnota = naPresnost(x.hodnota, 'mnozstvo')
-    if (pred !== null && d(pred).eq(hodnota)) {
-      out.nastavene = [...(out.nastavene ?? []), { id: dl.id, nazov: dl.nazov, krok: kroky.get(dl.id) ?? '', vyskyt, pred, po: hodnota, mj: dl.mj }]
-      continue
-    }
+    const hodnota = naPresnost(pred === null ? x.hodnota : d(pred).plus(x.hodnota).toString(), 'mnozstvo')
     c = dl.mnozstvo.druh === 'kusy' ? nastavKusy(c, dl.id, vyskyt, hodnota) : nastavVlastneMnozstvo(c, dl.id, vyskyt, hodnota)
     out.nastavene = [...(out.nastavene ?? []), { id: dl.id, nazov: dl.nazov, krok: kroky.get(dl.id) ?? '', vyskyt, pred, po: hodnota, mj: dl.mj }]
     if (!zapnuta) nove.push({ dlazdica: dl.id, vyskyt, nazov: dl.nazov })

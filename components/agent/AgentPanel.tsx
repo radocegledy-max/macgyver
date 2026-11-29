@@ -263,7 +263,11 @@ function Volby({ volby }: { volby: readonly Volba[] }) {
               onClick={() => {
                 const a = o.akcia
                 if (a.druh === 'skript') spustiSkript(a.id, a.nazov)
-                else if (a.druh === 'dlazdica') zapniDlazdicu(a.id)
+                else if (a.druh === 'dlazdica') {
+                  // kolo k22 (A3): čip nejasnej práce s počtom zopakuje príkaz s ním („pridaj 2 hodiny Murárske práce“)
+                  if (a.text) spusti(a.text)
+                  else zapniDlazdicu(a.id)
+                }
                 else if (a.druh === 'prikaz') spusti(a.text)
                 else if (a.druh === 'povodne') odoberPovodne(a.ids, a.text)
               }}
