@@ -86,7 +86,7 @@ test('10 Svietidlá: pás s počtami svetiel zo 04, karta veci s „Kde a koľko
   const id = await zakazka(nazovZakazky(ZAKLAD, testInfo), ['elektroinstalacia', 'svietidla', 'okna'], { elektroinstalacia: 'kompletna' })
   await otvorZakazku(page, id)
   await otvorDynamicky(page, undefined, 'svietidla')
-  await expect(page.locator('[data-rz="veta-prepojenia"]')).toHaveText(obsahuje('Obývačka 2, Kuchyňa 3, Spálňa 2, Detská izba 2, Kúpeľňa 3, WC 1 a Chodba 3 (16 svetiel).'))
+  await expect(page.locator('[data-rz="veta-prepojenia"]')).toHaveText(obsahuje('Obývačka 2×, Kuchyňa 3×, Spálňa 2×, Detská izba 2×, Kúpeľňa 3×, WC a Chodba 3× (16 svetiel).'))
   const karta = page.locator('[data-rz="karta"][data-dlazdica="svietidlo"]').first()
   await karta.click()
   await cakajNaUlozenie(page)
