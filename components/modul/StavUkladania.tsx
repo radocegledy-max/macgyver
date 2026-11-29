@@ -1,6 +1,5 @@
 'use client'
 
-import { RiadokStavu } from '@/components/ui/RiadokStavu'
 import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
 import { TEXTY } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
@@ -65,7 +64,10 @@ export function StavUkladania({ bezVerzie = false, bezTichehoStavu = false }: { 
   return (
     <div role="status" data-rz="ukladanie" data-stav={ukladanie.stav}>
       {obsah}
-      {!bezVerzie && nova.hlasenie && <RiadokStavu hlasenie={nova.hlasenie} />}
+      {/* výsledok „Vytvoriť novú verziu“ – v tom istom riadku stavu (nie vnorený role="status") */}
+      {!bezVerzie && nova.hlasenie && (
+        <p className={nova.hlasenie.druh === 'chyba' ? `${BOX} bg-error-soft text-error` : 'mt-2 px-1 text-sm font-medium text-ink-2'}>{nova.hlasenie.text}</p>
+      )}
     </div>
   )
 }
