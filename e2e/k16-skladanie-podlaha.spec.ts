@@ -220,7 +220,7 @@ test('štart, pás návrhu, karty, Naraz:, rezerva, vlastné %, cena, dve podlah
   // ťuk na Obývačku vo vinyle: presun z laminátu s oznamom, Vrátiť
   await cipKam(page, 'm1').click()
   await cakajNaUlozenie(page)
-  await expect(lista(page).oznam).toContainText('Obývačka: z Laminát HOME Classic do Vinyl SPC, klik')
+  await expect(lista(page).oznam).toContainText('Obývačka: Laminát HOME Classic\u00a0→ Vinyl SPC, klik')
   await meta(page, 'vinyl', '40,28 m² · spolu 1 160,06 €')
   await vratOznam(page)
   await meta(page, 'vinyl', '17,35 m² · spolu 499,68 €')
@@ -369,7 +369,7 @@ test('krok 2: Pridať všetky tri (2 099,29 €), m² v balení, dĺžka lišty,
   await expect(korok).toContainText(obsahuje('35,00 € / m²vlastná'))
   await cipKam(page, 'm4').click()
   await cakajNaUlozenie(page)
-  await expect(lista(page).oznam).toContainText('Detská izba: z Laminát HOME Classic do Korok')
+  await expect(lista(page).oznam).toContainText('Detská izba: Laminát HOME Classic\u00a0→ Korok')
   await expect(page.locator('[data-rz="pridane-karty"] [data-rz="vyskyt"][data-otvoreny] [data-rz="meta-bloku"]')).toHaveText(presne('11,34 m² · spolu 396,90 €'))
   await expect(teloBloku(page).locator('[data-rz="stitok-ceny"]')).toHaveText('vlastná')
 

@@ -241,10 +241,10 @@ describe('miestnosti, kroky, odporúčania, rýchle štarty', () => {
     expect(krokDlazdice(DEF, konfig, 'nie')).toBeNull()
   })
 
-  it('rýchle štarty s odhadom: Kompletná rekonštrukcia 30 položiek · 11 479 €', () => {
+  it('rýchle štarty s odhadom: Kompletná rekonštrukcia 30 položiek · 11 479 € · 2 bez ceny (kolo k21 C1 – ako Správa)', () => {
     const r = rychleStarty(zaklad(prazdnyKonfig()))
     expect(r.map((x) => [x.nazov, t(x.popis)])).toEqual([
-      ['Kompletná rekonštrukcia bytu', '30 položiek · 11 479 €'],
+      ['Kompletná rekonštrukcia bytu', '30 položiek · 11 479 € · 2 bez ceny'],
       ['Kúpeľňa', expect.stringMatching(/^\d+ položiek · [\d ]+ €$/) as unknown as string],
       ['Maľovanie a podlahy', expect.stringMatching(/^\d+ položi(ek|ky) · [\d ]+ €$/) as unknown as string],
     ])

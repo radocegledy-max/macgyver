@@ -11,7 +11,11 @@
  *   miestnosti (WC do kúpeľne), nie je menej;
  * - **zákazka nemá miestnosti** – dlaždica z plôch miestností pribudne, ale nič sa z nej neráta;
  * - **iný konfigurátor nemá, podľa čoho** – výskyt „podľa prepojenia“ v štarte, ktorý pridáva aj iné veci; štart iba
- *   „ako v inom konfigurátore“ jeho obsah zrkadlí – čo tam nie je, sa nepripomína (veta definície, keď nepridá nič).
+ *   „ako v inom konfigurátore“ jeho obsah zrkadlí – čo tam nie je, sa nepripomína (veta definície, keď nepridá nič);
+ * - **miestnosť nemá druh** (kolo k21 B11) – ručná miestnosť („Vlastný názov“: žiadna značka a žiadna šablóna) pri štarte
+ *   s výberom podľa druhu (`soZnackou` vo výskyte štartu, predvolené miestnosti dlaždice alebo návrh kusov so značkou):
+ *   štart do nej nedal nič, hoci s druhom výberu by do nej niečo dal („Pracovňa nemá druh miestnosti – štart ju
+ *   vynecháva, pridajte ju ťuknutím“). Druh jej štart nedáva (otázka pre zadávateľa).
  *
  * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová).
  */
@@ -63,6 +67,8 @@ export type CastNepridania =
   | { druh: 'miestnost'; miestnost: Pick<Miestnost, 'kod' | 'nazov'>; nic: boolean; sablona: string }
   /** dlaždice z plôch miestností pribudnú, ale v zákazke bez miestností sa z nich nič neráta */
   | { druh: 'nulove'; dlazdice: Dlazdica[] }
+  /** ručné miestnosti bez druhu (bez značky aj šablóny), ktoré štart s výberom podľa druhu vynechal (kolo k21 B11) */
+  | { druh: 'bezDruhu'; miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[] }
 
 export type NepridaneZoStartu = {
   /** štart by nepridal nič */
@@ -276,6 +282,10 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     if (nulove.length > 0) casti.push({ druh: 'nulove', dlazdice: nulove })
   }
 
+  // 6. ručné miestnosti bez druhu, ktoré výber podľa druhu vynechal (kolo k21 B11)
+  const bezDruhu = miestnostiBezDruhu(z, start, vysledok, pridane)
+  if (bezDruhu.length > 0) casti.push({ druh: 'bezDruhu', miestnosti: bezDruhu })
+
   // štart iba „ako v inom konfigurátore“, ktorý nepridá nič: zapnuté zdroje bez tej veci, ale s pôvodnými položkami
   // (veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala)
   const povodneZdroja: string[] = []
@@ -287,6 +297,50 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     }
   }
   return { nic: vysledok.pridane.length === 0, casti, uz, ...(povodneZdroja.length > 0 ? { povodneZdroja } : {}) }
+}
+
+/**
+ * Značky, podľa ktorých štart vyberá miestnosti (`soZnackou`): výber výskytu štartu, inak predvolené miestnosti dlaždice
+ * z plôch miestností, návrh kusov veci so značkou („Do každej izby“). Každá skupina zvlášť (`okrem` sa nedáva). Výber
+ * „prvá so značkou“ sa nepočíta – berie jednu miestnosť, ručná ju nemá čím nahradiť.
+ */
+function znackyVyberov(definicia: DefiniciaKonfiguratora, start: RychlyStart): string[][] {
+  const out: string[][] = []
+  const pridaj = (znacky: readonly string[]) => {
+    if (znacky.length > 0 && !out.some((x) => x.join(',') === znacky.join(','))) out.push([...znacky])
+  }
+  for (const vs of start.vyskyty) {
+    const dl = najdiDlazdicu(definicia, vs.dlazdica)
+    if (!dl || vs.podlaPrepojenia === true) continue
+    const vyber = vs.miestnosti ?? (dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.predvoleneMiestnosti : null)
+    if (vyber?.druh === 'soZnackou') pridaj(vyber.znacky)
+    const n = vs.mnozstvo?.druh === 'navrh' ? dl.navrhMnozstva : null
+    if (n?.znacka && (n.velicina === 'miestnostiSoZnackou' || n.velicina === 'miestnostiSDverami')) pridaj([n.znacka])
+  }
+  return out
+}
+
+/**
+ * Ručné miestnosti zákazky bez druhu (žiadna značka a žiadna šablóna – `sablonaMiestnosti`), do ktorých štart nedal nič,
+ * hoci s druhom niektorého výberu štartu (`znackyVyberov`) by do nich niečo dal – to isté jadro ako klik. Bez šablón
+ * firmy (vynechané aj prázdne) sa nehodnotí (miestnosť šablóny bez značiek – Chodba – druh má: „žiadny“).
+ */
+function miestnostiBezDruhu(z: VstupNepridania, start: RychlyStart, vysledok: VysledokStartu, pridane: ReadonlySet<Id>): Pick<Miestnost, 'kod' | 'nazov'>[] {
+  // bez šablón firmy (aj prázdny zoznam) sa ručná miestnosť od miestnosti šablóny bez značiek nerozlíši
+  if (z.sablony === undefined || z.sablony.length === 0) return []
+  const sablony = z.sablony
+  const bez = [...z.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => m.znacky.length === 0 && sablonaMiestnosti(m, sablony) === null)
+  if (bez.length === 0) return []
+  const ma = (konfig: KonfigModulu, ids: Iterable<Id>, kod: string) => [...ids].some((id) => (mnozstva(konfig.dlazdice[id]).get(kod) ?? d('0')).gt(0))
+  const vynechane = new Set<string>()
+  for (const znacky of znackyVyberov(z.definicia, start)) {
+    const kody = new Set(bez.map((m) => m.kod))
+    const hyp = z.miestnosti.map((m) => (kody.has(m.kod) ? { ...m, znacky: [...znacky] } : m))
+    const ph = pridajZoStartu(z.definicia, start, z.konfig, hyp, z.vypocet, idOdhadu(), z.zdroje, z.ine, z.obsah)
+    const idsHyp = ph.pridane.map((x) => x.dlazdica)
+    for (const m of bez) if (!ma(vysledok.konfig, pridane, m.kod) && ma(ph.konfig, idsHyp, m.kod)) vynechane.add(m.kod)
+  }
+  return bez.filter((m) => vynechane.has(m.kod)).map((m) => ({ kod: m.kod, nazov: m.nazov }))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -317,6 +371,16 @@ const vetaPovodnehoZdroja = (nazov: string) => `v konfigurátore ${nazov} nie je
 
 const oznacena = (sablony: readonly string[]) => `v zákazke nie je miestnosť označená ako ${zoznam(sablony.map(malym), 'ani')}`
 
+/**
+ * Ručné miestnosti bez druhu, ktoré štart vynecháva (kolo k21 B11): „Pracovňa nemá druh miestnosti – štart ju vynecháva,
+ * pridajte ju ťuknutím“, viac „Pracovňa a Šatník nemajú druh miestnosti – štart ich vynecháva, pridajte ich ťuknutím“
+ * (karta pred ťukom aj oznam po ňom – rovnaké slová).
+ */
+export function vetaBezDruhu(miestnosti: readonly Pick<Miestnost, 'nazov'>[]): string {
+  const jedna = miestnosti.length === 1
+  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – štart ${jedna ? 'ju' : 'ich'} vynecháva, pridajte ${jedna ? 'ju' : 'ich'} ťuknutím`
+}
+
 /** Dôvod za pomlčkou: „zákazka nemá miestnosť s oknom“, „v zákazke nie je miestnosť označená ako spálňa“. */
 export function textDovodu(dovod: DovodNepridania): string {
   switch (dovod.druh) {
@@ -344,19 +408,17 @@ export function textDovodu(dovod: DovodNepridania): string {
  * označenia vlastnou vetou („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“); druhy oddelí bodka.
  * `nedostupny` = štart by nepridal nič – veta definície (`RychlyStart.bezMiesta`), pri chýbajúcom označení „V zákazke
  * nie je miestnosť označená ako kuchyňa.“ (veta definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv
- * pridajte …“. Bez ničoho null / null.
+ * pridajte …“. Ručná miestnosť bez druhu (kolo k21 B11) vetou `vetaBezDruhu` – za ostatnými, pri stíšenej karte za
+ * vetou, čo treba urobiť. Bez ničoho null / null.
  */
 export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'povodneZdroja'>, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
   if (n.casti.length === 0) return { nepridane: null, nedostupny: null }
   if (n.nic) {
-    const oznacenie = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'oznacenie' ? c.dovod.sablony : [])))]
-    if (oznacenie.length > 0) return { nepridane: null, nedostupny: `${velkym(oznacena(oznacenie))}.` }
-    // zdroj s pôvodnými položkami (staršia zákazka): veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala
-    if (n.povodneZdroja && n.povodneZdroja.length > 0) return { nepridane: null, nedostupny: `${velkym(vetaPovodnehoZdroja(zoznam(n.povodneZdroja.map((m) => `„${modulPodlaKodu(m)?.nazov ?? m}“`))))}.` }
-    if (start.bezMiesta !== undefined) return { nepridane: null, nedostupny: start.bezMiesta }
-    // štart, ktorý nepridá nič, má iba časti „dlaždice“ s dôvodom miesta (označenie vybavila prvá veta)
-    const miesta = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'miesto' ? [TEXT_MIESTA_VECI[c.dovod.miesto]] : ['miestnosti'])))]
-    return { nepridane: null, nedostupny: `Najprv pridajte ${zoznam(miesta)}.` }
+    // ručná miestnosť bez druhu (kolo k21 B11): veta za vetou, čo treba urobiť
+    const bez = n.casti.flatMap((c) => (c.druh === 'bezDruhu' ? c.miestnosti : []))
+    const ine = n.casti.filter((c) => c.druh !== 'bezDruhu')
+    const v = vetyNedostupneho({ ...n, casti: ine }, start)
+    return { nepridane: null, nedostupny: bez.length === 0 ? v : `${v ?? ''}${v ? ' ' : ''}${vetaBezDruhu(bez)}.` }
   }
   const dlazdice = n.casti.flatMap((c) => (c.druh === 'dlazdice' ? [`${zoznam(c.dlazdice.map((x) => x.nazov))} – ${textDovodu(c.dovod)}`] : []))
   const vety = dlazdice.length > 0 ? [`Nepridané: ${dlazdice.join('; ')}`] : []
@@ -364,6 +426,20 @@ export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'pov
     // miestnosť je v zákazke – chýba iba jej označenie („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“)
     if (c.druh === 'miestnost') vety.push(`Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`)
     else if (c.druh === 'nulove') vety.push(`Bez výmery: ${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} – zákazka nemá miestnosti`)
+    else if (c.druh === 'bezDruhu') vety.push(vetaBezDruhu(c.miestnosti))
   }
   return { nepridane: vety.join('. '), nedostupny: null }
+}
+
+/** Veta stíšenej karty – štart by nepridal nič (bez ručných miestností bez druhu); bez dôvodu null. */
+function vetyNedostupneho(n: Pick<NepridaneZoStartu, 'casti' | 'povodneZdroja'>, start: Pick<RychlyStart, 'bezMiesta'>): string | null {
+  if (n.casti.length === 0) return start.bezMiesta ?? null
+  const oznacenie = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'oznacenie' ? c.dovod.sablony : [])))]
+  if (oznacenie.length > 0) return `${velkym(oznacena(oznacenie))}.`
+  // zdroj s pôvodnými položkami (staršia zákazka): veta definície „V Zdravotechnike zatiaľ nie je nič …“ by klamala
+  if (n.povodneZdroja && n.povodneZdroja.length > 0) return `${velkym(vetaPovodnehoZdroja(zoznam(n.povodneZdroja.map((m) => `„${modulPodlaKodu(m)?.nazov ?? m}“`))))}.`
+  if (start.bezMiesta !== undefined) return start.bezMiesta
+  // štart, ktorý nepridá nič, má iba časti „dlaždice“ s dôvodom miesta (označenie vybavila prvá veta)
+  const miesta = [...new Set(n.casti.flatMap((c) => (c.druh === 'dlazdice' && c.dovod.druh === 'miesto' ? [TEXT_MIESTA_VECI[c.dovod.miesto]] : ['miestnosti'])))]
+  return `Najprv pridajte ${zoznam(miesta)}.`
 }

@@ -77,9 +77,10 @@ function Obrazovka() {
   const konfigAgenta = useDeferredValue(konfig)
   const dlazdicePrikazu = useMemo(
     // práce zdrojov z kontextu (jedno generovanie pre obrazovku aj pravidlo „pridaj <práca>“)
-    // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta)
-    () => zoznamDlazdicPrikazu(definicia, konfigAgenta, prace, akcia.miestnosti),
-    [definicia, konfigAgenta, prace, akcia.miestnosti],
+    // miestnosti zákazky: koľko kusov dá návrh veci (príklad „pridaj 4 radiátory“ pod poľom agenta); stav zdroja plôch:
+    // kde má karta z plôch práce voľnú plochu (príklad „pridaj dlažbu do miestnosti …“ iba tam – kolo k21 C2)
+    () => zoznamDlazdicPrikazu(definicia, konfigAgenta, prace, akcia.miestnosti, akcia),
+    [definicia, konfigAgenta, prace, akcia],
   )
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
