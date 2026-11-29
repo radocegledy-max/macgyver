@@ -3,12 +3,90 @@
 **Pre konfigurátor s definíciou (01 Stavba – práca) platí časť „Dynamický konfigurátor“ nižšie, pre 02 Stavba –
 materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
 pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôvodnými položkami a nálezy prechodu očami kolo
-k19.** Inak
+k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k20 – druhý prechod očami nad dátami firmy (29. 11. 2026)
+
+**Prečo:** prvý prechod očami (k19) nestihol založenie zákazky „Zo vzoru“, „Z Excelu“ a „S AI sprievodcom“, skladanie
+ďalších konfigurátorov v novej zákazke, skripty firmy, odoslanie a uzamknutie verzie, Správu do hĺbky a tmavý režim pri
+1 440. Druhý prechod nad čerstvou kópiou ostrých dát našiel 24 nálezov (A 4 · B 8 · C 12); opravených 21, neopravené
+A4 (text definície – admin v Správe), B7 (otázka pre zadávateľa) a B8 (dáta firmy). Rozhodnutia, odchýlky balíkov A,
+B1, B2, B3 a fáza C: `docs/KOLO-K20.md`; agent `docs/AGENT.md` §19.
+
+**Čo platí teraz:**
+
+- **Zákazky (B2):** „Z Excelu“ založí aj pôvodný zošit firmy – pevná cena z opravy chybného vzorca sa zaokrúhli na
+  4 desatinné miesta a riadok sa s Excelom porovná na centy; číslo, ktoré databáza neuloží, povie kontrola pred
+  založením vetou s hárkom a riadkom. „S AI sprievodcom“ kopíruje zo vzoru iba pôvodné položky (VZOR s dlaždicou
+  zákazku založí); odhad sumy sa ráta iba zo zapnutých konfigurátorov (časti plánu po konfigurátoroch,
+  `lib/kalkulacia/odhad.ts`) s ľudskou vetou o rozptyle. Odoslanie: „Verzia 1 je uzamknutá ako odoslaná (…). PDF
+  pošlite klientovi – …“, dialóg „PDF klientovi pošlete sami.“; v Skladaní aj vo Výmerách pás s „Vytvoriť novú verziu“
+  (ten istý čin ako Ponuka); zoznam, hlavička a Stav údajov „odoslaná · rozpracovaná v2“; História zákazky pomenuje voľby
+  konfigurátora a miestnosti (predmet v čase zmeny); náhľad importu a porovnanie verzií bez Zisku (a bez nákupu
+  a prirážok) pri vypnutom „Zobraziť náklad a zisk“; čísla konfigurátorov „08 Kovovýroba“; prázdna zákazka „…
+  poskladáte ich dlaždicami“.
+- **Konfigurátor (B1, fáza C):** po skripte alebo štarte v zákazke bez miestností a doplnení miestností pás „Stará
+  omietka, Stierkovanie, Nivelizácia a ďalšie 4 nemajú miestnosti. · Priradiť miestnosti“ (predvolené miestnosti
+  dlaždice, jeden krok, Vrátiť) a pod ním „Parapety, Špalety a parapety okien a Interiérové dvere majú 0 ks. · Doplniť
+  podľa návrhu“ (fáza C); nič sa nedopĺňa samo. Na jednu dlaždicu v kroku najviac jedno odporúčanie (12 Drez).
+- **Agent (A, fáza C):** v otvorenom konfigurátore „odober / zruš / daj preč …“ na jeho dlaždicu nikdy nevypne iný
+  konfigurátor; medzi pôvodnými položkami najprv riadky s položkou cenníka hlavného riadku dlaždice („odober parapety“ →
+  „Demontáž parapetných dosiek“), zhoda iba slovom pri existujúcej dlaždici = čip; kroky skriptov „v Stavbe – práca“,
+  „do konfigurátora Okná“, veci ako „veci“ (aj v Správe – fáza C); pravdivé vety pri skripte bez miestností, pri
+  zdroji prepojenia bez miestností a pri vypnutých skriptoch; v uzamknutej verzii jedna veta, po novej verzii sa
+  zahodí (fáza C).
+- **Správa (B3, fáza C):** skript bez riadku „práca“, s prácami aj z detailov kroku a odlíšením viacerých výskytov
+  („Maľba – Biela · celý byt“, „Maľba – Farebná · 1 stena · Obývačka“); Miestnosti bez technických kódov, značky
+  ľudsky („mokrá miestnosť“, „pod strechou“ – aj v Histórii zmien, fáza C), kódy bez názvu zbalené pod zoznamom;
+  cenník a História podľa šírky boxu (pri 1 024 bez useknutia), pri 390 px náznak posunu v každej tabuľke Správy;
+  veta pri položke použitej v zákazkách bez sľubu aktualizácie.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K20.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| A3 pás – miestnosti | „Priradiť všetky miestnosti“ | predvolené miestnosti dlaždice; „všetky“ iba keď každá práca dostane všetky | obklad a dlažba by sa rátali v celom byte, podlahy by si miestnosti presúvali |
+| A3 pás – kedy | výskyty bez miestností | iba prvý výskyt dlaždice a iba výskyty bez miestností pri otvorení / zmene miestností (`iba`) | „+ Pridať ďalšiu“ a ručné „Všetky“ by pás vyvolali pod rukou |
+| Práce na kusy s 0 ks | – (nový nález B1, rozhodnutie koordinátora vo fáze C) | druhý pás „… majú 0 ks · Doplniť podľa návrhu“, jedna práca „X: zatiaľ 0 ks.“ | definícia nemá gramatické číslo |
+| B2 odporúčania | jedno s viac vecami | viac = dlaždíc, ktoré klik naozaj pridá; texty tlačidiel definícií sa nezjednocovali | texty sú dáta v DB |
+| B5 | odober nikdy nevypne iný konfigurátor | platí pre ktorúkoľvek časť príkazu; čipy k18 ostali iba pre „vypni …“ | ťuk na čip by bol vypnutím |
+| B6 | istá zhoda podľa položky cenníka | iba hlavný riadok dlaždice; zhoda slovom = vždy čip (VZOR 14 „odober umývačku“ je od k20 čip) | špárovanie patrí k viacerým dlaždiciam |
+| B1 odhad | zo zapnutých | nové voliteľné pole plánu `odhadSumy.casti` a výpočet v `lib/kalkulacia` | peniaze ráta iba engine; plán spred k20 „pri všetkých navrhnutých“ |
+| B3 navyše | veta po odoslaní | aj Výmery a krok 1 „odoslaná (uzamknutá)“ | tá istá nepravdivá veta |
+| B4 | pás v Skladaní a Výmerách | krok 1 bez tlačidla (veta ostáva) | rozhodnutie menuje Skladanie a Výmery |
+| C4 navyše | Zisk iba pri interných údajoch | v porovnaní verzií skryté aj zmeny nákupu, prirážok a rabatu | interné údaje sú náklad, prirážka a zisk |
+| C7 | kód skryť | skrytý iba kód = názov bez diakritiky, číslo miestnosti ostáva; „Kódy bez názvu (N)“ | kód bez názvu môže založiť aj admin |
+| C8 | menej stĺpcov alebo posun | oboje, podľa šírky boxu (nie okna) | prah okna by pri 1 280 px tabuľku znova useknul |
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; `lib/operacie`,
+`lib/db` a `lib/store` sa nezmenili, `lib/kalkulacia` iba o čistý `odhad.ts` (100 % pokrytie); `lib/data` iba čítania
+(dotaz histórie, podklady editora skriptov s vecami, kontrola importu pred založením). Snímky výstupu a zlaté sady
+01 – 18 bez úpravy očakávaní; PDF a XLSX sa nemenia.
+
+**Merania** (fáza C): brány nad zlúčeným stavom 4ff0927 – typecheck a lint 0 / 0, `db:generate` bez novej migrácie,
+Vitest 316 súborov / 3 326 testov, `test:pokrytie` – prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli,
+build; po opravách fázy C Vitest 316 súborov / 3 330 testov (snímky 01 – 18 a zlaté sady bez úpravy očakávaní), prahy
+prešli (celkovo 93,97 / 87,24 / 94,51 / 96,30 %). **E2E celá sada** na čerstvej testovacej databáze (build s opravami
+fázy C; prešlo / preskočené / zlyhalo): desk-1440 488 / 6 / 1 (21,0 min; zlyhal `k4-sprava-historia` – po `reload` dva
+výbery „Druh zmeny“ naraz, nestály jav známy z fázy C k19, samostatne 5 / 5 prešlo), lap-1024 217 / 278 / 0 (9,7 min),
+mobil-390 297 / 198 / 0 (11,8 min); preskočené = testy viazané na inú šírku. Karty štartov po dvoch (2b5b00f, iba CSS,
+po celej sade): `k18-obrazovka`, `k17-obrazovka`, `k19-konfigurator`, `k7-skladanie`, `k20-konfigurator`, `k20-sev`,
+`k13-svy` pri troch šírkach 65 / 25 / 0 a desk-1440 celá sada znova 488 / 6 / 1 (20,1 min, znova iba `k4-sprava-historia` v tom istom mieste; samostatne 4× za sebou aj spolu s predchádzajúcimi specmi Správy prešiel; prejaví sa iba na konci celej sady nad veľkou testovacou DB – v k19 raz, teraz 2 z 2; v poslednej snímke stopy je jeden filter, druhý výber s klientskym id je iba prechodne; príčinu som nenašiel). **axe** (WCAG 2.2 AA + best-practice,
+axe-core 4.14): 18 behov, 0 porušení, bez vodorovného pretečenia – 01 s pásmi bez miestností a 0 ks pri 1 440 / 1 024
+/ 390 svetlý aj tmavý a 1 024 s panelom Agent, karty štartov VZOR 1 024 s panelom, Zákazky 1 024 tmavý, Údaje a verzie
+a porovnanie 390 tmavý, Ponuka 390, Čitateľ v Skladaní s panelom 1 440, Správa – skript s vecami 1 440 tmavý, cenník
+a História 1 024, Miestnosti a História 390 tmavý. `db:napln-spravu` nad naplnenou databázou: „Nič nebolo treba
+doplniť.“
+
+**Neoverené:** skutočný netechnický používateľ a čítačka obrazovky naživo; Safari / iOS a Firefox (container query,
+zalomenie názvu štartu); skutočné AI (mock); skutočný skript firmy „Byt 2+1 kompletne“ (84 prác v 13 konfigurátoroch)
+v zákazke bez miestností – overený skript so štartom Kompletná rekonštrukcia v 01; generálka nad kópiou ostrej po fáze
+C (koordinátor).
 
 ## Kolo k19 – prechod očami nad dátami firmy, štart podľa názvu, agent a pôvodné položky (28. – 29. 11. 2026)
 

@@ -807,3 +807,57 @@ rovnaká veta pri dvoch výskytoch sa povie raz.
 **Nevie (zámerne):** pôvodnú položku zmeniť („zmeň …“), rozdeliť po miestnostiach, ani ju previesť na dlaždicu;
 „odober klimatizáciu“ v 17 vzoru odoberie jediný riadok, ktorý slovo obsahuje („Podomietkova inštalačná PVC škatula
 na prípravu pod klimatizáciu“) – rovnaké pravidlo celých slov ako pri iných veciach, s vetou a Vrátiť (fáza C).
+
+## 19. Kolo k20 – prednosť dlaždice otvoreného konfigurátora, pôvodné položky podľa položky cenníka, vety skriptov
+
+Nálezy druhého prechodu očami nad dátami firmy (docs/KOLO-K20.md §4 B4, B5, B6, A3, C2, C5, C10; odchýlky „§3
+Odchýlky pri stavbe – A“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení**. Rozpoznanie
+`lib/agent/prikaz.ts` (`sediNaDlazdicu`, `CastPovodnych.iste` / `naDlazdici`, `KontextPrikazu.katalogDlazdic`),
+vykonanie `lib/agent/upravy.ts` (`katalogyDlazdic`, `odoberZPrikazu`), vety `lib/agent/texty.ts`, panel
+`components/agent/`.
+
+**Prednosť dlaždice otvoreného konfigurátora (B5, rozšírenie k19 §5):** keď **ktorákoľvek** časť príkazu „odober /
+zruš / odstráň / daj preč …“ sedí na dlaždicu otvoreného konfigurátora – v rozpočte, mimo neho, na viac dlaždíc –,
+príkaz ide cestou dlaždice a pôvodných položiek a **nikdy nevypne iný konfigurátor**. Iný konfigurátor vypne iba
+výslovné „vypni <konfigurátor>“ alebo „odober konfigurátor …“ (čipy k18 „Práca, alebo konfigurátor?“ ostali iba pre
+„vypni …“). VZOR 01: „odober dlažbu“ → „Odobraté z pôvodných položiek: Pokládka dlažby 60 x 60cm.“ + „V pôvodných
+položkách je aj: Špárovanie dlažby …“, 09 ostane zapnutý; „odober obklad“ → obe montáže obkladu; „odober podlahu“ →
+„Pokládka plávajúcej podlahy“, 05 ostane. Nová zákazka bez dlažby: „V konfigurátore nie je: Dlažba.“; „vypni dlažbu“
+vypne 09. Zmiešaný „odober dlažbu a elektroinštaláciu“ ide cestou dlaždice (časť iba na konfigurátor = „Nenašiel som: …“).
+
+**Pôvodné položky podľa položky cenníka dlaždice (B6):** keď vec sedí na dlaždicu otvoreného konfigurátora, medzi
+pôvodnými položkami sa najprv hľadá **istá zhoda** – riadky s položkou cenníka **hlavného riadku** dlaždice (cena
+dlaždice pevná, podľa parametra aj pásma, voľby a pásma cenového parametra, súčasť `hlavna`; ostatné súčasti nie –
+špárovanie či penetrácia patria k viacerým dlaždiciam). Všetky také riadky sa odoberú naraz (jedno Vrátiť), riadky iba
+so slovom ostanú a vymenuje ich veta „V pôvodných položkách je aj: … – upravíte ich v zozname Pôvodné položky.“; miestnosť
+v príkaze zužuje aj istú zhodu. VZOR 01 „odober parapety“ → „Demontáž parapetných dosiek“ (k19 brala „Úpravu okenných
+špaliet a parapetov“). Bez istej zhody je zhoda slovom pri existujúcej dlaždici **vždy čip**, aj pri jednom riadku: VZOR
+14 „odober umývačku“ → „V konfigurátore nie je: Umývačka riadu. „umývačku“ spomína iba táto pôvodná položka – ak ju
+chcete odobrať, ťuknite na ňu:“ + čip „Vstavaná umývačka riadu 45 – Electrolux…“ (riadok nemá položku cenníka
+dlaždice); vec bez dlaždice ostáva k19 (riadok, ktorý ju menuje, sa odoberie hneď).
+
+**Vety skriptov (C2, A3, C10, C5):**
+
+- kroky po slovensky v páde: „Zvoliť 19 prác v Stavbe – práca“, „Rýchly štart „…“ v konfigurátore Režijné náklady“,
+  „Pridať zostavu „Z“ do konfigurátora Okná“, „Pridať 2 položky do Stavby – práca“; **veci** (zdroj kusy po
+  miestnostiach) ako „vecí“ – `vetaKroku(krok, nazov, jeVec)`: v zákazke `jeVecVZakazke` (dialóg „Uložiť zákazku ako
+  skript“, výsledok spustenia „Zvolené 2 práce a 8 vecí v konfigurátore Zdravotechnika, +2 655,29 €“), v Správe veci
+  aktívnych definícií (`veciKonfiguratorovDb` – editor skriptu, Zvyklosti, História zmien; zoznam kroku „Práce a veci (5)“,
+  „Veci (3)“ – fáza C). „Prirážka X: …“ a „Texty X: …“ ostali (tvar štítku);
+- skript v zákazke bez miestností: „Práce sú zatiaľ bez miestností – po doplnení miestností ich v konfigurátore
+  priraďte.“ (`VETA_BEZ_MIESTNOSTI`) – v konfigurátore potom pás „… nemajú miestnosti · Priradiť miestnosti“ (B1)
+  a hneď pod ním pre práce na kusy s návrhom, ktoré dostali 0 ks, „Parapety, Špalety a parapety okien a Interiérové
+  dvere majú 0 ks. · Doplniť podľa návrhu“ (fáza C); nič sa nedopĺňa samo;
+- zdroj prepojenia zvolený bez miestností: „Nepridané: Podlaha – plávajúca podlaha v Stavbe – práca zatiaľ nemá
+  miestnosti.“ (C10); zdroj bez dlaždice ostáva veta definície k16;
+- vypnuté skripty: admin „Skripty firmy sú vypnuté (N) – zapnete ich v Správe.“, rozpočtár „… zapne ich administrátor
+  v Správe.“ (C5, aj Správa a Účet).
+
+**Uzamknutá verzia (B4):** kým je výsledkom „… túto zmenu nespravím …“ (odoslaná, staršia verzia, Čitateľ „Zákazku
+nemením – …“), poznámka pod poľom sa skryje – jedna veta; písanie nového príkazu výsledok zahodí. **Fáza C:** po
+„Vytvoriť novú verziu“ (pás v Skladaní a vo Výmerách, Ponuka) sa režim úprav zmení a veta starého režimu sa zahodí –
+panel je ako v rozpracovanej verzii a ten istý príkaz sa vykoná.
+
+**Nevie (zámerne):** výber miestností zo skriptu sa vo voľbách neuchováva – skript bez miestností farebnú stenu
+(„prvá obývačka“) nevloží a dlažba dostane predvolené mokré miestnosti, nie kuchyňu („skript ako recept“ – na
+rozhodnutie zadávateľa); rozpočtár skript, ktorý uložil, upraviť ani zmazať nemôže (B7 – otázka pre zadávateľa).

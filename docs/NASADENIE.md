@@ -264,6 +264,50 @@ a pohľad Ponuky; staré vydanie nad novými dátami spustené nebolo).
 „Všetky (4)“ (nič neodoberať, alebo odobrať a Vrátiť – suma späť); Ponuka 2026-001 – riadok „Zaokrúhlenie“ a súčet
 riadkov = Spolu bez DPH; v novej zákazke pridať miestnosť po štarte 01 a pás „… zatiaľ nie je v: …“ s Pridať a Vrátiť.
 
+**Kolo k20 (druhý prechod očami nad dátami firmy, `docs/KOLO-K20.md`):** **bez migrácie** (posledná ostáva 0017),
+bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** – `db:napln-spravu` nad naplnenou
+databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou). `lib/operacie`, `lib/db`
+a `lib/store` sa nezmenili. Nové sú iba čítania a výpočty: `lib/kalkulacia/odhad.ts` (odhad sprievodcu zo zapnutých
+konfigurátorov), kontrola importu pred založením (`lib/import/ulozenie.ts`, pevná cena z opravy vzorca zaokrúhlená na
+4 desatinné miesta – do DB sa ukladá to isté číslo, aké ukáže náhľad), dotaz histórie (`lib/data/evidencia.ts`)
+a podklady editora skriptov (`lib/data/agent/zvyklosti.ts` – veci aktívnych definícií). Nová voliteľná časť plánu
+sprievodcu (`odhadSumy.casti`) sa neukladá do databázy. Pásy konfigurátora (Priradiť miestnosti, Doplniť podľa
+návrhu), „Vytvoriť novú verziu“ zo Skladania / Výmer a agent menia zákazku tými istými operáciami ako klik
+(miestnosti a kusy výskytu, `vytvorNovuVerziu`, ✕ v zozname Pôvodné položky). PDF ani XLSX sa nemenia.
+
+Čo uvidí používateľ po nasadení:
+- „Z Excelu“ založí aj pôvodný zošit firmy (`ROZPOCET_VZOR.xlsx`, náhľad = zákazka 65 651,15 €); číslo, ktoré sa
+  nedá uložiť, povie vetou s hárkom a riadkom. „S AI sprievodcom“ založí zákazku aj so vzorom, ktorý má v 01 dlaždicu;
+  odhad sa mení s vypínaním konfigurátorov, veta odhadu bez slov „engine“ a „prepočet“.
+- Odoslanie: „Verzia 1 je uzamknutá ako odoslaná (…). PDF pošlite klientovi – …“, dialóg „PDF klientovi pošlete
+  sami.“; v Skladaní a vo Výmerách pás s „Vytvoriť novú verziu“; v zozname zákaziek „odoslaná · rozpracovaná v2“;
+  História zákazky pomenuje voľby konfigurátora a miestnosti; Zisk len pri zapnutom „Zobraziť náklad a zisk“.
+- Konfigurátor: po skripte v zákazke bez miestností a doplnení miestností pás „… nemajú miestnosti · Priradiť
+  miestnosti“ a pod ním „… majú 0 ks · Doplniť podľa návrhu“ (jeden klik, Vrátiť); 12 Drez ukáže jedno odporúčanie
+  na drez.
+- Agent: „odober dlažbu / obklad / parapety“ v 01 nevypne iný konfigurátor – odoberie pôvodnú položku s položkou
+  cenníka dlaždice (inak čip); kroky skriptov „v Stavbe – práca“, „do konfigurátora Okná“, veci ako „veci“ (aj
+  v Správe); vypnuté skripty povie vetou; v odoslanej verzii jedna veta.
+- Správa: miestnosti šablóny bez technických kódov a so značkami ľudsky (aj v Histórii zmien), kódy bez názvu
+  zbalené pod zoznamom; cenník a História pri 1 024 px bez useknutia, pri 390 px s náznakom posunu; skript v Správe
+  bez riadku „práca“ a s odlíšením výskytov („Maľba – Farebná · 1 stena · Obývačka“).
+
+**Návrat na vydanie pred k20 (`20261129-012449-001d6ec`):** `scripts/navrat.sh 20261129-012449-001d6ec` **bez obnovy
+databázy** – k20 nemá migráciu ani nové polia definícií, volieb, položiek či krokov skriptu; zákazky uložené po
+nasadení (aj pásmi konfigurátora, novou verziou zo Skladania a príkazmi agenta) a zákazky z importu majú tvar, ktorý
+001d6ec číta (overené porovnaním kódu dát a schém medzi 001d6ec a k20 – zmenené sú obrazovky, `lib/agent`,
+`lib/konfigurator/dynamicky`, `lib/pohlady`, `lib/import`, `lib/ai/sprievodca.ts` a čítania v `lib/data`; staré vydanie
+nad novými dátami spustené nebolo).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; „Z Excelu“ s pôvodným
+`ROZPOCET_VZOR.xlsx` – náhľad 65 651,15 € a založená zákazka rovnako (potom ju zmazať); „S AI sprievodcom“ so
+vzorom firmy – vypnutie konfigurátora zmení odhad, založenie prejde (zmazať); v zákazke firmy 2026-001 v 01 panel Agent
+„odober dlažbu“ → „Odobraté z pôvodných položiek: …“, 09 ostane zapnutý, Vrátiť (suma späť); v kópii odoslanej zákazky
+pás „Vytvoriť novú verziu“ v Skladaní (alebo iba pohľad, ak sa nová verzia vytvárať nemá); Správa → Jednotky
+a miestnosti bez kódov „obyvacka“, Správa → Položky a ceny pri šírke ~1 024 px bez useknutej tabuľky; v Správe → Agent
+skript firmy „Byt 2+1 kompletne“ – kroky „v Stavbe – práca“, veci ako „veci“. Text definície 06 „kamenná doska
+nahradí laminovanú“ (nález A4) upraví administrátor v Správe – kód ho nemení.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

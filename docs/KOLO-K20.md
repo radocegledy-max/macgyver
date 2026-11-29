@@ -140,3 +140,49 @@ Neopravuje sa: A4 (text definície – admin v Správe), B7 (otázka pre zadáva
 (odosielanie e-mailom, skript ako recept, náhrada medzi konfigurátormi, vzor oddelený od živej zákazky, nové ceny
 v starších zákazkách) – na rozhodnutie zadávateľa.
 
+## 5. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k20`, A + B1 + B2 + B3, HEAD 4ff0927) prešiel ako celok: brány, šev balíkov v prehliadači nad
+vzorovou zákazkou VZOR (kópia „Zo vzoru“ – všetko pôvodné položky), nad novými zákazkami založenými cez rozhranie
+(„Začať skriptom“ bez miestností, „S AI sprievodcom“ so vzorom s dlaždicou, „Z Excelu“ s pôvodným zošitom, zákazka so
+7 miestnosťami a štartom Kompletná rekonštrukcia), odoslanie → uzamknutá verzia → „Vytvoriť novú verziu“, Správa
+(Agent, Miestnosti, cenník, História), Čitateľ, pri 1 440, 1 024 (aj s panelom Agent) a 390 px, svetlý aj tmavý,
+a celá sada E2E pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev / nález | Čo | Prečo |
+|---|---|---|
+| A3 × B1 – práce na kusy s 0 ks (nový nález B1, rozhodnutie koordinátora) | hneď pod pásom bez miestností druhý pás rovnakého vzhľadu: „Parapety, Špalety a parapety okien a Interiérové dvere majú 0 ks.“ + „Doplniť podľa návrhu“ (`pasBezKusov`, `doplnKusyPodlaNavrhu`): **prvý** výskyt zapnutej dlaždice so zdrojom kusy a návrhom množstva, uložené kusy 0 a návrh nad miestnosťami zákazky aspoň 1 – jedna zmena volieb nastaví kusy podľa návrhu (ako čip „podľa okien: 3“), oznam „Doplnené podľa návrhu: …“ s Vrátiť, focus na otázku kroku; prístupný názov s návrhmi („Parapety (podľa okien: 3), …“). Jedna práca bez slovesa: „Interiérové dvere: zatiaľ 0 ks.“ | štart / skript bez miestností dá návrh 0 a doplnenie miestností počet nezmení – zákazka by ostala podhodnotená; definícia nemá gramatické číslo („Interiérové dvere má“); ručne sa 0 ks zadať nedá (počítadlo od 1), pás preto nevznikne pod rukou a nepotrebuje množinu `iba` |
+| B4 × A – panel po novej verzii | výsledok „Verzia je odoslaná – túto zmenu nespravím. Vytvorte novú verziu.“ sa pri zmene režimu úprav (nová verzia z pásu Skladania, Výmer či Ponuky, prepnutie verzie) zahodí – pod poľom sa vráti poznámka nového režimu a ten istý príkaz sa vykoná | panel si vetu starej verzie držal aj vo v2 („odober omietku“ hovorilo „nespravím“, hoci verzia bola rozpracovaná) |
+| C2 × B3 – Správa a veci | `vetaKrokuSpravy(krok, nazov, veci)` – veci aktívnych definícií (`KonfiguratorEditora.veci`, `StavZvyklosti.veci`, `veciKonfiguratorovDb`; v Histórii zmien cez mená stránky `veci:<kód>` a server action `veciKonfiguratorov`): „Zvoliť 2 práce a 3 veci v konfigurátore Zdravotechnika“ v editore skriptu, Zvyklostiach aj Histórii; zoznam kroku „Práce a veci (5)“ / „Veci (3)“ / „Práce (5)“ (`nadpisPracKroku`) | Správa písala veci ako „práce“ a zoznam „Práce (5)“ pod vetou „2 práce a 3 veci“ |
+| B6 × C3 – VZOR 14 „odober umývačku“ | overené bez zmeny: „V konfigurátore nie je: Umývačka riadu. „umývačku“ spomína iba táto pôvodná položka – ak ju chcete odobrať, ťuknite na ňu:“ + čip, ťuk odoberie s Vrátiť | veta a čip dávajú zmysel; riadok vec menuje, ale nemá položku cenníka dlaždice |
+| História zmien v Správe (drobnosť B3) | predmet miestnosti šablóny bez technického kódu („Šatník“, nie „satnik Šatník“ – aj názov zo servera `kód názov`), značky miestností ľudsky („izba → izba, spálňa“, „mokrá miestnosť, kúpeľňa“); číslo miestnosti („9.98 Komora“) ostáva | tie isté technické slová, ktoré C7 skryl v zozname |
+| Prístupný názov odporúčania (drobnosť B1) | `aria-label` celý: „Pridať: Drez“, „Zložiť a vrátiť · 374,00 €: …“ | Chromium čítal sr-only časť s medzerou „Pridať : Drez“ |
+| Karty štartov pri 1 024 s panelom (prechod očami) | tri karty v rade iba od 560 px šírky sekcie (container query), inak dve; dlhé slovo názvu sa zalomí (`wrap-break-word`) | „rekonštrukcia“ vytekalo z karty (151 px) – už pred kolom; delenie slov (`hyphens`) dávalo „Kom-pletná re-konštruk-cia“. Pri 1 440, 1 024 bez panela aj 800 px ostávajú tri |
+| C2 × E2E `k10-agent-sprava`, `k10-agent-zakazka` | očakávania znenia „Pridať 2 položky do konfigurátora Kovovýroba“, „Pridané 2 položky do konfigurátora Podlaha“ | znenie C2 balíka A, specy A nespúšťal; správanie testov rovnaké |
+
+**Overené bez zmeny:** veta výsledku skriptu „Práce sú zatiaľ bez miestností – po doplnení miestností ich
+v konfigurátore priraďte.“ a pás „… nemajú miestnosti · Priradiť miestnosti“ hovoria tými istými slovami; tok skript →
+miestnosti vo Výmerách (čipy) aj cez „Pridať miestnosti“ v konfigurátore → pás → Priradiť (1 156,20 € → 9 192,17 €,
+24 položiek) → Doplniť podľa návrhu (9 588,17 €) → Vrátiť (pás späť); uzamknutá verzia – pás v Skladaní aj veta vo
+Výmerách s „Vytvoriť novú verziu“, agent jedna veta, po vytvorení „Vytvorená verzia 2 (kópia poslednej) – je otvorená
+na úpravy.“, focus na nadpis, pás zmizne a zoznam zákaziek „odoslaná · rozpracovaná v2“; VZOR „odober dlažbu / obklad“
+v 01 nevypne 09, „odober parapety“ → „Demontáž parapetných dosiek“, „vypni dlažbu“ vypne 09; sprievodca so vzorom
+s dlaždicou v 01 založí zákazku a jej súčet = odhad (bez 03: 64 568,60 €); `ROZPOCET_VZOR.xlsx` – náhľad aj zákazka
+65 651,15 €, bez Zisku; pri vypnutých interných údajoch nikde Zisk (náhľad importu, porovnanie verzií, zhrnutie zmien
+agenta); Čitateľ bez pásov a tlačidla novej verzie, agent „Zákazku nemením – máte prístup len na čítanie.“. Zákazka bez
+pôvodných položiek (7 miestností, štart Kompletná rekonštrukcia) rovnako ako pred kolom: 01 11 478,86 €.
+
+**Merania** (podrobne `docs/ODCHYLKY.md` „Kolo k20“): brány nad zlúčeným 4ff0927 – typecheck a lint 0 / 0,
+`db:generate` bez migrácie, Vitest 316 súborov / 3 326 testov, prahy pokrytia 100 % prešli, build; po opravách fázy C
+Vitest 316 súborov / 3 330 testov, prahy prešli (celkovo 93,97 / 87,24 / 94,51 / 96,30 %). **E2E celá sada** (build
+s opravami 1a84649 – 3163bcb, čerstvá testovacia DB; prešlo / preskočené / zlyhalo): desk-1440 488 / 6 / 1 (21,0 min –
+`k4-sprava-historia` po `reload` dva výbery „Druh zmeny“ naraz, ten istý nestály jav ako vo fáze C k19; samostatne 5 / 5
+prešlo), lap-1024 217 / 278 / 0 (9,7 min), mobil-390 297 / 198 / 0 (11,8 min); preskočené = testy viazané na inú
+šírku. Karty štartov (2b5b00f, iba CSS) po celej sade: dotknuté specy pri troch šírkach 65 / 25 / 0 a desk-1440 celá sada znova 488 / 6 / 1 (20,1 min, znova iba `k4-sprava-historia` v tom istom mieste; samostatne 4× za sebou aj spolu s predchádzajúcimi specmi Správy prešiel; prejaví sa iba na konci celej sady nad veľkou testovacou DB – v k19 raz, teraz 2 z 2; v poslednej snímke stopy je jeden filter, druhý výber s klientskym id je iba prechodne; príčinu som nenašiel).
+**axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 18 behov, 0 porušení, bez vodorovného pretečenia. `db:napln-spravu`
+nad naplnenou databázou: „Nič nebolo treba doplniť.“
+
+**Ostalo vedome:** zhrnutie zmien agenta „Zmeny oproti verzii verzia 1:“ (názov verzie z porovnania, tak aj v teste
+`pohlad.test.ts` spred kola); panel Agent v odoslanej verzii ukazuje čipy skriptov, ktoré nič nespravia (veta pod poľom
+to povie); vedomé hranice A3 z §3 (farebná stena a kuchyňa pri skripte bez miestností) a krok 1 bez tlačidla novej
+verzie (§3 B4).
