@@ -12,6 +12,8 @@ import { Icon } from '@/components/ui/Icon'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HlaskyUkladania } from '@/components/vyber-konfiguratorov/HlaskyUkladania'
+import { RiadokStavu } from '@/components/ui/RiadokStavu'
+import { TlacidloNovejVerzie, useNovaVerzia } from '@/components/zakazky/NovaVerzia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
@@ -79,7 +81,7 @@ export const VETA_KROKU_2_IBA_MIESTNOSTI = 'Zadajte miestnosti – konfigurátor
  * Z konfigurátora (`TRASY.vymeryZKonfiguratora`) je hore jeden box „Späť do konfigurátora … – k položke …“ a Späť
  * v spodnej lište vedie tam isto; hlavné tlačidlo lišty je **Ďalej: Skladanie**. Zmena hodnoty je operácia
  * `vymera.uprav` / `vymera.pridaj` (Vrátiť zmenu, Ctrl Z). Čitateľ, odoslaná a staršia verzia: iba na čítanie s jednou
- * vetou prečo.
+ * vetou prečo; pri odoslanej s „Vytvoriť novú verziu“ (kolo k20 B4).
  */
 export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[]; sablona: SablonaMiestnosti[] }) {
   const obchod = useObchod()
@@ -87,6 +89,7 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
   const rezim = useRozpocet((s) => s.rezim)
   const upravy = rezim === 'uprava'
   const veta = vetaIbaNaCitanieVymer(rezim)
+  const nova = useNovaVerzia()
   const vysledok = useVysledok((v) => v)
   // definície zákazky z rámu (jediná cesta na klienta) – ktoré konfigurátory sú dynamické a počítajú z miestností
   const konfiguratory = useKonfiguratoryZakazky()
@@ -141,10 +144,15 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
           </button>
         )}
         {veta && (
-          <TichyBlok as="p" data-rz="iba-na-citanie" className="mt-5 text-sm font-medium text-ink-2">
-            {veta}
+          <TichyBlok className="mt-5 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+            <p data-rz="iba-na-citanie" className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
+              {veta}
+            </p>
+            {/* odoslaná verzia: ten istý čin ako v Ponuke (kolo k20 B4) */}
+            {rezim === 'zamknute' && <TlacidloNovejVerzie nova={nova} />}
           </TichyBlok>
         )}
+        <RiadokStavu hlasenie={nova.hlasenie} />
         <HlaskyUkladania />
         <MiestnostiZakazky sablona={sablona} upravy={upravy} onZmena={miestnosti.zmen} />
         {maVymery && <MriezkaVymer polia={polia} odvodene={odvodene} upravy={upravy} onHodnota={zapisHodnotu} nadpis="Ďalšie výmery" />}
