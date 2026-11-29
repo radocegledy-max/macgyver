@@ -6,12 +6,15 @@
 import type { KrokSkriptu, PolozkaKroku, PovodSkriptu } from '@/lib/agent/kroky'
 import { percenta, vetaKroku, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
 import type { Dokaz, ObsahNavrhu } from '@/lib/agent/zvyklosti'
-import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
+import type { KonfiguratorEditora, ParameterEditora } from '@/lib/data/agent/zvyklosti'
+import type { Cislo, Miestnost, Platba, Termin } from '@/lib/kalkulacia'
+import { jeViditelny, textMiestnosti, vyberMiestnosti, type HodnotyVyskytu, type VyberMiestnosti, type VyskytStartu } from '@/lib/kalkulacia/konfigurator'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB, plural, usd } from '@/lib/kalkulacia/format'
 import { formatujCas } from '@/lib/store/texty'
 import { textPravidla } from '@/lib/zostavy/texty'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
+import { nazovZnacky } from '../ciselniky/znacky'
 
 /** Dátum v Europe/Bratislava bez času: „24. 11. 2026“. */
 export function datum(iso: string): string {
@@ -161,4 +164,79 @@ export function hlaskaPrijatia(o: ObsahNavrhu, nazov: NazovKonfiguratora, nazovS
 /** Zoznam konfigurátorov slovami („Stavba – práca a Okná“). */
 export function textKonfiguratorov(kody: readonly string[], nazov: NazovKonfiguratora): string {
   return zoznam(kody.map(nazov))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Práce kroku „Zvoliť N prác“ (vložené výskyty – kolo k20 C3)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Miestnosť šablóny pre text miestností výskytu (názov a značky). */
+export type MiestnostSablony = { nazov: string; znacky: readonly string[] }
+
+/** Hodnoty parametrov výskytu ako v zákazke (chýba = predvolená voľba, prepínač vypnutý) – iba voľby a prepínače. */
+function hodnotyStartu(parametre: readonly ParameterEditora[], v: VyskytStartu): HodnotyVyskytu {
+  const out: HodnotyVyskytu = {}
+  for (const p of parametre) {
+    const raw = Object.hasOwn(v.parametre, p.id) ? v.parametre[p.id] : undefined
+    if (p.typ === 'prepinac') out[p.id] = { typ: 'prepinac', hodnota: raw === true }
+    else {
+      const id = typeof raw === 'string' ? raw : p.predvolena
+      out[p.id] = { typ: 'volba', volba: p.volby.find((o) => o.id === id) ?? null, vlastna: false }
+    }
+  }
+  return out
+}
+
+/** Voľby výskytu slovami ako krátky popis v konfigurátore: nie neutrálne voľby viditeľných parametrov, zapnuté prepínače. */
+function volbyStartu(parametre: readonly ParameterEditora[], v: VyskytStartu): string[] {
+  const h = hodnotyStartu(parametre, v)
+  return parametre.flatMap((p) => {
+    if (!jeViditelny(p, h)) return []
+    const x = h[p.id]
+    if (p.typ === 'prepinac') return x?.typ === 'prepinac' && x.hodnota ? [p.kratko] : []
+    return x?.typ === 'volba' && x.volba && !x.volba.neutralna ? [x.volba.kratko ?? x.volba.nazov] : []
+  })
+}
+
+/**
+ * Miestnosti výskytu slovami: „celý byt“ / „bez miestnosti“ (texty definície), výber podľa značiek menami miestností
+ * šablóny („Kúpeľňa, WC“, „Obývačka, Spálňa a 3 ďalšie“); šablóna bez takej miestnosti → značky ľudsky („mokrá
+ * miestnosť“, „okrem: vonkajšia“). Predvolené miestnosti dlaždice (null) = nič.
+ */
+export function textMiestnostiStartu(vyber: VyberMiestnosti | null, texty: KonfiguratorEditora['textyMiestnosti'], sablona: readonly MiestnostSablony[]): string | null {
+  if (vyber === null) return null
+  const vsetky = texty?.vsetky ?? 'všetky miestnosti'
+  if (vyber.druh === 'vsetky') return vsetky
+  if (vyber.druh === 'ziadne') return texty?.ziadne ?? 'bez miestnosti'
+  const miestnosti: Miestnost[] = sablona.map((s, i) => ({ kod: String(i), nazov: s.nazov, poradie: i, dlzka: null, sirka: null, vyska: null, dvere: 0, okna: 0, znacky: [...s.znacky] }))
+  const mena = vyberMiestnosti(vyber, miestnosti).map((kod) => miestnosti[Number(kod)]?.nazov ?? kod)
+  if (mena.length > 0) return textMiestnosti(mena, miestnosti.length, { vsetkyMiestnosti: vsetky })
+  const znacky = (z: readonly string[]) => z.map((x) => nazovZnacky(x, sablona)).join(', ')
+  if (vyber.druh === 'prvaSoZnackou') return nazovZnacky(vyber.znacka, sablona)
+  if (vyber.druh === 'bezZnaciek') return `okrem: ${znacky(vyber.znacky)}`
+  return vyber.okrem?.length ? `${znacky(vyber.znacky)} okrem: ${znacky(vyber.okrem)}` : znacky(vyber.znacky)
+}
+
+/**
+ * Práce kroku „Zvoliť N prác“ do rozbalenia (v poradí výskytov kroku): názov dlaždice (aj z detailov kroku). Dlaždica
+ * vo viacerých výskytoch dostane odlíšenie – voľby a miestnosti, ktoré nemajú všetky jej výskyty („Maľba – Biela ·
+ * celý byt“, „Maľba – Farebná · 1 stena · Obývačka“); rovnaký text ešte poradie „(2)“. Dlaždica, ktorú konfigurátor
+ * už neponúka (zmazaná alebo skrytá), sa do zoznamu nedá – štart ju preskočí (`preskocene`).
+ */
+export function praceKroku(vyskyty: readonly VyskytStartu[], konf: KonfiguratorEditora | undefined, sablona: readonly MiestnostSablony[]): { prace: string[]; preskocene: number } {
+  const zname = vyskyty.flatMap((v) => {
+    const nazov = konf?.dlazdice[v.dlazdica]
+    if (nazov === undefined) return []
+    const casti = [...volbyStartu(konf?.parametreDlazdic[v.dlazdica] ?? [], v), textMiestnostiStartu(v.miestnosti, konf?.textyMiestnosti ?? null, sablona)]
+    return [{ dlazdica: v.dlazdica, nazov, casti: casti.filter((x): x is string => x !== null && x !== '') }]
+  })
+  const nazvy = zname.map((x) => {
+    const vyskytyDlazdice = zname.filter((y) => y.dlazdica === x.dlazdica)
+    if (vyskytyDlazdice.length < 2) return x.nazov
+    // časť, ktorú majú všetky výskyty dlaždice, nič neodlišuje
+    const odlisne = x.casti.filter((c) => !vyskytyDlazdice.every((y) => y.casti.includes(c)))
+    return odlisne.length > 0 ? `${x.nazov} – ${odlisne.join(' · ')}` : x.nazov
+  })
+  const prace = nazvy.map((n, i) => (nazvy.filter((x) => x === n).length > 1 ? `${n} (${nazvy.slice(0, i).filter((x) => x === n).length + 1})` : n))
+  return { prace, preskocene: vyskyty.length - zname.length }
 }

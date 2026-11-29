@@ -21,7 +21,9 @@ import {
   zamietniNavrh,
   zvyklosti,
 } from '@/lib/agent/akcie-zvyklosti'
+import { praceKroku } from '@/components/sprava/agent/texty'
 import { MODULY } from '@/lib/moduly'
+import { RYCHLE_STARTY_01 } from '../jadro/definicie/stavba-praca'
 import { archivujZakazkuDb, odosliVerziuDb, poslednaVerzia, zalozPrazdnuZakazkuDb } from '../jadro/zakazky'
 import { ok, pripravSpravu, type PouzivateliaTestu, type Rola } from '../sprava/testy'
 import { odosliVerziu } from '../verzie'
@@ -278,6 +280,20 @@ describe('prepočet, prijatie a zamietnutie', () => {
     expect(p.konfiguratory.map((k) => k.kod)).toEqual(MODULY.map((m) => m.kod))
     expect(p.polozky[A.id]).toMatchObject({ nazov: A.nazov, modulKod: KOD })
     expect(p.bezneVymery.length).toBeGreaterThan(0)
+
+    // kolo k20 C3: dlaždice aj z detailov kroku (Silikónovanie), voľby na odlíšenie výskytov, šablóna miestností
+    const k01 = p.konfiguratory.find((k) => k.kod === 'stavba-praca')!
+    expect(k01.dlazdice.silikon).toBe('Silikónovanie')
+    expect(k01.textyMiestnosti).toEqual({ vsetky: 'celý byt', ziadne: 'bez miestnosti' })
+    expect(k01.parametreDlazdic.malba?.map((x) => x.id)).toEqual(['farba', 'rozsah', 'co'])
+    expect(p.miestnosti.find((m) => m.nazov === 'Obývačka')?.znacky).toContain('obyvacka')
+    // štart „Kompletná rekonštrukcia bytu“ ako kroky skriptu: dve maľby sa rozlíšia, žiadny riadok „práca“
+    const kompletna = RYCHLE_STARTY_01.find((s) => s.id === 'kompletna')!
+    const prace = praceKroku(kompletna.vyskyty, k01, p.miestnosti)
+    expect(prace.preskocene).toBe(0)
+    expect(prace.prace).toHaveLength(kompletna.vyskyty.length)
+    expect(prace.prace).toContain('Silikónovanie')
+    expect(prace.prace.filter((x) => x.startsWith('Maľba'))).toEqual(['Maľba – Biela · celý byt', 'Maľba – Farebná · 1 stena · Obývačka'])
   })
 })
 

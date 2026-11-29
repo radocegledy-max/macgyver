@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import type { KonfiguratorEditora } from '@/lib/data/agent/zvyklosti'
+import type { VyskytStartu } from '@/lib/kalkulacia/konfigurator'
 import { NB } from '@/lib/kalkulacia/format'
 import {
   datum,
   hlaskaPrijatia,
   hodnotyTextov,
   nadpisNavrhu,
+  praceKroku,
   riadkyTextov,
   STITOK_POVODU,
+  textMiestnostiStartu,
   textMnozstva,
   textNakladuAi,
   textPoctuSkriptov,
@@ -88,5 +92,96 @@ describe('texty Správy → Agent', () => {
     expect(textZakaziekDokazu({ zakazky }, 'skript')).toBe('Z ktorých ponúk (2)')
     expect(textZakaziekDokazu({ zakazky }, 'zvycajne')).toBe('Z ktorých ponúk (2)')
     expect(textZakaziekDokazu({ zakazky: zakazky.slice(0, 1) }, 'prikaz')).toBe('V ktorých zákazkách (1)')
+  })
+})
+
+describe('práce kroku „Zvoliť N prác“ (kolo k20 C3)', () => {
+  const volba = (id: string, nazov: string, x: { kratko?: string; neutralna?: boolean; znacky?: string[] } = {}) => ({
+    id,
+    nazov,
+    kratko: x.kratko ?? null,
+    nazovVRiadku: null,
+    neutralna: x.neutralna ?? false,
+    znacky: x.znacky ?? [],
+  })
+  const farebna = { parameter: 'farba', znacka: 'farebna' }
+  const konf: KonfiguratorEditora = {
+    kod: 'stavba-praca',
+    cislo: 1,
+    nazov: 'Stavba – práca',
+    dynamicky: true,
+    rychleStarty: [],
+    // silikón je dlaždica z detailov kroku Obklady
+    dlazdice: { malba: 'Maľba', obklad: 'Obklad stien', silikon: 'Silikónovanie', dlazba: 'Dlažba', omietka: 'Stará omietka' },
+    parametreDlazdic: {
+      malba: [
+        { id: 'farba', typ: 'volby', podmienka: null, predvolena: 'biela', volby: [volba('biela', 'Biela'), volba('far', 'Farebná', { znacky: ['farebna'] })] },
+        { id: 'rozsah', typ: 'volby', podmienka: farebna, predvolena: 'cela', volby: [volba('cela', 'Celá miestnosť', { neutralna: true }), volba('stena', 'Jedna stena', { kratko: '1 stena' })] },
+        { id: 'co', typ: 'volby', podmienka: { nie: farebna }, predvolena: 'oboje', volby: [volba('oboje', 'Steny aj stropy', { neutralna: true }), volba('steny', 'Len steny')] },
+      ],
+      dlazba: [{ id: 'demontaz', typ: 'prepinac', podmienka: null, kratko: 's demontážou' }],
+    },
+    textyMiestnosti: { vsetky: 'celý byt', ziadne: 'bez miestnosti' },
+  }
+  const sablona = [
+    { nazov: 'Obývačka', znacky: ['izba', 'obyvacka'] },
+    { nazov: 'Kuchyňa', znacky: ['kuchyna', 'izba'] },
+    { nazov: 'Spálňa', znacky: ['izba'] },
+    { nazov: 'Detská izba', znacky: ['izba'] },
+    { nazov: 'Kúpeľňa', znacky: ['mokra', 'kupelna', 'izba'] },
+    { nazov: 'WC', znacky: ['mokra', 'izba', 'wc'] },
+    { nazov: 'Balkón', znacky: ['vonkajsia'] },
+  ]
+  const vs = (dlazdica: string, x: Partial<VyskytStartu> = {}): VyskytStartu => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null, ...x })
+
+  it('dlaždica z detailov kroku má svoj názov; jeden výskyt bez odlíšenia; žiadny riadok „práca“', () => {
+    const v = praceKroku([vs('omietka', { miestnosti: { druh: 'vsetky' } }), vs('obklad', { miestnosti: { druh: 'soZnackou', znacky: ['kupelna'] } }), vs('silikon')], konf, sablona)
+    expect(v).toEqual({ prace: ['Stará omietka', 'Obklad stien', 'Silikónovanie'], preskocene: 0 })
+  })
+
+  it('dve maľby: voľby a miestnosti, ktoré nemajú obe (biela celý byt × farebná stena v obývačke)', () => {
+    const v = praceKroku(
+      [
+        vs('malba', { miestnosti: { druh: 'vsetky' } }),
+        vs('malba', { miestnosti: { druh: 'prvaSoZnackou', znacka: 'obyvacka' }, parametre: { farba: 'far', rozsah: 'stena', stena: { z: 'dlhsiaStranaMiestnosti' }, odtien: 'DULUX' } }),
+      ],
+      konf,
+      sablona,
+    )
+    expect(v.prace).toEqual(['Maľba – Biela · celý byt', 'Maľba – Farebná · 1 stena · Obývačka'])
+  })
+
+  it('rovnaká časť všetkých výskytov sa vynechá; úplne rovnaké výskyty dostanú poradie', () => {
+    const dlazby = praceKroku(
+      [vs('dlazba', { miestnosti: { druh: 'soZnackou', znacky: ['mokra'] }, parametre: { demontaz: true } }), vs('dlazba', { miestnosti: { druh: 'soZnackou', znacky: ['kuchyna'] }, parametre: { demontaz: true } })],
+      konf,
+      sablona,
+    )
+    expect(dlazby.prace).toEqual(['Dlažba – Kúpeľňa, WC', 'Dlažba – Kuchyňa'])
+    expect(praceKroku([vs('malba'), vs('malba'), vs('obklad')], konf, sablona).prace).toEqual(['Maľba (1)', 'Maľba (2)', 'Obklad stien'])
+    // zapnutý prepínač odlíši
+    expect(praceKroku([vs('dlazba', { parametre: { demontaz: true } }), vs('dlazba')], konf, sablona).prace).toEqual(['Dlažba – s demontážou', 'Dlažba'])
+  })
+
+  it('dlaždica, ktorú konfigurátor už neponúka, sa preskočí; konfigurátor bez definície nemá práce', () => {
+    expect(praceKroku([vs('malba'), vs('zmazana'), vs('ina')], konf, sablona)).toEqual({ prace: ['Maľba'], preskocene: 2 })
+    expect(praceKroku([vs('malba')], undefined, sablona)).toEqual({ prace: [], preskocene: 1 })
+  })
+
+  it('miestnosti výskytu slovami: celý byt, bez miestnosti, mená šablóny, inak značky ľudsky', () => {
+    const texty = konf.textyMiestnosti
+    expect(textMiestnostiStartu(null, texty, sablona)).toBeNull()
+    expect(textMiestnostiStartu({ druh: 'vsetky' }, texty, sablona)).toBe('celý byt')
+    expect(textMiestnostiStartu({ druh: 'vsetky' }, null, sablona)).toBe('všetky miestnosti')
+    expect(textMiestnostiStartu({ druh: 'ziadne' }, texty, sablona)).toBe('bez miestnosti')
+    expect(textMiestnostiStartu({ druh: 'ziadne' }, null, sablona)).toBe('bez miestnosti')
+    expect(textMiestnostiStartu({ druh: 'soZnackou', znacky: ['izba'], okrem: ['mokra', 'kuchyna'] }, texty, sablona)).toBe('Obývačka, Spálňa, Detská izba')
+    expect(textMiestnostiStartu({ druh: 'bezZnaciek', znacky: ['mokra', 'kuchyna'] }, texty, sablona)).toBe('Obývačka, Spálňa a 2 ďalšie')
+    expect(textMiestnostiStartu({ druh: 'soZnackou', znacky: ['izba', 'vonkajsia'] }, texty, sablona)).toBe('celý byt')
+    // šablóna bez takej miestnosti
+    expect(textMiestnostiStartu({ druh: 'prvaSoZnackou', znacka: 'chodba' }, texty, sablona)).toBe('chodba')
+    expect(textMiestnostiStartu({ druh: 'soZnackou', znacky: ['satnik', 'pod-strechou'] }, texty, sablona)).toBe('satnik, pod strechou')
+    expect(textMiestnostiStartu({ druh: 'soZnackou', znacky: ['mokra'], okrem: ['mokra'] }, texty, sablona)).toBe('mokrá miestnosť okrem: mokrá miestnosť')
+    expect(textMiestnostiStartu({ druh: 'bezZnaciek', znacky: ['izba', 'vonkajsia'] }, texty, sablona)).toBe('okrem: izba, vonkajšia')
   })
 })

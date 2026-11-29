@@ -28,7 +28,7 @@ import { formatujCas } from '@/lib/store/texty'
 import { nazovVymery } from '@/lib/zostavy'
 import { bezKroku, posunKrok, sKrokom } from './formular'
 import { PanelKroku } from './PanelKroku'
-import { riadkyTextov, STITOK_POVODU, textPouzitia, vetaKrokuSpravy, vetaPolozky } from './texty'
+import { praceKroku, riadkyTextov, STITOK_POVODU, textPouzitia, vetaKrokuSpravy, vetaPolozky } from './texty'
 
 /** Návrh zo zvyklostí na „Upraviť a prijať“ (predvyplnený koncept). */
 export type NavrhNaUpravu = { id: string; nazov: string; popis: string; frazy: string[]; kroky: KrokSkriptu[]; veta: string; textDokazu: string }
@@ -300,7 +300,9 @@ function RiadokKroku({
   const veta = vetaKrokuSpravy(k, nazovKonf)
   const nazovKodu = (kod: string) => nazovVymery(kod, [], podklady.bezneVymery)
   const preskocene = k.druh === 'polozky' ? k.polozky.filter((p) => { const x = podklady.polozky[p.katalogPolozkaId]; return x !== undefined && (!x.aktivna || x.modulKod !== k.modul) }).length : 0
-  const prace = k.druh === 'rychlyStart' && k.start.druh === 'vyskyty' ? k.start.vyskyty.map((v) => podklady.konfiguratory.find((x) => x.kod === k.modul)?.dlazdice[v.dlazdica] ?? 'práca') : []
+  // práce vložených výskytov (aj z detailov kroku, viac výskytov odlíšených – kolo k20 C3); neznámu štart preskočí
+  const { prace, preskocene: preskocenePrace } =
+    k.druh === 'rychlyStart' && k.start.druh === 'vyskyty' ? praceKroku(k.start.vyskyty, podklady.konfiguratory.find((x) => x.kod === k.modul), podklady.miestnosti) : { prace: [], preskocene: 0 }
   const texty = k.druh === 'texty' ? riadkyTextov(k) : []
   return (
     <li className="border-t border-line-2 py-3 first:border-t-0" data-krok={k.druh}>
@@ -361,6 +363,11 @@ function RiadokKroku({
             <Chip tone="upozornenie">{plural(preskocene, 'položka sa preskočí', 'položky sa preskočia', 'položiek sa preskočí')} – nie sú v cenníku konfigurátora</Chip>
           </p>
         )}
+        {preskocenePrace > 0 && (
+          <p className="mt-1">
+            <Chip tone="upozornenie">{plural(preskocenePrace, 'práca sa preskočí', 'práce sa preskočia', 'prác sa preskočí')} – konfigurátor {preskocenePrace === 1 ? 'ju' : 'ich'} už neponúka</Chip>
+          </p>
+        )}
         {k.druh === 'polozky' && (
           <Rozbalenie nazov={`Položky (${k.polozky.length})`} className="-ml-2 mt-0.5" rz="polozky-kroku-zoznam">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
@@ -376,7 +383,7 @@ function RiadokKroku({
           <Rozbalenie nazov={`Práce (${prace.length})`} className="-ml-2 mt-0.5">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {prace.map((p, i) => (
-                <li key={i} className="text-sm font-medium text-ink-2">
+                <li key={i} className="text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">
                   {p}
                 </li>
               ))}

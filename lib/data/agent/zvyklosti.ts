@@ -14,6 +14,7 @@ import { and, asc, count, eq, inArray, isNotNull, isNull, max, ne, sql } from 'd
 import { db, type DbAleboTransakcia } from '@/lib/db/klient'
 import { agentNavrh, agentPravidlo, agentSkript, katalogPolozka, modul, nastavenieModulu, polozka, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
+import { jeParameterSVolbami, predvolenaHodnota, type Dlazdica, type PodmienkaVyskytu, type VolbaInfo } from '@/lib/kalkulacia/konfigurator'
 import { MODULY } from '@/lib/moduly'
 import { platbaSchema, terminSchema } from '@/lib/operacie'
 import { z } from '@/lib/zod'
@@ -22,7 +23,7 @@ import type { BeznaVymera, PravidloMnozstva } from '@/lib/zostavy/typy'
 import { krokySkriptuSchema, novySkriptSchema, pravidloKrokuSchema, type KrokSkriptu, type VstupSkriptu } from '@/lib/agent/kroky'
 import { rozborZvyklosti, textDokazu, vetaMalaPonuk, type Dokaz, type DruhNavrhu, type KontextRozboru, type ModulPonuky, type ObsahNavrhu, type PonukaNaRozbor } from '@/lib/agent/zvyklosti'
 import { zapisAudit } from '../jadro/audit'
-import { aktivneDefinicieDb, nacitajDefinicie } from '../jadro/definicie'
+import { aktivneDefinicieDb, nacitajDefinicie, sablonaMiestnostiDb } from '../jadro/definicie'
 import { kanonicke, kanonickeN } from '../jadro/prevod'
 import { ChybaDat, VZOR_ZAKAZKA_ID } from '../jadro/zakazky'
 import type { KontextZapisu } from '../sprava/cennik'
@@ -537,6 +538,14 @@ export async function nastavPravidloDb(tx: DbAleboTransakcia, id: string, aktivn
 // Podklady editora skriptov (Správa → Agent → Skripty)
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * Parameter dlaždice na odlíšenie viacerých výskytov v zozname prác kroku (kolo k20 C3): iba parametre s voľbami
+ * (predvolená voľba ako `predvolenaHodnota`) a prepínače, s podmienkou viditeľnosti.
+ */
+export type ParameterEditora =
+  | { id: string; typ: 'volby'; podmienka: PodmienkaVyskytu | null; predvolena: string | null; volby: VolbaInfo[] }
+  | { id: string; typ: 'prepinac'; podmienka: PodmienkaVyskytu | null; kratko: string }
+
 /** Konfigurátor v editore skriptu: názov, rýchle štarty a názvy dlaždíc dynamického konfigurátora. */
 export type KonfiguratorEditora = {
   kod: string
@@ -545,8 +554,15 @@ export type KonfiguratorEditora = {
   /** konfigurátor s dlaždicami a voľbami (aktívna definícia) */
   dynamicky: boolean
   rychleStarty: { id: string; nazov: string }[]
-  /** id dlaždice → názov (vložené výskyty kroku „rýchly štart“ ako zoznam prác) */
+  /**
+   * id dlaždice → názov (vložené výskyty kroku „rýchly štart“ ako zoznam prác) – aj dlaždice z detailov kroku; skrytá
+   * dlaždica tu nie je (štart ju preskočí)
+   */
   dlazdice: Record<string, string>
+  /** id dlaždice → parametre na odlíšenie výskytov (iba dlaždice, ktoré nejaké majú) */
+  parametreDlazdic: Record<string, ParameterEditora[]>
+  /** texty definície pre miestnosti výskytu („celý byt“, „bez miestnosti“); bez definície null */
+  textyMiestnosti: { vsetky: string; ziadne: string } | null
 }
 
 export type PodkladyEditora = {
@@ -554,6 +570,26 @@ export type PodkladyEditora = {
   bezneVymery: BeznaVymera[]
   /** položky cenníka z krokov skriptov (archivovaná, v inom konfigurátore) */
   polozky: Record<string, PolozkaZvyklosti>
+  /** aktívne šablóny miestností s názvom (v poradí) – miestnosti výskytov slovami („Kúpeľňa, WC“) */
+  miestnosti: { nazov: string; znacky: string[] }[]
+}
+
+/** Parametre dlaždice na odlíšenie výskytov: voľby (id, názov, krátky text, neutrálna, značky) a prepínače. */
+function parametreNaOdlisenie(dl: Dlazdica): ParameterEditora[] {
+  return dl.parametre.flatMap((p): ParameterEditora[] => {
+    if (p.typ === 'prepinac') return [{ id: p.id, typ: 'prepinac', podmienka: p.podmienka, kratko: p.kratko }]
+    if (!jeParameterSVolbami(p)) return []
+    const predvolena = predvolenaHodnota(p)
+    return [
+      {
+        id: p.id,
+        typ: 'volby',
+        podmienka: p.podmienka,
+        predvolena: typeof predvolena === 'string' ? predvolena : null,
+        volby: p.volby.map((o) => ({ id: o.id, nazov: o.nazov, kratko: o.kratko, nazovVRiadku: o.nazovVRiadku, neutralna: o.neutralna, znacky: [...o.znacky] })),
+      },
+    ]
+  })
 }
 
 /** Podklady editora: konfigurátory v poradí čísel s rýchlymi štartmi, bežné výmery a položky z krokov `kroky`. */
@@ -564,21 +600,32 @@ export async function podkladyEditoraDb(tx: DbAleboTransakcia, kroky: readonly (
   for (const zoznam of kroky) for (const k of zoznam) if (k.druh === 'polozky') for (const p of k.polozky) ids.add(p.katalogPolozkaId)
   const bezneVymery = await bezneVymeryDb(tx)
   const polozky = await polozkyCennikaDb(tx, [...ids])
+  const sablona = await sablonaMiestnostiDb(tx)
   return {
     konfiguratory: MODULY.map((m) => {
       const id = aktivne[m.kod]
       const def = id ? definicie[id] : undefined
+      // dlaždice krokov aj ich detailov (Silikónovanie v detailoch Obkladov – kolo k20 C3); skrytú štart preskočí
+      const dlazdice = (def?.kroky ?? []).flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).filter((d) => !d.skryta)
       return {
         kod: m.kod,
         cislo: m.cislo,
         nazov: m.nazov,
         dynamicky: def !== undefined,
         rychleStarty: (def?.rychleStarty ?? []).map((r) => ({ id: r.id, nazov: r.nazov })),
-        dlazdice: Object.fromEntries((def?.kroky ?? []).flatMap((k) => k.dlazdice.map((d) => [d.id, d.nazov]))),
+        dlazdice: Object.fromEntries(dlazdice.map((d) => [d.id, d.nazov])),
+        parametreDlazdic: Object.fromEntries(
+          dlazdice.flatMap((d) => {
+            const p = parametreNaOdlisenie(d)
+            return p.length > 0 ? [[d.id, p] as const] : []
+          }),
+        ),
+        textyMiestnosti: def ? { vsetky: def.texty.vsetkyMiestnosti, ziadne: def.texty.bezMiestnosti } : null,
       }
     }),
     bezneVymery,
     polozky,
+    miestnosti: sablona.filter((s) => s.nazov.trim() !== '').map((s) => ({ nazov: s.nazov, znacky: [...s.znacky] })),
   }
 }
 
