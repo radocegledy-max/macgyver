@@ -14,7 +14,7 @@ import { and, asc, count, eq, inArray, isNotNull, isNull, max, ne, sql } from 'd
 import { db, type DbAleboTransakcia } from '@/lib/db/klient'
 import { agentNavrh, agentPravidlo, agentSkript, katalogPolozka, modul, nastavenieModulu, polozka, verziaRozpoctu, zakazka } from '@/lib/db/schema'
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
-import { jeParameterSVolbami, predvolenaHodnota, type Dlazdica, type PodmienkaVyskytu, type VolbaInfo } from '@/lib/kalkulacia/konfigurator'
+import { jeParameterSVolbami, predvolenaHodnota, type DefiniciaKonfiguratora, type Dlazdica, type PodmienkaVyskytu, type VolbaInfo } from '@/lib/kalkulacia/konfigurator'
 import { MODULY } from '@/lib/moduly'
 import { platbaSchema, terminSchema } from '@/lib/operacie'
 import { z } from '@/lib/zod'
@@ -274,6 +274,8 @@ export type StavZvyklosti = {
   prepocitane: string | null
   polozky: Record<string, PolozkaZvyklosti>
   bezneVymery: BeznaVymera[]
+  /** veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov návrhov skriptov (fáza C k20) */
+  veci: Record<string, string[]>
 }
 
 const PORADIE_DRUHOV: Record<DruhNavrhu, number> = { skript: 0, zvycajne: 1, prirazka: 2, texty: 3, prikaz: 4 }
@@ -346,6 +348,7 @@ export async function stavZvyklostiDb(tx: DbAleboTransakcia): Promise<StavZvyklo
     prepocitane: cas?.kedy?.toISOString() ?? null,
     polozky: await polozkyCennikaDb(tx, [...ids]),
     bezneVymery,
+    veci: await veciKonfiguratorovDb(tx),
   }
 }
 
@@ -563,6 +566,8 @@ export type KonfiguratorEditora = {
   parametreDlazdic: Record<string, ParameterEditora[]>
   /** texty definície pre miestnosti výskytu („celý byt“, „bez miestnosti“); bez definície null */
   textyMiestnosti: { vsetky: string; ziadne: string } | null
+  /** id dlaždíc, ktoré sú veci (zdroj kusy po miestnostiach) – „Zvoliť 2 práce a 8 vecí“ ako panel Agent (fáza C k20) */
+  veci: string[]
 }
 
 export type PodkladyEditora = {
@@ -590,6 +595,24 @@ function parametreNaOdlisenie(dl: Dlazdica): ParameterEditora[] {
       },
     ]
   })
+}
+
+/**
+ * Veci aktívnej definície: id dlaždíc so zdrojom kusy po miestnostiach – aj v detailoch kroku a skryté (krok skriptu ich
+ * môže mať; vetu kroku `vetaKroku` počíta ako panel Agent – `jeVecVZakazke`). Bez definície prázdne.
+ */
+function veciDefinicie(def: DefiniciaKonfiguratora | undefined): string[] {
+  return (def?.kroky ?? []).flatMap((k) => [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]).flatMap((d) => (d.mnozstvo.druh === 'kusyVMiestnostiach' ? [d.id] : []))
+}
+
+/** Veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov skriptov v Správe (fáza C k20). */
+export async function veciKonfiguratorovDb(tx: DbAleboTransakcia): Promise<Record<string, string[]>> {
+  const aktivne = await aktivneDefinicieDb(tx)
+  const definicie = await nacitajDefinicie(tx, Object.values(aktivne))
+  return Object.fromEntries(Object.entries(aktivne).flatMap(([kod, id]) => {
+    const veci = veciDefinicie(definicie[id])
+    return veci.length > 0 ? [[kod, veci] as const] : []
+  }))
 }
 
 /** Podklady editora: konfigurátory v poradí čísel s rýchlymi štartmi, bežné výmery a položky z krokov `kroky`. */
@@ -621,6 +644,7 @@ export async function podkladyEditoraDb(tx: DbAleboTransakcia, kroky: readonly (
           }),
         ),
         textyMiestnosti: def ? { vsetky: def.texty.vsetkyMiestnosti, ziadne: def.texty.bezMiestnosti } : null,
+        veci: veciDefinicie(def),
       }
     }),
     bezneVymery,

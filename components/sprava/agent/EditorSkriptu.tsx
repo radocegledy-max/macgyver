@@ -28,7 +28,7 @@ import { formatujCas } from '@/lib/store/texty'
 import { nazovVymery } from '@/lib/zostavy'
 import { bezKroku, posunKrok, sKrokom } from './formular'
 import { PanelKroku } from './PanelKroku'
-import { praceKroku, riadkyTextov, STITOK_POVODU, textPouzitia, vetaKrokuSpravy, vetaPolozky } from './texty'
+import { nadpisPracKroku, praceKroku, riadkyTextov, STITOK_POVODU, textPouzitia, veciEditora, vetaKrokuSpravy, vetaPolozky } from './texty'
 
 /** Návrh zo zvyklostí na „Upraviť a prijať“ (predvyplnený koncept). */
 export type NavrhNaUpravu = { id: string; nazov: string; popis: string; frazy: string[]; kroky: KrokSkriptu[]; veta: string; textDokazu: string }
@@ -68,6 +68,7 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
   const [pracuje, setPracuje] = useState(false)
   const podklady = props.podklady
   const nazovKonf = (kod: string) => podklady.konfiguratory.find((k) => k.kod === kod)?.nazov ?? kod
+  const veci = veciEditora(podklady.konfiguratory)
   // „Vrátiť“ beží neskôr – potrebuje aktuálnu verziu riadku, nie tú z času zmeny
   const aktualny = useRef({ skript, pracuje })
   useEffect(() => {
@@ -112,7 +113,7 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
   const ulozKrok = async (krok: KrokSkriptu): Promise<boolean> => {
     const index = panel?.index ?? null
     const kroky = neplatne ? [krok] : sKrokom(stav.kroky, krok, index)
-    const ok = await zmen({ kroky }, index === null ? `Krok „${vetaKrokuSpravy(krok, nazovKonf)}“ je pridaný.` : 'Krok je upravený.')
+    const ok = await zmen({ kroky }, index === null ? `Krok „${vetaKrokuSpravy(krok, nazovKonf, veci)}“ je pridaný.` : 'Krok je upravený.')
     if (ok) setPanel(null)
     return ok
   }
@@ -236,7 +237,7 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
                       pracuje={pracuje}
                       onUprav={() => setPanel({ index: i })}
                       onPosun={(smer) => void zmen({ kroky: posunKrok(stav.kroky, i, smer) }, `Krok ${i + 1} je teraz ${i + smer + 1}. v poradí.`)}
-                      onOdstran={() => void zmen({ kroky: bezKroku(stav.kroky, i) }, `Krok „${vetaKrokuSpravy(k, nazovKonf)}“ je odstránený.`)}
+                      onOdstran={() => void zmen({ kroky: bezKroku(stav.kroky, i) }, `Krok „${vetaKrokuSpravy(k, nazovKonf, veci)}“ je odstránený.`)}
                       posledny={stav.kroky.length === 1 && skript !== null}
                     />
                   ))}
@@ -297,7 +298,7 @@ function RiadokKroku({
   onPosun: (smer: -1 | 1) => void
   onOdstran: () => void
 }) {
-  const veta = vetaKrokuSpravy(k, nazovKonf)
+  const veta = vetaKrokuSpravy(k, nazovKonf, veciEditora(podklady.konfiguratory))
   const nazovKodu = (kod: string) => nazovVymery(kod, [], podklady.bezneVymery)
   const preskocene = k.druh === 'polozky' ? k.polozky.filter((p) => { const x = podklady.polozky[p.katalogPolozkaId]; return x !== undefined && (!x.aktivna || x.modulKod !== k.modul) }).length : 0
   // práce vložených výskytov (aj z detailov kroku, viac výskytov odlíšených – kolo k20 C3); neznámu štart preskočí
@@ -380,7 +381,7 @@ function RiadokKroku({
           </Rozbalenie>
         )}
         {prace.length > 0 && (
-          <Rozbalenie nazov={`Práce (${prace.length})`} className="-ml-2 mt-0.5">
+          <Rozbalenie nazov={k.druh === 'rychlyStart' && k.start.druh === 'vyskyty' ? nadpisPracKroku(k.start.vyskyty, podklady.konfiguratory.find((x) => x.kod === k.modul)) : `Práce (${prace.length})`} className="-ml-2 mt-0.5">
             <ul className="mb-1 ml-2 mt-1 flex flex-col gap-1 border-l-2 border-line pl-3">
               {prace.map((p, i) => (
                 <li key={i} className="text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">

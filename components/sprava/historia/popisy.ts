@@ -12,6 +12,10 @@ import { nazovStavu, STAVY_ZAKAZKY } from '@/lib/pohlady/evidencia'
 import { hodnotaPola, nazovPola } from '@/lib/pohlady/zakazky'
 import type { ZaznamHistorie } from '@/lib/sprava/typy'
 import { formatujCas } from '@/lib/store/texty'
+import { kodZNazvu, nazovZnacky } from '@/components/sprava/ciselniky/znacky'
+
+/** Entity miestností (šablóna v Správe, miestnosť zákazky) – značky ľudsky. */
+const MIESTNOSTI = new Set(['sablona_miestnosti', 'miestnost'])
 
 // ---------------------------------------------------------------------------------------------------------------
 // Druhy zmien (filter) – skupiny operácií podľa predpony
@@ -430,14 +434,15 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
     return skrat(`${plural(x.length, 'položka', 'položky', 'položiek')}: ${nazvy.join(', ')}`)
   }
   if (entita === 'agent_skript') {
-    const t = textSkriptu(pole, x)
+    const t = textSkriptu(pole, x, mena)
     if (t !== null) return t
   }
   if (entita === 'konfigurator_definicia') return textCastiDefinicie(pole, x)
   if (entita === 'konfig') return textVolieb(pole, x)
   if (pole === 'definiciaId' && typeof x === 'string') return 'iná podoba (revízia)'
   if ((pole === 'dlzka' || pole === 'sirka' || pole === 'vyska') && jeCislo(x)) return `${fcislo(x, 0, 3)} m`
-  if (pole === 'znacky' && Array.isArray(x)) return x.length ? skrat(x.join(', ')) : 'bez značiek'
+  // značky miestností ľudsky („izba, spálňa“, „mokrá miestnosť“ – ako Správa C7); iné značky (dlaždice) ako sú
+  if (pole === 'znacky' && Array.isArray(x)) return x.length ? skrat((MIESTNOSTI.has(entita) ? x.map((z) => nazovZnacky(String(z))) : x).join(', ')) : 'bez značiek'
   if (pole === 'vypocetMiestnosti' && x && typeof x === 'object' && !Array.isArray(x)) return textVypoctu(x as Record<string, unknown>)
   if (pole === 'modulKod' && typeof x === 'string') return modulPodlaKodu(x)?.nazov ?? x
   if (pole === 'mj' && typeof x === 'string') return mjL(x)
@@ -454,13 +459,17 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
 
 const POVOD_SKRIPTU: Record<string, string> = { rucne: 'v Správe', zakazka: 'zo zákazky', ai: 'z návrhu AI', zvyklost: 'zo zvyklostí' }
 
-/** Skript agenta v histórii: kroky ako vety („2 kroky: Zapnúť konfigurátor: Okná · …“), frázy a pôvod slovami. */
-function textSkriptu(pole: string, x: unknown): string | null {
+/**
+ * Skript agenta v histórii: kroky ako vety („2 kroky: Zapnúť konfigurátor: Okná · …“), frázy a pôvod slovami. Veci
+ * konfigurátorov dodá stránka v `mena` (`veci:<kód>` → id dlaždíc oddelené medzerou) – „1 prácu a 3 veci“ (fáza C k20).
+ */
+function textSkriptu(pole: string, x: unknown, mena: Readonly<Record<string, string>>): string | null {
   if (pole === 'kroky' && Array.isArray(x)) {
     const kroky = citajKroky(x)
     if (!kroky) return plural(x.length, 'krok', 'kroky', 'krokov')
     const nazov = (kod: string) => modulPodlaKodu(kod)?.nazov ?? kod
-    return skrat(`${plural(kroky.length, 'krok', 'kroky', 'krokov')}: ${kroky.map((k) => vetaKroku(k, nazov)).join(' · ')}`)
+    const jeVec = (modul: string, dlazdica: string) => (mena[`veci:${modul}`] ?? '').split(' ').includes(dlazdica)
+    return skrat(`${plural(kroky.length, 'krok', 'kroky', 'krokov')}: ${kroky.map((k) => vetaKroku(k, nazov, jeVec)).join(' · ')}`)
   }
   if (pole === 'frazy' && Array.isArray(x)) return x.length ? skrat(x.filter((f) => typeof f === 'string').map((f) => `„${f}“`).join(', ')) : 'bez fráz'
   if (pole === 'povod' && typeof x === 'string') return POVOD_SKRIPTU[x] ?? x
@@ -560,6 +569,14 @@ function textVypoctu(o: Record<string, unknown>): string {
   return `dvere ${c('plochaDveri', 'm²')}, okno ${c('plochaOkna', 'm²')}, šírka dverí ${c('sirkaDveri', 'm')}, výška dverí ${c('vyskaDveri', 'm')}, výška miestnosti ${c('vyskaMiestnosti', 'm')}`
 }
 
+/** „spalna Spálňa“ → „Spálňa“ (kód je iba názov bez diakritiky); „9.98 Komora“ ostáva. */
+function bezKoduMiestnosti(t: string): string {
+  const i = t.indexOf(' ')
+  if (i <= 0) return t
+  const nazov = t.slice(i + 1).trim()
+  return kodZNazvu({ kod: t.slice(0, i), nazov }) ? nazov : t
+}
+
 /** Názov z objektu založenia / zmazania (predmet položky, názov, značka, kód). */
 function predmetZObjektu(x: unknown): string | null {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null
@@ -567,7 +584,11 @@ function predmetZObjektu(x: unknown): string | null {
   // miestnosť: „1.01 Chodba“
   // nová revízia definície: „Stavba – práca · revízia 2“
   if (typeof o.revizia === 'number' && typeof o.modulKod === 'string') return `${modulPodlaKodu(o.modulKod)?.nazov ?? o.modulKod} · revízia ${o.revizia}`
-  if (typeof o.kod === 'string' && o.kod && !('mj' in o) && !('modulKod' in o)) return skrat([o.kod, o.nazov].filter((x) => typeof x === 'string' && x).join(' '))
+  // technický kód = názov bez diakritiky („spalna Spálňa“) sa nepíše – iba „Spálňa“ (fáza C k20, ako Správa C7)
+  if (typeof o.kod === 'string' && o.kod && !('mj' in o) && !('modulKod' in o)) {
+    if (typeof o.nazov === 'string' && kodZNazvu({ kod: o.kod, nazov: o.nazov })) return skrat(o.nazov.trim())
+    return skrat([o.kod, o.nazov].filter((x) => typeof x === 'string' && x).join(' '))
+  }
   for (const k of ['predmet', 'znacka', 'nazov', 'meno']) {
     const h = o[k]
     if (typeof h === 'string' && h.trim()) return skrat(h.trim())
@@ -585,8 +606,9 @@ export function predmetZaznamu(
 ): string | null {
   const zMien = mena[`${z.entita}:${z.entitaId}`]
   if (zMien) return zMien
-  // názov entity, ktorá ešte existuje, dodal server (položka, sekcia, výmera, položka cenníka …)
-  if (z.nazovEntity) return z.nazovEntity
+  // názov entity, ktorá ešte existuje, dodal server (položka, sekcia, výmera, položka cenníka …); miestnosť šablóny
+  // má „kód názov“ – technický kód = názov bez diakritiky sa nepíše (fáza C k20)
+  if (z.nazovEntity) return z.entita === 'sablona_miestnosti' ? bezKoduMiestnosti(z.nazovEntity) : z.nazovEntity
   if (z.pole === null) {
     const zObjektu = predmetZObjektu(z.nova) ?? predmetZObjektu(z.stara)
     if (zObjektu) return zObjektu

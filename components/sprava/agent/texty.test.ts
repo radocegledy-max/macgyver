@@ -7,6 +7,7 @@ import {
   hlaskaPrijatia,
   hodnotyTextov,
   nadpisNavrhu,
+  nadpisPracKroku,
   praceKroku,
   riadkyTextov,
   STITOK_POVODU,
@@ -20,6 +21,8 @@ import {
   textStatistiky,
   textTerminu,
   textZakaziekDokazu,
+  veciEditora,
+  vetaKrokuSpravy,
   vetaPolozky,
   vetaPrijatia,
 } from './texty'
@@ -30,6 +33,20 @@ const nazov = (kod: string) => ({ 'stavba-praca': 'Stavba – práca', okna: 'Ok
 const vymera = (kod: string) => ({ steny: 'Plocha stien' })[kod] ?? kod
 
 describe('texty Správy → Agent', () => {
+  it('veta kroku s vecami ako panel Agent (fáza C k20): veci z aktívnych definícií, bez nich práce', () => {
+    const krok = { druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Z', start: { druh: 'vyskyty', vyskyty: ['merace', 'wc', 'umyvadlo', 'pomocny'].map((dlazdica) => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null })) } } as const
+    const veci = veciEditora([{ kod: 'zdravotechnika', veci: ['wc', 'umyvadlo', 'sprcha'] }, { kod: 'stavba-praca', veci: [] }])
+    expect(veci).toEqual({ zdravotechnika: ['wc', 'umyvadlo', 'sprcha'], 'stavba-praca': [] })
+    expect(t(vetaKrokuSpravy(krok, () => 'Zdravotechnika', veci))).toBe('Zvoliť 2 práce a 2 veci v konfigurátore Zdravotechnika')
+    expect(t(vetaKrokuSpravy(krok, () => 'Zdravotechnika'))).toBe('Zvoliť 4 práce v konfigurátore Zdravotechnika')
+    // nadpis zoznamu ladí s vetou; neznámu dlaždicu (štart ju preskočí) nerátá
+    const konf = { dlazdice: { merace: 'Presun meračov', wc: 'WC závesné', umyvadlo: 'Umývadlo', pomocny: 'Pomocný materiál' }, veci: ['wc', 'umyvadlo', 'sprcha'] }
+    expect(nadpisPracKroku(krok.start.vyskyty, konf)).toBe('Práce a veci (4)')
+    expect(nadpisPracKroku([{ dlazdica: 'wc' }, { dlazdica: 'umyvadlo' }, { dlazdica: 'zmazana' }], konf)).toBe('Veci (2)')
+    expect(nadpisPracKroku([{ dlazdica: 'merace' }], konf)).toBe('Práce (1)')
+    expect(nadpisPracKroku([{ dlazdica: 'merace' }], undefined)).toBe('Práce (0)')
+  })
+
   it('použitie skriptu a dátum v Europe/Bratislava', () => {
     expect(textPouzitia(0, null)).toBe('zatiaľ nepoužitý')
     // 23:30 UTC = nasledujúci deň v Bratislave (zimný čas +1 h)
@@ -122,6 +139,7 @@ describe('práce kroku „Zvoliť N prác“ (kolo k20 C3)', () => {
       dlazba: [{ id: 'demontaz', typ: 'prepinac', podmienka: null, kratko: 's demontážou' }],
     },
     textyMiestnosti: { vsetky: 'celý byt', ziadne: 'bez miestnosti' },
+    veci: [],
   }
   const sablona = [
     { nazov: 'Obývačka', znacky: ['izba', 'obyvacka'] },

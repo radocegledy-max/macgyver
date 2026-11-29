@@ -20,6 +20,7 @@ import {
   prepocitajZvyklostiDb,
   prijmiNavrhDb,
   stavZvyklostiDb,
+  veciKonfiguratorovDb,
   vratRozhodnutieDb,
   zamietniNavrhDb,
   type PodkladyEditora,
@@ -147,6 +148,11 @@ export async function podkladyEditoraSkriptov(kroky: KrokSkriptu[][] = []): Prom
       return { ok: true as const, podklady: await podkladyEditoraDb(tx, vsetky) }
     }, CITANIE)
   })
+}
+
+/** Veci aktívnych definícií po konfigurátoroch (kód → id dlaždíc) – vety krokov skriptov v Histórii zmien (fáza C k20). */
+export async function veciKonfiguratorov(): Promise<Odpoved<{ veci: Record<string, string[]> }>> {
+  return admin('veciKonfiguratorov', async () => ({ ok: true, veci: await db().transaction((tx) => veciKonfiguratorovDb(tx), CITANIE) }))
 }
 
 /** Návrh skriptu z čakajúceho návrhu na „Upraviť a prijať“ (editor s predvyplnenými krokmi); rozhodnutý → neexistuje. */

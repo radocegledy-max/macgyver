@@ -73,9 +73,17 @@ export function riadkyTextov(k: Extract<KrokSkriptu, { druh: 'texty' }>): string
   return out
 }
 
-/** Krok skriptu jednou vetou (z jadra) – názov konfigurátora z editora. */
-export function vetaKrokuSpravy(k: KrokSkriptu, nazov: NazovKonfiguratora): string {
-  return vetaKroku(k, nazov)
+/**
+ * Krok skriptu jednou vetou (z jadra) – názov konfigurátora z editora; `veci` = id dlaždíc, ktoré sú veci, po
+ * konfigurátoroch (aktívne definície) – „Zvoliť 2 práce a 3 veci v konfigurátore Zdravotechnika“ ako panel Agent (fáza C k20).
+ */
+export function vetaKrokuSpravy(k: KrokSkriptu, nazov: NazovKonfiguratora, veci: Readonly<Record<string, readonly string[]>> = {}): string {
+  return vetaKroku(k, nazov, (modul, dlazdica) => veci[modul]?.includes(dlazdica) ?? false)
+}
+
+/** Veci konfigurátorov editora (kód → id dlaždíc vecí) pre `vetaKrokuSpravy`. */
+export function veciEditora(konfiguratory: readonly { kod: string; veci: readonly string[] }[]): Record<string, readonly string[]> {
+  return Object.fromEntries(konfiguratory.map((k) => [k.kod, k.veci]))
 }
 
 /** Štatistika úloh mesiaca: „Tento mesiac: 41 úloh bez AI (skripty a pravidlá), 6 s AI.“ */
@@ -223,6 +231,17 @@ export function textMiestnostiStartu(vyber: VyberMiestnosti | null, texty: Konfi
  * celý byt“, „Maľba – Farebná · 1 stena · Obývačka“); rovnaký text ešte poradie „(2)“. Dlaždica, ktorú konfigurátor
  * už neponúka (zmazaná alebo skrytá), sa do zoznamu nedá – štart ju preskočí (`preskocene`).
  */
+/**
+ * Nadpis zoznamu prác kroku podľa toho, čo v ňom je (fáza C k20 – ladí s vetou kroku „Zvoliť 2 práce a 3 veci …“):
+ * „Práce (5)“, „Práce a veci (5)“, iba veci „Veci (3)“. Rátajú sa výskyty, ktoré zoznam ukáže (dlaždica v podkladoch).
+ */
+export function nadpisPracKroku(vyskyty: readonly Pick<VyskytStartu, 'dlazdica'>[], konf: Pick<KonfiguratorEditora, 'dlazdice' | 'veci'> | undefined): string {
+  const zname = vyskyty.filter((v) => konf?.dlazdice[v.dlazdica] !== undefined)
+  const veci = zname.filter((v) => konf?.veci.includes(v.dlazdica)).length
+  const nazov = veci === 0 ? 'Práce' : veci === zname.length ? 'Veci' : 'Práce a veci'
+  return `${nazov} (${zname.length})`
+}
+
 export function praceKroku(vyskyty: readonly VyskytStartu[], konf: KonfiguratorEditora | undefined, sablona: readonly MiestnostSablony[]): { prace: string[]; preskocene: number } {
   const zname = vyskyty.flatMap((v) => {
     const nazov = konf?.dlazdice[v.dlazdica]

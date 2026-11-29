@@ -3,6 +3,7 @@ import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { HistoriaZmien, type VybranyFilter } from '@/components/sprava/historia/HistoriaZmien'
 import { druhZmeny } from '@/components/sprava/historia/popisy'
+import { veciKonfiguratorov } from '@/lib/agent/akcie-zvyklosti'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
 import { filtreHistorie, historiaZmien, zoznamDodavatelov } from '@/lib/sprava/akcie'
@@ -40,11 +41,24 @@ function vybranyFilter(p: Parametre): VybranyFilter {
  * (položka, sekcia, výmera, položka cenníka …) dodá server v `nazovEntity`.
  */
 async function menaEntit(zaznamy: readonly ZaznamHistorie[]): Promise<Record<string, string>> {
+  const [dodavatelia, veci] = await Promise.all([menaDodavatelov(zaznamy), veciSkriptov(zaznamy)])
+  return { ...dodavatelia, ...veci }
+}
+
+async function menaDodavatelov(zaznamy: readonly ZaznamHistorie[]): Promise<Record<string, string>> {
   if (!zaznamy.some((z) => z.pole === 'dodavatelId')) return {}
   const dodavatelia = await zoznamDodavatelov()
   if (!dodavatelia.ok) return {}
   const pouzite = new Set(zaznamy.flatMap((z) => (z.pole === 'dodavatelId' ? [z.stara, z.nova] : [])).filter((x): x is string => typeof x === 'string'))
   return Object.fromEntries(dodavatelia.dodavatelia.filter((d) => pouzite.has(d.id)).map((d) => [`dodavatel:${d.id}`, d.nazov]))
+}
+
+/** Veci konfigurátorov pri krokoch skriptov (`veci:<kód>` → id dlaždíc) – „1 prácu a 3 veci“ ako panel Agent (fáza C k20). */
+async function veciSkriptov(zaznamy: readonly ZaznamHistorie[]): Promise<Record<string, string>> {
+  if (!zaznamy.some((z) => z.entita === 'agent_skript' && z.pole === 'kroky')) return {}
+  const v = await veciKonfiguratorov()
+  if (!v.ok) return {}
+  return Object.fromEntries(Object.entries(v.veci).map(([kod, ids]) => [`veci:${kod}`, ids.join(' ')]))
 }
 
 /** Filter operácie druhu zmeny: jedna operácia, alebo viac naraz (celý rozpočet zákazky). */

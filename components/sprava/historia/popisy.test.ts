@@ -176,6 +176,11 @@ describe('predmet a riadok histórie', () => {
   it('predmet z hodnoty založenia, z čitateľného id alebo z mien stránky', () => {
     expect(predmetZaznamu(zaznam({ entita: 'polozka', pole: null, nova: { predmet: 'Demontáž stien', mj: 'm2' } }))).toBe('Demontáž stien')
     expect(predmetZaznamu(zaznam({ entita: 'sablona_miestnosti', pole: null, nova: { kod: '1.01', nazov: 'Chodba' } }))).toBe('1.01 Chodba')
+    // technický kód = názov bez diakritiky sa nepíše (naplnenie Správy – fáza C k20)
+    expect(predmetZaznamu(zaznam({ entita: 'sablona_miestnosti', pole: null, nova: { kod: 'spalna', nazov: 'Spálňa' } }))).toBe('Spálňa')
+    expect(predmetZaznamu({ ...zaznam({ entita: 'sablona_miestnosti', pole: 'znacky' }), nazovEntity: 'detska-izba Detská izba' })).toBe('Detská izba')
+    expect(predmetZaznamu({ ...zaznam({ entita: 'sablona_miestnosti', pole: 'znacky' }), nazovEntity: '9.98 Komora' })).toBe('9.98 Komora')
+    expect(predmetZaznamu({ ...zaznam({ entita: 'sablona_miestnosti', pole: 'znacky' }), nazovEntity: 'Komora' })).toBe('Komora')
     expect(predmetZaznamu(zaznam({ entita: 'merna_jednotka', entitaId: 'm²', pole: 'nazov', nova: 'meter' }))).toBe('meter')
     expect(predmetZaznamu(zaznam({ entita: 'merna_jednotka', entitaId: 'm²', pole: 'poradie', stara: 1, nova: 2 }))).toBe('m²')
     expect(predmetZaznamu(zaznam({ entita: 'nastavenie_modulu', entitaId: 'klimatizacie', pole: 'skryty' }))).toBe('Klimatizácie')
@@ -371,7 +376,7 @@ describe('dynamický konfigurátor v histórii (definícia, voľby zákazky, mie
     const r = riadokHistorie(zaznam({ entita: 'miestnost', entitaId: 'm5', nazovEntity: 'Kúpeľňa', operacia: 'miestnost.uprav', pole: 'dlzka', stara: '2.4', nova: '2.6', zakazka: { id: 'z', nazov: 'Byt', cislo: '' } }))
     expect(r).toMatchObject({ co: 'Upravená miestnosť', predmet: 'Kúpeľňa', pole: 'Dĺžka', stara: '2,4 m', nova: '2,6 m' })
     expect(popisPola('sablona_miestnosti', 'znacky')).toBe('Značky')
-    expect(hodnotaHistorie('sablona_miestnosti', 'znacky', ['mokra', 'kupelna'])).toBe('mokra, kupelna')
+    expect(hodnotaHistorie('sablona_miestnosti', 'znacky', ['mokra', 'kupelna'])).toBe('mokrá miestnosť, kúpeľňa')
     expect(hodnotaHistorie('sablona_miestnosti', 'znacky', [])).toBe('bez značiek')
     expect(hodnotaHistorie('sablona_miestnosti', 'vNovejZakazke', true)).toBe('áno')
     expect(popisPola('nastavenia', 'vypocetMiestnosti')).toBe('Výpočet plôch')
@@ -411,6 +416,10 @@ describe('agent – skripty a pravidlá „zvyčajne aj“ (kolo k10)', () => {
       '2 kroky: Zapnúť konfigurátory: Okná a Dvere · Prirážka Okná: 25 %',
     )
     expect(t(hodnotaHistorie('agent_skript', 'kroky', [{ druh: 'neznamy' }]))).toBe('1 krok')
+    // veci konfigurátora dodá stránka (`veci:<kód>`) – „1 prácu a 2 veci“ ako panel Agent (fáza C k20); bez nich práce
+    const start = [{ druh: 'rychlyStart', modul: 'zdravotechnika', nazov: 'Z', start: { druh: 'vyskyty', vyskyty: ['merace', 'wc', 'umyvadlo'].map((dlazdica) => ({ dlazdica, miestnosti: null, parametre: {}, mnozstvo: null })) } }]
+    expect(t(hodnotaHistorie('agent_skript', 'kroky', start, { 'veci:zdravotechnika': 'wc umyvadlo sprcha' }))).toBe('1 krok: Zvoliť 1 prácu a 2 veci v konfigurátore Zdravotechnika')
+    expect(t(hodnotaHistorie('agent_skript', 'kroky', start))).toBe('1 krok: Zvoliť 3 práce v konfigurátore Zdravotechnika')
     expect(hodnotaHistorie('agent_skript', 'frazy', ['kúpeľňa', 'wc'])).toBe('„kúpeľňa“, „wc“')
     expect(hodnotaHistorie('agent_skript', 'frazy', [])).toBe('bez fráz')
     expect(hodnotaHistorie('agent_skript', 'povod', 'zakazka')).toBe('zo zákazky')
