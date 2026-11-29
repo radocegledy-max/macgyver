@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAgentAkJe, type ObsluhaAi } from '@/components/agent/AgentKontext'
+import { useAgentAkJe, useModalnyAgent, type ObsluhaAi } from '@/components/agent/AgentKontext'
 import type { ChybaPrikazuAi, SpustiPrikazAi } from '@/components/agent/aiAgenta'
 import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
@@ -179,7 +179,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
   )
   const agent = useAgentAkJe()
   const otvoreny = agent?.otvoreny ?? false
-  const modalny = agent?.modalny ?? false
+  const modalny = useModalnyAgent()
   const zavriAgenta = agent?.zavri
   // práce otvoreného dynamického konfigurátora (prihlásené jeho obrazovkou – v Tabuľke nie sú) – „Pridať prácu“
   const praceAgenta = agent?.prace?.kod === kod ? agent.prace : null

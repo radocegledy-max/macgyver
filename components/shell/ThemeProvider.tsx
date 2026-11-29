@@ -18,7 +18,7 @@ import {
   type Tema,
   type VolbaTemy,
 } from '@/lib/tema'
-import { ATRIBUT_HYDRATACIE } from '@/lib/hydratacia'
+import { ATRIBUT_HYDRATACIE, NEODHALENE_HRANICE } from '@/lib/hydratacia'
 
 export type HodnotaTemy = {
   /** Aktuálna téma na <html> (light | dark). */
@@ -31,7 +31,14 @@ export type HodnotaTemy = {
   prepni: () => void
 }
 
-const KontextTemy = createContext<HodnotaTemy | null>(null)
+/**
+ * Hodnota kontextu bez aktuálnej témy: pri voľbe „podľa systému“ ju server nepozná a hneď po hydratácii sa opraví –
+ * keby bola v hodnote kontextu, nová hodnota by prešla celou aplikáciou a React by obsah stránky, ktorý server ešte len
+ * dostreamoval, vykreslil nanovo na klientovi (kolo k21 T). Tému si preto zistí až `useTema()` v komponente.
+ */
+type HodnotaKontextuTemy = Omit<HodnotaTemy, 'tema'> & { volbaZoServera: VolbaTemy }
+
+const KontextTemy = createContext<HodnotaKontextuTemy | null>(null)
 
 function temaZDom(): Tema {
   return document.documentElement.getAttribute(ATRIBUT_TEMY) === 'dark' ? 'dark' : 'light'
@@ -56,18 +63,27 @@ function odoberajTemu(zmena: () => void) {
  * Poskytuje tému celej aplikácii (vkladá ho app/layout.tsx).
  *
  * `volba` je voľba, ktorú server prečítal z cookie. Ak je „system“, server tému nepozná:
- * počas hydratácie je `tema` = „light“ a hneď po nej sa opraví podľa <html> (atribút už predtým
+ * počas hydratácie je `tema` (z `useTema()`) = „light“ a hneď po nej sa opraví podľa <html> (atribút už predtým
  * nastavil inline skript, takže farby nebliknú; zmení sa iba to, čo komponenty vykresľujú z `tema`).
  */
 export function ThemeProvider({ volba: volbaZoServera, children }: { volba: VolbaTemy; children: ReactNode }) {
   const [volba, setVolba] = useState<VolbaTemy>(volbaZoServera)
-  const tema = useSyncExternalStore(odoberajTemu, temaZDom, () =>
-    volbaZoServera === 'system' ? 'light' : volbaZoServera,
-  )
 
-  // Znak dokončenej hydratácie pre E2E testy (lib/hydratacia.ts) – beží po efektoch celej stránky.
+  // Znak dokončenej hydratácie pre E2E testy (lib/hydratacia.ts) – beží po efektoch celého rámu; obsah stránky, ktorý
+  // server dostreamoval, React odhalí až na najbližší snímok – znak až potom (klik do kostry načítania by React zahodil)
   useEffect(() => {
-    document.documentElement.setAttribute(ATRIBUT_HYDRATACIE, '')
+    const html = document.documentElement
+    if (!document.querySelector(NEODHALENE_HRANICE)) {
+      html.setAttribute(ATRIBUT_HYDRATACIE, '')
+      return
+    }
+    const pozorovatel = new MutationObserver(() => {
+      if (document.querySelector(NEODHALENE_HRANICE)) return
+      pozorovatel.disconnect()
+      html.setAttribute(ATRIBUT_HYDRATACIE, '')
+    })
+    pozorovatel.observe(document.body, { childList: true, subtree: true })
+    return () => pozorovatel.disconnect()
   }, [])
 
   // Pri voľbe „podľa systému“ sleduj zmenu prefers-color-scheme za behu.
@@ -89,7 +105,7 @@ export function ThemeProvider({ volba: volbaZoServera, children }: { volba: Volb
     nastav(temaZDom() === 'dark' ? 'light' : 'dark')
   }, [nastav])
 
-  const hodnota = useMemo<HodnotaTemy>(() => ({ tema, volba, nastav, prepni }), [tema, volba, nastav, prepni])
+  const hodnota = useMemo<HodnotaKontextuTemy>(() => ({ volba, volbaZoServera, nastav, prepni }), [volba, volbaZoServera, nastav, prepni])
 
   return <KontextTemy value={hodnota}>{children}</KontextTemy>
 }
@@ -98,5 +114,7 @@ export function ThemeProvider({ volba: volbaZoServera, children }: { volba: Volb
 export function useTema(): HodnotaTemy {
   const hodnota = use(KontextTemy)
   if (!hodnota) throw new Error('useTema() musí byť vnútri <ThemeProvider>.')
-  return hodnota
+  const { volba, volbaZoServera, nastav, prepni } = hodnota
+  const tema = useSyncExternalStore(odoberajTemu, temaZDom, () => (volbaZoServera === 'system' ? 'light' : volbaZoServera))
+  return useMemo(() => ({ tema, volba, nastav, prepni }), [tema, volba, nastav, prepni])
 }

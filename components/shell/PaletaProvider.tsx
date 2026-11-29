@@ -1,7 +1,47 @@
 'use client'
 
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { PolozkaPalety } from '@/lib/paleta'
+
+/**
+ * Doplnkové položky palety (`usePolozkyPalety`) mimo hodnoty kontextu: registrujú sa v efektoch hneď po hydratácii
+ * (účet, Agent, položky zákazky v ráme). Keby boli v hodnote kontextu, nová hodnota by prešla celou stránkou pod
+ * providerom – React by obsah stránky, ktorý server ešte len dostreamoval (hranica `loading.tsx` ešte neodhalená),
+ * nehydratoval, ale vykreslil nanovo na klientovi a serverová kópia by v skrytom `<div hidden id="S:0">` ostala
+ * v DOM, kým ju React neodstráni (kolo k21 T – dva filtre „Druh zmeny“ v Histórii zmien po obnovení stránky).
+ * Paleta si položky číta sama cez `useSyncExternalStore`.
+ */
+export type RegisterPalety = {
+  registruj: (kluc: symbol, polozky: readonly PolozkaPalety[] | null) => void
+  /** všetky doplnkové položky v poradí registrácie (rovnaké pole, kým sa nič nezmení) */
+  polozky: () => readonly PolozkaPalety[]
+  prihlas: (zmena: () => void) => () => void
+}
+
+const ZIADNE: readonly PolozkaPalety[] = []
+
+export function vytvorRegisterPalety(): RegisterPalety {
+  let registrovane: ReadonlyMap<symbol, readonly PolozkaPalety[]> = new Map()
+  let polozky = ZIADNE
+  const odberatelia = new Set<() => void>()
+  return {
+    registruj(kluc, nove) {
+      const dalsie = new Map(registrovane)
+      if (nove) dalsie.set(kluc, nove)
+      else if (!dalsie.delete(kluc)) return
+      registrovane = dalsie
+      polozky = [...dalsie.values()].flat()
+      for (const zmena of odberatelia) zmena()
+    },
+    polozky: () => polozky,
+    prihlas(zmena) {
+      odberatelia.add(zmena)
+      return () => {
+        odberatelia.delete(zmena)
+      }
+    },
+  }
+}
 
 type HodnotaPalety = {
   otvorena: boolean
@@ -9,8 +49,8 @@ type HodnotaPalety = {
   otvorenie: number
   otvor: () => void
   zavri: () => void
-  doplnkove: readonly PolozkaPalety[]
-  registruj: (kluc: symbol, polozky: readonly PolozkaPalety[] | null) => void
+  /** doplnkové položky obrazoviek – register sa nemení, mení sa iba jeho obsah (nie hodnota kontextu) */
+  register: RegisterPalety
 }
 
 const KontextPalety = createContext<HodnotaPalety | null>(null)
@@ -24,7 +64,7 @@ const KontextPalety = createContext<HodnotaPalety | null>(null)
 export function PaletaProvider({ children }: { children: ReactNode }) {
   const [otvorena, setOtvorena] = useState(false)
   const [otvorenie, setOtvorenie] = useState(0)
-  const [registrovane, setRegistrovane] = useState<ReadonlyMap<symbol, readonly PolozkaPalety[]>>(new Map())
+  const [register] = useState(vytvorRegisterPalety)
   const otvorenaRef = useRef(false)
   const predtymFocus = useRef<HTMLElement | null>(null)
 
@@ -47,15 +87,6 @@ export function PaletaProvider({ children }: { children: ReactNode }) {
     if (prvok?.isConnected) prvok.focus({ preventScroll: true })
   }, [])
 
-  const registruj = useCallback((kluc: symbol, polozky: readonly PolozkaPalety[] | null) => {
-    setRegistrovane((pred) => {
-      const nove = new Map(pred)
-      if (polozky) nove.set(kluc, polozky)
-      else nove.delete(kluc)
-      return nove
-    })
-  }, [])
-
   useEffect(() => {
     const naKlaves = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing && e.key.toLowerCase() === 'k') {
@@ -67,11 +98,7 @@ export function PaletaProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', naKlaves)
   }, [otvor])
 
-  const doplnkove = useMemo(() => [...registrovane.values()].flat(), [registrovane])
-  const hodnota = useMemo<HodnotaPalety>(
-    () => ({ otvorena, otvorenie, otvor, zavri, doplnkove, registruj }),
-    [otvorena, otvorenie, otvor, zavri, doplnkove, registruj],
-  )
+  const hodnota = useMemo<HodnotaPalety>(() => ({ otvorena, otvorenie, otvor, zavri, register }), [otvorena, otvorenie, otvor, zavri, register])
   return <KontextPalety value={hodnota}>{children}</KontextPalety>
 }
 
@@ -87,9 +114,12 @@ export function usePaleta(): Pick<HodnotaPalety, 'otvorena' | 'otvor' | 'zavri'>
   return { otvorena, otvor, zavri }
 }
 
-/** Pre CommandPalette: celý stav vrátane doplnkových položiek. */
-export function useStavPalety(): HodnotaPalety {
-  return useKontext()
+/** Pre CommandPalette: stav palety a doplnkové položky (z registra – prekreslí sa iba paleta, nie stránka). */
+export function useStavPalety(): Pick<HodnotaPalety, 'otvorena' | 'otvorenie' | 'otvor' | 'zavri'> & { doplnkove: readonly PolozkaPalety[] } {
+  const { otvorena, otvorenie, otvor, zavri, register } = useKontext()
+  // server ani hydratácia nemajú registrácie (prídu v efektoch) – prázdne pole
+  const doplnkove = useSyncExternalStore(register.prihlas, register.polozky, () => ZIADNE)
+  return { otvorena, otvorenie, otvor, zavri, doplnkove }
 }
 
 /**
@@ -104,7 +134,7 @@ export function useStavPalety(): HodnotaPalety {
  * ```
  */
 export function usePolozkyPalety(polozky: readonly PolozkaPalety[]): void {
-  const { registruj } = useKontext()
+  const { registruj } = useKontext().register
   useEffect(() => {
     const kluc = Symbol('polozky-palety')
     registruj(kluc, polozky)
