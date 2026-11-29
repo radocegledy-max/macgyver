@@ -69,6 +69,48 @@ nezmení. Koordinátor rozhodol:
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B1
+
+- **A1 – kde boli kusy:** krok skriptu `rychlyStart` (vložené výskyty) nesie nové voliteľné pole `miesta` (paralelné
+  s výskytmi, JSONB bez migrácie): pri veci, ktorej rozmiestnenie nepovie výber značkami ani návrh, názov, značky a kusy
+  každej miestnosti a kusy „Inde“. Pri spustení: rovnaký názov → rovnaké značky (druh šablóny – Detská izba → Izba) →
+  miestnosť z návrhu dlaždice, kam ešte nejde kus tej veci; čo nemá kam, sa nepridá a veta to povie bez zhody rodu
+  („Šatník v tejto zákazke nie je – vynechané: Šatníková skriňa 1 ks.“ namiesto „… vynechaná“). Zákazka bez miestností
+  ako doteraz („Inde“). Jadru sa rozmiestnenie podá vo výskyte štartu tou istou cestou ako výskyt podľa prepojenia
+  (`VyskytStartuSKodmi` v `lib/kalkulacia/konfigurator/volby.ts`, U4) – typ jadra sa nemenil, cestu strážia testy.
+- **A1 – skript spred k22:** nemá `miesta`; pri veci s počtom na predvolenom mieste (`pevne ≥ 2`) jediný výskyt veci
+  s návrhom dostane kusy podľa návrhu („Radiátor: v skripte 5, tu 3 miestnosti s oknom – dal som 3.“), inak kusy
+  ostanú na predvolenom mieste a veta to povie. Aby sa nový skript od starého rozlíšil, pole `miesta` ide (aj samé null)
+  vždy, keď štart má taký tvar výskytu – aj zo „Uložiť ako skript“ z návrhu AI.
+- **A1 – uloženie:** veta pod prehľadom „Kusy N vecí po miestnostiach dá skript v inej zákazke do miestností
+  s rovnakým názvom alebo druhom – čo tam nebude, vynechá a povie to.“; „ručné rozmiestnenie“ vecí je teraz „ručné
+  úpravy pri N veciach (prepnuté riadky alebo kusy mimo miestností …)“ – kusy po miestnostiach sa už nestratia.
+- **A3:** čip nejasnej práce nesie počet a číslo s jednotkou z príkazu („pridaj 2 hodiny kontroly“ → čip
+  „Murárske práce“ = „pridaj 2 hodiny Murárske práce“ → „6 → 8 hod.“); bez počtu ako doteraz (zapne ako klik).
+- **A5:** pravidlo platí pre **skript zo zvyklosti** (pôvod `zvyklost`) – skript zo zákazky nesie svoje pôvodné
+  položky verne (inak by skript zo staršej zákazky v konfigurátore s dlaždicami nepridal nič). Dlaždica rieši položku,
+  ak je položka cenníka v jej hlavnom riadku, súčastiach alebo cenových voľbách (`katalogyDlazdic(…, { vsetkySucasti })`);
+  skrytá dlaždica a skupina materiálu z prác iného konfigurátora iba vtedy, keď ich zákazka má. Keď dlaždica už v zákazke
+  je, veta „… je v dlaždici Montáž a demontáž – tá už je v zákazke.“. Pôvod skriptu podá aj Nová zákazka so skriptom
+  (`lib/data/agent/nova-zakazka.ts`, jeden riadok mimo územia).
+- **B2:** rozhoduje, či v rozpočte je dlaždica s **tým istým slovom** (aj v inom tvare – „klimatizácie“ = Klimatizácia,
+  k17 ostáva); podobné slovo („kamenárstvo“ ~ „Kamenné parapety“) nestačí a „vypni …“ vypne otvorený konfigurátor
+  aj vtedy, keď v ňom niečo je (ako z iného konfigurátora, s Vrátiť). „odober kamenárstvo“ bez dlaždice v rozpočte =
+  „V konfigurátore nie je: Pracovná doska ani Kamenné parapety.“; panel neukáže otázku bez volieb nikde (odobratie,
+  zmena, miesto veci, karta) – namiesto nej veta, čo napísať.
+- **C3:** malé je iba prvé písmeno, keď je prvé slovo bežné slovo (`malymVolba`); názov s druhým slovom veľkým
+  písmenom alebo s kódom („Aktive Standard“, „Electrolux EW7W368SI“, „Laminát HOME Classic“) ostáva celý. Samotná značka
+  jedným slovom by sa zmenšila – v dátach firmy taká voľba nie je.
+- **C4:** veta „Po miestnostiach sa neráta: Stavebné púzdro pre posuvné dvere – pridal som 1 ks.“ (názov za dvojbodkou –
+  bez zhody slovesa s názvom v množnom čísle, ako pri „odober“). Po miestnostiach sa neráta dlaždica na kusy, s ručným
+  množstvom a s rozmerom (`DlazdicaPrikazu.bezMiest` pre ručné množstvo a rozmer); práca po miestnostiach („pridaj
+  nivelizáciu do kúpeľne“) ostáva ako doteraz (AI). Miestnosť na začiatku: predložka a miestnosti zákazky pred slovesom
+  pridaj / odober / vypni / zmeň / nastav / prepni / daj preč (`presunMiestnosti`).
+- **k21 B11:** veta „Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.“ (zámeno „ju“ = miestnosť ako
+  pri štarte, nie „ho“ – rod miestnosti z názvu nepoznáme). Príde pri návrhu kusov so značkou („do každej izby“) a pri
+  „Naraz:“ s výberom podľa značky; pri menovanej miestnosti nie. Pomocník `lib/agent/bez-druhu.ts` (nepridane.ts
+  sa nemenil – iba číta `sablonaMiestnosti`).
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K22/p/NALEZY.md`.
