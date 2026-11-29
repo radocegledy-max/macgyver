@@ -18,7 +18,7 @@ import {
   type Tema,
   type VolbaTemy,
 } from '@/lib/tema'
-import { ATRIBUT_HYDRATACIE } from '@/lib/hydratacia'
+import { ATRIBUT_HYDRATACIE, NEODHALENE_HRANICE } from '@/lib/hydratacia'
 
 export type HodnotaTemy = {
   /** Aktuálna téma na <html> (light | dark). */
@@ -69,9 +69,21 @@ function odoberajTemu(zmena: () => void) {
 export function ThemeProvider({ volba: volbaZoServera, children }: { volba: VolbaTemy; children: ReactNode }) {
   const [volba, setVolba] = useState<VolbaTemy>(volbaZoServera)
 
-  // Znak dokončenej hydratácie pre E2E testy (lib/hydratacia.ts) – beží po efektoch celej stránky.
+  // Znak dokončenej hydratácie pre E2E testy (lib/hydratacia.ts) – beží po efektoch celého rámu; obsah stránky, ktorý
+  // server dostreamoval, React odhalí až na najbližší snímok – znak až potom (klik do kostry načítania by React zahodil)
   useEffect(() => {
-    document.documentElement.setAttribute(ATRIBUT_HYDRATACIE, '')
+    const html = document.documentElement
+    if (!document.querySelector(NEODHALENE_HRANICE)) {
+      html.setAttribute(ATRIBUT_HYDRATACIE, '')
+      return
+    }
+    const pozorovatel = new MutationObserver(() => {
+      if (document.querySelector(NEODHALENE_HRANICE)) return
+      pozorovatel.disconnect()
+      html.setAttribute(ATRIBUT_HYDRATACIE, '')
+    })
+    pozorovatel.observe(document.body, { childList: true, subtree: true })
+    return () => pozorovatel.disconnect()
   }, [])
 
   // Pri voľbe „podľa systému“ sleduj zmenu prefers-color-scheme za behu.
