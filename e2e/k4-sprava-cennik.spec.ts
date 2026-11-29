@@ -492,10 +492,10 @@ test.describe('Admin', () => {
       const b = await nazov.boundingBox()
       expect(b && b.x >= 0 && b.x < sirka).toBe(true)
     }
-    // klik kamkoľvek do riadku (bunka Platí od) otvorí panel položky
+    // klik kamkoľvek do riadku (bunka MJ – Platí od je v úzkom boxe pod názvom, kolo k20 C8) otvorí panel položky
     const prvy = tabulka(page).locator('tbody tr[data-polozka]').first()
     const nazovPrvej = (await prvy.getByRole('rowheader').getByRole('button').first().textContent()) ?? ''
-    await prvy.locator('td').last().click()
+    await prvy.locator('td').nth(1).click()
     await expect(panel(page, nazovPrvej.trim())).toBeVisible()
     const box = await panel(page).locator(':scope > div').boundingBox()
     if (sirka < 768) expect(Math.round(box?.width ?? 0)).toBe(sirka)

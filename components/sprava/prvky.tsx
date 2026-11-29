@@ -2,7 +2,7 @@ import { useId, type FormEventHandler, type HTMLAttributes, type ReactNode } fro
 import { cx } from '@/components/ui/cx'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { PataFormulara, type PataFormularaProps } from '@/components/ui/PataFormulara'
-import { BoxTabulky as BoxTabulkyB, TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
+import { TABULKA as TABULKA_B } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { Zaskrtnutie as ZaskrtnutieB } from '@/components/ui/Zaskrtnutie'
 
@@ -104,38 +104,8 @@ export const TABULKA = {
   skupina: 'border-t border-line bg-hlavicka text-left',
 } as const
 
-export type BoxTabulkyProps = HTMLAttributes<HTMLDivElement> & {
-  /** prístupný názov posuvnej oblasti (napr. „Tabuľka položiek cenníka“) */
-  nazov: string
-  children: ReactNode
-  /** najmenšia šírka obsahu – pod ňou sa tabuľka posúva vo vlastnom boxe (px) */
-  minSirka?: number
-  /** pätka boxu pod tabuľkou (stránkovanie, tiché činy) – neposúva sa s tabuľkou */
-  pata?: ReactNode
-}
-
-/**
- * Box tabuľky Správy = `BoxTabulky` z components/ui (predloha `.box`: biela plocha, rámik 1 px, polomer 12 px,
- * vodorovný posun vo vlastnom boxe, `pata` pod tabuľkou) s posuvnou oblasťou ako zastávkou klávesu Tab s názvom
- * (`zastavka` = `nazov`, `role="region"`, WCAG 2.1.1). Pri focuse oblasti dostane obrys celý box (vnútri by ho orezal
- * polomer). Box je `relative` – texty `sr-only` (absolútne) v bunkách stránku nerozťahujú.
- */
-export function BoxTabulky({ nazov, children, minSirka, pata, className, ...rest }: BoxTabulkyProps) {
-  return (
-    <BoxTabulkyB
-      zastavka={nazov}
-      minSirka={minSirka}
-      pata={pata}
-      className={cx(
-        'relative has-[>[role=region]:focus-visible]:outline-2 has-[>[role=region]:focus-visible]:outline-offset-2 has-[>[role=region]:focus-visible]:outline-focus',
-        className,
-      )}
-      {...rest}
-    >
-      {children}
-    </BoxTabulkyB>
-  )
-}
+/** Box tabuľky Správy s naznačeným posunom (klientsky – sleduje posun oblasti) – `BoxTabulkySpravy.tsx`. */
+export { BoxTabulky, type BoxTabulkyProps } from './BoxTabulkySpravy'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Formulár
