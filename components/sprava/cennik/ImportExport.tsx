@@ -445,8 +445,9 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] font-medium text-ink-2 marker:text-ink-3">
         <li>Hlavička je prvý riadok so stĺpcom „Názov“; stĺpce sa spoznajú podľa názvu v ľubovoľnom poradí.</li>
         <li>
-          Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka – keď v súbore chýba práve jedna podobná
-          položka, náhľad ponúkne jej premenovanie.
+          {/* pár premenovania iba v súbore so stĺpcami Sekcia a MJ – tvar exportu, aj CSV (k21 B9, fáza C) */}
+          Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka – keď v súbore so stĺpcami Sekcia a MJ
+          (ako v exporte) chýba práve jedna položka toho istého konfigurátora, sekcie a MJ, náhľad ponúkne jej premenovanie.
         </li>
         <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny alebo dátum doterajšej ceny = dnes); staré ceny ostávajú.</li>
         <li>Cenníková cena bez rabatu dostane predvolený rabat dodávateľa (Správa → Ceny a prirážky), ak ho dodávateľ má.</li>

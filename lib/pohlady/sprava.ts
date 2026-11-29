@@ -74,7 +74,8 @@ export const OBRAZOVKY_SPRAVY = [
   {
     kluc: 'konfiguratory',
     nazov: 'Konfigurátory',
-    popis: 'Položky, zostavy, kroky, prirážka a texty ponuky každého konfigurátora.',
+    // ukáže ho iba zoznam, keď niektorý konfigurátor nemá dlaždice (`ukazatZostavy`); inak `POPIS_BEZ_ZOSTAV` (k21 B5, fáza C)
+    popis: 'Položky, dlaždice a voľby so sekciami ponuky alebo zostavy a kroky, prirážka a texty ponuky každého konfigurátora.',
     skupina: 'konfiguratory',
     vidia: ['admin'],
     tag: 'K',
