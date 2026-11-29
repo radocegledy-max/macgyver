@@ -311,10 +311,14 @@ describe('01 Stavba – práca – dlaždica s plochou, zákazka bez miestností
     const obe = prazdnyKonfig({ dlazdice: { malba: { zapnuta: true, vyskyty: [malba('m', ['m1', 'm2'], 'far'), malba('s', ['m1'], 'far')] } } })
     expect(t.vykonaj('zmeň maľbu v obývačke na farebnú', obe).vety).toEqual(['Maľba – Obývačka: farba už je farebná.'])
   })
-  it('„odober dlažbu“ v 01 s dlažbou v zákazke = otázka „práca, alebo konfigurátor?“; bez dlažby konfigurátor ako doteraz', () => {
+  it('kolo k20 (B5): „odober dlažbu“ v 01 = dlaždica Dlažba (v rozpočte aj mimo neho), iný konfigurátor nevypne; „vypni dlažbu“ ako doteraz', () => {
     const sDlazbou = prazdnyKonfig({ dlazdice: { dlazba: { zapnuta: true, vyskyty: [malba('d', ['m5'])] } } })
-    expect(t.rozpoznaj('odober dlažbu', sDlazbou)).toMatchObject({ druh: 'pracaCiKonfigurator', dlazdice: ['dlazba'], konfiguratory: ['baterie-sanita-obklad-dlazba-radiatory'], odobrat: true })
+    // k18 / k19: otázka „práca, alebo konfigurátor?“ (s dlažbou) a vypnutie 09 (bez nej) – už nie
+    expect(t.rozpoznaj('odober dlažbu', sDlazbou)).toMatchObject({ druh: 'odobrat', casti: [{ id: 'dlazba' }] })
+    for (const x of ['odober dlažbu', 'zruš dlažbu', 'odstráň dlažbu', 'daj dlažbu preč']) expect(t.rozpoznaj(x, c), x).toMatchObject({ druh: 'odobrat', mimo: ['dlazba'] })
+    expect(t.vykonaj('odober dlažbu', c).vety).toEqual(['V konfigurátore nie je: Dlažba.'])
     expect(t.rozpoznaj('vypni dlažbu', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['baterie-sanita-obklad-dlazba-radiatory'] })
+    expect(t.rozpoznaj('odober konfigurátor dlažbu', c)).toMatchObject({ druh: 'konfiguratory', vypnut: ['baterie-sanita-obklad-dlazba-radiatory'] })
     expect(t.rozpoznaj('odober prácu dlažbu', sDlazbou)).toMatchObject({ druh: 'odobrat', casti: [{ id: 'dlazba' }] })
   })
   it('zákazka bez miestností: vec pod „Inde“ sa odoberie celá, veta bez „Inde“', () => {

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { cielePrechodov } from '@/lib/agent/obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu } from '@/lib/agent/prikaz'
-import { odoberZPrikazu, povodnePolozky, zmenyPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, zmenyPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { nacitajAktivnyRozpocetAkJe, type AktivnyRozpocet } from '@/lib/data/rozpocet'
 import { ulozDavku } from '@/lib/data/ukladanie'
 import { zalozZakazku } from '@/lib/data/zakazky'
@@ -68,6 +68,8 @@ async function prikaz(kod: string, text: string): Promise<{ a: AktivnyRozpocet; 
     starty: definicia.rychleStarty.map((s) => ({ id: s.id, nazov: s.nazov, frazy: s.frazy ?? [] })),
     zmeny: zmenyPrikazu(definicia, konfig),
     povodne,
+    // kolo k20 (B6): ako panel – položky cenníka dlaždíc (istá zhoda v pôvodných položkách)
+    katalogDlazdic: katalogyDlazdic(definicia),
   }
   const r = rozpoznajPrikaz(text, kp)
   if (r.druh !== 'odobrat') throw new Error(`„${text}“: ${JSON.stringify(r)}`)
@@ -87,10 +89,12 @@ describe('odobratie pôvodnej položky príkazom – uložené, jeden krok, Vrá
     const pred = await stavModulu('elektrospotrebice')
     expect(pred.ids).toHaveLength(7)
 
+    // kolo k20 (B6): riadok nemá položku cenníka dlaždice Umývačka riadu – zhoda iba slovom = čip (nič sa nehádá);
+    // čip odoberie riadok tou istou operáciou ako ✕
     const { a, v } = await prikaz('elektrospotrebice', 'odober umývačku')
-    expect(v.vety).toEqual(['Odobraté z pôvodných položiek: Vstavaná umývačka riadu 45 – Electrolux EEG62310L.'])
-    expect(v.povodne).toHaveLength(1)
-    const id = v.povodne?.[0] as string
+    expect(v.povodne).toBeUndefined()
+    expect(v.otazka?.volby.map((x) => x.popis)).toEqual(['Vstavaná umývačka riadu 45 – Electrolux EEG62310L'])
+    const id = v.otazka?.volby[0]?.ids?.[0] as string
     const operacie = odobratVsetky('elektrospotrebice', [{ id }])
     expect(operacie).toEqual([{ typ: 'polozka.odstran', modul: 'elektrospotrebice', id }])
 
