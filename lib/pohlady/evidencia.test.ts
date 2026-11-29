@@ -9,6 +9,7 @@ import {
   poctyEvidencie,
   potvrdenieStavu,
   prejdeFiltromStavu,
+  rozpracovanaVerzia,
   STAVY_ZAKAZKY,
   textPoctuVyberu,
   textPrazdnehoVyberu,
@@ -41,6 +42,18 @@ const ZAKAZKY: Z[] = [
   z('d', { nazov: 'apartmán Petržalka', klient: { meno: 'Adam Čierny', adresa: null }, stav: 'rozpracovane', zmeneneKedy: '2026-11-11T09:00:00.000Z', bezDph: '120000.50', zisk: '-50.00' }),
   z('e', { nazov: 'Dom Senec', stav: 'schvalene', zmeneneKedy: '2026-11-09T09:00:00.000Z', bezDph: '9000.00', zisk: '1000.00' }),
 ]
+
+describe('rozpracovaná nová verzia odoslanej zákazky (kolo k20 C11)', () => {
+  it('„rozpracovaná v2“ iba keď zákazka nie je rozpracovaná a jej posledná (druhá a ďalšia) verzia ešte nie je odoslaná', () => {
+    expect(rozpracovanaVerzia({ stav: 'odoslane', odoslana: false, cisloVerzie: 2 })).toBe('rozpracovaná v2')
+    expect(rozpracovanaVerzia({ stav: 'schvalene', odoslana: false, cisloVerzie: 3 })).toBe('rozpracovaná v3')
+    expect(rozpracovanaVerzia({ stav: 'odoslane', odoslana: true, cisloVerzie: 2 })).toBeNull()
+    expect(rozpracovanaVerzia({ stav: 'rozpracovane', odoslana: false, cisloVerzie: 2 })).toBeNull()
+    // stav zmenený bez odoslania („Iba zmeniť stav“) pri prvej verzii – bez dovetku
+    expect(rozpracovanaVerzia({ stav: 'odoslane', odoslana: false, cisloVerzie: 1 })).toBeNull()
+    expect(rozpracovanaVerzia({ stav: 'odoslane', odoslana: false, cisloVerzie: null })).toBeNull()
+  })
+})
 
 describe('stavy zákazky', () => {
   it('poradie životného cyklu z enumu DB a názvy', () => {
@@ -179,5 +192,14 @@ describe('vydané ponuky a posledné zmeny', () => {
     expect(zm({ operacia: 'polozka.pridaj', entita: 'polozka', predmet: 'Dlažba', entit: 1 }).text).toBe('Pridané položky · „Dlažba“')
     expect(zm({ operacia: 'polozka.uprav', entita: 'polozka', predmet: 'Obklad', entit: 3 }).text).toBe('Upravené položky · „Obklad“ a ďalšie (2)')
     expect(zm({ operacia: 'polozka.odstran', entita: 'polozka', predmet: null, entit: 1 }).text).toBe('Odstránené položky')
+    // voľby konfigurátora a miestnosti (kolo k20 C6) – nie „Zmena zákazky“
+    expect(zm({ operacia: 'konfig.nastav', entita: 'konfig', modul: 'kovovyroba', predmet: 'HÁČIKY – Kúpeľňa 3×', entit: 1 }).text).toBe(
+      'Zmenené voľby konfigurátora 08 Kovovýroba · „HÁČIKY – Kúpeľňa 3×“',
+    )
+    expect(zm({ operacia: 'konfig.nastav', entita: 'konfig', modul: null }).text).toBe('Zmenené voľby konfigurátora')
+    expect(zm({ operacia: 'konfig.nastav', entita: 'konfig', modul: 'neznamy' }).text).toBe('Zmenené voľby konfigurátora')
+    expect(zm({ operacia: 'miestnost.pridaj', entita: 'konfig', predmet: 'Kuchyňa', entit: 1 }).text).toBe('Pridaná miestnosť · „Kuchyňa“')
+    expect(zm({ operacia: 'miestnost.uprav', entita: 'miestnost', predmet: 'Spálňa', entit: 1 }).text).toBe('Upravená miestnosť · „Spálňa“')
+    expect(zm({ operacia: 'miestnost.odstran', entita: 'miestnost', predmet: 'Komora', entit: 2 }).text).toBe('Odstránená miestnosť · „Komora“ a ďalšie (1)')
   })
 })

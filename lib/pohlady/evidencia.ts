@@ -8,6 +8,7 @@ import type { StavZakazky } from '@/lib/db/typy'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { norm, plural } from '@/lib/kalkulacia/format'
 import type { Cislo } from '@/lib/kalkulacia/typy'
+import { cisloNaDveMiesta, modulPodlaKodu } from '@/lib/moduly'
 import { formatujCas } from '@/lib/store/texty'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -33,6 +34,16 @@ export const STAVY_ZAKAZKY: readonly InfoStavu[] = [
 
 export function nazovStavu(stav: StavZakazky): string {
   return STAVY_ZAKAZKY.find((s) => s.kluc === stav)?.nazov ?? stav
+}
+
+/**
+ * Dovetok k stavu zákazky, keď sa po odoslaní pracuje na novej verzii (kolo k20 C11): zákazka ostáva napr.
+ * „odoslaná“ (stav sa po „Vytvoriť novú verziu“ nemení – mení ho rozpočtár), ale jej posledná verzia je rozpracovaná –
+ * „rozpracovaná v2“. null = posledná verzia je odoslaná, zákazka je rozpracovaná alebo má iba prvú verziu.
+ */
+export function rozpracovanaVerzia(k: { stav: StavZakazky; odoslana: boolean; cisloVerzie: number | null }): string | null {
+  if (k.stav === 'rozpracovane' || k.odoslana || k.cisloVerzie === null || k.cisloVerzie < 2) return null
+  return `rozpracovaná v${k.cisloVerzie}`
 }
 
 const PORADIE_STAVU = new Map(STAVY_ZAKAZKY.map((s, i) => [s.kluc, i]))
@@ -242,6 +253,10 @@ const TEXTY_OPERACII: Record<string, string> = {
   'vymera.uprav': 'Upravené výmery',
   'vymera.odstran': 'Odstránená výmera',
   'modul.uprav': 'Upravený konfigurátor',
+  'konfig.nastav': 'Zmenené voľby konfigurátora',
+  'miestnost.pridaj': 'Pridaná miestnosť',
+  'miestnost.uprav': 'Upravená miestnosť',
+  'miestnost.odstran': 'Odstránená miestnosť',
   'rozpocet.uprav': 'Zmenená DPH zákazky',
   seed: 'Vzorová zákazka z Excelu',
 }
@@ -267,8 +282,10 @@ export function textZmenyZakazky(z: {
   pocet: number
   /** názov prvej položky / sekcie / výmery dávky (lib/data/evidencia) */
   predmet?: string | null
-  /** počet rôznych položiek, sekcií a výmer v dávke */
+  /** počet rôznych položiek, sekcií a výmer v dávke (pri miestnostiach počet miestností) */
   entit?: number
+  /** kód konfigurátora pri zmene jeho volieb (`konfig.nastav`) */
+  modul?: string | null
 }): RiadokZmeny {
   let text: string
   if (z.operacia === 'zakazka.uprav') {
@@ -279,6 +296,9 @@ export function textZmenyZakazky(z: {
     else text = 'Upravené údaje zákazky'
   } else {
     text = (z.operacia && TEXTY_OPERACII[z.operacia]) || 'Zmena zákazky'
+    // „Zmenené voľby konfigurátora 08 Kovovýroba“ (kolo k20 C6)
+    const konfigurator = z.operacia === 'konfig.nastav' && z.modul ? modulPodlaKodu(z.modul) : undefined
+    if (konfigurator) text += ` ${cisloNaDveMiesta(konfigurator.cislo)} ${konfigurator.nazov}`
     // čoho sa zmena rozpočtu týka – „Upravené položky · „Dlažba“ a ďalšie (2)“
     if (z.predmet) text += ` · „${z.predmet}“${(z.entit ?? 1) > 1 ? ` a ďalšie (${(z.entit ?? 1) - 1})` : ''}`
   }

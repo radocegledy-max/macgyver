@@ -17,7 +17,7 @@ import type { PrehladVerzie, PrehladZakazky } from '@/lib/data/typy'
 import { archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { TRASY } from '@/lib/moduly'
-import { nazovStavu, STAVY_ZAKAZKY, textZmenyZakazky, type VydanaPonuka } from '@/lib/pohlady/evidencia'
+import { nazovStavu, rozpracovanaVerzia, STAVY_ZAKAZKY, textZmenyZakazky, type VydanaPonuka } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, textOvereniaKlienta } from '@/lib/pohlady/zakazky'
 import { StitokStavu } from './RiadokZakazky'
 import { DialogZmenyStavu } from './StavZakazky'
@@ -139,6 +139,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
             </span>
             {' · '}
             {nazovStavu(z.stav).toLowerCase()}
+            {rozpracovanaVerzia(karta) && ` · ${rozpracovanaVerzia(karta)}`}
             {archivovana && ' · archivovaná'}
           </span>
         }
@@ -220,7 +221,7 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
           nadpis="Stav"
           doplnok={
             <>
-              <StitokStavu stav={z.stav} />
+              <StitokStavu stav={z.stav} verzia={rozpracovanaVerzia(karta)} />
               {archivovana && <Chip>archivovaná</Chip>}
             </>
           }
