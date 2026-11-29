@@ -124,7 +124,7 @@ describe('editor definície 04 Elektroinštalácia', () => {
     const k = def.kroky.find((x) => x.id === 'miestnosti')!
     const h = nb(sEditorom(def, <ZvycajnePocty krok={k} onZmen={() => undefined} />))
     for (const v of ['Zásuvky', 'Vypínače', 'Svetlá', 'Internet']) expect(h).toContain(`data-vec="${v}"`)
-    expect(h).toMatch(/data-typ="kuchyna"[^]*?Kuchyňa[^]*?aria-label="Zásuvky – kuchyna"[^>]*value="7"/)
+    expect(h).toMatch(/data-typ="kuchyna"[^]*?Kuchyňa[^]*?aria-label="Zásuvky – kuchyňa"[^>]*value="7"/)
     expect(h).toContain('aria-label="Zásuvky – iná miestnosť"')
     expect(h).toContain('Iná miestnosť')
     expect(h).toContain('Pre miestnosť platí prvý typ, ktorý má.')

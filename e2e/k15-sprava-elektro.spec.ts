@@ -79,7 +79,7 @@ test.describe('Admin', () => {
     await expect(matica.locator('[data-typ="kuchyna"]')).toContainText('Kuchyňa')
     await expect(matica.locator('[data-typ="ina"]')).toContainText('Iná miestnosť')
     await expect(krok.getByText('Pre miestnosť platí prvý typ, ktorý má.', { exact: false })).toBeVisible()
-    const bunka = krok.getByLabel('Zásuvky – kuchyna', { exact: true })
+    const bunka = krok.getByLabel('Zásuvky – kuchyňa', { exact: true })
     await expect(bunka).toHaveValue('7')
     const pred = await zasuviekVNahlade(krok)
     await bunka.fill('9')

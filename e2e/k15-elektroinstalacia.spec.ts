@@ -460,7 +460,7 @@ test.describe('Admin: zákazka → Správa', () => {
     await expect(page).toHaveURL(/\/sprava\/konfiguratory\/elektroinstalacia\?zalozka=dlazdice&krok=miestnosti/)
     const k = panelSpravy(page, 'Miestnosti')
     await expect(k).toBeVisible()
-    const bunka = k.getByLabel('Zásuvky – kuchyna', { exact: true })
+    const bunka = k.getByLabel('Zásuvky – kuchyňa', { exact: true })
     await expect(bunka).toHaveValue('7')
     await bunka.fill('9')
     await k.getByRole('button', { name: 'Uložiť krok' }).click()

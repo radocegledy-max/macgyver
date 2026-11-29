@@ -10,10 +10,12 @@ import type { Dlazdica, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { bunkaZvycajnych, nastavBunkuZvycajnych, odoberTypZvycajnych, posunTypZvycajnych, pridajTypZvycajnych, typyZvycajnych, veciMriezky } from '@/lib/sprava/definicia/formular'
 import { nahladZvycajnych } from '@/lib/sprava/definicia/nahlad'
 import { miestnostiSoZnackou } from '@/lib/sprava/definicia/texty'
-import { znackaZTextu } from '@/lib/sprava/definicia/upravy'
-import { useEditor, useHlasenieNeplatneho } from './kontext'
-import { Blok } from './prvky'
+import { useEditor, useHlasenieNeplatneho, useMenoZnacky } from './kontext'
+import { Blok, znackaZVstupu } from './prvky'
 import { zname } from './ZakladDlazdice'
+
+/** Typ miestnosti ako nadpis riadku: ľudské meno značky s veľkým začiatočným písmenom („kúpeľňa“ → „Kúpeľňa“). */
+const nazovTypu = (meno: string) => meno.charAt(0).toLocaleUpperCase('sk') + meno.slice(1)
 
 /** Text bunky z hodnoty (prázdna bunka = „“). */
 const naText = (x: Cislo | null) => x ?? ''
@@ -105,9 +107,12 @@ export function ZvycajnePocty({ krok, onZmen }: { krok: Krok; onZmen: (k: Krok) 
   const typy = typyZvycajnych(krok, poradie)
   const veci = veciMriezky(krok)
   const nahlad = useMemo(() => nahladZvycajnych(krok, data.sablonaMiestnosti, definicia), [krok, data.sablonaMiestnosti, definicia])
-  const navrhy = zname(definicia, data.sablonaMiestnosti).filter((z) => !typy.includes(z))
+  const meno = useMenoZnacky()
+  const vsetkyZname = zname(definicia, data.sablonaMiestnosti)
+  const navrhy = vsetkyZname.filter((z) => !typy.includes(z))
+  // k22 C8: typ ľudsky (napísané „kúpeľňa“ = známa značka kupelna), kód sa neukazuje
   const pridaj = () => {
-    const z = znackaZTextu(novy)
+    const z = znackaZVstupu(novy, vsetkyZname, meno)
     setNovy('')
     if (!z || typy.includes(z)) return
     setPoradie([...typy, z])
@@ -158,25 +163,29 @@ export function ZvycajnePocty({ krok, onZmen }: { krok: Krok; onZmen: (k: Krok) 
           <tbody>
             {typy.map((typ, i) => {
               const mena = miestnostiSoZnackou(typ, data.sablonaMiestnosti)
+              const nazov = nazovTypu(meno(typ))
               return (
                 <tr key={typ} className="border-t border-line-2 first:border-t-0" data-typ={typ}>
                   <th scope="row" className="py-1.5 pl-3 pr-1.5 text-left align-middle">
-                    <span className="block font-bold text-ink [overflow-wrap:anywhere]">{typ}</span>
-                    <span className="block text-xs font-medium text-ink-2 [overflow-wrap:anywhere]">{mena || 'v šablóne žiadna miestnosť'}</span>
+                    <span className="block font-bold text-ink [overflow-wrap:anywhere]">{nazov}</span>
+                    {/* miestnosti šablóny s typom – iba keď nie sú to isté slovo ako typ (Kúpeľňa / Kúpeľňa) */}
+                    {mena.toLocaleLowerCase('sk') !== nazov.toLocaleLowerCase('sk') && (
+                      <span className="block text-xs font-medium text-ink-2 [overflow-wrap:anywhere]">{mena || 'v šablóne žiadna miestnosť'}</span>
+                    )}
                   </th>
                   {veci.map((dl) => (
                     <td key={dl.id} className="px-1 py-1.5 text-center">
                       <BunkaPoctu
                         hodnota={bunkaZvycajnych(dl, typ)}
                         onZmen={(x) => onZmen(nastavBunkuZvycajnych(krok, dl.id, typ, x, typy))}
-                        popis={`${dl.nazov} – ${typ}`}
+                        popis={`${dl.nazov} – ${meno(typ)}`}
                         povinna={false}
                       />
                     </td>
                   ))}
                   <td className="px-1 py-1.5 text-center">
                     <PonukaAkcii
-                      nazov={`Typ miestnosti ${typ} – poradie a odobratie`}
+                      nazov={`Typ miestnosti ${meno(typ)} – poradie a odobratie`}
                       zarovnanie="vpravo"
                       polozky={[
                         { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => posun(typ, -1) },
@@ -219,7 +228,7 @@ export function ZvycajnePocty({ krok, onZmen }: { krok: Krok; onZmen: (k: Krok) 
             list={`${id}-typy`}
             value={novy}
             autoComplete="off"
-            placeholder="napr. pracovna"
+            placeholder={`napr. ${navrhy[0] ? meno(navrhy[0]) : 'pracovňa'}`}
             onChange={(e) => setNovy(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -233,14 +242,16 @@ export function ZvycajnePocty({ krok, onZmen }: { krok: Krok; onZmen: (k: Krok) 
         </label>
         <datalist id={`${id}-typy`}>
           {navrhy.map((n) => (
-            <option key={n} value={n} />
+            <option key={n} value={meno(n)} />
           ))}
         </datalist>
         <Button variant="pridat" size="md" onClick={pridaj} data-rz="pridat-typ">
           + Typ miestnosti
         </Button>
       </div>
-      <p className="mt-1 text-[13px] font-medium text-ink-2">Typ je značka miestnosti zo šablóny (Správa › Jednotky a miestnosti) – napríklad kuchyna, kupelna, izba.</p>
+      <p className="mt-1 text-[13px] font-medium text-ink-2">
+        Typ je značka miestnosti zo šablóny (Správa › Jednotky a miestnosti) – napríklad {['kuchyna', 'kupelna', 'izba'].map((z) => `„${meno(z)}“`).join(', ')}.
+      </p>
       <p className="mt-3 rounded-xl bg-card-2 px-3 py-2.5 text-sm font-medium text-ink" aria-live="polite" data-rz="nahlad-zvycajnych">
         {nahlad.text}
       </p>
