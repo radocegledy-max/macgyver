@@ -156,7 +156,7 @@ test.describe('Admin', () => {
     await naraz.locator('[data-rz="pridat-navrh"]').click()
     const novy = naraz.locator('li[data-navrh]').last()
     await novy.locator('[data-rz="text-navrhu"]').fill('Obytné miestnosti')
-    await novy.locator('[data-rz="okrem"]').getByRole('button', { name: 'Odobrať značku kuchyna' }).click()
+    await novy.locator('[data-rz="okrem"]').getByRole('button', { name: 'Odobrať značku kuchyňa' }).click()
     await expect(novy.locator('[data-rz="nahlad-navrhu"]')).toContainText('Obytné miestnosti · 4: Obývačka, Kuchyňa, Spálňa, Detská izba')
     // prepojenie: vinyl v Stavbe – práca → nová karta Korok
     const prepojenie = podlaha.locator('[data-rz="prepojenie"]')

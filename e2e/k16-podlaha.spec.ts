@@ -482,7 +482,7 @@ test.describe('Admin: zákazka ↔ Správa', () => {
     await naraz.locator('[data-rz="pridat-navrh"]').click()
     const novy = naraz.locator('li[data-navrh]').last()
     await novy.locator('[data-rz="text-navrhu"]').fill('Obytné miestnosti')
-    await novy.locator('[data-rz="okrem"]').getByRole('button', { name: 'Odobrať značku kuchyna' }).click()
+    await novy.locator('[data-rz="okrem"]').getByRole('button', { name: 'Odobrať značku kuchyňa' }).click()
     await podlaha.locator('[data-rz="prepojenie"] [data-tam="Vinyl"] select').selectOption({ label: nazov })
     await podlaha.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
     await expect(podlaha.getByText(/^Dlaždica je uložená\./)).toBeVisible()
