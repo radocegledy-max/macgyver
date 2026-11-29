@@ -331,6 +331,14 @@ export function doplnMiestnostiVyskytov(definicia: DefiniciaKonfiguratora, konfi
 }
 
 /**
+ * Pás výskytov bez miestností (kolo k20 A3, `pasBezMiestnosti`): každému výskytu `ciele` pridá jeho miestnosti `kody`
+ * – jedna zmena volieb, jedno Vrátiť; každý výskyt ako „Naraz:“ (`pridajMiestnosti`). Neznámy výskyt sa preskočí.
+ */
+export function priradMiestnostiVyskytom(definicia: DefiniciaKonfiguratora, konfig: KonfigModulu, ciele: readonly { dlazdica: Id; vyskyt: string; kody: readonly string[] }[]): KonfigModulu {
+  return ciele.reduce((k, c) => pridajMiestnosti(definicia, k, c.dlazdica, c.vyskyt, c.kody).konfig, konfig)
+}
+
+/**
  * „Všetky“: ak má výskyt všetky miestnosti (a nie vlastné množstvo), odoberie všetky; inak pridá všetky – v skupine
  * miestností ich presunie z iných podláh (vráti počet presunutých miestností).
  */

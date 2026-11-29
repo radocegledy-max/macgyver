@@ -690,6 +690,8 @@ export function ponukaDlazdicu(
  * a oznam („Pridané: Radiátor – zložiť a vrátiť späť (4 ks)“); bez neho klik zapne dlaždicu.
  */
 export type OdporucaniePohladu = {
+  /** jedinečný kľúč v kroku (poradie odporúčania v definícii kroku – kolo k20 B2; dlaždica sama nestačí) */
+  kluc: string
   dlazdica: Id
   text: string
   odhad: string
@@ -718,22 +720,34 @@ function platiZInehoModulu(z: Pick<ZakladPohladu, 'ine'>, o: Odporucanie): boole
   return !!ine && ine.zapnuty && ine.definicia !== null && ine.konfig !== null && platiStav(ine.definicia, ine.konfig, o.zKonfiguratora.podmienka)
 }
 
+/**
+ * Odporúčania kroku, ktoré platia. Dve odporúčania na tú istú dlaždicu (12 Drez: zo Zdravotechniky „drez a batéria“
+ * aj z Vstavaného nábytku „drez, batéria a kôš“) sú jedno – to, ktoré pridá viac vecí (pri rovnakom počte prvé
+ * v definícii), na mieste prvého (kolo k20 B2).
+ */
 export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   const out: OdporucaniePohladu[] = []
-  for (const o of krok.odporucania) {
+  // počet vecí, ktoré pridá odporúčanie na danom mieste `out`
+  const veci: number[] = []
+  for (const [i, o] of krok.odporucania.entries()) {
     if (!platiStav(z.definicia, z.konfig, o.podmienka) || jeZapnuta(z.konfig, o.dlazdica) || jeSkryta(z.definicia, o.dlazdica) || !platiZInehoModulu(z, o)) continue
     const k = { definicia: z.definicia, miestnosti: z.miestnosti, vypocet: z.vypocet, noveId: idOdhadu(), ...(z.zdroje ? { zdroje: z.zdroje } : {}) }
     // „Pridať oboje“ (`aj`): výskyt odporúčania aj ďalšie dlaždice jedným štartom jadra (jedno Vrátiť)
     const aj = o.aj ?? []
     const start = aj.length > 0 ? startZOdporucania(o) : o.vyskyt ? startOdporucania({ dlazdica: o.dlazdica, vyskyt: o.vyskyt }) : null
     let hypoteza: KonfigModulu
+    let pocet = 1
     if (start) {
       const p = pridajZoStartu(z.definicia, start, { ...z.konfig, ceny }, z.miestnosti, z.vypocet, k.noveId, z.zdroje, z.ine)
       // nič by sa nepridalo (návrh bez miestnosti s oknom) – odporúčanie sa neponúkne
       if (p.pridane.length === 0) continue
       hypoteza = p.konfig
+      pocet = p.pridane.length
     } else hypoteza = zapniDlazdicu(k, { ...z.konfig, ceny }, o.dlazdica).konfig
+    // na túto dlaždicu už je odporúčanie, ktoré pridá aspoň toľko vecí – toto sa neukáže
+    const skor = out.findIndex((x) => x.dlazdica === o.dlazdica)
+    if (skor >= 0 && (veci[skor] ?? 0) >= pocet) continue
     const odhad = odhadVolieb({ definicia: z.definicia, konfig: hypoteza, miestnosti: z.miestnosti, vypocet: z.vypocet, zdroje: z.zdroje ?? {}, prirazka: z.prirazka })
     const ciele = new Set([o.dlazdica, ...aj.map((x) => x.dlazdica)])
     const suma = eur(aj.length > 0 ? sumaDlazdicOdhadu(odhad, z.prirazka, ciele).zaokruhlene : (odhad.dlazdice[o.dlazdica] ?? { zaokruhlene: '0' }).zaokruhlene)
@@ -751,10 +765,16 @@ export function odporucaniaKroku(z: ZakladPohladu, krok: Krok): OdporucaniePohla
         oznam = `Pridané: ${dl.nazov}${volby ? ` – ${volby}` : ''}${kusy}`
       }
     }
-    const odp: OdporucaniePohladu = { dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
+    const odp: OdporucaniePohladu = { kluc: String(i), dlazdica: o.dlazdica, text: o.text, odhad: suma, tlacidlo: o.tlacidlo ?? null, start, oznam }
     // odporúčanie z iného konfigurátora o pôvodných položkách tohto nevie (okná vo VZOR) – povie, že sa pridá k nim
     if (o.zKonfiguratora && z.povodne) odp.povodne = VETA_NAVRHU_PRI_POVODNYCH
-    out.push(odp)
+    if (skor >= 0) {
+      out[skor] = odp
+      veci[skor] = pocet
+    } else {
+      out.push(odp)
+      veci.push(pocet)
+    }
   }
   return out
 }
@@ -1607,6 +1627,66 @@ export function pasNovejMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig'
     tlacidlo: 'Pridať',
     nazovPristupny: `${miestnosti} do: ${zoznam(nazvy)}`,
     oznam: `Pridané: ${miestnosti} – ${zoznam(nazvy)}`,
+  }
+}
+
+/** Výskyt bez miestností a miestnosti, ktoré mu pás priradí (kolo k20 A3). */
+export type PriradenieMiestnosti = { dlazdica: Id; vyskyt: string; kody: string[] }
+
+/** Pás výskytov bez miestností: veta, text tlačidla a čo sa ktorému výskytu priradí. */
+export type PasBezMiestnosti = { ciele: PriradenieMiestnosti[]; veta: string; tlacidlo: string; nazovPristupny: string; oznam: string }
+
+/**
+ * Výskyty bez miestností (kolo k20 A3): **prvý** výskyt zapnutej dlaždice z plôch miestností (`mnozstvo.druh ===
+ * 'miestnosti'`) bez vlastného množstva a bez jedinej miestnosti, kým zákazka miestnosti má – vzniká skriptom alebo
+ * štartom v zákazke bez miestností a pridanie miestností ho nedoplní. Dostane **predvolené miestnosti dlaždice** v tejto
+ * zákazke, tak ako prvý výskyt novej dlaždice (`novyVyskyt` – omietka celý byt, obklad kúpeľne); v skupine miestností
+ * (podlahy) iba voľné – nič sa nepresúva. Ďalší výskyt dlaždice začína bez miestností aj pri „+ Pridať ďalšiu …“ –
+ * nehlási sa (miestnosti mu vyberie rozpočtár). Výskyt, ktorému by nepripadla žiadna miestnosť, sa nehlási (klik by ho
+ * nezmenil). `iba` = iba tieto výskyty (obrazovka: výskyty bez miestností pri poslednej zmene miestností zákazky –
+ * výskyt, z ktorého rozpočtár práve odobral všetky miestnosti, pás pod rukou nevyvolá). Nič = prázdne.
+ */
+export function vyskytyBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>, iba?: ReadonlySet<string>): PriradenieMiestnosti[] {
+  if (z.miestnosti.length === 0) return []
+  const out: PriradenieMiestnosti[] = []
+  // v skupine miestností sú obsadené aj miestnosti, ktoré pás priradí výskytu skôr
+  const obsadene = new Map<Id, Set<string>>()
+  for (const { dlazdica: dl } of dlazdiceModulu(z.definicia, z.konfig)) {
+    const s = z.konfig.dlazdice[dl.id]
+    const v = s?.zapnuta ? s.vyskyty[0] : undefined
+    if (dl.mnozstvo.druh !== 'miestnosti' || !v || v.vlastne !== null || v.miestnosti.length > 0 || (iba && !iba.has(v.id))) continue
+    let kody = vyberMiestnosti(dl.mnozstvo.predvoleneMiestnosti, z.miestnosti)
+    const skupina = dl.skupinaMiestnosti
+    if (skupina !== null) {
+      const o = obsadene.get(skupina) ?? obsadeneMiestnosti(z.definicia, z.konfig, skupina)
+      kody = kody.filter((kod) => !o.has(kod))
+      kody.forEach((kod) => o.add(kod))
+      obsadene.set(skupina, o)
+    }
+    if (kody.length > 0) out.push({ dlazdica: dl.id, vyskyt: v.id, kody })
+  }
+  return out
+}
+
+/**
+ * Pás „Stará omietka, Stierkovanie, Nivelizácia a ďalšie 4 nemajú miestnosti.“ + „Priradiť miestnosti“ (kolo k20 A3,
+ * vzhľad pásu novej miestnosti) – jeden krok priradí výskytom bez miestností predvolené miestnosti ich dlaždíc
+ * (`vyskytyBezMiestnosti`, `priradMiestnostiVyskytom` v akcie.ts). Keď každý dostane všetky miestnosti zákazky,
+ * tlačidlo povie „Priradiť všetky miestnosti“. Názvy prác ako pri páse novej miestnosti. Nič sa nedopĺňa samo (či má
+ * „celý byt“ rásť sám, je otázka pre zadávateľa). `iba` ako pri `vyskytyBezMiestnosti`. Nič = null.
+ */
+export function pasBezMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>, iba?: ReadonlySet<string>): PasBezMiestnosti | null {
+  const ciele = vyskytyBezMiestnosti(z, iba)
+  if (ciele.length === 0) return null
+  const nazvy = [...new Set(ciele.flatMap((c) => dlazdicaKonfigu(z.definicia, z.konfig, c.dlazdica)?.dlazdica.nazov ?? []))]
+  const prace = nazvy.length <= 4 ? zoznam(nazvy) : `${nazvy.slice(0, 3).join(', ')} a ďalšie ${nazvy.length - 3}`
+  const vsetky = ciele.every((c) => c.kody.length === z.miestnosti.length)
+  return {
+    ciele,
+    veta: `${prace} ${nazvy.length === 1 ? 'nemá' : 'nemajú'} miestnosti.`,
+    tlacidlo: vsetky ? 'Priradiť všetky miestnosti' : 'Priradiť miestnosti',
+    nazovPristupny: zoznam(nazvy),
+    oznam: `Priradené miestnosti: ${prace}`,
   }
 }
 
