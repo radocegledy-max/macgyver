@@ -186,7 +186,6 @@ export type VysledokAgenta =
 type HodnotaAgenta = {
   rola: Rola
   otvoreny: boolean
-  modalny: boolean
   otvor: () => void
   zavri: (o?: { fokus?: boolean }) => void
   /** počet na tlačidle (iba obrazovka, ktorá ho prihlásila – Skladanie) */
@@ -277,7 +276,9 @@ export function useAgentObrazovky(r: RegistraciaObrazovky & { casti?: ReactNode 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prihlas, pocet, prikazAi, ukazka, poznamkaAi, klucPorovnania])
   useEffect(() => () => prihlas?.(null), [prihlas])
-  return a?.kontajner && casti ? createPortal(casti, a.kontajner) : null
+  // portál server nevykreslí – pri hydratácii obrazovky ešte nie, hneď po nej áno (zmena iba v tejto obrazovke)
+  const pripojeny = useSyncExternalStore(bezOdberu, () => true, () => false)
+  return pripojeny && a?.kontajner && casti ? createPortal(casti, a.kontajner) : null
 }
 
 /**
@@ -305,6 +306,15 @@ function odoberajModalny(zmena: () => void): () => void {
   return () => d.removeEventListener('change', zmena)
 }
 const jeModalny = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(DOTAZ_MODALNY).matches
+
+/**
+ * Panel Agent je modálny (pod 768 px prekrýva celé okno). Server ani hydratácia šírku nepoznajú (false), hneď po
+ * hydratácii sa hodnota opraví – preto nie je v hodnote kontextu Agenta (zmena by prešla celou stránkou, kolo k21 T),
+ * ale každý, kto ju potrebuje, si ju zistí sám.
+ */
+export function useModalnyAgent(): boolean {
+  return useSyncExternalStore(odoberajModalny, jeModalny, () => false)
+}
 
 const bezOdberu = () => () => {}
 
@@ -348,7 +358,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const detailZakazky = obrazovka === 'zakazka' ? zakazkaZCesty(cesta) : null
   const { definicie } = useKonfiguratoryZakazky()
   const rezim = useRezim(obchod)
-  const modalny = useSyncExternalStore(odoberajModalny, jeModalny, () => false)
+  const modalny = useModalnyAgent()
 
   const [otvoreny, setOtvoreny] = useState(false)
   const [registracia, prihlas] = useState<RegistraciaObrazovky | null>(null)
@@ -367,15 +377,16 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     if ((vysledok.druh === 'vety' && vysledok.vety.hlavna === stara) || (vysledok.druh === 'neviem' && vysledok.sprava === stara)) setVysledok({ druh: 'nic' })
   }
   const [ulozenie, setUlozenie] = useState<{ nazov: string | null } | null>(null)
-  // kontajner častí obrazovky – iba v prehliadači a až po hydratácii (portál server nevykreslí)
-  const [kontajnerCasti] = useState<HTMLDivElement | null>(() => {
+  // kontajner častí obrazovky – iba v prehliadači (na serveri null). V hodnote kontextu je od prvého vykreslenia
+  // v prehliadači rovnaký: keby sa zmenil až po hydratácii, nová hodnota kontextu by prešla celou stránkou a React by
+  // obsah stránky, ktorý server ešte len dostreamoval, vykreslil nanovo na klientovi (kolo k21 T). Portál vykreslí
+  // obrazovka až po svojej hydratácii (`useAgentObrazovky`).
+  const [kontajner] = useState<HTMLDivElement | null>(() => {
     if (typeof document === 'undefined') return null
     const k = document.createElement('div')
     k.dataset.rz = 'casti-obrazovky'
     return k
   })
-  const pripojeny = useSyncExternalStore(bezOdberu, () => true, () => false)
-  const kontajner = pripojeny ? kontajnerCasti : null
 
   const poleRef = useRef<HTMLInputElement>(null)
   const drziak = useRef<HTMLDivElement>(null)
@@ -1775,8 +1786,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   // ------------------------------------------------------------------------------------------- hodnoty
 
   const hodnota = useMemo<HodnotaAgenta>(
-    () => ({ rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti }),
-    [rola, otvoreny, modalny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti],
+    () => ({ rola, otvoreny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti }),
+    [rola, otvoreny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti],
   )
   const panel = useMemo<HodnotaPanela>(
     () => ({
