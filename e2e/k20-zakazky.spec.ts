@@ -314,7 +314,8 @@ test.describe('Čitateľ', () => {
     const id = await zalozZakazku(nazovZakazky(`${ZAKLAD} B4 citatel`, testInfo), { vzor: true })
     await odosliPoslednuVerziu(id)
     await otvorZakazku(page, id, 3)
-    await expect(pasUkladania(page)).toContainText('Táto verzia rozpočtu je odoslaná a je iba na čítanie.')
+    // kolo k21 C5: Čitateľa veta neposiela vytvoriť novú verziu
+    await expect(pasUkladania(page)).toHaveText('Táto verzia je odoslaná. Máte prístup iba na čítanie.')
     await expect(tlacidloNovejVerzie(page.locator('main'))).toHaveCount(0)
     await otvorZakazku(page, id, 2)
     await expect(page.locator('[data-rz="iba-na-citanie"]')).toBeVisible()

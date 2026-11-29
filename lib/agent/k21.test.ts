@@ -12,7 +12,7 @@ import type { KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
 import { dlazdicePrikazu, pridajKartyZPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { definicia01, idVyskytov } from '@/lib/testy/konfigurator'
 import { definicia02 } from '@/lib/testy/material'
-import { definicia05 } from '@/lib/testy/podlaha'
+import { definicia05, prazdnyKonfig05 } from '@/lib/testy/podlaha'
 import { definicia09, ine09, konfig01Kupelna, miestnosti09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { definicia03 } from '@/lib/testy/zdravotechnika'
 import { prikladPrace, rezimAgenta, vetaBezPrava, vetaZakazane, VETA_SKRIPTU_BEZ_PRAVA } from '@/components/agent/pohlad'
@@ -21,7 +21,7 @@ import { vetaIbaNaCitanie } from '@/lib/pohlady/vyber'
 import { vetaIbaNaCitanieVymer } from '@/lib/pohlady/vymery'
 import { TEXTY } from '@/lib/store/texty'
 import type { KrokSkriptu } from './kroky'
-import { cielePrechodov } from './obrazovky'
+import { cielePrechodov, prikladyObrazovky } from './obrazovky'
 import { rozpoznajPrikaz, type KontextPrikazu } from './prikaz'
 import { druhDlazdice, jePolozkaVZakazke, vetaKroku, vetyVysledku } from './texty'
 import { zmenyPrikazu, zmenZPrikazu } from './upravy'
@@ -63,6 +63,14 @@ describe('C2 – príklad karty z plôch práce iba s miestnosťou, kde má zdro
     const v = pridajKartyZPrikazu(k, prazdnyKonfig09(), karty)
     expect(v.karty.map((x) => x.bezPlochy ?? null)).toEqual([null])
     expect(v.karty[0]?.pridane.length).toBeGreaterThan(0)
+  })
+
+  it('príklad „zapni podlahy“ v Skladaní 05 (vlastná dlaždica Podlaha – pýtal by sa na miestnosti) sa nahradí zapnutím iného konfigurátora', () => {
+    const d5 = definicia05()
+    const k5: KontextPrikazu = { ...sk(d5, prazdnyKonfig05(), M), otvoreny: 'podlaha', konfiguratory: MODULY.map((m) => ({ kod: m.kod, nazov: m.nazov, zapnuty: m.kod !== 'okna' })) }
+    expect(rozpoznajPrikaz('zapni podlahy', k5).druh).toBe('dlazdice')
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, prikaz: k5 })).toContain('zapni okná')
+    expect(prikladyObrazovky('skladanie', { rola: 'rozpoctar', vZakazke: true, prikaz: k5 })).not.toContain('zapni podlahy')
   })
 
   it('bez stavu zdroja (alebo bez plochy) sa príklad s kartou z plôch vynechá – nie „pridaj … do miestnosti Obývačka“', () => {
