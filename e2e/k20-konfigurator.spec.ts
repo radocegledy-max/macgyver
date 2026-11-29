@@ -6,7 +6,7 @@ import { sDatabazou } from './priprava/k4-sprava'
 import { upracSkripty, zalozSkript } from './priprava/k10-agent-zaklad'
 import { MIESTNOSTI_UKAZKY, nastavVolbyModulu, zalozZakazkuSMiestnostami } from './priprava/k7'
 import { bezPretecenia, boxMiestnosti, poleMiestnosti } from './priprava/k7-miestnosti'
-import { lista, otvorDynamicky } from './priprava/k7-skladanie'
+import { dlazdica, hlavickaDlazdice, lista, otvorDynamicky, riadokVyskytu, vyskyty } from './priprava/k7-skladanie'
 import { stavModulu } from './priprava/k17-agent'
 import { expect, test } from './priprava/test'
 
@@ -172,6 +172,26 @@ test('A3: štart v zákazke bez miestností → „Pridať miestnosti“ v konfi
   expect(await miestnostiPrace(id, 'plavajuca')).toEqual(['m1', 'm3'])
   expect(await miestnostiPrace(id, 'malba')).toEqual(['m1', 'm2', 'm3'])
   expect(Number((await stavModulu(id, 'stavba-praca')).predaj)).toBeGreaterThan(Number(pred.predaj))
+
+  // rozpočtár sám odoberie všetky miestnosti (Stará omietka → „Všetky“): pás sa pod rukou neukáže, obsah neposkočí
+  await hlavickaDlazdice(page, 'omietka').click()
+  await cakajNaUlozenie(page)
+  expect(await miestnostiPrace(id, 'omietka')).toEqual(['m1', 'm2', 'm3'])
+  // nová dlaždica môže mať editor výskytu už otvorený
+  const riadok = riadokVyskytu(vyskyty(page, 'omietka').first())
+  if ((await riadok.getAttribute('aria-expanded')) !== 'true') await riadok.click()
+  const vsetky = dlazdica(page, 'omietka').locator('[data-rz="kde-vsetky"]')
+  await expect(vsetky).toBeVisible()
+  const y = (await vsetky.boundingBox())?.y
+  await vsetky.click()
+  await cakajNaUlozenie(page)
+  expect(await miestnostiPrace(id, 'omietka')).toEqual([])
+  await expect(pas(page)).toHaveCount(0)
+  expect((await vsetky.boundingBox())?.y).toBe(y)
+  // po novom otvorení konfigurátora sa výskyt bez miestností hlási
+  await otvorDynamicky(page)
+  await expect(pas(page).locator('[data-rz="veta-bez-miestnosti"]')).toHaveText('Stará omietka nemá miestnosti.')
+  await expect(priradit(page)).toContainText('Priradiť všetky miestnosti')
 })
 
 // ---------------------------------------------------------------------------------------------------------------
