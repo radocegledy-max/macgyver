@@ -7,13 +7,15 @@
 import { d } from '@/lib/kalkulacia/desatinne'
 import { NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { zaokruhlenieSuctu, type Cislo, type Rozpocet, type VysledokZakazky } from '@/lib/kalkulacia'
-import { textDatumu, textDph } from '@/lib/klient/zobrazenie'
+import { TERMIN_DOHODOU, textTerminu } from '@/lib/klient/zostav'
+import { textDph } from '@/lib/klient/zobrazenie'
 import { jeDynamicky, skokNaPolozku, type KonfiguratoryZakazky, type SkokNaPolozku } from '@/lib/konfigurator/ciel'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { upravRozpocet } from '@/lib/operacie/bunka'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
 import { formatujCas } from '@/lib/store/texty'
+import { trasaKonfiguratora } from './sprava'
 import type { StavIcDphKlienta } from './zakazky'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -367,12 +369,48 @@ export function zmenaPrenesenia(rozpocet: Rozpocet, zapnute: boolean): Operacia[
 // Texty ponuky – súhrn v zbalenom riadku konfigurátora
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Najdlhší text termínu v súhrne (dlhší sa skráti „…“ – celý je po rozbalení konfigurátora). */
+const MAX_TERMINU_V_SUHRNE = 60
+
+/**
+ * Termín v súhrne Textov ponuky tak, ako pôjde do PDF (`textTerminu` – tá istá funkcia ako PDF a XLSX, kolo k22 B3):
+ * voľný text má prednosť („termín cca. 5 týždňov“, aj pri voľbe Dátumy), dátumy so zástupným textom chýbajúceho
+ * („termín 1. 12. 2026 – [UKONČENIE]“), dohoda bez textu krátko „termín dohodou“.
+ */
+export function terminVSuhrne(t: Rozpocet['moduly'][number]['termin']): string {
+  const doPdf = textTerminu(t)
+  if (doPdf === TERMIN_DOHODOU) return 'termín dohodou'
+  return `termín ${doPdf.length > MAX_TERMINU_V_SUHRNE ? `${doPdf.slice(0, MAX_TERMINU_V_SUHRNE - 1).trimEnd()}…` : doPdf}`
+}
+
+/**
+ * Čo z termínu pôjde do PDF – veta pod voľbou Dohodou / Dátumy v rozbalenom konfigurátore (kolo k22 B3, z `textTerminu`):
+ * - Dohodou: „V ponuke bude: „Termín bude určený vzájomnou dohodou.““, s textom termínu „V ponuke bude: „cca. 5 týždňov““;
+ * - Dátumy s textom termínu: „V ponuke bude text termínu „cca. 5 týždňov“, nie dátumy.“ (text má v PDF prednosť);
+ * - Dátumy bez textu: null – do PDF idú dátumy z polí.
+ */
+export function vetaTerminuVPonuke(t: Rozpocet['moduly'][number]['termin']): string | null {
+  const text = t.text.trim()
+  if (t.rezim === 'datumy') return text ? `V ponuke bude text termínu „${text}“, nie dátumy.` : null
+  return `V ponuke bude: „${textTerminu(t)}“`
+}
+
+/**
+ * Pravda o texte termínu (kolo k22 B3): obrazovka zákazky ho nemení – prišiel s konfigurátorom pri založení zákazky
+ * (predvolené texty v Správe) alebo z importu; veta je pod `vetaTerminuVPonuke`, iba keď termín text má.
+ */
+export const VETA_TEXTU_TERMINU = 'Text termínu sa v zákazke nedá zmeniť.'
+/** Kde sa mení predvolený text termínu – rozpočtár (Admin má namiesto vety odkaz do Správy). */
+export const VETA_TEXTU_TERMINU_SPRAVA = 'Predvolený text pre nové zákazky nastavuje administrátor v Správe.'
+
+/** Správa → Konfigurátory → <konfigurátor> → Texty ponuky (predvolené poznámky, termín a splátky novej zákazky). */
+export function adresaTextovKonfiguratora(kod: string): string {
+  return `${trasaKonfiguratora(kod)}?zalozka=texty`
+}
+
 /** „2 poznámky · termín dohodou · 2 splátky“ – čo konfigurátor v textoch ponuky má (tichý riadok pri názve). */
 export function suhrnTextov(m: Pick<Rozpocet['moduly'][number], 'poznamky' | 'termin' | 'platby'>): string {
   const poznamky = m.poznamky.length === 0 ? 'bez poznámok' : plural(m.poznamky.length, 'poznámka', 'poznámky', 'poznámok')
-  const od = m.termin.od ? textDatumu(m.termin.od) : '…'
-  const doDna = m.termin.do ? textDatumu(m.termin.do) : '…'
-  const termin = m.termin.rezim === 'datumy' ? `termín ${od} – ${doDna}` : 'termín dohodou'
   const platby = m.platby.length === 0 ? 'bez splátok' : plural(m.platby.length, 'splátka', 'splátky', 'splátok')
-  return [poznamky, termin, platby].join(' · ')
+  return [poznamky, terminVSuhrne(m.termin), platby].join(' · ')
 }

@@ -32,7 +32,7 @@ export type TextyPonukyProps = {
 }
 
 /** Jeden konfigurátor v Textoch ponuky: zbalený riadok so súhrnom, po rozbalení poznámky, termín a platby. */
-function TextyKonfiguratora({ r, otvorene, onPrepni }: { r: RiadokObsahu; otvorene: boolean; onPrepni: (o: boolean) => void }) {
+function TextyKonfiguratora({ r, admin, otvorene, onPrepni }: { r: RiadokObsahu; admin: boolean; otvorene: boolean; onPrepni: (o: boolean) => void }) {
   const modul = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === r.kod))
   if (!modul) return null
   return (
@@ -46,7 +46,7 @@ function TextyKonfiguratora({ r, otvorene, onPrepni }: { r: RiadokObsahu; otvore
         triedaObsahu="grid gap-6 px-2 pb-5 pt-2 md:pl-8"
       >
         <PoznamkyKonfiguratora kod={r.kod} nazov={r.nazov} />
-        <TerminKonfiguratora kod={r.kod} nazov={r.nazov} />
+        <TerminKonfiguratora kod={r.kod} nazov={r.nazov} admin={admin} />
         <PlatbyKonfiguratora kod={r.kod} nazov={r.nazov} />
       </Rozbalenie>
     </li>
@@ -94,7 +94,7 @@ export function TextyPonuky({ texty, konfiguratory, admin, firmaId, otvorene, on
         </section>
         <ul aria-label="Texty konfigurátorov">
           {konfiguratory.map((r) => (
-            <TextyKonfiguratora key={r.kod} r={r} otvorene={otvoreneKonfiguratory.has(r.kod)} onPrepni={(o) => onPrepniKonfigurator(r.kod, o)} />
+            <TextyKonfiguratora key={r.kod} r={r} admin={admin} otvorene={otvoreneKonfiguratory.has(r.kod)} onPrepni={(o) => onPrepniKonfigurator(r.kod, o)} />
           ))}
         </ul>
       </Rozbalenie>

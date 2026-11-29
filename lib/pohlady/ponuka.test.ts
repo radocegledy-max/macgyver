@@ -5,6 +5,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { eur, NB } from '@/lib/kalkulacia/format'
 import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import { BEZ_KONFIGURATOROV } from '@/lib/konfigurator/ciel'
+import { textTerminu } from '@/lib/klient/zostav'
 import { citajSubor } from '@/lib/testy/data'
 import { KLASICKA, POVODNA, zakazkaSVolbami } from '@/lib/testy/integracie'
 import {
@@ -23,7 +24,12 @@ import {
   sadzbaVPoli,
   skokBrzdy,
   suhrnTextov,
+  terminVSuhrne,
+  adresaTextovKonfiguratora,
+  VETA_TEXTU_TERMINU,
+  VETA_TEXTU_TERMINU_SPRAVA,
   vetaStavuVerzie,
+  vetaTerminuVPonuke,
   zmenaPrenesenia,
   zmenaSadzby,
   zmenaVPonuke,
@@ -229,12 +235,41 @@ describe('hlavička, stav verzie a texty', () => {
   it('súhrn textov konfigurátora: poznámky, termín, splátky', () => {
     const stavba = vzor.moduly.find((m) => m.kod === 'stavba-praca')!
     expect(t(suhrnTextov(stavba))).toMatch(/^(\d+ poznám(ka|ky|ok)|bez poznámok) · termín dohodou · \d+ splát(ka|ky|ok)$/)
+    // chýbajúci dátum: to, čo dostane klient v PDF (kolo k22 B3)
     expect(t(suhrnTextov({ poznamky: [], termin: { rezim: 'datumy', od: '2026-12-01', do: null, text: '' }, platby: [] }))).toBe(
-      'bez poznámok · termín 1. 12. 2026 – … · bez splátok',
+      'bez poznámok · termín 1. 12. 2026 – [UKONČENIE] · bez splátok',
     )
     expect(t(suhrnTextov({ poznamky: ['a'], termin: { rezim: 'datumy', od: null, do: '2027-01-15', text: '' }, platby: [{ podiel: '1', udalost: 'x' }] }))).toBe(
-      '1 poznámka · termín … – 15. 1. 2027 · 1 splátka',
+      '1 poznámka · termín [ZAČIATOK] – 15. 1. 2027 · 1 splátka',
     )
+  })
+
+  it('kolo k22 B3: termín v súhrne aj po rozbalení = text termínu v PDF (textTerminu)', () => {
+    const dohoda = { rezim: 'dohoda' as const, od: null, do: null, text: '' }
+    const sTextom = { ...dohoda, text: ' cca. 5 týždňov ' }
+    expect(terminVSuhrne(dohoda)).toBe('termín dohodou')
+    expect(terminVSuhrne(sTextom)).toBe('termín cca. 5 týždňov')
+    // text má v PDF prednosť aj pred dátumami
+    expect(terminVSuhrne({ ...sTextom, rezim: 'datumy', od: '2027-03-01', do: '2027-04-30' })).toBe('termín cca. 5 týždňov')
+    expect(terminVSuhrne({ ...dohoda, rezim: 'datumy', od: '2027-03-01', do: '2027-04-30' })).toBe(`termín ${textTerminu({ ...dohoda, rezim: 'datumy', od: '2027-03-01', do: '2027-04-30' })}`)
+    expect(t(suhrnTextov({ poznamky: [], termin: sTextom, platby: [] }))).toBe('bez poznámok · termín cca. 5 týždňov · bez splátok')
+    // dlhý text sa v súhrne skráti, celý je po rozbalení
+    const dlhy = terminVSuhrne({ ...dohoda, text: 'Realizácia do 8 týždňov od podpisu zmluvy a zaplatenia zálohy, podľa dostupnosti materiálu' })
+    expect(dlhy).toMatch(/^termín Realizácia do 8 týždňov .*…$/)
+    expect(dlhy.length).toBeLessThanOrEqual('termín '.length + 60)
+    // súhrn každého konfigurátora vzoru = jeho text v PDF
+    for (const m of vzor.moduly) {
+      const pdf = textTerminu(m.termin)
+      expect(terminVSuhrne(m.termin)).toBe(pdf === 'Termín bude určený vzájomnou dohodou.' ? 'termín dohodou' : `termín ${pdf}`)
+    }
+
+    expect(vetaTerminuVPonuke(dohoda)).toBe('V ponuke bude: „Termín bude určený vzájomnou dohodou.“')
+    expect(vetaTerminuVPonuke(sTextom)).toBe('V ponuke bude: „cca. 5 týždňov“')
+    expect(vetaTerminuVPonuke({ ...sTextom, rezim: 'datumy' })).toBe('V ponuke bude text termínu „cca. 5 týždňov“, nie dátumy.')
+    expect(vetaTerminuVPonuke({ ...dohoda, rezim: 'datumy', od: '2027-03-01' })).toBeNull()
+    expect(VETA_TEXTU_TERMINU).toBe('Text termínu sa v zákazke nedá zmeniť.')
+    expect(VETA_TEXTU_TERMINU_SPRAVA).toBe('Predvolený text pre nové zákazky nastavuje administrátor v Správe.')
+    expect(adresaTextovKonfiguratora('podlaha')).toBe('/sprava/konfiguratory/podlaha?zalozka=texty')
   })
 })
 
