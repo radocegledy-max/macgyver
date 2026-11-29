@@ -62,8 +62,8 @@ nezmení. Koordinátor rozhodol:
 | Balík | Vetva / worktree | Port · DB | Územie |
 |---|---|---|---|
 | **P4 – prechod očami** | žiadna (iba čítanie kódu) · server `/srv/macguyver/wt/k22-gen` (main 069432e) | 3320 · `macguyver_stavba_test` (kópia ostrej) | iba scratch `K22/p/` – **kód nemení** |
-| **B1 – agent a skripty** | `k22-b1` · `/srv/macguyver/wt/k22-b1` | 3321 · `macguyver_w3_test` | `lib/agent/**`, `components/agent/**`, `lib/konfigurator/dynamicky/prace.ts`, `e2e/k22-b1*.spec.ts` |
-| **B2 – Správa** | `k22-b2` · `/srv/macguyver/wt/k22-b2` | 3322 · `macguyver_w4_test` | `components/sprava/**`, `lib/sprava/**`, `components/nastavenia/NastaveniaAi.tsx`, čítanie `ai_spotreba` (`lib/ai/naklad.ts`, `lib/data/jadro/nastavenia.ts`), `e2e/k22-b2*.spec.ts` |
+| **B1 – agent a skripty** | `k22-b1` · `/srv/macguyver/wt/k22-b1` | 3321 · `macguyver_w3_test` | `lib/agent/**` (okrem `zvyklosti.ts`), `components/agent/**`, `lib/konfigurator/dynamicky/prace.ts`, `e2e/k22-b1*.spec.ts` |
+| **B2 – Správa** | `k22-b2` · `/srv/macguyver/wt/k22-b2` | 3322 · `macguyver_w4_test` | `components/sprava/**`, `lib/sprava/**`, `lib/agent/zvyklosti.ts`, `components/nastavenia/NastaveniaAi.tsx`, čítanie `ai_spotreba` (`lib/ai/naklad.ts`, `lib/data/jadro/nastavenia.ts`), `e2e/k22-b2*.spec.ts` |
 | **B3 – zákazky a Ponuka** | `k22-b3` · `/srv/macguyver/wt/k22-b3` | 3323 · `macguyver_w5_test` | `components/zakazky/**`, `components/ponuka/**`, `components/ram/**`, `components/vyber-konfiguratorov/**`, `components/modul/*.tsx` (mimo `dynamicky/`), `lib/pohlady/**`, `lib/store/texty.ts`, `lib/export/subor.ts`, `e2e/k22-b3*.spec.ts` |
 | **B4 – štarty, pásy a súvislosti** | `k22-b4` · `/srv/macguyver/wt/k22-b4` | 3324 · `macguyver_w6_test` | `lib/konfigurator/dynamicky/**` (okrem `prace.ts`), `components/modul/dynamicky/**`, `lib/ai/suvislosti.ts`, `e2e/k22-b4*.spec.ts` |
 
