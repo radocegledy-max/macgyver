@@ -6,7 +6,8 @@
  * 2. AI plán: model základ upraví nástrojmi (navrhni_moduly, navrhni_vymery, navrhni_polozky, prepocitaj_scenar)
  *    a vráti dôvod výberu, poradie krokov a otázky na obhliadku (štruktúrovaný výstup).
  * 3. Odhad sumy s rozptylom počíta engine: stred z odhadu výmer, spodok a vrch pri výmerách × 0,9 a × 1,15,
- *    rozšírený na najmenší rozptyl šablóny (položky s pevným množstvom sú tiež iba odhad).
+ *    rozšírený na najmenší rozptyl šablóny (položky s pevným množstvom sú tiež iba odhad) – po konfigurátoroch, aby sa
+ *    odhad v pláne zmenil, keď rozpočtár konfigurátor vypne (`odhadZCasti`, kolo k20 B1).
  *
  * Plán sa uloží ako AI návrh typu `plan` (bez verzie). `pouziPlan` založí zákazku a v tej istej transakcii uloží
  * jednu dávku operácií plánu (zdroj `ai`, `navrhId`) – jedno Späť.
@@ -17,8 +18,8 @@ import { z } from '@/lib/zod'
 
 import type { Databaza } from '@/lib/db/klient'
 import { aiNavrh } from '@/lib/db/schema'
-import type { Cislo, Modul, Rozpocet } from '@/lib/kalkulacia'
-import { vypocitajZakazku } from '@/lib/kalkulacia'
+import type { CastOdhadu, Cislo, Modul, Rozpocet } from '@/lib/kalkulacia'
+import { odhadZCasti, porovnanieSRozpoctom, vypocitajZakazku } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { MODULY } from '@/lib/moduly'
 import type { Davka, Operacia } from '@/lib/operacie'
@@ -269,7 +270,8 @@ function operacieVymer(odhad: { kod: string; hodnota: Cislo }[]): Operacia[] {
 }
 
 /**
- * Úvodné položky zo vzoru pre zapnutý modul (nové id), zúžené podľa rozsahu a počtu miestností (`rozsah-odhadu.ts`):
+ * Úvodné položky zo vzoru pre zapnutý modul (nové id; iba pôvodné položky – riadky z volieb konfigurátora nie),
+ * zúžené podľa rozsahu a počtu miestností (`rozsah-odhadu.ts`):
  * množstvo × koeficient kategórie položky, koeficient 0 = položka (a prázdna sekcia) vypadne. Väzby na výmery ostanú
  * (množstvá sa prepočítajú z odhadu výmer); opakované sekcie (3 × „Interiérové dvere“) sa vezmú toľkokrát, koľko treba.
  */
@@ -289,7 +291,9 @@ function operacieModuluZoVzoru(
     { typ: 'modul.uprav', modul: kod, zmeny: { prirazka: prirazka ?? vzor.prirazka, poznamky: [...t.poznamky], termin: { ...t.termin }, platby: t.platby.map((p) => ({ ...p })) } },
   ]
   const sekcie = [...vzor.sekcie].sort((a, b) => a.poradie - b.poradie)
-  const polozkySekcie = (id: string) => vzor.polozky.filter((x) => x.sekciaId === id).sort((a, b) => a.poradie - b.poradie)
+  // riadky z volieb konfigurátora (`konfigKluc`) bez jeho volieb nemajú zmysel – voľby plán nekopíruje a strážca by
+  // dávku odmietol („Riadok vzniká z voľby konfigurátora …“); preberú sa iba pôvodné položky vzoru (kolo k20 A2)
+  const polozkySekcie = (id: string) => vzor.polozky.filter((x) => x.sekciaId === id && x.konfigKluc === null).sort((a, b) => a.poradie - b.poradie)
   // opakované výskyty: pravidlo s `vyskyty` → poradie sekcie medzi sekciami toho istého pravidla
   const vyskyty = new Map<string, { poradie: number; pocet: number }>()
   const podlaPravidla = new Map<object, string[]>()
@@ -412,31 +416,31 @@ function skalujVymery(r: Rozpocet, koef: string): Rozpocet {
   return { ...r, vymery: r.vymery.map((v) => (v.vyraz === null && v.hodnota !== null ? { ...v, hodnota: naPresnost(cislo(d(v.hodnota).times(koef)), 'vymera') } : v)) }
 }
 
-/** `pocty` = veta, s akými počtami miestností sa prepočítali kusové položky (`popisPoctov`). */
+/**
+ * Odhad sumy z enginu: predaj zapnutých konfigurátorov pri odhadnutých výmerách a pri výmerách × 0,9 a × 1,15
+ * (`casti` – obrazovka z nich ráta odhad pri inom výbere konfigurátorov), súčet `odhadZCasti`. Veta `metoda` hovorí
+ * ľudsky, ako sa odhad ráta (kolo k20 C1); vetu o položkách bez ceny pridá obrazovka podľa zapnutých
+ * (`lib/sprievodca/plan` – `vetaBezCeny`).
+ * `pocty` = veta, s akými počtami miestností sa prepočítali kusové položky (`popisPoctov`).
+ */
 export function odhadSumy(r: Rozpocet, rozsah: Rozsah, pocty?: string): PlanSprievodcu['odhadSumy'] {
   const stred = vypocitajZakazku(r)
   const spodok = vypocitajZakazku(skalujVymery(r, '0.9'))
   const vrch = vypocitajZakazku(skalujVymery(r, '1.15'))
-  const s = d(stred.dph.zaklad)
-  let min = d(spodok.dph.zaklad)
-  let max = d(vrch.dph.zaklad)
-  const minimalny = d(MIN_ROZPTYL[rozsah]).div(100)
-  if (s.gt(0)) {
-    if (min.gt(s.times(d('1').minus(minimalny)))) min = s.times(d('1').minus(minimalny))
-    if (max.lt(s.times(d('1').plus(minimalny)))) max = s.times(d('1').plus(minimalny))
+  const moduly: Record<string, CastOdhadu> = {}
+  for (const kod of stred.poradieModulov) {
+    const m = stred.moduly[kod]
+    if (!m?.zapnuty) continue
+    moduly[kod] = { stred: m.predaj.presne, spodok: spodok.moduly[kod]?.predaj.presne ?? '0', vrch: vrch.moduly[kod]?.predaj.presne ?? '0' }
   }
-  const rozptyl = s.gt(0) ? max.minus(min).div(2).div(s).times(100).toDecimalPlaces(1) : d('0')
+  const minRozptyl = MIN_ROZPTYL[rozsah]
+  const odhad = odhadZCasti(Object.values(moduly), stred.sadzbaDph, minRozptyl)
   const bezCeny = Object.values(stred.moduly).reduce((n, m) => n + (m.zapnuty ? m.bezCeny : 0), 0)
   return {
-    bezDph: stred.dph.zaklad,
-    sDph: stred.dph.sDph,
-    rozptylPercent: cislo(rozptyl),
-    min: cislo(min.toDecimalPlaces(2)),
-    max: cislo(max.toDecimalPlaces(2)),
+    ...odhad,
     bezCeny,
-    metoda:
-      `Súčet úvodných položiek vypočítal engine pri odhadnutých výmerách; rozptyl z prepočtu pri výmerách × 0,9 a × 1,15` +
-      ` (najmenej ± ${MIN_ROZPTYL[rozsah]} %).${pocty ? ` ${pocty}` : ''}${bezCeny > 0 ? ` ${bezCeny} položiek bez ceny v odhade chýba.` : ''}`,
+    metoda: `Súčet úvodných položiek pri odhadnutých výmerách. Rozptyl: ak budú výmery o 10 % menšie alebo o 15 % väčšie (najmenej ± ${minRozptyl} %).${pocty ? ` ${pocty}` : ''}`,
+    casti: { sadzbaDph: stred.sadzbaDph, minRozptyl, moduly },
   }
 }
 
@@ -492,9 +496,7 @@ function zostavPlan(
   const zapnute = new Map(r.moduly.map((m) => [m.kod, m.zapnuty]))
   const rozsah = druhRozsahu(vstup)
   const odhad = odhadSumy(r, rozsah, popisPoctov(poctyOdhadu(doplnPocty(vstup), rozsah), rozsah))
-  const sDph = d(odhad.sDph)
-  const porovnanie =
-    vstup.rozpocet === null ? null : sDph.gt(d(vstup.rozpocet).times('1.05')) ? 'nad' : sDph.lt(d(vstup.rozpocet).times('0.85')) ? 'pod' : 'v-rozpocte'
+  const porovnanie = porovnanieSRozpoctom(odhad.sDph, vstup.rozpocet)
   return {
     ai,
     stavAi,
@@ -599,10 +601,13 @@ export async function planSprievodcu(k: KontextPoziadavky, vstup: VstupSprievodc
   else {
     priradNavrh = beh.priradNavrh
     const kontext = novyKontextBehu({ rozpocet: zaklad.rozpocet, modulKod: null, data, dnes: dnesPoziadavky(k), noveId, plan: true })
+    // časti odhadu po konfigurátoroch sú pre obrazovku – AI dostane odhad ako doteraz
+    const odhadPreAi = odhadSumy(zaklad.rozpocet, rozsah, zaklad.pocty)
+    delete odhadPreAi.casti
     const zakladText = {
       moduly: zaklad.moduly.map((m) => ({ kod: m.kod, zapnuty: m.zapnuty, dovod: m.dovod })),
       vymery: zaklad.vymery,
-      odhadSumy: odhadSumy(zaklad.rozpocet, rozsah, zaklad.pocty),
+      odhadSumy: odhadPreAi,
       vOdhadeChyba: zaklad.chyba,
     }
     const obsah: BetaContentBlockParam[] = []
