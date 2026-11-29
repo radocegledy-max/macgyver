@@ -319,6 +319,16 @@ export function textPouzitia(n: number): string {
   return `Použitá v ${n === 1 ? '1 zákazke' : `${n}${NB}zákazkách`}`
 }
 
+/**
+ * Čo zmena cenníka urobí so zákazkami, ktoré položku používajú (kolo k21 B2, B3): zákazka drží snímku cien iba pre
+ * riadky, ktoré v nej sú (`snimkaVolieb`) – riadok pridaný znova vezme dnešný cenník, celý konfigurátor obnoví
+ * „Načítať aktuálne ceny z cenníka“ v ponuke ⋯ (`bezSnimkyCien`). Správanie rozhodne zadávateľ, veta hovorí pravdu.
+ */
+export function textCienVZakazkach(n: number): string {
+  const zakazky = n === 1 ? 'Zákazka si ceny nechá.' : 'Zákazky si ceny nechajú.'
+  return `${zakazky} Novú cenu dostane iba riadok, ktorý rozpočtár pridá znova, alebo celý konfigurátor cez ⋯ → Načítať aktuálne ceny z cenníka.`
+}
+
 /** „V 2 zostavách konfigurátorov“ (položku zo zostavy nemožno zmazať). */
 export function textPouzitiaVZostavach(n: number): string {
   return `V ${n === 1 ? '1 zostave' : `${n}${NB}zostavách`} konfigurátorov`

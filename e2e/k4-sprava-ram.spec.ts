@@ -97,7 +97,8 @@ test.describe('Admin', () => {
     await expect(page).toHaveURL(/\/sprava\/cennik$/)
     await otvorStranku(page, '/sprava/ciselniky?ciselnik=sekcie&konfigurator=okna')
     await expect(page).toHaveURL(/\/sprava\/konfiguratory\/okna\?zalozka=kroky$/)
-    await expect(page.getByRole('tab', { name: 'Kroky' })).toHaveAttribute('aria-selected', 'true')
+    // Okná majú dlaždice – sekcie sú záložka „Sekcie ponuky“ (kolo k21 B4)
+    await expect(page.getByRole('tab', { name: 'Sekcie ponuky' })).toHaveAttribute('aria-selected', 'true')
   })
 })
 

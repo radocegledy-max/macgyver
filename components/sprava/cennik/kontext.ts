@@ -16,6 +16,11 @@ export type KontextCennika = {
   prirazky: Record<string, Cislo>
   /** dnešný dátum `YYYY-MM-DD` (Europe/Bratislava) zo servera */
   dnes: string
+  /**
+   * kódy konfigurátorov s dlaždicami (definíciou) – zostavy nepoužívajú a záložku Zostavy nemajú, zostava položky pri
+   * nich je bez odkazu (kolo k21 B5); iba Admin (Rozpočtár Správu konfigurátorov nevidí)
+   */
+  sDefiniciou?: readonly string[]
 }
 
 /** Prirážka konfigurátora pre náhľad predaja; neznáma → null (náhľad sa neukáže). */

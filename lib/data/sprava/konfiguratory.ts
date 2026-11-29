@@ -59,6 +59,8 @@ export async function nastaveniaKonfiguratorovDb(tx: DbAleboTransakcia): Promise
       predvolenePoznamky: [...(r?.predvolenePoznamky ?? [])],
       predvolenyTermin: { ...PREDVOLENY_TERMIN, ...(r?.predvolenyTermin ?? {}) },
       predvolenePlatby: platby(r?.predvolenePlatby ?? []),
+      // aktívna definícia (dlaždice) – záložky nastavenia a stĺpec Zostavy v zozname (kolo k21 B4, B5)
+      maDefiniciu: (r?.definiciaId ?? null) !== null,
       verziaRiadku: r?.verziaRiadku ?? null,
       zmenene: r ? zmenene(r, mena) : null,
     }

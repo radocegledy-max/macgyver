@@ -38,7 +38,7 @@ import { FormularUdajov } from './FormularUdajov'
 import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { ObrazokPolozky } from './ObrazokPolozky'
 import { BLOK_PANELA, NADPIS_BLOKU } from './polia'
-import { cisloModulu, nazovModulu, nazovSekcie, textPouzitia, textPouzitiaVZostavach } from './stav'
+import { cisloModulu, nazovModulu, nazovSekcie, textCienVZakazkach, textPouzitia, textPouzitiaVZostavach } from './stav'
 
 /** Čo je v paneli: položka (s cieľom focusu) alebo nová položka. */
 export type CielPanela = { druh: 'polozka'; id: string; fokus?: 'cena' | 'nazov' } | { druh: 'nova' }
@@ -235,7 +235,7 @@ function DetailPanela({
           ) : (
             <UdajeNaCitanie p={p} />
           )}
-          <Pouzitie p={p} detail={detail} />
+          <Pouzitie p={p} detail={detail} sDefiniciou={kontext.sDefiniciou ?? []} />
           {upravy && (
             <section aria-labelledby={`${nadpisId}-a`} className={BLOK_PANELA} data-rz="akcie-polozky">
               <h3 id={`${nadpisId}-a`} className={NADPIS_BLOKU}>
@@ -296,9 +296,14 @@ function DetailPanela({
 const ZOZNAM_V_BOXE = 'mt-2 overflow-hidden rounded-card bg-card ramik'
 const RIADOK_V_BOXE = 'border-t border-line-2 first:border-t-0'
 const ODKAZ_V_BOXE = 'flex min-h-11 items-center gap-2 px-3.5 py-1.5 transition-colors duration-150 hover:bg-pas'
+/** Zostava konfigurátora s dlaždicami: ten istý riadok bez odkazu (záložku Zostavy nemá – kolo k21 B5). */
+const ZOSTAVA_BEZ_ODKAZU = 'flex min-h-11 items-center gap-2 px-3.5 py-1.5'
 
-/** „Použitá v N zákazkách“ so zoznamom zákaziek (odkaz na detail zákazky). */
-function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCennika | null }) {
+/**
+ * „Použitá v N zákazkách“ so zoznamom zákaziek (odkaz na detail zákazky) a zostavy s položkou – zostava konfigurátora
+ * s dlaždicami (`sDefiniciou`) je bez odkazu, záložku Zostavy nemá (kolo k21 B5).
+ */
+function Pouzitie({ p, detail, sDefiniciou }: { p: PolozkaCennika; detail: DetailPolozkyCennika | null; sDefiniciou: readonly string[] }) {
   const id = useId()
   const pocet = detail ? Math.max(detail.pouzitaVZakazkach, detail.zakazky.length) : p.pouzitaVZakazkach
   return (
@@ -319,10 +324,10 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
           ))}
         </ul>
       )}
-      {/* bez sľubu aktualizácie cien v zákazke – taký čin nie je (kolo k20 C9) */}
+      {/* pravda o cenách v zákazkách (kolo k21 B2, B3 – k20 C9 vetu o aktualizácii zmazala, čin pritom existuje) */}
       {pocet > 0 && (
-        <p className="mt-2 text-[13px] font-medium text-ink-2">
-          {pocet === 1 ? 'Zmena cenníka túto zákazku nezmení – ceny v nej ostávajú.' : 'Zmena cenníka tieto zákazky nezmení – ceny v nich ostávajú.'}
+        <p className="mt-2 text-[13px] font-medium text-ink-2" data-rz="ceny-v-zakazkach">
+          {textCienVZakazkach(pocet)}
         </p>
       )}
       {(detail ? detail.zostavy.length : p.pouzitaVZostavach) > 0 && (
@@ -332,10 +337,17 @@ function Pouzitie({ p, detail }: { p: PolozkaCennika; detail: DetailPolozkyCenni
             <ul className={ZOZNAM_V_BOXE}>
               {detail.zostavy.map((z) => (
                 <li key={z.id} className={RIADOK_V_BOXE}>
-                  <Link href={`${trasaKonfiguratora(z.modulKod)}?zalozka=zostavy`} className={ODKAZ_V_BOXE}>
-                    <span className="min-w-0 flex-1 truncate font-bold underline-offset-2 hover:underline">{z.nazov}</span>
-                    <span className="shrink-0 text-[13px] font-medium text-ink-2">{nazovModulu(z.modulKod)}</span>
-                  </Link>
+                  {sDefiniciou.includes(z.modulKod) ? (
+                    <span className={ZOSTAVA_BEZ_ODKAZU}>
+                      <span className="min-w-0 flex-1 truncate font-bold">{z.nazov}</span>
+                      <span className="shrink-0 text-[13px] font-medium text-ink-2">{nazovModulu(z.modulKod)} · skladá sa dlaždicami</span>
+                    </span>
+                  ) : (
+                    <Link href={`${trasaKonfiguratora(z.modulKod)}?zalozka=zostavy`} className={ODKAZ_V_BOXE}>
+                      <span className="min-w-0 flex-1 truncate font-bold underline-offset-2 hover:underline">{z.nazov}</span>
+                      <span className="shrink-0 text-[13px] font-medium text-ink-2">{nazovModulu(z.modulKod)}</span>
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

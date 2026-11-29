@@ -215,7 +215,10 @@ test.describe('Admin', () => {
     await page.locator('[data-rz="tabulka-cennika"]').getByRole('button', { name: nazov!, exact: true }).first().click()
     const pouzitie = page.getByRole('dialog').locator('[data-rz="pouzitie-polozky"]')
     await expect(pouzitie).toContainText(/Použitá v \d+/)
-    await expect(pouzitie).toContainText(/Zmena cenníka (túto zákazku|tieto zákazky) nezmení – ceny v (nej|nich) ostávajú\./)
+    // k21 B2 / B3: pravda o cenách – riadok pridaný znova a „Načítať aktuálne ceny z cenníka“ v konfigurátore
+    await expect(pouzitie.locator('[data-rz="ceny-v-zakazkach"]')).toHaveText(
+      /^Zákazk(a si ceny nechá|y si ceny nechajú)\. Novú cenu dostane iba riadok, ktorý rozpočtár pridá znova, alebo celý konfigurátor cez ⋯ → Načítať aktuálne ceny z cenníka\.$/,
+    )
     await expect(pouzitie).not.toContainText('aktualizuje')
     expect(chyby).toEqual([])
   })

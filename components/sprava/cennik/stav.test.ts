@@ -15,6 +15,7 @@ import {
   sablonaModulu,
   skupinyStrany,
   stavZAdresy,
+  textCienVZakazkach,
   textPoctuCennika,
   textPouzitia,
   textPouzitiaVZostavach,
@@ -216,6 +217,9 @@ describe('texty', () => {
     expect(textPouzitia(0)).toBe('Zatiaľ nie je v žiadnej zákazke')
     expect(textPouzitiaVZostavach(1)).toBe('V 1 zostave konfigurátorov')
     expect(t(textPouzitiaVZostavach(2))).toBe('V 2 zostavách konfigurátorov')
+    // k21 B2 / B3: pravda o cenách v zákazkách – riadok pridaný znova a „Načítať aktuálne ceny z cenníka“
+    expect(textCienVZakazkach(1)).toBe('Zákazka si ceny nechá. Novú cenu dostane iba riadok, ktorý rozpočtár pridá znova, alebo celý konfigurátor cez ⋯ → Načítať aktuálne ceny z cenníka.')
+    expect(textCienVZakazkach(3)).toMatch(/^Zákazky si ceny nechajú\. Novú cenu dostane iba riadok, ktorý rozpočtár pridá znova/)
   })
 
   it('ceny, rabat a zdroj', () => {

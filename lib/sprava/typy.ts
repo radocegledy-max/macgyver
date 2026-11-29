@@ -347,6 +347,11 @@ export type NastavenieKonfiguratora = {
   predvolenePoznamky: string[]
   predvolenyTermin: Termin
   predvolenePlatby: Platba[]
+  /**
+   * konfigurátor má aktívnu definíciu (dlaždice a voľby) – skladá sa dlaždicami, zostavy nepoužíva a jeho sekcie sú
+   * iba zoskupenie riadkov v Tabuľke, PDF a Exceli (kolo k21 B4, B5); rozhoduje `nastavenie_modulu.definicia_id`
+   */
+  maDefiniciu: boolean
   /** verzia riadku (súbežná úprava); null = riadok ešte nie je (platia predvolené hodnoty) */
   verziaRiadku: number | null
   zmenene: Zmenene | null

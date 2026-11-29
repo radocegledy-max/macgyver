@@ -5,6 +5,7 @@ import { jeMobil, prihlasenyAko, upracZakazkuPodlaNazvu, zalozZakazkuVUi } from 
 import { overBox, riadokKonfiguratora, tabulkaKonfiguratorov } from './priprava/k4-nastavenia'
 import { otvorSpravu, overBezPretecenia, panelSpravy, sDatabazou, sledujChyby, upracCennik, zalozPolozkuCennika, znackaTestu } from './priprava/k4-sprava'
 import { rozpocetZakazky, zakazkaPodlaNazvu } from './priprava/plan'
+import { bezDefinicie } from './priprava/bez-definicie'
 import { overModalnePotvrdenie } from './priprava/potvrdenie'
 import { expect, test } from './priprava/test'
 
@@ -65,23 +66,26 @@ test.describe('Admin', () => {
     const polozkyOkien = (await sDatabazou((db) => db.execute<{ n: number }>(sql`select count(*)::int as n from katalog_polozka where modul_kod = 'okna' and aktivna`))).rows[0]!.n
     await expect(okna.locator('td').first()).toHaveText('07')
     await expect(okna.getByRole('link')).toHaveText(/^Okná/)
-    await expect(okna).toContainText(new RegExp(`${polozkyOkien}\\spolož(ka|ky|iek) · \\d+\\szost`))
+    // všetkých 18 konfigurátorov má dlaždice – zostavy nepoužíva žiadny, stĺpec ani počet nie sú (kolo k21 B5)
+    await expect(okna).toContainText(new RegExp(`${polozkyOkien}\\spolož(ka|ky|iek)`))
+    await expect(okna).not.toContainText(/zostav/)
     if (!jeMobil(page)) {
-      await expect(tabulkaKonfiguratorov(page).getByRole('columnheader')).toContainText(['Č.', 'Konfigurátor', 'Položky', 'Zostavy', 'Prirážka', 'Predvybraný v novej zákazke'])
+      await expect(tabulkaKonfiguratorov(page).getByRole('columnheader')).toContainText(['Č.', 'Konfigurátor', 'Položky', 'Prirážka', 'Predvybraný v novej zákazke'])
+      await expect(tabulkaKonfiguratorov(page).getByRole('columnheader', { name: 'Zostavy' })).toHaveCount(0)
       await expect(okna.locator('td').nth(3)).toHaveText(String(polozkyOkien))
-      await expect(okna.locator('td').nth(5)).toContainText(/\d+,\d\s%/)
+      await expect(okna.locator('td').nth(4)).toContainText(/\d+,\d\s%/)
     }
-    // ⋯ skočí rovno na záložku nastavenia
+    // ⋯ skočí rovno na záložku nastavenia (konfigurátor s dlaždicami: bez Zostáv, sekcie = „Sekcie ponuky“ – k21 B4, B5)
     await okna.getByRole('button', { name: 'Ďalšie akcie – Okná' }).click()
     const skoky = page.getByRole('menu', { name: 'Ďalšie akcie – Okná' })
-    await expect(skoky.getByRole('menuitem')).toHaveText(['Položky a ceny', 'Dlaždice a voľby', 'Zostavy', 'Kroky', 'Prirážka a zobrazenie', 'Texty ponuky'])
+    await expect(skoky.getByRole('menuitem')).toHaveText(['Položky a ceny', 'Dlaždice a voľby', 'Sekcie ponuky', 'Prirážka a zobrazenie', 'Texty ponuky'])
     await page.keyboard.press('Escape')
     await expect(skoky).toHaveCount(0)
     await overBezPretecenia(page)
     await okna.getByRole('link').click()
     await expect(page).toHaveURL(/\/sprava\/konfiguratory\/okna$/)
     await expect(page.getByRole('heading', { level: 1, name: '07 Okná' })).toBeVisible()
-    await expect(page.getByRole('tablist', { name: 'Nastavenie konfigurátora' }).getByRole('tab')).toHaveText(['Položky a ceny', 'Dlaždice a voľby', 'Zostavy', 'Kroky', 'Prirážka a zobrazenie', 'Texty ponuky'])
+    await expect(page.getByRole('tablist', { name: 'Nastavenie konfigurátora' }).getByRole('tab')).toHaveText(['Položky a ceny', 'Dlaždice a voľby', 'Sekcie ponuky', 'Prirážka a zobrazenie', 'Texty ponuky'])
     await expect(zalozka(page, 'Položky a ceny')).toHaveAttribute('aria-selected', 'true')
     // Položky a ceny = ten istý cenník, iba tohto konfigurátora (bez výberu konfigurátora)
     await expect(panelZalozky(page).getByRole('table', { name: 'Položky cenníka podľa konfigurátora a sekcie' })).toBeVisible()
@@ -110,7 +114,7 @@ test.describe('Admin', () => {
 
     // priamy odkaz na záložku a ďalší konfigurátor (záložka sa nezachová – nový konfigurátor začne položkami)
     await otvorStranku(page, '/sprava/konfiguratory/okna?zalozka=kroky')
-    await expect(zalozka(page, 'Kroky')).toHaveAttribute('aria-selected', 'true')
+    await expect(zalozka(page, 'Sekcie ponuky')).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('link', { name: /^Ďalší konfigurátor: 08 Kovovýroba/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: '08 Kovovýroba' })).toBeVisible()
     await page.locator('[data-rz="spat-na-zoznam"]').click()
@@ -267,6 +271,8 @@ test.describe('Admin', () => {
     const zostava = `${PREDPONA} zostava ${tag}`
     const polozka = `${PREDPONA} položka ${tag}`
     await zalozPolozkuCennika(polozka, { modul: 'kamenarstvo', nakup: '15' })
+    // zostavy má iba konfigurátor bez dlaždíc (kolo k21 B5) – 15 si definíciu na tento test zruší
+    const vratDefiniciu = await bezDefinicie(['kamenarstvo'])
     try {
       await otvorStranku(page, '/sprava/konfiguratory/kamenarstvo?zalozka=zostavy')
       const zostavy = page.locator('[data-rz="zostavy-konfiguratora"]')
@@ -303,6 +309,7 @@ test.describe('Admin', () => {
       await expect(zostavy.locator('[data-zostava]').filter({ hasText: `${zostava} (kópia)` })).toHaveCount(0)
       expect(chyby).toEqual([])
     } finally {
+      await vratDefiniciu()
       await sDatabazou((db) => db.execute(sql`delete from zostava where nazov like ${`${PREDPONA}%`}`))
       await upracCennik(PREDPONA)
     }
