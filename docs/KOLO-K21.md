@@ -46,6 +46,25 @@ P3 našiel 30 vecí (A 2, B 14, C 14), plné znenie `K21/p/NALEZY.md`. Koordiná
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B1
+
+Balík B1 (editor konfigurátora v Správe), vetva `k21-b1`. Logika v `lib/sprava/definicia/` (nové `starty.ts` –
+dopad zmeny na rýchle štarty, `znacky.ts` – mená volieb a dlaždíc pre značky; `nahlad.ts`, `sablona.ts`, `chyby.ts`,
+`texty.ts`), obrazovky v `components/sprava/konfiguratory/definicia/` (kontext panela `usePanelEditora`, meno značky
+`useMenoZnacky` v `kontext.tsx`).
+
+| Nález | Rozhodnutie (§4) | Stav | Prečo |
+|---|---|---|---|
+| A1 | otázka krížika, alebo cena v paneli nad editorom | **otázka krížika** (Uložiť a zavrieť / Zahodiť zmeny / Pokračovať, popis „… potom sa otvorí položka v cenníku“); po voľbe pokračuje na položku. Pri „Uložiť a zavrieť“ až po úspešnom uložení (panel sa zavrie, chyba uloženia odchod zruší). Bez zmien, mimo panela (Zhody počtov) a Ctrl / stredné tlačidlo (nová karta) ako doteraz. Späť v prehliadači vráti Dlaždice a voľby s uloženou, resp. pôvodnou dlaždicou | panel ceny nad editorom by vnášal panel cenníka (územie B2) do editora definície a druhý panel nad panelom – väčšia a menej pokojná zmena; otázka je tá istá, akú admin pozná z krížika |
+| A2 | veta vymenuje štarty a čo budú robiť inak | „Rýchle štarty „Kompletná rekonštrukcia bytu“ a „Maľovanie a podlahy“ ju budú pridávať s voľbou Vinyl.“ (nie „budú klásť“ – sloveso podľa druhu dlaždice by bolo napevno; „ju“ = dlaždica z vety pred ňou); skrytie „… ju prestanú pridávať.“, zobrazenie „… ju budú znova pridávať.“. Názvy štartov v úvodzovkách (názov s „a“ by sa v zozname zlial). Štarty sa vyhodnotia jadrom pred zmenou a po nej nad tými istými miestnosťami ako ich karty (`dopadZmenyNaStarty`); výskyt, ktorý voľbu menuje výslovne, sa nepočíta (stráži ho overenie – B7) | zmena predvolenej voľby výberom „Predvolená voľba“ vetu nemá (zadanie: iba odobratie a skrytie) |
+| B1 | nepustiť; Zahodiť zahodí položku, ak to cenník vie bezpečne | **zmaže**: položku založenú v tejto úprave, ktorú nepoužíva uložená definícia tohto ani iného konfigurátora, zmaže existujúca cesta `zmazPolozkuCennika` (tá zmaže iba položku bez zákaziek a zostáv) pri Zahodiť zmeny aj pri krížiku bez zmien; čo zmazať nejde, = veta na stránke „Nová položka „…“ ostala v cenníku – nájdete ju v Položkách a cenách.“ Neplatný nákup: tlačidlo `aria-disabled` ako Uložiť, po kliku „Opravte označené číslo – až potom sa položka pridá.“ | položka je minúty stará a mimo definícií – zákazka ju mať nemôže; archivácia by nechala v cenníku skrytú sirotu |
+| B6 | predpoklad podľa konfigurátora aj veci | aj veta: vec tam má miestnosti podľa kusov (predtým vždy „žiadnu miestnosť“), dlaždica tam na kusy bez miestností (vešiak 01) „… – tam sa ráta na kusy bez miestností.“, a „skontrolujte tabuľku“ iba keď tam miestnosti sú | inak by si veta protirečila ďalej (Umývadlo, Vešiak) |
+| B7 | ľudská veta ako pri dlaždici | „Voľbu „Farebná“ ešte používa rýchly štart Kompletná rekonštrukcia bytu a ďalší výskyt dlaždice Maľba – najprv ju odtiaľ odoberte.“ („dlaždice Maľba“, nie „Maľby“ – názov sa nedá skloňovať všeobecne). Robí to editor (`chybyDefinicie` s pôvodnou definíciou), hláška strážcu v `definicia.ts` sa **nemenila** (server ju ukáže iba pri súbežnej zmene) | – |
+| C7 | `nazovZnacky` v editore definície | čipy, návrhy (datalist), vzor v poli, „Teraz: …“, „Ako pri dlaždici: …“, šablóna názvu („má značku farebná“), podmienky stavu a rady s príkladmi (iba značky, ktoré šablóna pozná). Pre značky volieb navyše mená volieb a dlaždíc definície („farebna“ → „farebná“) – slovo šablóny a slovník majú prednosť. Napísané ľudsky („mokrá miestnosť“) sa uloží ako známa značka. Pole „Značka voľby“ v podmienke ostáva technické (píše sa doň uložená hodnota). Zvyčajné počty a Veci (03, 04 – „wc · WC“) a texty pravidiel súčastí bez zmeny | mimo oblastí zadania (Parametre, Názov, rýchly štart); zmena by menila aj ich E2E |
+| C8 | ukážka z miestností, kam dlaždica ide | `ukazkaMiestnosti`: predvolené miestnosti nad `miestnostiNahladu` (odvodené množstvo = miestnosti zdroja, vec = miesto prvého kusu); nikam = prvé dve; bez šablóny Kúpeľňa a WC (server – názov novej položky – bez zmeny) | – |
+| C9 | sloveso podľa čísla | aj „tá si nechá svoju“ pri 1 zákazke | „tie si nechajú“ pri jednej zákazke |
+| C10 | druhú vetu pri skrytí vynechať | iba pri skrytí; pri zobrazení dovetok ostáva | zadanie |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo admin / rozpočtár vidí, príčina `súbor:riadok`, snímky): `K21/p/NALEZY.md`.
