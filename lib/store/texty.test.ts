@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { malyRozpocet } from '@/lib/testy/operacie'
 
-import { formatujCas, nazovEntity, textKonfliktu } from './texty'
+import { formatujCas, nazovEntity, stavPriListe, textKonfliktu, textNeulozenych, textObnovy, TEXTY, vetaUpravovali, vetaZamknutia } from './texty'
 import type { PamatVyberu } from './vyber'
 import { plytkoRovnake, vyber } from './vyber'
 
@@ -33,7 +33,7 @@ describe('texty obchodu', () => {
       'položku „bez názvu“',
       'sekciu „Druhá“',
       'výmeru „Výmera A“',
-      'modul „Modul 2“',
+      'konfigurátor „Modul 2“',
       'nastavenia zákazky',
       'údaje',
       'údaje',
@@ -90,5 +90,46 @@ describe('výber so stabilnou referenciou', () => {
     expect(plytkoRovnake({ a: 1, c: 2 }, { a: 1, b: 2 })).toBe(false)
     expect(plytkoRovnake<unknown>(null, {})).toBe(false)
     expect(plytkoRovnake<unknown>('a', 'b')).toBe(false)
+  })
+})
+
+describe('texty kola k23', () => {
+  it('Vrátiť / Znova pri konflikte, obnova, neuložené', () => {
+    expect(textKonfliktu('položku „A“', 'Ján', '', 'spat')).toBe('Vrátiť sa nedalo: položku „A“ medzitým zmenil používateľ Ján. Zobrazuje sa aktuálny stav.')
+    expect(textKonfliktu('položku „A“', 'Ján', '2026-11-11T08:00:00Z', 'znova')).toBe(
+      'Zopakovať sa nedalo: položku „A“ medzitým zmenil používateľ Ján 11. 11. 2026 o 09:00. Zobrazuje sa aktuálny stav.',
+    )
+    expect(textObnovy('konfigurátor „Okná“', null)).toBe('Konfigurátor „Okná“ medzitým zmenil iný používateľ. Zobrazuje sa aktuálny stav – vašu predošlú zmenu tam už Vrátiť nevráti.')
+    expect([textNeulozenych(3, true), textNeulozenych(1, false)]).toEqual(['Neuložené (3) – bez pripojenia', 'Neuložené (1) – nepodarilo sa uložiť'])
+  })
+
+  it('kto pred chvíľou upravoval zákazku: nikto, jeden, dvaja, traja', () => {
+    expect(vetaUpravovali([])).toBeNull()
+    expect(vetaUpravovali([{ meno: 'Kópia Admin', kde: 'Elektroinštalácia' }])).toBe('Zákazku pred chvíľou upravoval aj používateľ Kópia Admin (Elektroinštalácia)')
+    expect(vetaUpravovali([{ meno: 'Eva', kde: null }, { meno: 'Ján', kde: 'Výmery' }])).toBe('Zákazku pred chvíľou upravovali aj používatelia Eva a Ján (Výmery)')
+    expect(vetaUpravovali([{ meno: 'A', kde: null }, { meno: 'B', kde: null }, { meno: 'C', kde: 'Ponuka' }])).toBe(
+      'Zákazku pred chvíľou upravovali aj používatelia A, B a C (Ponuka)',
+    )
+  })
+
+  it('uzamknutá verzia: novšia verzia alebo odoslanie, s menom aj bez', () => {
+    expect(vetaZamknutia({ cislo: 3, odoslal: 'Kópia Admin', novsia: { cislo: 4, vytvoril: 'Kópia Admin' } })).toBe(
+      'Verziu 4 medzitým vytvoril používateľ Kópia Admin – vaša posledná zmena sa neuložila.',
+    )
+    expect(vetaZamknutia({ cislo: 3, odoslal: null, novsia: { cislo: 4, vytvoril: null } })).toBe('Verziu 4 medzitým vytvoril iný používateľ – vaša posledná zmena sa neuložila.')
+    expect(vetaZamknutia({ cislo: 3, odoslal: 'Eva', novsia: null })).toBe('Verziu 3 medzitým odoslal klientovi používateľ Eva – vaša posledná zmena sa neuložila.')
+    expect(vetaZamknutia({ cislo: 3, odoslal: null, novsia: null })).toBe('Verziu 3 medzitým odoslal klientovi iný používateľ – vaša posledná zmena sa neuložila.')
+  })
+})
+
+describe('stav ukladania pri lište (kolo k23 a-A2)', () => {
+  const nic = { bezPripojenia: false, dlho: false, prave: false }
+  it('chyba so Skúsiť znova, dlhé ukladanie, krátko Uložené, inak nič', () => {
+    expect(stavPriListe({ stav: 'chyba', zmeny: 3 }, { ...nic, bezPripojenia: true })).toEqual({ text: 'Neuložené (3) – bez pripojenia', skusitZnova: true })
+    expect(stavPriListe({ stav: 'uklada', zmeny: 1 }, nic)).toBeNull()
+    expect(stavPriListe({ stav: 'uklada', zmeny: 1 }, { ...nic, dlho: true })).toEqual({ text: TEXTY.uklada, skusitZnova: false })
+    expect(stavPriListe({ stav: 'ulozene', zmeny: 0 }, nic)).toBeNull()
+    expect(stavPriListe({ stav: 'ulozene', zmeny: 0 }, { ...nic, prave: true })).toEqual({ text: 'Uložené', skusitZnova: false })
+    expect(stavPriListe({ stav: 'konflikt', zmeny: 0 }, { bezPripojenia: true, dlho: true, prave: true })).toBeNull()
   })
 })

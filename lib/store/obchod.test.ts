@@ -195,7 +195,7 @@ describe('ukladanie', () => {
     ok(o.vykonaj(mnozstvo(o, 'x1', '4')))
     ok(o.vykonaj(mnozstvo(o, 'p2', '5')))
     expect(t.volania).toHaveLength(1)
-    expect(o.stav().ukladanie).toEqual({ stav: 'uklada', cakajuce: 3, sprava: TEXTY.uklada })
+    expect(o.stav().ukladanie).toEqual({ stav: 'uklada', cakajuce: 3, zmeny: 3, sprava: TEXTY.uklada })
     expect(t.volania[0]?.davka).toEqual({
       id: 'd1',
       verziaRozpoctuId: 'v1',
@@ -212,7 +212,7 @@ describe('ukladanie', () => {
     await dobehni()
     t.volania[2]?.vyries({ ok: true, verzie: { 'polozka:p2': 2 } })
     await o.cakajNaUlozenie()
-    expect(o.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, sprava: TEXTY.ulozene })
+    expect(o.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, zmeny: 0, sprava: TEXTY.ulozene })
     ok(o.vykonaj(mnozstvo(o, 'p1', '6')))
     expect(t.volania[3]?.davka.ocakavaneVerzie).toEqual({ 'polozka:p1': 2 })
   })
@@ -255,7 +255,7 @@ describe('ukladanie', () => {
     server.vypadok(2)
     ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
     await o.cakajNaUlozenie()
-    expect(o.stav().ukladanie).toEqual({ stav: 'chyba', cakajuce: 1, sprava: TEXTY.chyba })
+    expect(o.stav().ukladanie).toEqual({ stav: 'chyba', cakajuce: 1, zmeny: 1, sprava: TEXTY.chyba })
     // v stave chyby čakanie skončí hneď
     await o.cakajNaUlozenie()
     // nová zmena tej istej bunky: nová dávka (prvá už odišla) a zároveň nový pokus o prvú
@@ -264,7 +264,7 @@ describe('ukladanie', () => {
     expect(o.stav().ukladanie.cakajuce).toBe(2)
     o.zopakujUlozenie()
     await o.cakajNaUlozenie()
-    expect(o.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, sprava: TEXTY.ulozene })
+    expect(o.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, zmeny: 0, sprava: TEXTY.ulozene })
     expect(server.prijate.map((d) => d.id)).toEqual(['d1', 'd1', 'd1', 'd2'])
     expect(pol(server.stav().rozpocet, 'p1')?.mnozstvo).toBe('4')
   })
@@ -307,7 +307,7 @@ describe('ukladanie', () => {
       kto: 'Eva Nováková',
       kedy: '2026-11-11T21:05:00Z',
     })
-    expect(s.ukladanie).toEqual({ stav: 'konflikt', cakajuce: 0, sprava: s.hlaska?.text })
+    expect(s.ukladanie).toEqual({ stav: 'konflikt', cakajuce: 0, zmeny: 0, sprava: s.hlaska?.text })
     // história: kroky p2 a x1 ostali, kroky p1 zmizli
     expect(s.historia).toEqual({ spat: 2, znova: 0 })
     expect(server.stav().rozpocet).toEqual(s.rozpocet)
@@ -318,10 +318,11 @@ describe('ukladanie', () => {
       ...M,
       moduly: M.moduly.map((m) => (m.kod === 'm1' ? { ...m, polozky: m.polozky.map((p) => (p.id === 'p1' ? { ...p, predmet: 'Zmenil iný' } : p)) } : m)),
     })
-    // ďalšie uloženie zruší stav konfliktu, hláška ostane, kým ju UI nezavrie
+    // ďalšia zmena zruší stav konfliktu aj hlášku – oznam pri lište platí, kým používateľ niečo nezmení (kolo k23 a-A3);
+    // inak ju zavrie UI
     ok(o.vykonaj(mnozstvo(o, 'p2', '8')))
     await o.cakajNaUlozenie()
-    expect([o.stav().ukladanie.stav, o.stav().hlaska?.druh]).toEqual(['ulozene', 'konflikt'])
+    expect([o.stav().ukladanie.stav, o.stav().hlaska]).toEqual(['ulozene', null])
     o.zavriHlasku()
     expect(o.stav().hlaska).toBeNull()
   })
@@ -373,8 +374,8 @@ describe('ukladanie', () => {
     await o.cakajNaUlozenie()
     const s = o.stav()
     expect(s.rozpocet).toBe(M)
-    expect([s.rezim, s.ukladanie, s.historia]).toEqual(['zamknute', { stav: 'zamknute', cakajuce: 0, sprava: TEXTY.zamknute }, { spat: 0, znova: 0 }])
-    expect(s.hlaska).toEqual({ druh: 'zamietnute', text: 'Verzia 1 bola odoslaná klientovi.' })
+    expect([s.rezim, s.ukladanie, s.historia]).toEqual(['zamknute', { stav: 'zamknute', cakajuce: 0, zmeny: 0, sprava: TEXTY.zamknute }, { spat: 0, znova: 0 }])
+    expect(s.hlaska).toEqual({ druh: 'zamietnute', text: 'Verzia 1 bola odoslaná klientovi.', dovod: 'zamknute' })
     expect(o.vykonaj(mnozstvo(o, 'p1', '5'))).toEqual({ ok: false, chyba: TEXTY.zamknute })
     expect(o.spat()).toEqual({ ok: false, chyba: TEXTY.zamknute })
     expect(t.volania).toHaveLength(1)
@@ -388,7 +389,7 @@ describe('ukladanie', () => {
     await o.cakajNaUlozenie()
     expect([o.stav().rezim, o.stav().ukladanie.stav, o.stav().rozpocet]).toEqual(['iba-citanie', 'iba-citanie', M])
     const citanie = obchod(M, server.ulozit, { rezim: 'iba-citanie' })
-    expect(citanie.stav().ukladanie).toEqual({ stav: 'iba-citanie', cakajuce: 0, sprava: TEXTY.ibaCitanie })
+    expect(citanie.stav().ukladanie).toEqual({ stav: 'iba-citanie', cakajuce: 0, zmeny: 0, sprava: TEXTY.ibaCitanie })
     expect(citanie.vykonaj(mnozstvo(citanie, 'p1', '3'))).toEqual({ ok: false, chyba: TEXTY.ibaCitanie })
     await citanie.cakajNaUlozenie()
   })
@@ -396,7 +397,7 @@ describe('ukladanie', () => {
   it('staršia verzia zákazky (prezeranie): iba na čítanie s vlastným textom, Späť nič nevráti', () => {
     const server = simulovanyServer(M)
     const stara = obchod(M, server.ulozit, { rezim: 'stara' })
-    expect(stara.stav().ukladanie).toEqual({ stav: 'stara', cakajuce: 0, sprava: TEXTY.stara })
+    expect(stara.stav().ukladanie).toEqual({ stav: 'stara', cakajuce: 0, zmeny: 0, sprava: TEXTY.stara })
     expect(stara.vykonaj(mnozstvo(stara, 'p1', '3'))).toEqual({ ok: false, chyba: TEXTY.stara })
     expect(stara.spat()).toEqual({ ok: false, chyba: TEXTY.stara })
     expect(server.prijate).toHaveLength(0)
@@ -411,7 +412,7 @@ describe('ukladanie', () => {
     await dobehni()
     expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('2')
     expect(pol(o.stav().rozpocet, 'x1')?.mnozstvo).toBe('4')
-    expect(o.stav().hlaska).toEqual({ druh: 'zamietnute', text: 'Množstvo je mimo povoleného rozsahu.' })
+    expect(o.stav().hlaska).toEqual({ druh: 'zamietnute', text: 'Množstvo je mimo povoleného rozsahu.', dovod: 'neplatne' })
     expect(o.stav().historia.spat).toBe(1)
     expect(t.volania.map((v) => v.davka.id)).toEqual(['d1', 'd2'])
     t.volania[1]?.vyries({ ok: true, verzie: { 'polozka:x1': 2 } })
@@ -695,5 +696,144 @@ describe('doplnenie dávky (závislé konfigurátory, docs/KONFIGURATOR-MATERIAL
     o.nastavDoplnenieDavky(h.fn)
     ok(o.vykonaj(vypni))
     expect([h.volania.length, pol(o.stav().rozpocet, 'p1')?.mnozstvo]).toEqual([1, '7'])
+  })
+})
+
+describe('kolo k23 – bez signálu a dvaja naraz', () => {
+  it('snímka nesie id verzie; „Neuložené (N)“ ráta zmeny aj Späť a Znova', async () => {
+    const t = rucnyTransport()
+    const o = obchod(M, t.ulozit)
+    expect(o.stav().verziaRozpoctuId).toBe('v1')
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    ok(o.vykonaj(mnozstvo(o, 'x1', '4')))
+    // rýchla ďalšia zmena tej istej bunky sa zlúči do čakajúcej dávky – ráta sa zmena, nie dávka
+    ok(o.vykonaj(mnozstvo(o, 'x1', '5')))
+    ok(o.spat())
+    ok(o.znova())
+    expect([o.stav().ukladanie.cakajuce, o.stav().ukladanie.zmeny]).toEqual([4, 5])
+    t.volania[0]?.zlyhaj(new Error('offline'))
+    await dobehni()
+    expect(o.stav().ukladanie).toMatchObject({ stav: 'chyba', zmeny: 5 })
+  })
+
+  it('písanie do jedného poľa (rovnaká značka = jeden krok) je jedna zmena; čakajúca dávka bez nového kroku ráta aspoň 1', async () => {
+    const t = rucnyTransport()
+    const h = hodiny()
+    const o = obchod(M, t.ulozit, { hodiny: h.cas })
+    // prvý znak odíde hneď, ďalšie dva sa zlúčia do druhej dávky aj do toho istého kroku
+    for (const q of ['1', '12', '123']) {
+      ok(o.vykonaj(mnozstvo(o, 'p1', q), { znacka: 'pole' }))
+      h.posun(100)
+    }
+    expect([o.stav().historia.spat, o.stav().ukladanie.cakajuce, o.stav().ukladanie.zmeny]).toEqual([1, 2, 1])
+    t.volania[0]?.vyries({ ok: true, verzie: { 'polozka:p1': 2 } })
+    await dobehni()
+    // ostala druhá dávka bez nového kroku – stále „Neuložené (1)“
+    expect([o.stav().ukladanie.cakajuce, o.stav().ukladanie.zmeny]).toEqual([1, 1])
+    // nové pole = nová zmena aj v dávke, ktorá už čaká
+    ok(o.vykonaj(mnozstvo(o, 'p1', '7')))
+    expect(o.stav().ukladanie.zmeny).toBe(1)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '8')))
+    expect(o.stav().ukladanie.zmeny).toBe(2)
+  })
+
+  it('oznam s Vrátiť patrí poslednému kroku; ďalšia zmena, Vrátiť aj Zavrieť ho zrušia', () => {
+    const o = obchod(M, simulovanyServer(M).ulozit)
+    o.ohlas('Bez kroku.')
+    expect(o.stav().hlaska).toEqual({ druh: 'oznam', text: 'Bez kroku.', krok: null })
+    ok(o.vykonaj([{ typ: 'modul.uprav', modul: 'm2', zmeny: { zapnuty: false } }]))
+    o.ohlas('Vypnuté: Modul 2')
+    expect(o.stav().hlaska).toEqual({ druh: 'oznam', text: 'Vypnuté: Modul 2', krok: o.poslednyKrok() })
+    ok(o.spat())
+    expect(o.stav().hlaska).toBeNull()
+    ok(o.znova())
+    o.ohlas('Znova vypnuté')
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    expect(o.stav().hlaska).toBeNull()
+    o.ohlas('Iný oznam')
+    o.zavriHlasku()
+    expect(o.stav().hlaska).toBeNull()
+  })
+
+  it('Vrátiť a Znova pri konflikte povedia pravdu – „Vrátiť sa nedalo: …“', async () => {
+    const server = simulovanyServer(M)
+    const o = obchod(M, server.ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    await o.cakajNaUlozenie()
+    server.inyPouzivatel([{ typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { mnozstvo: '9' } }])
+    ok(o.spat())
+    await o.cakajNaUlozenie()
+    expect(o.stav().hlaska?.text).toBe('Vrátiť sa nedalo: položku „P1“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. Zobrazuje sa aktuálny stav.')
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('9')
+    expect(o.stav().historia).toEqual({ spat: 0, znova: 0 })
+    // Znova po zmene druhého
+    ok(o.vykonaj(mnozstvo(o, 'x1', '5')))
+    ok(o.spat())
+    await o.cakajNaUlozenie()
+    server.inyPouzivatel([{ typ: 'polozka.uprav', modul: 'm2', id: 'x1', zmeny: { mnozstvo: '8' } }])
+    ok(o.znova())
+    await o.cakajNaUlozenie()
+    expect(o.stav().hlaska?.text).toMatch(/^Zopakovať sa nedalo: položku „X1“ medzitým zmenil používateľ Eva Nováková/)
+  })
+
+  it('čerstvý stav: rovnaké verzie nič nezmenia (tá istá snímka); zmena iného sa prevezme a história ostane, kým sa jej netýka', async () => {
+    const server = simulovanyServer(M)
+    const o = obchod(M, server.ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p2', '7')))
+    await o.cakajNaUlozenie()
+    const pred = o.stav()
+    expect(o.prevezmiStav(server.stav(), o.znacka(), 'Ján')).toBe('bez-zmeny')
+    expect(o.stav()).toBe(pred)
+    // iný zmení x1 (história sa ho netýka) – prevzaté bez hlášky, Vrátiť p2 ostáva
+    server.inyPouzivatel([{ typ: 'polozka.uprav', modul: 'm2', id: 'x1', zmeny: { mnozstvo: '6' } }])
+    expect(o.prevezmiStav(server.stav(), o.znacka(), 'Ján')).toBe('prevzate')
+    expect(pol(o.stav().rozpocet, 'x1')?.mnozstvo).toBe('6')
+    expect([o.stav().hlaska, o.stav().historia]).toEqual([null, { spat: 1, znova: 0 }])
+    // ďalšia vlastná zmena ide s novou verziou x1 – bez konfliktu
+    ok(o.vykonaj(mnozstvo(o, 'x1', '2')))
+    await o.cakajNaUlozenie()
+    expect([o.stav().ukladanie.stav, pol(server.stav().rozpocet, 'x1')?.mnozstvo]).toEqual(['ulozene', '2'])
+  })
+
+  it('čerstvý stav: zmena entity z histórie zahodí jej kroky a hláška to povie (s menom aj bez); Znova sa vyprázdni', async () => {
+    const server = simulovanyServer(M)
+    const o = obchod(M, server.ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    ok(o.vykonaj(mnozstvo(o, 'x1', '4')))
+    ok(o.vykonaj(mnozstvo(o, 'p1', '5')))
+    ok(o.spat())
+    await o.cakajNaUlozenie()
+    server.inyPouzivatel([{ typ: 'polozka.uprav', modul: 'm1', id: 'p1', zmeny: { predmet: 'P1 iný' } }])
+    expect(o.prevezmiStav(server.stav(), o.znacka(), 'Ján')).toBe('prevzate')
+    expect(o.stav().hlaska).toEqual({
+      druh: 'konflikt',
+      text: 'Položku „P1 iný“ medzitým zmenil používateľ Ján. Zobrazuje sa aktuálny stav – vašu predošlú zmenu tam už Vrátiť nevráti.',
+      entita: 'polozka:p1',
+      kto: 'Ján',
+    })
+    expect(o.stav().historia).toEqual({ spat: 1, znova: 0 })
+    expect(pol(o.stav().rozpocet, 'p1')).toMatchObject({ predmet: 'P1 iný', mnozstvo: '3' })
+    // bez mena
+    ok(o.vykonaj([{ typ: 'modul.uprav', modul: 'm2', zmeny: { prirazka: '0.3' } }]))
+    await o.cakajNaUlozenie()
+    server.inyPouzivatel([{ typ: 'modul.uprav', modul: 'm2', zmeny: { prirazka: '0.4' } }])
+    o.prevezmiStav(server.stav(), o.znacka())
+    expect(o.stav().hlaska?.text).toBe('Konfigurátor „Modul 2“ medzitým zmenil iný používateľ. Zobrazuje sa aktuálny stav – vašu predošlú zmenu tam už Vrátiť nevráti.')
+  })
+
+  it('čerstvý stav neskoro: zmena od žiadosti alebo čakajúce uloženie – nič sa neprevezme', async () => {
+    const t = rucnyTransport()
+    const o = obchod(M, t.ulozit)
+    const znacka = o.znacka()
+    const iny = aplikujIsto(M, [{ typ: 'polozka.uprav', modul: 'm2', id: 'x1', zmeny: { mnozstvo: '6' } }])
+    const verzie = { ...verzieRozpoctu(iny), 'polozka:x1': 2 }
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    // čaká na uloženie
+    expect(o.prevezmiStav({ rozpocet: iny, verzie }, o.znacka())).toBe('neskoro')
+    t.volania[0]?.vyries({ ok: true, verzie: { 'polozka:p1': 2 } })
+    await o.cakajNaUlozenie()
+    // od žiadosti sa zmenil stav (uloženie)
+    expect(o.prevezmiStav({ rozpocet: iny, verzie }, znacka)).toBe('neskoro')
+    expect(pol(o.stav().rozpocet, 'x1')?.mnozstvo).toBe('2')
   })
 })

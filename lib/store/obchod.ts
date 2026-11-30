@@ -9,7 +9,12 @@
  * - Ukladanie: dávky idú na server v poradí, naraz letí jedna požiadavka; rýchle zmeny tých istých entít sa pred
  *   odoslaním zlúčia. Dávka nesie očakávané verzie dotknutých entít (optimistic locking).
  * - Konflikt: obchod prevezme stav servera, zahodí dávku a ďalšie neuložené zmeny tých istých (alebo inými zmenených)
- *   entít, odstráni z histórie kroky, ktoré už neplatia, a vystaví hlášku, kto a kedy riadok zmenil.
+ *   entít, odstráni z histórie kroky, ktoré už neplatia, a vystaví hlášku, kto a kedy riadok zmenil (pri Vrátiť / Znova
+ *   „Vrátiť sa nedalo: …“ – kolo k23 a-A3). Hláška platí, kým používateľ niečo nezmení alebo ju nezavrie.
+ * - Čerstvý stav zo servera (`prevezmiStav`, kolo k23 a-A3): pri prechode na inú obrazovku a návrate do karty ho rám
+ *   načíta a obchod ho prevezme, iba keď nič nečaká na uloženie a od žiadosti sa nič nezmenilo (`znacka`); kroky
+ *   Vrátiť entít, ktoré zmenil niekto iný, zmiznú a hláška to povie.
+ * - Oznam s Vrátiť (`ohlas`) pre spodnú lištu ľubovoľnej obrazovky – platí pre krok, ktorý je práve posledný.
  * - Návrhy (AI, príkaz, plán sprievodcu) čakajú s rozdielom voči aktuálnemu stavu; prijatie = jedna dávka, jedno Späť.
  * - Doplnenie dávky (`doplnDavku`, `nastavDoplnenieDavky`): pred aplikovaním dávky bez návrhu ju obchod dá doplniť –
  *   rám ňou pripojí zosúladenie závislých konfigurátorov (materiál z prác, docs/KONFIGURATOR-MATERIAL.md §4.2), keď
@@ -30,7 +35,7 @@ import type {
 } from '@/lib/operacie'
 import { aplikujDavku, dotknuteEntity, rozdielDavky, zlucOperacie } from '@/lib/operacie'
 
-import { nazovEntity, textKonfliktu, TEXTY } from './texty'
+import { nazovEntity, textKonfliktu, textObnovy, TEXTY } from './texty'
 import type { Vypocitaj } from './vypocet'
 import { vytvorVypocet } from './vypocet'
 
@@ -50,17 +55,27 @@ export type Ukladanie = {
   stav: StavUkladania
   /** počet dávok, ktoré ešte nie sú uložené (vrátane tej, ktorá práve letí) */
   cakajuce: number
+  /**
+   * počet zmien v neuložených dávkach – „Neuložené (3)“ pri lište (kolo k23 a-A2): krok Vrátiť (písanie do jedného poľa
+   * je jedna zmena), Späť, Znova; aspoň 1, kým niečo čaká
+   */
+  zmeny: number
   /** text stavu pre riadok `role="status"` */
   sprava: string
 }
 
 export type Hlaska = {
-  druh: 'konflikt' | 'zamietnute' | 'chyba'
+  /** `oznam` = veta po čine s Vrátiť (`ohlas`), ostatné = zmena sa neuložila */
+  druh: 'konflikt' | 'zamietnute' | 'chyba' | 'oznam'
   text: string
   /** pri konflikte: entita, kto a kedy (ISO) ju zmenil */
   entita?: KlucEntity
   kto?: string
   kedy?: string
+  /** zamietnutá dávka: dôvod servera – pri „zamknute“ obrazovka zistí najnovšiu verziu (kolo k23 a-B6) */
+  dovod?: 'zamknute' | 'pristup' | 'neplatne'
+  /** oznam: krok histórie, ku ktorému patrí – kým je posledný, Vrátiť = krok späť */
+  krok?: number | null
 }
 
 export type NovyNavrh = {
@@ -81,6 +96,8 @@ export type Navrh = NovyNavrh & {
 }
 
 export type StavObchodu = {
+  /** id verzie rozpočtu, ktorú obchod drží (čerstvý stav, obrazovka s údajmi inej verzie – kolo k23 a-B6) */
+  readonly verziaRozpoctuId: string
   readonly rozpocet: Rozpocet
   /** výsledok enginu pre celú zákazku (aj `moduly[kod]` pre otvorený modul) – počíta sa lenivo a pamätá sa */
   readonly vysledok: VysledokZakazky
@@ -142,6 +159,15 @@ export type MoznostiVykonania = {
 
 export type VysledokVykonania = { ok: true } | { ok: false; chyba: string }
 
+/** Čerstvý stav verzie zo servera (rozpočet a verzie riadkov – `lib/data/pritomnost.ts`). */
+export type CerstvyStav = { rozpocet: Rozpocet; verzie: VerzieEntit }
+
+/**
+ * Výsledok `prevezmiStav`: `neskoro` = medzitým sa niečo zmenilo alebo čaká na uloženie (stav sa neprevzal),
+ * `bez-zmeny` = server má to isté, `prevzate` = obrazovka ukazuje stav servera.
+ */
+export type VysledokPrevzatia = 'neskoro' | 'bez-zmeny' | 'prevzate'
+
 export type Obchod = {
   /** aktuálna snímka stavu (rovnaký objekt, kým sa nič nezmení) */
   stav(): StavObchodu
@@ -164,6 +190,19 @@ export type Obchod = {
   prijmiNavrh(id: string, moznosti?: { znacka?: string }): VysledokVykonania
   zamietniNavrh(id: string): void
   zavriHlasku(): void
+  /**
+   * Oznam s Vrátiť pre spodnú lištu (kolo k23 a-C5 – „Zapnuté: Svietidlá“, a-B7 – „Opravené: …“): patrí kroku, ktorý
+   * je práve posledný (`Hlaska.krok`); ďalšia zmena ho zavrie.
+   */
+  ohlas(text: string): void
+  /** značka stavu – mení sa pri každej zmene snímky; `prevezmiStav` ňou zistí, či sa od žiadosti nič nezmenilo */
+  znacka(): number
+  /**
+   * Prevezme čerstvý stav tej istej verzie zo servera (kolo k23 a-A3), ak od `znacka` nič nepribudlo a nič nečaká na
+   * uloženie: entity s inou verziou riadku prevezme, kroky Vrátiť nad nimi zahodí (hláška s menom `kto`, keď nejaký
+   * zmizol), Znova vyprázdni. Rovnaké verzie = nič (obrazovka nebliká).
+   */
+  prevezmiStav(stav: CerstvyStav, znacka: number, kto?: string | null): VysledokPrevzatia
   /** výsledok jedného modulu (z výsledku zákazky) */
   vysledokModulu(kod: string): VysledokModulu | undefined
   /** nahradí celý stav (iná verzia, obnovenie zo servera); zahodí históriu, front a návrhy */
@@ -191,6 +230,8 @@ type Cakajuca = {
   entity: Set<KlucEntity>
   /** dávka už raz odišla (server ju mohol uložiť) – nesmie sa do nej nič zlúčiť */
   odoslana: boolean
+  /** koľko zmien (nový krok histórie, Späť, Znova) je v dávke zlúčených */
+  pocet: number
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -238,6 +279,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   let pamatNavrhov: { r: Rozpocet; zoznam: typeof navrhy; vysledok: Navrh[] } | null = null
   /** zvýši sa pri nahradení stavu – odpovede na staršie požiadavky sa zahodia */
   let generacia = 0
+  /** zvýši sa pri každej novej snímke (`znacka`, `prevezmiStav`) */
+  let poradie = 0
 
   const posluchaci = new Set<() => void>()
   const cakajuci: (() => void)[] = []
@@ -286,9 +329,11 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     const r = rozpocet
     const zoznam = navrhy
     const stav = stavUkladania()
-    const ukladanie: Ukladanie = { stav, cakajuce: fronta.length, sprava: textStavu(stav) }
+    const zmeny = Math.max(fronta.reduce((n, d) => n + d.pocet, 0), fronta.length > 0 ? 1 : 0)
+    const ukladanie: Ukladanie = { stav, cakajuce: fronta.length, zmeny, sprava: textStavu(stav) }
     const historia = { spat: spat.length, znova: znova.length }
     return {
+      verziaRozpoctuId,
       rozpocet: r,
       poslednyKrok: spat.at(-1)?.id ?? null,
       get vysledok() {
@@ -301,6 +346,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
         predosla &&
         predosla.ukladanie.stav === ukladanie.stav &&
         predosla.ukladanie.cakajuce === ukladanie.cakajuce &&
+        predosla.ukladanie.zmeny === ukladanie.zmeny &&
         predosla.ukladanie.sprava === ukladanie.sprava
           ? predosla.ukladanie
           : ukladanie,
@@ -312,6 +358,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   }
 
   function zmena(): void {
+    poradie++
     snimka = vytvorSnimku(snimka)
     for (const p of [...posluchaci]) p()
     // front sa pri zamknutí vyprázdni, takže stačí prázdny front alebo chyba siete
@@ -322,7 +369,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
 
   // ---------------------------------------------------------------------------------------------------------- front
 
-  function zarad(operacie: Operacia[], zdroj: ZdrojZmeny, spatZnova: Davka['spatZnova'], navrhId: string | null): void {
+  /** `novyKrok` = zmena pridala krok histórie (nie pokračovanie písania do toho istého poľa) – ráta sa do „Neuložené (N)“. */
+  function zarad(operacie: Operacia[], zdroj: ZdrojZmeny, spatZnova: Davka['spatZnova'], navrhId: string | null, novyKrok = true): void {
     const entity = new Set(dotknuteEntity(operacie))
     const koniec = fronta[fronta.length - 1]
     const zlucit =
@@ -335,8 +383,9 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       rovnakeMnoziny(koniec.entity, entity)
     if (zlucit) {
       koniec.operacie = zlucOperacie([...koniec.operacie, ...operacie])
+      if (novyKrok) koniec.pocet++
     } else {
-      fronta.push({ id: noveId(), operacie, zdroj, spatZnova, navrhId, entity, odoslana: false })
+      fronta.push({ id: noveId(), operacie, zdroj, spatZnova, navrhId, entity, odoslana: false, pocet: novyKrok ? 1 : 0 })
     }
   }
 
@@ -410,7 +459,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     verzie = { ...server.verzie }
     potvrdeny = server.rozpocet
     prestav(server.rozpocet, zahodene)
-    konflikt = textKonfliktu(nazov, v.kto, v.kedy)
+    // neuložené Vrátiť / Znova povie pravdu, nie „vaša posledná zmena“ (kolo k23 a-A3)
+    konflikt = textKonfliktu(nazov, v.kto, v.kedy, d.spatZnova)
     hlaska = { druh: 'konflikt', text: konflikt, entita: v.entita, kto: v.kto, kedy: v.kedy }
   }
 
@@ -430,7 +480,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     }
     if (v.dovod === 'neplatne') {
       prestav(potvrdeny, new Set(d.entity))
-      hlaska = { druh: 'zamietnute', text: v.sprava }
+      hlaska = { druh: 'zamietnute', text: v.sprava, dovod: v.dovod }
       return
     }
     // zamknutá verzia alebo rola bez práva meniť: všetky neuložené zmeny sa vrátia
@@ -440,7 +490,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     spat = []
     znova = []
     posledna = null
-    hlaska = { druh: 'zamietnute', text: v.sprava }
+    hlaska = { druh: 'zamietnute', text: v.sprava, dovod: v.dovod }
   }
 
   // ---------------------------------------------------------------------------------------------------------- akcie
@@ -462,7 +512,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     const znacka = m.znacka ?? null
     const vrch = spat[spat.length - 1]
     const entity = new Set(dotknuteEntity(ops))
-    if (vrch && znacka !== null && posledna?.znacka === znacka && vrch.znacka === znacka && cas - posledna.cas < okno) {
+    const zlucitKrok = Boolean(vrch && znacka !== null && posledna?.znacka === znacka && vrch.znacka === znacka && cas - posledna.cas < okno)
+    if (vrch && zlucitKrok) {
       vrch.dopredu = zlucOperacie([...vrch.dopredu, ...ops])
       vrch.spat = zlucOperacie([...v.inverzne, ...vrch.spat])
       for (const k of entity) vrch.entity.add(k)
@@ -473,8 +524,10 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     posledna = { znacka, cas }
     znova = []
     konflikt = null
+    // hláška (aj oznam s Vrátiť) platí, kým používateľ niečo nezmení
+    hlaska = null
     rozpocet = v.rozpocet
-    zarad(ops, m.zdroj ?? 'rucne', null, m.navrhId ?? null)
+    zarad(ops, m.zdroj ?? 'rucne', null, m.navrhId ?? null, !zlucitKrok)
     odosli()
     zmena()
     return { ok: true }
@@ -495,6 +548,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     }
     kam.push(krok)
     konflikt = null
+    hlaska = null
     if (v.rozpocet !== rozpocet) {
       rozpocet = v.rozpocet
       zarad(operacie, 'rucne', smer, null)
@@ -529,6 +583,26 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     platitelDph = p
     pamatNavrhov = null
     zmena()
+  }
+
+  function prevezmiStav(s: CerstvyStav, znackaZiadosti: number, kto: string | null = null): VysledokPrevzatia {
+    if (znackaZiadosti !== poradie || letiaca !== null || fronta.length > 0) return 'neskoro'
+    const zmenene = new Set<KlucEntity>()
+    for (const k of new Set([...Object.keys(s.verzie), ...Object.keys(verzie)])) {
+      if (s.verzie[k] !== verzie[k]) zmenene.add(k)
+    }
+    if (zmenene.size === 0) return 'bez-zmeny'
+    // prvý krok Vrátiť (od posledného), ktorý zmizne – veta menuje jeho entitu
+    const zahodeny = spat.findLast((k) => prienik(k.entity, zmenene))
+    const entita = zahodeny && [...zahodeny.entity].find((k) => zmenene.has(k))
+    const nazov = entita && nazovEntity(entita, s.rozpocet, rozpocet)
+    verzie = { ...s.verzie }
+    potvrdeny = s.rozpocet
+    prestav(s.rozpocet, zmenene)
+    konflikt = null
+    if (nazov) hlaska = { druh: 'konflikt', text: textObnovy(nazov, kto), entita, ...(kto ? { kto } : {}) }
+    zmena()
+    return 'prevzate'
   }
 
   function nahradStav(s: PociatocnyStav): void {
@@ -581,6 +655,12 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       konflikt = null
       zmena()
     },
+    ohlas(text) {
+      hlaska = { druh: 'oznam', text, krok: spat.at(-1)?.id ?? null }
+      zmena()
+    },
+    znacka: () => poradie,
+    prevezmiStav,
     vysledokModulu: (kod) => snimka.vysledok.moduly[kod],
     nahradStav,
     nastavPlatitelaDph,

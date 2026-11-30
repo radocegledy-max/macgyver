@@ -24,6 +24,8 @@ export const TEXTY = {
   krokNeplatny: 'Tento krok sa už nedá vrátiť, lebo sa medzitým zmenili súvisiace údaje.',
   navrhNeexistuje: 'Návrh už nie je k dispozícii.',
   skusitZnova: 'Skúsiť znova',
+  /** krátko pri spodnej lište po uložení zmien, ktoré čakali (bez pripojenia, pomalá sieť – kolo k23 a-A2) */
+  ulozeneKratko: 'Uložené',
 } as const
 
 const CAS = new Intl.DateTimeFormat('en-GB', {
@@ -58,16 +60,93 @@ export function nazovEntity(kluc: KlucEntity, ...rozpocty: Rozpocet[]): string {
       const v = r.vymery.find((x) => x.kod === id)
       if (v) return `výmeru „${v.nazov}“`
     } else if (typ === 'modul') {
+      // v rozhraní je modul „konfigurátor“ (kolo k23 a-A3 – oznam konfliktu pri lište)
       const m = r.moduly.find((x) => x.kod === id)
-      if (m) return `modul „${m.nazov}“`
+      if (m) return `konfigurátor „${m.nazov}“`
     }
   }
   return typ === 'rozpocet' ? 'nastavenia zákazky' : 'údaje'
 }
 
-/** „Položku „Stierkovanie stien“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. …“ */
-export function textKonfliktu(nazov: string, kto: string, kedy: string): string {
+const velkym = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/**
+ * „Položku „Stierkovanie stien“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. …“. Keď sa neuložilo
+ * Vrátiť (Znova), veta to povie – nie ticho (kolo k23 a-A3): „Vrátiť sa nedalo: položku … medzitým zmenil …“.
+ */
+export function textKonfliktu(nazov: string, kto: string, kedy: string, cin: 'spat' | 'znova' | null = null): string {
   const cas = formatujCas(kedy)
-  const objekt = nazov.charAt(0).toUpperCase() + nazov.slice(1)
-  return `${objekt} medzitým zmenil používateľ ${kto}${cas ? ` ${cas}` : ''}. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.`
+  const kto2 = `používateľ ${kto}${cas ? ` ${cas}` : ''}`
+  if (cin) return `${cin === 'spat' ? 'Vrátiť' : 'Zopakovať'} sa nedalo: ${nazov} medzitým zmenil ${kto2}. Zobrazuje sa aktuálny stav.`
+  return `${velkym(nazov)} medzitým zmenil ${kto2}. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.`
+}
+
+/**
+ * Čerstvý stav zo servera zahodil kroky Vrátiť, lebo ich entitu medzitým zmenil niekto iný (kolo k23 a-A3): „Konfigurátor
+ * „Elektroinštalácia“ medzitým zmenil používateľ Kópia Admin. Zobrazuje sa aktuálny stav – vašu predošlú zmenu tam
+ * už Vrátiť nevráti.“ Bez mena „iný používateľ“.
+ */
+export function textObnovy(nazov: string, kto: string | null): string {
+  return `${velkym(nazov)} medzitým zmenil ${kto ? `používateľ ${kto}` : 'iný používateľ'}. Zobrazuje sa aktuálny stav – vašu predošlú zmenu tam už Vrátiť nevráti.`
+}
+
+/** „Neuložené (3) – bez pripojenia“ pri spodnej lište (kolo k23 a-A2); `zmeny` = počet neuložených zmien. */
+export function textNeulozenych(zmeny: number, bezPripojenia: boolean): string {
+  return `Neuložené (${zmeny}) – ${bezPripojenia ? 'bez pripojenia' : 'nepodarilo sa uložiť'}`
+}
+
+/** Kto na zákazke pred chvíľou robil (z histórie zmien – `lib/data/jadro/pritomnost.ts`): meno a kde (konfigurátor, Výmery). */
+export type OsobaNaZakazke = { meno: string; kde: string | null }
+
+const zoznamSA = (casti: readonly string[]) => (casti.length < 2 ? casti.join('') : `${casti.slice(0, -1).join(', ')} a ${casti.at(-1)}`)
+
+/**
+ * Tichý riadok v hlavičke zákazky (kolo k23 a-A3): „Zákazku pred chvíľou upravoval aj používateľ Kópia Admin
+ * (Elektroinštalácia)“; viac ľudí „… upravovali aj používatelia A (Výmery) a B“. Nikto iný → null. „používateľ“ ako
+ * v hláške konfliktu – sloveso nezávisí od rodu mena.
+ */
+export function vetaUpravovali(osoby: readonly OsobaNaZakazke[]): string | null {
+  if (osoby.length === 0) return null
+  const zoznam = zoznamSA(osoby.map((o) => (o.kde ? `${o.meno} (${o.kde})` : o.meno)))
+  return osoby.length === 1 ? `Zákazku pred chvíľou upravoval aj používateľ ${zoznam}` : `Zákazku pred chvíľou upravovali aj používatelia ${zoznam}`
+}
+
+/** Verziu, v ktorej rozpočtár pracoval, medzitým niekto odoslal (a možno vytvoril novšiu) – odpoveď servera „uzamknutá“. */
+export type ZamknutieVerzie = {
+  /** číslo verzie, v ktorej rozpočtár pracoval */
+  cislo: number
+  /** kto ju odoslal (null = nevedno) */
+  odoslal: string | null
+  /** novšia verzia, ak už je (kolo k23 a-B6) */
+  novsia: { cislo: number; vytvoril: string | null } | null
+}
+
+const ktoSlovom = (meno: string | null) => (meno ? `používateľ ${meno}` : 'iný používateľ')
+
+/**
+ * Veta oznamu pri lište po odpovedi „uzamknutá“ (kolo k23 a-B6): „Verziu 4 medzitým vytvoril používateľ Kópia Admin –
+ * vaša posledná zmena sa neuložila.“ (čin „Otvoriť verziu 4“ pridá obrazovka), bez novšej „Verziu 3 medzitým odoslal
+ * klientovi používateľ … – vaša posledná zmena sa neuložila.“
+ */
+export function vetaZamknutia(z: ZamknutieVerzie): string {
+  if (z.novsia) return `Verziu ${z.novsia.cislo} medzitým vytvoril ${ktoSlovom(z.novsia.vytvoril)} – vaša posledná zmena sa neuložila.`
+  return `Verziu ${z.cislo} medzitým odoslal klientovi ${ktoSlovom(z.odoslal)} – vaša posledná zmena sa neuložila.`
+}
+
+/** Riadok stavu ukladania pri spodnej lište (kolo k23 a-A2): text a či ponúknuť „Skúsiť znova“. */
+export type StavPriListe = { text: string; skusitZnova: boolean }
+
+/**
+ * Stav ukladania pri spodnej lište – tichý text, žiadny poplach (kolo k23 a-A2): chyba → „Neuložené (3) – bez
+ * pripojenia“ so „Skúsiť znova“; ukladanie, ktoré trvá (`dlho` – po chvíli alebo po chybe) → „Ukladá sa…“; krátko po
+ * uložení toho, čo bolo vidno (`prave`) → „Uložené“; bežné rýchle uloženie nič (obrazovka nebliká).
+ */
+export function stavPriListe(
+  u: { stav: string; zmeny: number },
+  { bezPripojenia, dlho, prave }: { bezPripojenia: boolean; dlho: boolean; prave: boolean },
+): StavPriListe | null {
+  if (u.stav === 'chyba') return { text: textNeulozenych(u.zmeny, bezPripojenia), skusitZnova: true }
+  if (u.stav === 'uklada' && dlho) return { text: TEXTY.uklada, skusitZnova: false }
+  if (u.stav === 'ulozene' && prave) return { text: TEXTY.ulozeneKratko, skusitZnova: false }
+  return null
 }
