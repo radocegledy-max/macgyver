@@ -13,7 +13,7 @@ import { pravidlaModulu, zodpoveda } from '@/lib/ai/suvislosti'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
 import type { KrokSkriptu, PolozkaKroku } from './kroky'
 import type { PredvoleneKonfiguratora } from './zo-zakazky'
-import { percenta } from './texty'
+import { percenta, vKonfiguratore } from './texty'
 import { zZo } from '@/lib/konfigurator/skladanie'
 
 /** Prahy rozboru – jediné miesto (zadanie: aspoň 3 zákazky a 60 %; zvyčajne aj aspoň 3 výskyty a 80 %). */
@@ -100,9 +100,12 @@ export type NavrhZvyklosti = {
   dokaz: Dokaz
 }
 
-/** „v 5 zo 6 ponúk“ */
-export function textDokazu(x: Pick<Dokaz, 'pocet' | 'z'>): string {
-  return `v ${x.pocet} ${zZo(x.z)} ${x.z} ${x.z === 1 ? 'ponuky' : 'ponúk'}`
+/**
+ * „v 5 zo 6 ponúk“; s `ak` (zvyčajne aj – dôkaz sa ráta iba z ponúk s položkou A) „v 3 z 3 ponúk s položkou
+ * „Zrkadlo““ – inak by „3 z 3“ pôsobilo ako všetky ponuky firmy (kolo k23 b-C9).
+ */
+export function textDokazu(x: Pick<Dokaz, 'pocet' | 'z'>, ak?: string): string {
+  return `v ${x.pocet} ${zZo(x.z)} ${x.z} ${x.z === 1 ? 'ponuky' : 'ponúk'}${ak ? ` s položkou „${ak}“` : ''}`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -216,7 +219,7 @@ function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti
       druh: 'skript',
       odtlacok: odtlacok('skript', s.kod, [...ids].sort()),
       modul: s.kod,
-      veta: `${plural(ids.length, 'položka', 'položky', 'položiek')} v ${nazovKonf} dávate do ponuky spolu – skript ich pridá jedným klikom.`,
+      veta: `${plural(ids.length, 'položka', 'položky', 'položiek')} ${vKonfiguratore(nazovKonf)} dávate do ponuky spolu – skript ich pridá jedným klikom.`,
       obsah: { druh: 'skript', nazov, frazy: [], kroky },
       dokaz: { pocet, z, zakazky },
     },
