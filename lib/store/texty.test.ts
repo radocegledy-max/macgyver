@@ -42,6 +42,9 @@ describe('texty obchodu', () => {
     ])
     // hľadá sa postupne v stave servera aj v stave klienta
     expect(nazovEntity('polozka:p1', { ...r, moduly: [] }, r)).toBe('položku „P1“')
+    // miestnosť (kolo k23)
+    const sMiestnostou = { ...r, miestnosti: [{ kod: 'm1', nazov: 'WC', poradie: 1, dlzka: '1', sirka: '1', vyska: null, dvere: 1, okna: 0, znacky: [] }] }
+    expect([nazovEntity('miestnost:m1', sMiestnostou), nazovEntity('miestnost:m9', sMiestnostou)]).toEqual(['miestnosť „WC“', 'údaje'])
   })
 
   it('hláška konfliktu s časom aj bez neho', () => {

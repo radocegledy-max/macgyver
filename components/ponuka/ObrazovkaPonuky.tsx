@@ -349,7 +349,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         )}
       </div>
       <StavUkladania bezVerzie={verzia.uzamknuta || !verzia.posledna} />
-      <RiadokStavu hlasenie={hlasenie} />
+      {/* oznam s Vrátiť po čine, ktorý server odmietol (verziu medzitým odoslal iný – kolo k23 a-B6), už neplatí */}
+      <RiadokStavu hlasenie={hlasenie?.akcia && !menitelna ? null : hlasenie} />
 
       {inaVerzia ? (
         <p role="status" data-rz="nacitava-verziu" className="mt-6 text-sm font-medium text-ink-2">

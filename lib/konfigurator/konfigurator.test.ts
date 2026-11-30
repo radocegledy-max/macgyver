@@ -15,6 +15,7 @@ import {
   STITOK_CHYBA_NAKUP,
   stitkyRiadku,
   stitokBezCeny,
+  stitokBezNakupu,
   textBezCeny,
   ukazovateleDetailu,
   vzhladRiadku,
@@ -132,6 +133,7 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
     expect(chybaNakup(vPevna)).toBe(true)
     expect(texty(stitkyRiadku(pevna, vPevna, nazovVymery(vzor), true))).toEqual(['pevná predajná cena', STITOK_CHYBA_NAKUP, '[Doplniť cenu]'])
     expect(STITOK_CHYBA_NAKUP).toBe('chýba nákup – bez neho sa riadok neráta')
+    expect(stitokBezNakupu(1)).toBe(`1${NB}bez nákupu`)
     // generovaný riadok s cenou bez nákupu
     expect(texty(stitkyRiadku({ ...pevna, konfigKluc: 'v1:hlavny' }, vPevna, nazovVymery(vzor), true))).toEqual([
       'z konfigurátora',

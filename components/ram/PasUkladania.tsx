@@ -118,7 +118,7 @@ function RiadokUlozeniaObchodu({ obchod }: { obchod: Obchod }) {
   return (
     <div role="status" data-rz="stav-ulozenia" data-stav={ukladanie.stav} className="contents">
       {riadok && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 px-1 text-[13px] font-semibold text-ink-2">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-ink-2">
           <span>{riadok.text}</span>
           {riadok.skusitZnova && (
             <>

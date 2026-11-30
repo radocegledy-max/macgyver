@@ -75,9 +75,12 @@ const POLIA: readonly { pole: CiselnePoleMiestnosti; popis: string; jednotka: st
 const ROZMERY: readonly RozmerMiestnosti[] = ['dlzka', 'sirka', 'vyska']
 const POPIS_ROZMERU: Record<RozmerMiestnosti, string> = { dlzka: 'Dĺžka', sirka: 'Šírka', vyska: 'Výška' }
 
-/** Tichý čin vo vete pod riadkom („Opraviť“): podčiarknutý, cieľ dotyku 44 px bez zvýšenia riadku. */
+/**
+ * Tichý čin vo vete pod riadkom („Opraviť“): podčiarknutý, cieľ dotyku 44 px – riadok vety je vysoký ako cieľ (dve vety
+ * pod sebou by sa inak cieľmi prekrývali – axe target-size).
+ */
 const CIN_VETY =
-  '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
+  'inline-flex min-h-11 items-center rounded-lg px-1 font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
 
 /** Značka histórie písania do jedného poľa (rovnaká značka = jeden krok Vrátiť zmenu). */
 const znackaPola = (kod: string, pole: string) => `miestnost:${kod}:${pole}`

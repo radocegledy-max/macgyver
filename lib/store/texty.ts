@@ -46,7 +46,10 @@ export function formatujCas(iso: string): string {
   return `${Number(casti.day)}. ${Number(casti.month)}. ${casti.year} o ${casti.hour}:${casti.minute}`
 }
 
-/** Entita v akuzatíve pre hlášku: „položku „Stierkovanie stien““, „výmeru „Plocha stien““, „nastavenia zákazky“. */
+/**
+ * Entita v akuzatíve pre hlášku: „položku „Stierkovanie stien““, „výmeru „Plocha stien““, „miestnosť „WC““,
+ * „konfigurátor „Okná““, „nastavenia zákazky“.
+ */
 export function nazovEntity(kluc: KlucEntity, ...rozpocty: Rozpocet[]): string {
   const { typ, id } = rozlozKluc(kluc)
   for (const r of rozpocty) {
@@ -59,6 +62,10 @@ export function nazovEntity(kluc: KlucEntity, ...rozpocty: Rozpocet[]): string {
     } else if (typ === 'vymera') {
       const v = r.vymery.find((x) => x.kod === id)
       if (v) return `výmeru „${v.nazov}“`
+    } else if (typ === 'miestnost') {
+      // miestnosť zo Výmer (kolo k23 a-A3 – dvaja naraz v jednom byte)
+      const m = r.miestnosti.find((x) => x.kod === id)
+      if (m) return `miestnosť „${m.nazov}“`
     } else if (typ === 'modul') {
       // v rozhraní je modul „konfigurátor“ (kolo k23 a-A3 – oznam konfliktu pri lište)
       const m = r.moduly.find((x) => x.kod === id)

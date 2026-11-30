@@ -288,6 +288,11 @@ export function stitokBezCeny(pocet: number): string {
   return pocet + NB + 'bez ceny'
 }
 
+/** „1 bez nákupu“ – štítok hlavičky sekcie pri riadkoch s cenou, ktorým chýba nákup (kolo k23 a-A1, nie „bez ceny“). */
+export function stitokBezNakupu(pocet: number): string {
+  return pocet + NB + 'bez nákupu'
+}
+
 /** Ďalšia položka bez ceny v poradí modulu (`nextMiss`, Main:1671): index cyklicky. */
 export function dalsiaBezCeny(idsBezCeny: readonly string[], index: number): { id: string; dalsiIndex: number } | null {
   if (idsBezCeny.length === 0) return null

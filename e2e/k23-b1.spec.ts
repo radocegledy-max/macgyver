@@ -302,6 +302,9 @@ test('a-A1 pevná predajná bez nákupu: štítok „chýba nákup – bez neho 
   const riadok = page.locator('[data-row]').filter({ hasText: nazov })
   await expect(riadok).toContainText('chýba nákup – bez neho sa riadok neráta')
   await expect(riadok).not.toContainText('bez ceny')
+  // štítok sekcie ich ráta zvlášť – „1 bez nákupu“, nie „bez ceny“
+  await expect(hlavicka).toContainText(obsahuje('1 bez nákupu'))
+  await expect(hlavicka).not.toContainText('bez ceny')
   // Doplniť cenu: focus do Nákup / MJ (od 1 024 px bunka riadku so štítkom, pod ním detail s formulárom)
   await riadok.getByRole('button', { name: 'Doplniť cenu' }).click()
   await expect(page.getByRole('textbox', { name: jeMobil(page) ? /^Nákup \/ MJ/ : `Nákup za MJ – ${nazov}` }).first()).toBeFocused()
