@@ -653,7 +653,7 @@ test('súbeh dvoch okien: jedno odoberie miestnosť, druhé píše do mriežky �
   await obyvacka.fill('8')
   await obyvacka.press('Tab')
   await cakajNaUlozenie(page)
-  await expect(page.locator('[data-rz="hlaska-ukladania"]')).not.toContainText('medzitým zmenil')
+  await expect(page.locator('[data-rz="hlaska-ukladania"]')).toHaveCount(0)
   const r = await rozpocetZakazkyK7(id)
   expect(r.miestnosti.some((m) => m.kod === 'm2')).toBe(false)
   expect(r.moduly.find((m) => m.kod === KOD)?.konfig?.dlazdice.zasuvky?.vyskyty[0]?.rozmiestnenie?.miestnosti).toMatchObject({ m1: '8', m2: '7' })
