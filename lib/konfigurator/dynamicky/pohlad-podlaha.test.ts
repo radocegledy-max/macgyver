@@ -133,7 +133,7 @@ describe('karty volieb', () => {
     const r = pridajVlastnuKartu(kontext(), prazdnyKonfig05(), 'podlaha', { nazov: 'Korok', a: null, b: null, cena: '35', percento: null, vyska: null }, { snimka: undefined, prirazka: PRIRAZKA_05 })
     if (!r.ok) throw new Error(r.chyba)
     const korok = kartyVolieb(z(r.konfig), dl('podlaha'), { vyskyty: {} }, {}, POLOZKY).at(-1)
-    expect([korok?.nazov, n(korok?.popis ?? ''), n(korok?.cena ?? ''), korok?.stitok.text, korok?.vlastna]).toEqual(['Korok', 'vlastná podlaha · zadaná v tejto zákazke', '35,00 € / m²', 'vlastná', true])
+    expect([korok?.nazov, n(korok?.popis ?? ''), n(korok?.cena ?? ''), korok?.stitok.text, korok?.vlastna]).toEqual(['Korok', 'vlastná voľba · zadaná v tejto zákazke', '35,00 € / m²', 'vlastná', true])
   })
 
   it('údaje položky: rozmer „1292x193x10“ → „1292 × 193 × 10 mm“, iný text ostane; prázdne časti vypadnú', () => {

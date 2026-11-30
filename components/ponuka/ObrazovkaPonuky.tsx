@@ -31,11 +31,15 @@ import {
   ADRESA_NAHLADU,
   ADRESA_XLSX,
   adresaPdf,
+  nalezCien,
   nalezyHlavicky,
   obsahPonuky,
   oznacenieKonfiguratora,
+  OZNAM_PRENESENIA,
+  oznamNacitaniaCien,
   skokBrzdy,
   vetaStavuVerzie,
+  zmenaPrenesenia,
   zmenaVPonuke,
   type Brzda,
   type ChybaHlavicky,
@@ -48,6 +52,7 @@ import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
 import { KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
 import { suvislostiModulu } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { maInuCenu, nacitanieCien, type CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
 import { Vypnute, ZoznamPonuky } from './ZoznamPonuky'
@@ -98,6 +103,11 @@ export type ObrazovkaPonukyProps = {
   zoSnimky?: boolean
   /** dve posledné verzie zákazky – zhrnutie zmien v paneli Agent (null / vynechané = jedna verzia) */
   porovnanieVerzii?: RegistraciaObrazovky['porovnanie']
+  /**
+   * dnešné ceny cenníka po konfigurátoroch (kolo k23 R7 – bod „N položiek má v cenníku inú cenu · Načítať všetky“);
+   * iba rozpracovaná verzia s úpravami, inak null / vynechané
+   */
+  cenyCennika?: CenyCennika | null
 }
 
 type OtvorenyDialog = { druh: 'klient'; fokus: FokusUpravy } | { druh: 'dph' } | { druh: 'prirazka'; kod: string } | null
@@ -114,6 +124,12 @@ function RiadokHlavicky({ h }: { h: HlavickaObrazovky }) {
       <span className="whitespace-nowrap">ponuka {h.cisloPonuky}</span>
     </span>
   )
+}
+
+/** Id nových riadkov pri náhľade načítania cien (bod Kontroly – nič sa neukladá; ostré id dá čin). */
+const idNahladu = () => {
+  let n = 0
+  return () => `nahlad-${++n}`
 }
 
 /** Tichý čin v boxe Odoslanie (Náhľad pre klienta, Excel): riadok cez celú šírku boxu s ikonou vpravo. */
@@ -143,7 +159,7 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
  * a vetu „<Firma> nie je platiteľ DPH – ponuka je bez DPH.“ namiesto DPH so „Zmeniť“; prenesenie daňovej povinnosti
  * sa neuplatní (ani upozornenie kontroly na IČ DPH klienta). Súčty počíta obchod (engine s platiteľom z rámu).
  */
-export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false, porovnanieVerzii = null }: ObrazovkaPonukyProps) {
+export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false, porovnanieVerzii = null, cenyCennika = null }: ObrazovkaPonukyProps) {
   // panel Agent: texty pre klienta (text ponuky, e-mail, zhrnutie zmien medzi dvoma poslednými verziami)
   useAgentObrazovky({ porovnanie: porovnanieVerzii })
   const router = useRouter()
@@ -183,7 +199,16 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const smieOdoslat = upravy && smieOdoslatVerziu
   const veta = vetaStavuVerzie(verzia)
   const prazdna = obsah.vPonuke.length === 0
-  const nalezy = smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie) : []
+  // ceny v zákazke (kolo k23 R7): konfigurátory v ponuke, ktorých snímka má inú cenu než dnešný cenník (rozpracovaná verzia)
+  const kodyVPonuke = obsah.vPonuke.map((r) => r.kod).join(' ')
+  const nalezCenyZakazky = useMemo(
+    () =>
+      smieOdoslat && cenyCennika && kodyVPonuke && maInuCenu(rozpocet, cenyCennika, kodyVPonuke.split(' '))
+        ? nalezCien(nacitanieCien(rozpocet, konfiguratory.definicie, cenyCennika, idNahladu(), kodyVPonuke.split(' ')))
+        : null,
+    [smieOdoslat, cenyCennika, kodyVPonuke, rozpocet, konfiguratory.definicie],
+  )
+  const nalezy = [...(smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie, obsah.sucty.platitelDph) : []), ...(nalezCenyZakazky ? [nalezCenyZakazky] : [])]
   // súvislosti prepojenia po miestnostiach (kolo k16 – podlaha 05 a pokládka v 01) a kolo k17 celá rodina (veci,
   // plochy, zhoda počtov, súvislosti zákazky): skok do konfigurátora, kde sa rieši; nič neblokuje PDF ani odoslanie
   const suvislosti = useMemo<NalezSuvislosti[]>(
@@ -195,12 +220,14 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         : [],
     [smieOdoslatVerziu, obsah.vPonuke, rozpocet, konfiguratory.definicie],
   )
-  const pripravena = obsah.brzdy.length === 0 && nalezy.length === 0 && suvislosti.length === 0
-  // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení ani ceny
-  // „príklad“ medzi ne nepatria – ponuka je s nimi úplná, len ich treba overiť)
-  const chybaVPdf = obsah.brzdy.some((b) => !b.ibaPriklad) || nalezy.some((n) => n.kluc !== 'icDph')
+  // tichý bod (prenesenie daňovej povinnosti – kolo k23 a-B9) nebrzdí „Ponuka je pripravená“
+  const pripravena = obsah.brzdy.length === 0 && nalezy.every((n) => n.tichy) && suvislosti.length === 0
+  // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení, ceny „príklad“ ani
+  // ceny, ktoré sa v cenníku zmenili, medzi ne nepatria – ponuka je s nimi úplná, len ich treba overiť)
+  const chybaVPdf = obsah.brzdy.some((b) => !b.ibaPriklad) || nalezy.some((n) => n.kluc !== 'icDph' && n.kluc !== 'ceny' && !n.tichy)
   const upozornuje = [
     obsah.brzdy.some((b) => b.ibaPriklad) && 'ceny označené „príklad“',
+    nalezy.some((n) => n.kluc === 'ceny') && 'ceny, ktoré sa v cenníku zmenili',
     nalezy.some((n) => n.kluc === 'icDph') && 'IČ DPH klienta pri prenesení daňovej povinnosti',
     // kolo k16 iba podlahy a pokládka; kolo k17 aj veci, zhody počtov a súvislosti zákazky – veta podľa toho, čo je
     suvislosti.length > 0 && (suvislosti.every((x) => x.kluc.endsWith(':bezPokladky') || x.kluc.endsWith(':bezPodlahy')) ? 'podlahy a ich pokládku' : 'súvislosti medzi konfigurátormi'),
@@ -234,6 +261,34 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       fokusNa('[data-rz="vypnute-z-ponuky"] button')
       setHlasenie({ druh: 'ok', text: `${nazov} je vypnutý z ponuky – položky ostali v zákazke.`, akcia: { text: 'Vrátiť', onClick: () => zmenVPonuke(r, true) } })
     }
+  }
+
+  /** Vrátiť z hlásenia = krok späť, kým je jeho krok posledný (kolo k18 R4); inak iba skryje hlásenie. */
+  const vratKrok = (krok: number | null) => {
+    if (krok !== null && obchod.poslednyKrok() === krok) obchod.spat()
+    setHlasenie(null)
+  }
+
+  /** Čin nálezu Kontroly (kolo k23): zapnúť prenesenie daňovej povinnosti, načítať dnešné ceny – jedna zmena s Vrátiť. */
+  const cinNalezu = (kluc: 'prenesenie' | 'ceny') => {
+    const pred = obchod.stav().rozpocet
+    let text: string
+    if (kluc === 'prenesenie') {
+      const v = obchod.vykonaj(zmenaPrenesenia(pred, true))
+      if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.chyba })
+      text = OZNAM_PRENESENIA
+    } else {
+      if (!cenyCennika) return
+      const n = nacitanieCien(pred, konfiguratory.definicie, cenyCennika, () => globalThis.crypto.randomUUID(), obsah.vPonuke.map((r) => r.kod))
+      text = oznamNacitaniaCien(n)
+      if (n.operacie.length === 0) return setHlasenie({ druh: 'ok', text })
+      const v = obchod.vykonaj(n.operacie)
+      if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.chyba })
+    }
+    const krok = obchod.poslednyKrok()
+    // nález zmizne – focus na Vrátiť v hlásení
+    fokusNa('[data-rz="hlasenie-ponuky"] button')
+    setHlasenie({ druh: 'ok', text, akcia: { text: 'Vrátiť', onClick: () => vratKrok(krok) } })
   }
 
   const opravBrzdu = (b: Brzda) => {
@@ -344,7 +399,9 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         )}
       </div>
       <StavUkladania bezVerzie={verzia.uzamknuta || !verzia.posledna} />
-      <RiadokStavu hlasenie={hlasenie} />
+      <div data-rz="hlasenie-ponuky">
+        <RiadokStavu hlasenie={hlasenie} />
+      </div>
 
       {prazdna ? (
         <>
@@ -397,6 +454,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 firmaId={firma.firmaId}
                 onBrzda={opravBrzdu}
                 onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
+                onCin={cinNalezu}
               />
             )}
             <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">

@@ -12,7 +12,8 @@ import { PLATNOST_PONUKY_DNI } from '@/lib/klient/zostav'
 import { TRASY } from '@/lib/moduly'
 import { chybajuceUdajeFirmy } from '@/lib/firmy/vstupy'
 import { vydanePonuky } from '@/lib/pohlady/evidencia'
-import { kartaZakazky, stavIcDphKlienta } from '@/lib/pohlady/zakazky'
+import { jeSlovenskeIcDph, kartaZakazky, stavIcDphKlienta } from '@/lib/pohlady/zakazky'
+import { cenyCennikaZakazky } from '@/lib/data/konfigurator'
 import { nacitajVypocitanuZakazku } from '@/lib/pohlady/zakazka'
 
 export const metadata: Metadata = { title: 'Ponuka pre klienta' }
@@ -49,12 +50,14 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
       </Stranka>
     )
   }
-  const [podklady, detail, upravy, zakazkaFirmy, firmy] = await Promise.all([
+  const [podklady, detail, upravy, zakazkaFirmy, firmy, cenyCennika] = await Promise.all([
     nacitajPodkladyPonuky(),
     detailZakazky(aktivny.zakazka.id, { zmien: 1 }),
     smieUpravovat(pouzivatel),
     firmaAOdberatelZakazky(aktivny.zakazka.id),
     firmyNaVyber(),
+    // dnešné ceny cenníka pre bod Kontroly „N položiek má v cenníku inú cenu“ (kolo k23 R7; odoslaná verzia null)
+    cenyCennikaZakazky(),
   ])
   // aktívna zákazka existuje (inak by nacitajVypocitanuZakazku presmerovala); súbežne zmazaná → zoznam zákaziek
   if (!detail || !zakazkaFirmy) redirect(TRASY.zakazky)
@@ -86,6 +89,7 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
             platitelDph,
           }),
           icDphKlienta: stavIcDphKlienta(detail.zakazka.klient),
+          icDphKlientaSk: jeSlovenskeIcDph(detail.zakazka.klient.icDph),
         }}
         firma={{ firmy: firmy.ok ? firmy.firmy : [], firmaId: zakazkaFirmy.firmaId, vystavila }}
         verzia={{
@@ -100,6 +104,7 @@ export default async function PonukaStranka({ searchParams }: PageProps<'/ponuka
         vydane={vydanePonuky(detail.verzie)}
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
+        cenyCennika={cenyCennika}
       />
     </Stranka>
   )

@@ -5,15 +5,16 @@ import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { useMiestnostiZakazky } from '@/components/miestnosti/useMiestnostiZakazky'
 import type { KonfiguratorModulu as DataKonfiguratora } from '@/lib/data/konfigurator'
-import type { Modul, VysledokModulu } from '@/lib/kalkulacia'
+import type { Modul, Rozpocet, VysledokModulu } from '@/lib/kalkulacia'
 import { generujModul, modulyVazieb, obsahDefinicie, type PraceZdrojov, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator'
 import { modulyOdporucani, zdrojeDefinicie, zdrojeGenerovania, zdrojeMaterialu } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, ObsahZakazky, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
-import { konfigModulu, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { konfigModulu, zacatOdznova, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { dovetokPlochInde, maPlochyInde, operaciePreviazania } from '@/lib/konfigurator/dynamicky/plochy-inde'
 import { idPodlaKluca, povodnePolozky, praceZakladu, suhrny, viditelneKroky, zakladSum, type PovodnePolozkyModulu, type Suhrny, type ZakladPohladu, type ZakladSum } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { ChybaZosuladenia, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
-import type { Operacia } from '@/lib/operacie'
+import { aplikujDavku, type Operacia } from '@/lib/operacie'
 import type { MoznostiVykonania } from '@/lib/store'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { useKonfigurator } from '../KonfiguratorKontext'
@@ -36,7 +37,7 @@ export type DataDynamicka = {
 export type SlotUlozenia = (vstup: VstupUlozeniaDoSpravy) => ReactNode
 
 /** Oznam s Vrátiť: krok histórie, ku ktorému patrí (`poslednyKrok` obchodu – kolo k18 R4). */
-type Oznam = { text: string; krok: number; fokus: string | null }
+type Oznam = { text: string; krok: number | null; fokus: string | null; bezVratit?: true }
 
 export type MoznostiZmeny = {
   /** rovnaká značka do 900 ms = jeden krok Vrátiť (písanie do poľa, ťahanie farby) */
@@ -45,6 +46,11 @@ export type MoznostiZmeny = {
   oznam?: string
   /** selektor prvku, na ktorý ide focus po Vrátiť z oznamu */
   fokus?: string
+  /**
+   * oznam povie aj karty iných konfigurátorov, ktoré sú bez plôch tohto (nielen tie, ktoré plochy stratili práve teraz) –
+   * rýchly štart a „Začať odznova“ (kolo k23 a-B10)
+   */
+  plochyInde?: true
 }
 
 export type HodnotaDynamicka = {
@@ -86,6 +92,13 @@ export type HodnotaDynamicka = {
   viditelne: number[]
   /** nové voľby → zosúladená dávka (jedno Vrátiť); vráti, či sa uložila */
   zmen: (konfig: KonfigModulu, moznosti?: MoznostiZmeny) => boolean
+  /**
+   * „Začať odznova“ (kolo k23 a-B10): zmaže voľby a zapamätá si ich – rýchly štart alebo dlaždica potom karty iných
+   * konfigurátorov z plôch práce naviaže na nové výskyty v tých istých miestnostiach (`operaciePreviazania`)
+   */
+  zacatOdznova: () => boolean
+  /** oznam bez Vrátiť (nič sa nezmenilo – „Ceny sú aktuálne“); zmizne pri ďalšej zmene */
+  oznamBezZmeny: (text: string) => void
   /** iné operácie (pôvodné položky, miestnosti) s oznamom */
   vykonajSOznamom: (operacie: readonly Operacia[], moznosti?: MoznostiZmeny & Pick<MoznostiVykonania, 'znacka'>) => boolean
   /** oznam pre spodnú lištu (s Vrátiť), kým sa nič ďalšie nezmenilo */
@@ -238,35 +251,62 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
     [miestnostiZakazky, obchod],
   )
 
-  /** Po čine: oznam patrí kroku, ktorý čin pridal (bez zmeny rozpočtu krok nevznikol – oznam nie je). */
+  /**
+   * Po čine: oznam patrí kroku, ktorý čin pridal (bez zmeny rozpočtu krok nevznikol – oznam nie je). Karty iných
+   * konfigurátorov z plôch práce tohto, ktoré čin previazal alebo nechal bez plôch, dostanú dovetok (kolo k23 a-B10).
+   */
   const poCine = useCallback(
-    (moznosti: MoznostiZmeny | undefined, pred: unknown) => {
+    (moznosti: MoznostiZmeny | undefined, pred: Rozpocet) => {
       const krok = obchod.poslednyKrok()
-      if (moznosti?.oznam && krok !== null && obchod.stav().rozpocet !== pred) {
-        setOznam({ text: moznosti.oznam, krok, fokus: moznosti.fokus ?? null })
-        oznamCitacke(korenRef.current, moznosti.oznam)
+      const po = obchod.stav().rozpocet
+      const dovetok = krok !== null && po !== pred && maPlochyInde(po, definicie, kod) ? dovetokPlochInde(pred, po, definicie, kod, moznosti?.plochyInde === true) : null
+      const text = moznosti?.oznam && dovetok ? `${moznosti.oznam}${/[.!?]$/.test(moznosti.oznam) ? '' : '.'} ${dovetok}` : (moznosti?.oznam ?? dovetok ?? '')
+      if (text && krok !== null && po !== pred) {
+        setOznam({ text, krok, fokus: moznosti?.fokus ?? null })
+        oznamCitacke(korenRef.current, text)
       } else setOznam(null)
     },
-    [obchod, korenRef],
+    [obchod, korenRef, definicie, kod],
   )
 
+  // voľby pred „Začať odznova“ – štart alebo dlaždica potom karty iných konfigurátorov naviaže na nové výskyty (a-B10)
+  const predOdznova = useRef<KonfigModulu | null>(null)
   const zmen = useCallback(
     (novy: KonfigModulu, moznosti?: MoznostiZmeny) => {
+      const pred = obchod.stav().rozpocet
       let operacie: Operacia[]
       try {
-        operacie = operacieKonfiguratora(obchod.stav().rozpocet, definicie, { modul: kod, konfig: novy }, uuid, { ceny: cenyDefinicie })
+        operacie = operacieKonfiguratora(pred, definicie, { modul: kod, konfig: novy }, uuid, { ceny: cenyDefinicie })
+        // karty iných konfigurátorov z plôch práce: zaniknutý výskyt → nový v tých istých miestnostiach (jedna dávka)
+        const stary = maPlochyInde(pred, definicie, kod) ? (predOdznova.current ?? pred.moduly.find((m) => m.kod === kod)?.konfig ?? null) : null
+        const v = stary ? aplikujDavku(pred, operacie) : null
+        if (stary && v?.ok) operacie = [...operacie, ...operaciePreviazania(v.rozpocet, definicie, kod, stary, uuid)]
       } catch (e) {
         if (e instanceof ChybaZosuladenia) return false
         throw e
       }
       const znacka = moznosti?.znacka ?? pisanieRef.current
-      const pred = obchod.stav().rozpocet
       const v = obchod.vykonaj(operacie, znacka ? { znacka } : undefined)
       if (!v.ok) return false
       poCine(moznosti, pred)
       return true
     },
     [obchod, definicie, kod, cenyDefinicie, poCine],
+  )
+
+  const zacatOdznovaKontext = useCallback(() => {
+    const pred = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null
+    if (!zmen(zacatOdznova(konfig), { oznam: 'Všetko odobraté', plochyInde: true })) return false
+    predOdznova.current = pred
+    return true
+  }, [obchod, kod, konfig, zmen])
+
+  const oznamBezZmeny = useCallback(
+    (text: string) => {
+      setOznam({ text, krok: obchod.poslednyKrok(), fokus: null, bezVratit: true })
+      oznamCitacke(korenRef.current, text)
+    },
+    [obchod, korenRef],
   )
 
   const hlbkaHistorie = useCallback(() => obchod.stav().historia.spat, [obchod])
@@ -296,6 +336,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   // je preto vždy krok späť (to isté ako Ctrl Z; Ctrl Z potom pokračuje starším krokom)
   const oznamVolieb = useMemo<Hlasenie | null>(() => {
     if (!oznamStav || oznamStav.krok !== posledny) return null
+    if (oznamStav.bezVratit) return { druh: 'ok', text: oznamStav.text }
     return {
       druh: 'ok',
       text: oznamStav.text,
@@ -336,6 +377,8 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       material,
       viditelne,
       zmen,
+      zacatOdznova: zacatOdznovaKontext,
+      oznamBezZmeny,
       vykonajSOznamom,
       oznam,
       zmenMiestnosti,
@@ -349,7 +392,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       nastavVlastnuFormu,
       ulozitDoSpravy: data.admin ? ulozitDoSpravy : undefined,
     }),
-    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, zaklad, sumy, z, upravy, interne, akcia, prace, material, viditelne, zmen, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, idStlpca, vlastnaForma, ulozitDoSpravy],
+    [kod, data, definicia, definicie, konfig, modul, vm, gen, ids, zaklad, sumy, z, upravy, interne, akcia, prace, material, viditelne, zmen, zacatOdznovaKontext, oznamBezZmeny, vykonajSOznamom, oznam, zmenMiestnosti, pisanie, hlbkaHistorie, vratPisanie, otvoreny, idStlpca, vlastnaForma, ulozitDoSpravy],
   )
   return <Kontext value={hodnota}>{children}</Kontext>
 }
