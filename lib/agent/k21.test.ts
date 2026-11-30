@@ -142,7 +142,10 @@ describe('C5, C6 – Čitateľ', () => {
   it('odoslaná verzia: Čitateľ dostane vety o prístupe len na čítanie, nie „vytvorte novú verziu“; rozpočtár ako doteraz', () => {
     expect(rezimAgenta('zamknute', 'citatel')).toBe('iba-citanie')
     expect(rezimAgenta('zamknute', 'rozpoctar')).toBe('zamknute')
-    expect(rezimAgenta('stara', 'citatel')).toBe('stara')
+    // fáza C k22 (ako pás B3 A2 `TEXTY.staraCitanie`): Čitateľ ani v staršej neodoslanej verzii nedostane „Zmeny robte
+    // v poslednej verzii“ – vety o prístupe len na čítanie
+    expect(rezimAgenta('stara', 'citatel')).toBe('iba-citanie')
+    expect(rezimAgenta('stara', 'rozpoctar')).toBe('stara')
     expect(vetaBezPrava(rezimAgenta('zamknute', 'citatel'), false)).not.toMatch(/novú verziu/)
     expect(vetaZakazane(rezimAgenta('zamknute', 'citatel'))).toBe('Zákazku nemením – máte prístup len na čítanie.')
     expect(vetaZakazane(rezimAgenta('zamknute', 'admin'))).toMatch(/Vytvorte novú verziu/)
