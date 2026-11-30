@@ -503,11 +503,11 @@ test('Vrátiť zmenu: Ctrl Z / Ctrl Shift Z mimo poľa aj tlačidlo v prvom riad
   await cakajNaUlozenie(page)
 })
 
-test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákazke“ otvorí jeho prvú sekciu', async ({ page }, testInfo) => {
+test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť“ otvorí jeho prvú sekciu', async ({ page }, testInfo) => {
   await zakazkaSoSkladanim(page, nazovZakazky(ZAKLAD, testInfo))
   await otvorSkladanie(page, 'okna')
   await expect(konfigurator(page)).toHaveAttribute('data-pohlad', 'vypnuty')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je v zákazke vypnutý')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je vypnutý')
   await expect(page.getByRole('link', { name: 'Späť na krok 1' })).toHaveAttribute('href', '/')
   // kolo k22 C6: spodná lišta ako pri ostatných – Ďalej na ďalší zapnutý v poradí (09), Späť na Výmery (pred 07 nič)
   await expect(spodnaLista(page).dalej).toHaveAccessibleName(`Ďalej: ${SANITA_NAZOV}`)
@@ -515,7 +515,7 @@ test('vypnutý konfigurátor otvorený adresou: jedna veta, „Zapnúť v zákaz
   await expect(spodnaLista(page).spat).toHaveAttribute('href', '/vymery')
   // Agent je na každej obrazovke – vypnutý konfigurátor nemá kontroly, tlačidlo je bez počtu
   await expect(hornaLista(page).getByRole('button', { name: /^Agent/ }).first().getByRole('img')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Zapnúť v zákazke' }).click()
+  await page.getByRole('button', { name: 'Zapnúť', exact: true }).click()
   await expect(nadpisKroku(page)).toHaveText('Okná – Materiál a montáž')
   await expect(spodnaLista(page).stav).toHaveText(presne('V tomto konfigurátore 0 položiek · 0,00 €'))
   await cakajNaUlozenie(page)
@@ -611,8 +611,8 @@ test.describe('Čitateľ', () => {
     await nechajZapnute(id, [GENERICKY])
     await otvorZakazku(page, id)
     await otvorSkladanie(page, 'okna')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je v zákazke vypnutý')
-    await expect(page.getByRole('button', { name: 'Zapnúť v zákazke' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je vypnutý')
+    await expect(page.getByRole('button', { name: 'Zapnúť', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Späť na krok 1' })).toBeVisible()
   })
 })

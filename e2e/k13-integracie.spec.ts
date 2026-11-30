@@ -13,7 +13,7 @@ import { expect, test } from './priprava/test'
 /**
  * Integrácie konfigurátora 02 Stavba – materiál (kolo k13 / B3, docs/KONFIGURATOR-MATERIAL.md §4.3, §9): každá cesta,
  * ktorá mení zapnutie alebo voľby 01 Stavba – práca, prepočíta materiál 02 v tej istej dávke a jedno Vrátiť vráti
- * oboje – krok 1, „Vypnúť z ponuky“ / „Zapnúť“ v Ponuke, pravidlo agenta „vypni / zapni stavbu prácu“, skript firmy
+ * oboje – krok 1, „Vypnúť“ / „Zapnúť“ v Ponuke, pravidlo agenta „vypni / zapni stavbu prácu“, skript firmy
  * (aj „Uložiť zákazku ako skript“ so skupinami 02), AI (mock e2e/ai-mock.json) – návrh prác v 01 a návrh zapnúť 01.
  * Server (strážca generovaných riadkov) každú dávku prijme – inak by uloženie skončilo konfliktom. Ponuka s 02:
  * upozornenie „príklad“ so skokom, PDF, XLSX, nová verzia a porovnanie. Stíšené skupiny = skupiny ostanú zapnuté,
@@ -122,7 +122,7 @@ test('krok 1: vypnutie 01 = materiál 02 sa neráta (riadky preč, skupiny ostan
   await sumaVPaneli(page, predaj02(pred.rozpocet))
 })
 
-test('Ponuka: „Vypnúť z ponuky“ 01 = 02 bez materiálu; „Zapnúť“ ho vráti', async ({ page }, testInfo) => {
+test('Ponuka: „Vypnúť“ 01 = 02 bez materiálu; „Zapnúť“ ho vráti', async ({ page }, testInfo) => {
   iba1440()
   test.setTimeout(120_000)
   const id = await zakazkaSMaterialom(testInfo)
@@ -130,14 +130,14 @@ test('Ponuka: „Vypnúť z ponuky“ 01 = 02 bez materiálu; „Zapnúť“ ho 
   await otvorZakazku(page, id, 4)
   const p = ponuka(page)
   await expect(p.riadok('stavba-material')).toContainText(suma(predaj02(pred.rozpocet)))
-  await (await akcieKonfiguratora(page, 'Stavba – práca')).getByRole('menuitem', { name: 'Vypnúť z ponuky' }).click()
+  await (await akcieKonfiguratora(page, 'Stavba – práca')).getByRole('menuitem', { name: 'Vypnúť' }).click()
   await expect(p.riadok('stavba-praca')).toHaveCount(0)
   await expect(p.riadok('stavba-material')).toHaveCount(0)
   await cakajNaUlozenie(page)
   const vyp = await stavStavby(id)
   expect([vyp.zapnuty01, vyp.riadky, vyp.skupiny]).toEqual([false, [], pred.skupiny])
-  await p.vypnute.getByRole('button', { name: /^Vypnuté z ponuky/ }).click()
-  await p.vypnute.getByRole('button', { name: 'Zapnúť do ponuky Stavba – práca' }).click()
+  await p.vypnute.getByRole('button', { name: /^Vypnuté konfigurátory/ }).click()
+  await p.vypnute.getByRole('button', { name: 'Zapnúť Stavba – práca' }).click()
   await expect(p.riadok('stavba-material')).toContainText(suma(predaj02(pred.rozpocet)))
   await cakajNaUlozenie(page)
   expect((await stavStavby(id)).riadky).toEqual(pred.riadky)

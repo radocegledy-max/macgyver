@@ -97,9 +97,9 @@ test('tabuľka konfigurátorov s položkami a súčty = engine; prázdne sa nevy
   await expect(page.locator('[data-rz="spodna-lista"]')).toHaveCount(0)
   await bezVodorovnehoPosuvu(page)
 
-  // ⋯ pri konfigurátore: Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora
+  // ⋯ pri konfigurátore: Vypnúť, Upraviť v tabuľke, PDF iba tohto konfigurátora
   const menu = await akcieKonfiguratora(page, 'Okná')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Vypnúť z ponuky', 'Upraviť v tabuľke', 'PDF iba tohto konfigurátora'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Vypnúť', 'Upraviť v tabuľke', 'PDF iba tohto konfigurátora'])
   await expect(menu.getByRole('menuitem', { name: 'Upraviť v tabuľke' })).toHaveAttribute('href', '/modul/okna?pohlad=tabulka')
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
@@ -111,7 +111,7 @@ test('tabuľka konfigurátorov s položkami a súčty = engine; prázdne sa nevy
   await expect(krokVPase(page, 3)).toHaveAttribute('aria-current', 'step')
 })
 
-test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypnuté z ponuky“, Vrátiť, uloží sa', async ({ page }, testInfo) => {
+test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypnuté konfigurátory“, Vrátiť, uloží sa', async ({ page }, testInfo) => {
   const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['stavba-praca', 'okna'] })
   await otvorPonuku(page, id)
   const p = ponuka(page)
@@ -119,13 +119,13 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   const bezOkien = vypocitajZakazku(bezKonfiguratora(rozpocet, 'okna'))
 
   const menu = await akcieKonfiguratora(page, 'Okná')
-  await menu.getByRole('menuitem', { name: 'Vypnúť z ponuky' }).click()
+  await menu.getByRole('menuitem', { name: 'Vypnúť' }).click()
   await expect(p.riadky).toHaveCount(1)
   await expect(p.spoluSDph).toHaveText(suma(bezOkien.dph.sDph))
   await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(suma(bezOkien.dph.zaklad))
-  await expect(page.getByRole('status').filter({ hasText: '07 Okná je vypnutý z ponuky – položky ostali v zákazke.' })).toBeVisible()
-  // riadok zanikol – focus na riadok „Vypnuté z ponuky“, kam sa konfigurátor presunul
-  const vypnute = p.vypnute.getByRole('button', { name: 'Vypnuté z ponuky (1)' })
+  await expect(page.getByRole('status').filter({ hasText: '07 Okná je vypnutý – položky ostávajú uložené.' })).toBeVisible()
+  // riadok zanikol – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
+  const vypnute = p.vypnute.getByRole('button', { name: 'Vypnuté konfigurátory (1)' })
   await expect(vypnute).toBeFocused()
   await expect(vypnute).toHaveAttribute('aria-expanded', 'false')
 
@@ -136,17 +136,17 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   await expect(p.vypnute).toHaveCount(0)
 
   // znova vypnúť, uložiť a obnoviť stránku – ostane vypnutý
-  await (await akcieKonfiguratora(page, 'Okná')).getByRole('menuitem', { name: 'Vypnúť z ponuky' }).click()
+  await (await akcieKonfiguratora(page, 'Okná')).getByRole('menuitem', { name: 'Vypnúť' }).click()
   await cakajNaUlozenie(page)
   await page.reload()
   await pockajNaHydrataciu(page)
   await expect(p.riadky).toHaveCount(1)
   expect((await vysledokZakazky(id)).rozpocet.moduly.find((m) => m.kod === 'okna')?.zapnuty).toBe(false)
   // zapnúť z tichého riadku: focus na Upraviť v jeho riadku zoznamu
-  await p.vypnute.getByRole('button', { name: 'Vypnuté z ponuky (1)' }).click()
+  await p.vypnute.getByRole('button', { name: 'Vypnuté konfigurátory (1)' }).click()
   await expect(p.vypnute).toContainText('Položky ostali v zákazke, do ponuky a súčtov nejdú.')
   await expect(p.vypnute.locator('li[data-modul="okna"]')).toContainText(suma(vysledok.moduly.okna!.predaj.zaokruhlene))
-  await p.vypnute.getByRole('button', { name: 'Zapnúť do ponuky Okná' }).click()
+  await p.vypnute.getByRole('button', { name: 'Zapnúť Okná' }).click()
   await expect(p.riadky).toHaveCount(2)
   await expect(p.riadok('okna').getByRole('link', { name: 'Upraviť Okná' })).toBeFocused()
   await expect(p.spoluSDph).toHaveText(suma(vysledok.dph.sDph))

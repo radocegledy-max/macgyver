@@ -523,8 +523,8 @@ test('súbeh dvoch okien: jedno mení prácu v 01, druhé má otvorený 02 → k
 
   // prvé okno (starý stav) mení rezervu nivelizácie → konflikt: veta, stav servera (10 mm), rezerva sa neuložila
   await volba(niv.locator('[data-rz="parameter-rezerva"]'), '15 %').click()
-  await expect(page.locator('[data-rz="ukladanie"]')).toContainText('medzitým zmenil používateľ')
-  await expect(page.locator('[data-rz="ukladanie"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
+  await expect(page.locator('[data-rz="hlaska-ukladania"]')).toContainText('medzitým zmenil používateľ')
+  await expect(page.locator('[data-rz="hlaska-ukladania"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
   await expect(hmota.locator('[data-rz="vypocet"]')).toHaveText(obsahuje('× 10 mm'))
   await expect(hmota.locator('[data-rz="vypocet"]')).not.toHaveText(obsahuje('15 % rezerva'))
   const k01 = (await volbyModulu(id, 'stavba-praca'))?.dlazdice.nivelizacia?.vyskyty[0]?.parametre
