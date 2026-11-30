@@ -101,6 +101,18 @@ export function nacitanieCien(r: Rozpocet, definicie: Definicie, ceny: CenyCenni
   return { operacie, pocet, rozdiel: cislo(rozdiel), zmeny, priklady }
 }
 
+/**
+ * Rýchla kontrola pred `nacitanieCien` (bod Kontroly sa skladá pri každej zmene rozpočtu na obrazovke Ponuka): niektorá
+ * položka v snímke konfigurátora z `kody` má v cenníku inú cenu (nákup, cenník, rabat, predaj) alebo príznak „príklad“.
+ */
+export function maInuCenu(r: Pick<Rozpocet, 'moduly'>, ceny: CenyCennika, kody?: readonly string[]): boolean {
+  return r.moduly.some((m) => {
+    const c = ceny[m.kod]
+    if (!c || !m.konfig || (kody !== undefined && !kody.includes(m.kod))) return false
+    return Object.entries(m.konfig.ceny).some(([id, s]) => c[id] !== undefined && !rovnake(cenaSnimky(s), cenaSnimky(c[id])))
+  })
+}
+
 const na4 = (x: Cislo): Cislo => cislo(d(x).toDecimalPlaces(4, D.ROUND_HALF_UP))
 
 const rovnakaCena = (a: Cislo | null, b: Cislo | null) => (a === null || b === null ? a === b : d(a).eq(d(b)))

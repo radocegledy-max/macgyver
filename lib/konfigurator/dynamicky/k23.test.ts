@@ -20,7 +20,7 @@ import { DEFINICIA_05_ID, definicia05, ine01, konfig05, podlaha05, prazdnyKonfig
 import { DEFINICIA_09_ID, definicia09, karta09, konfig01Kupelna, konfig09, rozpocet09, snimka09 } from '@/lib/testy/sanita'
 import { CENNIK_10, definicia10, PRIRAZKA_10, prazdnyKonfig10 } from '@/lib/testy/svietidla'
 import { pridajVlastnuKartu, zacatOdznova } from './akcie'
-import { nacitanieCien } from './ceny'
+import { maInuCenu, nacitanieCien } from './ceny'
 import { bezPlochInde, dovetokPlochInde, maPlochyInde, noveVyskytyZdroja, operaciePreviazania, vetaBezPloch } from './plochy-inde'
 import { kartyVolieb, noveMiestnosti, pasNovejMiestnosti, stitokZdroja, sucastiPohladu, vyberyVzniku, type ZakladPohladu } from './pohlad'
 import { operacieKonfiguratora, type Definicie } from './zosuladenie'
@@ -216,6 +216,15 @@ describe('b-B2 / b-C1 – načítanie dnešných cien', () => {
   // položka cenníka, ktorú zákazka používa, s cenou (nie príklad) – v cenníku zdražie o 1 €
   const [id, stara] = Object.entries(snimka).find(([, s]) => s.nakupMj !== null && !s.priklad)! as [string, SnimkaCeny]
   const cennik = (zmena: Partial<SnimkaCeny>): Record<string, SnimkaCeny> => ({ ...snimka01(), [id]: { ...stara, ...zmena } })
+
+  it('rýchla kontrola: iná cena alebo príznak „príklad“ v cenníku; iné konfigurátory a bez cien nie', () => {
+    expect(maInuCenu(r, { 'stavba-praca': snimka01() })).toBe(false)
+    expect(maInuCenu(r, { 'stavba-praca': cennik({ nakupMj: '999' }) })).toBe(true)
+    expect(maInuCenu(r, { 'stavba-praca': cennik({ priklad: true }) })).toBe(true)
+    expect(maInuCenu(r, { 'stavba-praca': cennik({ nakupMj: '999' }) }, ['okna'])).toBe(false)
+    expect(maInuCenu(r, {})).toBe(false)
+    expect(maInuCenu(rozpocet01(null), { 'stavba-praca': snimka01() })).toBe(false)
+  })
 
   it('bez zmeny cenníka: nič sa nenačíta (prázdna dávka), oznam to povie volajúcemu', () => {
     const n = nacitanieCien(r, defs, { 'stavba-praca': snimka01() }, idVyskytov('n'))

@@ -52,7 +52,7 @@ import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
 import { KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
 import { suvislostiModulu } from '@/lib/konfigurator/dynamicky/suvislosti'
-import { nacitanieCien, type CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
+import { maInuCenu, nacitanieCien, type CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
 import { Vypnute, ZoznamPonuky } from './ZoznamPonuky'
@@ -202,7 +202,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   // ceny v zákazke (kolo k23 R7): konfigurátory v ponuke, ktorých snímka má inú cenu než dnešný cenník (rozpracovaná verzia)
   const kodyVPonuke = obsah.vPonuke.map((r) => r.kod).join(' ')
   const nalezCenyZakazky = useMemo(
-    () => (smieOdoslat && cenyCennika && kodyVPonuke ? nalezCien(nacitanieCien(rozpocet, konfiguratory.definicie, cenyCennika, idNahladu(), kodyVPonuke.split(' '))) : null),
+    () =>
+      smieOdoslat && cenyCennika && kodyVPonuke && maInuCenu(rozpocet, cenyCennika, kodyVPonuke.split(' '))
+        ? nalezCien(nacitanieCien(rozpocet, konfiguratory.definicie, cenyCennika, idNahladu(), kodyVPonuke.split(' ')))
+        : null,
     [smieOdoslat, cenyCennika, kodyVPonuke, rozpocet, konfiguratory.definicie],
   )
   const nalezy = [...(smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie, obsah.sucty.platitelDph) : []), ...(nalezCenyZakazky ? [nalezCenyZakazky] : [])]
