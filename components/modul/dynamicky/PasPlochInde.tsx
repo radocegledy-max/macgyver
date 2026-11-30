@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import { bezPlochInde, vetaBezPloch } from '@/lib/konfigurator/dynamicky/plochy-inde'
 import { otvorit } from '@/lib/konfigurator/dynamicky/poznamky'
-import { TRASY } from '@/lib/moduly'
+import { adresaKroku } from '@/lib/konfigurator/ciel'
 import { useRozpocet } from '@/lib/store/react'
 import { useDynamicky } from './KontextDynamicky'
 
@@ -25,13 +25,18 @@ export function PasPlochInde() {
   const veta = inde.map(vetaBezPloch).join(' ')
   const vetaRef = useZvyraznenie<HTMLSpanElement>('pas-ploch-inde', veta)
   if (inde.length === 0) return null
+  const definiciaModuluInde = (k: string) => {
+    const konfig = moduly.find((m) => m.kod === k)?.konfig
+    return konfig ? (definicie[konfig.definiciaId] ?? null) : null
+  }
   return (
     <div className={PAS} data-rz="pas-ploch-inde">
       <span ref={vetaRef} className="-mx-1 min-w-0 flex-1 basis-56 rounded-md px-1" data-rz="veta-ploch-inde">
         {veta}
       </span>
       {inde.map((p) => (
-        <ButtonLink key={p.kod} href={TRASY.modul(p.kod)} variant="secondary" size="sm" data-rz="otvorit-plochy-inde">
+        // skok na krok prvej karty bez plôch – ako ostatné odkazy do iného konfigurátora (fáza C k23)
+        <ButtonLink key={p.kod} href={adresaKroku(p.kod, definiciaModuluInde(p.kod), p.krok)} variant="secondary" size="sm" data-rz="otvorit-plochy-inde">
           {otvorit(p.nazov)}
           <Icon name="sipkaVpravo" size={16} />
         </ButtonLink>

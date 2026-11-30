@@ -148,7 +148,7 @@ describe('a-B10 – „Začať odznova“ v 01 a karty 09 z plôch práce', () =
   })
 
   it('„Začať odznova“: dlažba a obklad 09 ostanú bez plôch – suma 09 klesne a oznam to povie', () => {
-    expect(bezPlochInde(odznova, defs, 'stavba-praca')).toEqual([{ kod: KOD_09, nazov: 'Batérie / sanita / obklad / dlažba / radiátory', dlazdice: ['Dlažba', 'Obklad'], vyskyty: ['d1', 'o1'] }])
+    expect(bezPlochInde(odznova, defs, 'stavba-praca')).toEqual([{ kod: KOD_09, nazov: 'Batérie / sanita / obklad / dlažba / radiátory', dlazdice: ['Dlažba', 'Obklad'], vyskyty: ['d1', 'o1'], krok: 'obklad' }])
     expect(Number(suma09(odznova))).toBeLessThan(Number(suma09(r2)))
     expect(dovetokPlochInde(r2, odznova, defs, 'stavba-praca')).toBe('V konfigurátore Batérie / sanita / obklad / dlažba / radiátory sú bez plôch: Dlažba a Obklad.')
   })

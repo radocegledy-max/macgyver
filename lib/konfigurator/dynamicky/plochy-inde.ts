@@ -52,7 +52,11 @@ export function maPlochyInde(r: Pick<Rozpocet, 'moduly'>, definicie: Definicie, 
 const stratil = (v: Vyskyt, platne: ReadonlySet<string>) => (v.plochy ?? []).length > 0 && !(v.plochy ?? []).some((p) => platne.has(p))
 
 /** Konfigurátor, v ktorom karty z plôch práce zdroja stratili plochy: názov, dlaždice a výskyty. */
-export type PlochyInde = { kod: string; nazov: string; dlazdice: string[]; vyskyty: string[] }
+/**
+ * `krok` = krok prvej karty bez plôch v definícii toho konfigurátora – odkaz „Otvoriť konfigurátor …“ skočí tam ako
+ * ostatné odkazy do iného konfigurátora (fáza C k23, `adresaKroku`); null = krok nevedno (začiatok)
+ */
+export type PlochyInde = { kod: string; nazov: string; dlazdice: string[]; vyskyty: string[]; krok: string | null }
 
 /**
  * Zapnuté konfigurátory, ktorých karty (zapnuté dlaždice z plôch práce zdroja `zdroj`) majú zapamätané plochy, no
@@ -65,6 +69,7 @@ export function bezPlochInde(r: Pick<Rozpocet, 'moduly'>, definicie: Definicie, 
     if (!m.zapnuty) continue
     const nazvy: string[] = []
     const vyskyty: string[] = []
+    let prva: string | null = null
     for (const dl of dlazdice) {
       const s = konfig.dlazdice[dl.id]
       if (!s?.zapnuta || dl.mnozstvo.druh !== 'plochyPrace') continue
@@ -73,8 +78,11 @@ export function bezPlochInde(r: Pick<Rozpocet, 'moduly'>, definicie: Definicie, 
       if (tieto.length === 0) continue
       if (!nazvy.includes(dl.nazov)) nazvy.push(dl.nazov)
       vyskyty.push(...tieto.map((v) => v.id))
+      prva ??= dl.id
     }
-    if (vyskyty.length > 0) out.push({ kod: m.kod, nazov: modulPodlaKodu(m.kod)?.nazov ?? m.nazov, dlazdice: nazvy, vyskyty })
+    const def = definicie[konfig.definiciaId]
+    const krok = prva !== null && def ? (dlazdiceModulu(def, konfig).find((x) => x.dlazdica.id === prva)?.krok.id ?? null) : null
+    if (vyskyty.length > 0) out.push({ kod: m.kod, nazov: modulPodlaKodu(m.kod)?.nazov ?? m.nazov, dlazdice: nazvy, vyskyty, krok })
   }
   return out
 }
