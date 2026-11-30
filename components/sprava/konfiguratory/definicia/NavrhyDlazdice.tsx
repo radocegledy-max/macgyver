@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
-import { textPodmienkyStavu } from '@/lib/sprava/definicia/texty'
+import { textPodmienkyStavu, ukazkaTlacidlaNavrhu, ZASTUPNY_VOLBY } from '@/lib/sprava/definicia/texty'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, NavrhMiestnosti, PoznamkaVyskytu, Prepojenie, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { BEZ_VOLBY, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator/volby'
 import { kymNiePridana, nastavKym, nastavMapovanie, nastavNavrhy, nastavOkrem, nastavPoznamky, novaPoznamka, novePrepojenie, novyNavrhMiestnosti, zmenZdrojPrepojenia } from '@/lib/sprava/definicia/formular'
@@ -362,14 +362,35 @@ function PrepojenieEditor({
           {k17 && pr.parameter !== undefined && <PodlaMiestnosti pr={pr} nastav={nastav} volbyTu={volbyTu} znacky={znacky} />}
           {k17 && (vec || pr.parametre !== undefined) && <PevneVolby dl={dl} pr={pr} nastav={nastav} />}
           <Pole popis="Veta v páse návrhu" value={pr.veta} maxLength={200} onChange={(e) => nastav({ ...pr, veta: e.currentTarget.value })} napoveda="V zákazke: „<veta> v miestnostiach Obývačka, Spálňa … (53,24 m²).“" data-rz="veta-prepojenia" />
+          {/* „{volby}“ ľudsky: čo z neho v zákazke vznikne; bez neho tlačidlo nemenuje, čo navrhne (k23 b-C5) */}
           <Pole
             popis="Text tlačidla"
             value={pr.tlacidlo}
             maxLength={80}
             onChange={(e) => nastav({ ...pr, tlacidlo: e.currentTarget.value })}
-            napoveda="„{volby}“ nahradia krátke názvy navrhnutých kariet – „Laminát do tých istých miestností“."
+            napoveda={
+              pr.tlacidlo.includes(ZASTUPNY_VOLBY) ? (
+                <>
+                  Na miesto „{ZASTUPNY_VOLBY}“ dá zákazka názvy navrhnutých volieb. Rozpočtár uvidí napríklad tlačidlo{' '}
+                  <strong className="font-bold text-ink" data-rz="ukazka-tlacidla">
+                    {ukazkaTlacidlaNavrhu(pr.tlacidlo, volbyTu.filter((v) => Object.values(pr.volby).includes(v.id)).slice(0, 1))}
+                  </strong>
+                  .
+                </>
+              ) : (
+                <>Rozpočtár uvidí tlačidlo „{pr.tlacidlo.trim() || '…'}“.</>
+              )
+            }
             data-rz="tlacidlo-prepojenia"
           />
+          {!pr.tlacidlo.includes(ZASTUPNY_VOLBY) && (
+            <div className="-mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-warn-ink" data-rz="tlacidlo-bez-volieb">
+              <span>Tlačidlo nepovie, čo navrhne – chýba v ňom „{ZASTUPNY_VOLBY}“ (názvy navrhnutých volieb).</span>
+              <Button variant="link" size="tight" onClick={() => nastav({ ...pr, tlacidlo: `${ZASTUPNY_VOLBY} ${pr.tlacidlo.trim()}`.trim().slice(0, 80) })}>
+                Vrátiť názvy volieb
+              </Button>
+            </div>
+          )}
           <PoleFraz
             popis="Frázy pre agenta (nepovinné)"
             hodnota={pr.frazy ?? []}
@@ -495,9 +516,13 @@ function PevneVolby({ dl, pr, nastav }: { dl: Dlazdica; pr: Prepojenie; nastav: 
   )
 }
 
+/** Prvé písmeno veľké (meno značky na začiatku – „Podložka“). */
+const velkym = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
+
 function PoznamkyEditor({ dl, zmen, def, k17 }: { dl: Dlazdica; zmen: (dl: Dlazdica) => void; def: DefiniciaKonfiguratora; k17: boolean }) {
+  const meno = useMenoZnacky()
   const poznamky = dl.poznamky ?? []
-  // značka voľby v podmienke ľudsky: „podlozka = karty so zaškrtnutím Ráta sa do Podložka pod podlahu“
+  // značka voľby v podmienke ľudsky: „Značku Podložka majú karty so zaškrtnutím Ráta sa do Podložka pod podlahu“
   const pravidla = dl.parametre.filter((p) => p.typ === 'cena').flatMap((p) => znackyPravidiel(def, dl, p.id))
   const ine = vsetkyDlazdice(def).filter((m) => m.dlazdica.id !== dl.id)
   const zmenPoznamku = (i: number, p: PoznamkaVyskytu) => zmen(nastavPoznamky(dl, poznamky.map((x, j) => (j === i ? p : x))))
@@ -535,8 +560,9 @@ function PoznamkyEditor({ dl, zmen, def, k17 }: { dl: Dlazdica; zmen: (dl: Dlazd
                 ) : (
                   <PodmienkaVyskytuEditor popis="Pri voľbe" hodnota={p.ak ?? null} onZmen={(ak) => ak && zmenPoznamku(i, { ...p, ak })} dlazdica={dl} povinna rz="podmienka-vety" />
                 )}
+                {/* značka ľudsky (k22 C8, k23 b-C5) */}
                 {pravidla.length > 0 && (
-                  <p className="text-[13px] font-medium text-ink-2">{pravidla.map((r) => `Značka ${r.znacka} = karty so zaškrtnutím „Ráta sa do ${r.dlazdica}“.`).join(' ')}</p>
+                  <p className="text-[13px] font-medium text-ink-2">{pravidla.map((r) => `Značku ${velkym(meno(r.znacka))} majú karty so zaškrtnutím „Ráta sa do ${r.dlazdica}“.`).join(' ')}</p>
                 )}
                 {kym === null ? (
                   <div className="rounded-xl bg-card-2 p-3">
@@ -550,7 +576,7 @@ function PoznamkyEditor({ dl, zmen, def, k17 }: { dl: Dlazdica; zmen: (dl: Dlazd
                     <option value="">stále</option>
                     {ine.map((m) => (
                       <option key={m.dlazdica.id} value={m.dlazdica.id}>
-                        kým nie je pridaná {m.dlazdica.nazov}
+                        kým nie je pridaná dlaždica {m.dlazdica.nazov}
                       </option>
                     ))}
                   </VyberPola>

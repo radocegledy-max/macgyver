@@ -205,16 +205,49 @@ function RiadokLiteralu({ l, parametre, onZmen, onOdober }: { l: Literal; parame
           </div>
         </fieldset>
       )}
-      {'znacka' in l.atom && (
-        <Pole
-          popis="Značka voľby"
-          value={l.atom.znacka}
-          onChange={(e) => onZmen({ atom: { parameter: l.atom.parameter, znacka: znackaZTextu(e.currentTarget.value) ?? '' }, nie: l.nie })}
-          napoveda="Voľby so značkou (aj vlastné voľby, ktoré ju dostanú)."
-          className="w-full"
-        />
-      )}
+      {'znacka' in l.atom && <ZnackaVolby atom={l.atom} p={p} onZmen={(znacka) => onZmen({ atom: { parameter: l.atom.parameter, znacka }, nie: l.nie })} />}
     </div>
+  )
+}
+
+/**
+ * Značka voľby v podmienke ľudsky (k22 C8, kolo k23 b-C5): výber zo značiek volieb parametra menom značky
+ * (`useMenoZnacky` – „Podložka“, nie „podlozka“) a pod ním voľby, ktoré ju majú. Parameter bez značiek volieb (značku
+ * dostávajú až vlastné voľby) ostáva pri poli na text.
+ */
+function ZnackaVolby({ atom, p, onZmen }: { atom: { znacka: string }; p: Parameter | undefined; onZmen: (znacka: string) => void }) {
+  const meno = useMenoZnacky()
+  const volby = p && 'volby' in p ? p.volby : []
+  const zname = [...new Set([...volby.flatMap((v) => v.znacky), ...(p && 'vlastna' in p && p.vlastna && 'znacky' in p.vlastna ? p.vlastna.znacky : [])])]
+  const velkym = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
+  if (zname.length === 0) {
+    return (
+      <Pole
+        popis="Značka voľby"
+        value={atom.znacka}
+        onChange={(e) => onZmen(znackaZTextu(e.currentTarget.value) ?? '')}
+        napoveda="Voľby so značkou (aj vlastné voľby, ktoré ju dostanú)."
+        className="w-full"
+      />
+    )
+  }
+  const sZnackou = volby.filter((v) => v.znacky.includes(atom.znacka)).map((v) => v.nazov)
+  return (
+    <VyberPola
+      popis="Značka voľby"
+      value={atom.znacka}
+      onChange={(e) => onZmen(e.currentTarget.value)}
+      napoveda={sZnackou.length > 0 ? `Značku majú voľby ${sZnackou.join(', ')} (aj vlastné voľby, ktoré ju dostanú).` : 'Značku dostávajú vlastné voľby.'}
+      className="w-full"
+      data-rz="znacka-volby"
+    >
+      {!zname.includes(atom.znacka) && <option value={atom.znacka}>{velkym(meno(atom.znacka))}</option>}
+      {zname.map((z) => (
+        <option key={z} value={z}>
+          {velkym(meno(z))}
+        </option>
+      ))}
+    </VyberPola>
   )
 }
 

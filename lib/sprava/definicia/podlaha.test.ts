@@ -265,7 +265,7 @@ describe('texty a hlášky (§6.2 bod 11)', () => {
     expect(textZdroja(dl('sokel').mnozstvo, def)).toBe('obvod bez dverí miestností s dlaždicou Podlaha')
     expect(textZdroja(dl('prechod').mnozstvo, def)).toBe('počet miestností s dlaždicou Podlaha − 1')
     expect(textVyberu({ druh: 'soZnackou', znacky: ['izba'], okrem: ['mokra', 'kuchyna'] })).toBe('miestnosti so značkou izba okrem mokra, kuchyna')
-    expect(textPodmienkyStavu(def, def.kroky[1]!.odporucania[0]!.podmienka)).toBe('je vybraná Podlaha s miestnosťou a nie je vybraná Podložka pod podlahu a nie je vybraná Soklové lišty a nie je vybraná Prechodové lišty')
+    expect(textPodmienkyStavu(def, def.kroky[1]!.odporucania[0]!.podmienka)).toBe('je vybraná dlaždica Podlaha s miestnosťou a nie je vybraná dlaždica Podložka pod podlahu a nie je vybraná dlaždica Soklové lišty a nie je vybraná dlaždica Prechodové lišty')
   })
 
   it('01 – 04 texty bez zmeny (deliteľ, silikón)', () => {

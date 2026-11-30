@@ -8,7 +8,7 @@ import { NahladObrazka } from '@/components/ui/Obrazok'
 import { fd, mjL } from '@/lib/kalkulacia/format'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
 import { jeCenaPrikladu } from './formular'
-import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, skupinyStrany, textPrirazky, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
+import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, skupinyStrany, textPredajaSkupiny, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
 
 export type ZoznamCennikaProps = {
   polozky: readonly PolozkaCennika[]
@@ -208,7 +208,12 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
             <span className="font-bold text-ink">
               {nazovSekcie(s.sekcia)} <span className="font-medium text-ink-2 num">· {pocetSkupiny(s, poctySkupin)}</span>
             </span>
-            {s.prvaVModule && !jedenModul && s.polozky[0] && <span className="font-medium text-ink-2 sm:ml-2">predaj pri prirážke {textPrirazky(s.polozky[0].prirazka)}</span>}
+            {/* prirážka konfigurátora nad položkami s vlastnou prirážkou by klamala – pri zmiešaných „predaj podľa položky“ (k23 b-C10) */}
+            {s.prvaVModule && !jedenModul && s.polozky[0] && (
+              <span className="font-medium text-ink-2 sm:ml-2" data-rz="predaj-skupiny">
+                {textPredajaSkupiny(skupiny.filter((x) => x.modulKod === s.modulKod).flatMap((x) => x.polozky))}
+              </span>
+            )}
           </RiadokSkupiny>
           {s.polozky.map((p) => {
             const udaje = udajeRiadku(p)

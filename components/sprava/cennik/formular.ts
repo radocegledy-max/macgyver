@@ -6,10 +6,10 @@
 import { cenaZmenenaOPercento, POLIA_UDAJOV_CENNIKA, predajCennika, type PoleUdajaCennika, type PredajCennika, type RezimCennika, type ZakladCeny } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { fcislo, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { fcislo, fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { upravitelnePolia } from '@/lib/konfigurator/udaje'
-import type { NahladImportuCennika, PolozkaCennika, VysledokImportuCennika } from '@/lib/sprava/typy'
+import type { NahladImportuCennika, PolozkaCennika, PredajZoSuboruImportu, RozpracovanaZakazka, VysledokImportuCennika, VysledokVrateniaCennika } from '@/lib/sprava/typy'
 import {
   cisloZTextu,
   novaCenaSchema,
@@ -390,4 +390,75 @@ export function textVysledkuImportu(v: VysledokImportuCennika): string {
   const hlavna = casti.length > 0 ? `Import je hotový: ${casti.join(', ')}.` : 'Import je hotový, v cenníku sa nič nezmenilo.'
   const chybne = v.chybne > 0 ? ` ${plural(v.chybne, 'chybný riadok sa preskočil', 'chybné riadky sa preskočili', 'chybných riadkov sa preskočilo')}.` : ''
   return hlavna + chybne
+}
+
+/** „Bez zmeny: 1 položka – ostane, ako je.“ / „424 položiek – ostanú, ako sú.“ (sloveso podľa čísla – kolo k23 b-C7). */
+export function textBezZmeny(pocet: number): string {
+  return `Bez zmeny: ${plural(pocet, 'položka', 'položky', 'položiek')} – ${pocet === 1 ? 'ostane, ako je' : 'ostanú, ako sú'}.`
+}
+
+/** Ukážkové riadky vzoru, ktoré import vynechá (kolo k23 b-C6); žiadne → null. */
+export function vetaUkazok(ukazky: readonly { nazov: string }[] | undefined): string | null {
+  if (!ukazky || ukazky.length === 0) return null
+  return `Toto sú ukážkové riadky zo vzoru – nepridajú sa: ${ukazky.map((u) => u.nazov).join(', ')}.`
+}
+
+const eurImportu = (x: Cislo) => `${fpr(x)}${NB}€`
+
+/**
+ * Stĺpec „Predaj / MJ“ sa neimportuje (kolo k23 b-B1): „Predaj sa počíta z nákupu a prirážky – stĺpec Predaj / MJ sa
+ * neimportuje (Plastové okno 2-krídlové: v súbore 650,00 €, bude 638,40 €).“ – najviac 3 riadky, ďalšie počtom.
+ */
+export function vetaPredajaZoSuboru(riadky: readonly PredajZoSuboruImportu[] | undefined): string | null {
+  if (!riadky || riadky.length === 0) return null
+  const MAX = 3
+  const priklady = riadky.slice(0, MAX).map((r) => `${r.nazov}: v súbore ${eurImportu(r.vSubore)}, bude ${r.bude === null ? 'bez ceny' : eurImportu(r.bude)}`)
+  const dalsie = riadky.length > MAX ? ` a ${plural(riadky.length - MAX, 'ďalší riadok', 'ďalšie riadky', 'ďalších riadkov')}` : ''
+  return `Predaj sa počíta z nákupu a prirážky – stĺpec Predaj / MJ sa neimportuje (${priklady.join('; ')}${dalsie}).`
+}
+
+/** Rozpracovaná zákazka slovom: „P5b O v2“ (prvá verzia bez čísla – kolo k23 b-B4). */
+export function nazovRozpracovanej(z: Pick<RozpracovanaZakazka, 'nazov' | 'verzia'>): string {
+  return z.verzia > 1 ? `${z.nazov} v${z.verzia}` : z.nazov
+}
+
+/** Najviac 5 zákaziek menom, ďalšie počtom. */
+function zoznamZakaziek(z: readonly RozpracovanaZakazka[]): string {
+  const MAX = 5
+  const mena = z.slice(0, MAX).map(nazovRozpracovanej).join(', ')
+  return z.length > MAX ? `${mena} a ${plural(z.length - MAX, 'ďalšia', 'ďalšie', 'ďalších')}` : mena
+}
+
+/**
+ * Koho sa zmena cenníka týka (kolo k23 b-B4): „Položky sú v 2 rozpracovaných zákazkách: P5b R, P5b O v2 – tie si
+ * doterajšie ceny nechajú, kým ich rozpočtár nenačíta.“; žiadna → null. `jedna` = zmena jednej položky (uloženie ceny).
+ */
+export function vetaRozpracovanych(z: readonly RozpracovanaZakazka[] | undefined, jedna = false): string | null {
+  if (!z || z.length === 0) return null
+  const kde = z.length === 1 ? 'v 1 rozpracovanej zákazke' : `v ${z.length} rozpracovaných zákazkách`
+  const nechaju = z.length === 1 ? 'tá si' : 'tie si'
+  const ceny = jedna ? 'doterajšiu cenu' : 'doterajšie ceny'
+  return `${jedna ? 'Položka je' : 'Položky sú'} ${kde}: ${zoznamZakaziek(z)} – ${nechaju} ${ceny} ${z.length === 1 ? 'nechá' : 'nechajú'}, kým ${jedna ? 'ju' : 'ich'} rozpočtár nenačíta.`
+}
+
+/**
+ * Výsledok „Vrátiť“ (kolo k23 b-B4): čo sa vrátilo jednou vetou a ktoré rozpracované zákazky si novú cenu medzitým
+ * načítali (majú snímku – nechajú si ju). `co` = čo sa vracia (import, cena, prirážka).
+ */
+export function textVratenia(v: VysledokVrateniaCennika, co: 'import' | 'cena' | 'prirazka'): string {
+  const nic = v.ceny + v.polozky + v.nove + v.archivovane + v.dodavatelia === 0
+  const hlavna = nic
+    ? 'Nie je čo vrátiť – zmena už je vrátená.'
+    : co === 'import'
+      ? 'Import je vrátený – cenník je ako pred ním.'
+      : co === 'cena'
+        ? 'Nová cena je vrátená – platí doterajšia.'
+        : 'Prirážka je vrátená – platí doterajšia.'
+  const casti: string[] = [hlavna]
+  if (v.archivovane > 0) casti.push(`${plural(v.archivovane, 'nová položka je', 'nové položky sú', 'nových položiek je')} už v zákazke – ${v.archivovane === 1 ? 'ostala archivovaná' : 'ostali archivované'}.`)
+  if (v.ostali > 0) casti.push(`${plural(v.ostali, 'zmena ostala', 'zmeny ostali', 'zmien ostalo')} – položky ste medzitým upravili.`)
+  if (v.nacitali.length > 0) {
+    casti.push(`${zoznamZakaziek(v.nacitali)} ${v.nacitali.length === 1 ? 'si novú cenu medzitým načítala a nechá' : 'si novú cenu medzitým načítali a nechajú'} si ju.`)
+  }
+  return casti.map((c) => c.charAt(0).toLocaleUpperCase('sk') + c.slice(1)).join(' ')
 }

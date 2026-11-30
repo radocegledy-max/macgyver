@@ -3,7 +3,7 @@
 import { Fragment, useId, useState, type FormEvent } from 'react'
 import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
-import { novaCenaPolozky, upravPolozkuCennika } from '@/lib/sprava/akcie'
+import { detailPolozkyCennika, novaCenaPolozky, upravPolozkuCennika, vratZmenuCennika } from '@/lib/sprava/akcie'
 import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { BoxTabulky } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
@@ -22,6 +22,8 @@ import {
   poleHlaskyServera,
   prazdnaCena,
   predajPolozkyCennika,
+  textVratenia,
+  vetaRozpracovanych,
   vstupCeny,
   vstupPrirazky,
   zmenenaPrirazka,
@@ -35,6 +37,17 @@ import { cenaMj, textPrirazky, textRabatu, textZdroja } from './stav'
 
 /** Štítok stĺpca histórie cien (hlavička `hlavicka`, 11 px / 800 verzálkami). */
 const STITOK = 'border-b border-line bg-hlavicka stitok-stlpca py-2 align-middle font-extrabold text-ink-2'
+
+/**
+ * „Vrátiť“ po uložení ceny alebo prirážky (kolo k23 b-B4): vráti dávku a panel dostane položku znova zo servera. Bez
+ * potvrdenia – klik platí hneď.
+ */
+async function vratDavku(davka: string, id: string, co: 'cena' | 'prirazka'): Promise<{ hlasenie: Hlasenie; polozka: DetailPolozkyCennika | null }> {
+  const v = await vratZmenuCennika(davka)
+  if (!v.ok) return { hlasenie: { druh: 'chyba', text: v.sprava }, polozka: null }
+  const p = await detailPolozkyCennika(id)
+  return { hlasenie: { druh: 'ok', text: textVratenia(v, co) }, polozka: p.ok ? p.polozka : null }
+}
 
 /** Polia formulára novej ceny (chyba servera k nim patrí pri poli). */
 const POLIA_CENY: ReadonlySet<string> = new Set(['nakupMj', 'cennikovaCena', 'rabat', 'platnostOd', 'zdrojPopis'])
@@ -251,7 +264,27 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
     }
     const od = f.platnostOd || dnes
     setF(prazdnaCena(dnes, v.polozka.rezim, rabat(v.polozka)))
-    setHlasenie({ druh: 'ok', text: od > dnes ? `Nová cena je uložená a začne platiť ${fd(od)}.` : `Nová cena je uložená a platí od ${fd(od)}.` })
+    // koho sa týka a „Vrátiť“ (kolo k23 b-B4)
+    const zakazky = vetaRozpracovanych(v.zakazky, true)
+    const davka = v.davka
+    setHlasenie({
+      druh: 'ok',
+      text: `${od > dnes ? `Nová cena je uložená a začne platiť ${fd(od)}.` : `Nová cena je uložená a platí od ${fd(od)}.`}${zakazky ? ` ${zakazky}` : ''}`,
+      akcia: davka
+        ? {
+            text: 'Vrátiť',
+            onClick: async () => {
+              setHlasenie({ druh: 'pracuje', text: 'Cena sa vracia…' })
+              const x = await vratDavku(davka, p.id, 'cena')
+              setHlasenie(x.hlasenie)
+              if (x.polozka) {
+                setF(prazdnaCena(dnes, x.polozka.rezim, rabat(x.polozka)))
+                onUlozena(x.polozka)
+              }
+            },
+          }
+        : undefined,
+    })
     onUlozena(v.polozka)
   }
 
@@ -408,7 +441,26 @@ export function PrirazkaPolozky({ p, onUlozena }: PrirazkaPolozkyProps) {
       return setHlasenie({ druh: 'chyba', text: v.sprava })
     }
     setF(formularPrirazky(v.polozka))
-    setHlasenie({ druh: 'ok', text: v.polozka.vlastnaPrirazka == null ? 'Prirážka je uložená – položka sa ráta prirážkou konfigurátora.' : `Prirážka je uložená – vlastná ${textPrirazky(v.polozka.vlastnaPrirazka)}.` })
+    const davka = v.davka
+    setHlasenie({
+      druh: 'ok',
+      text: v.polozka.vlastnaPrirazka == null ? 'Prirážka je uložená – položka sa ráta prirážkou konfigurátora.' : `Prirážka je uložená – vlastná ${textPrirazky(v.polozka.vlastnaPrirazka)}.`,
+      // „Vrátiť“ (kolo k23 b-B4)
+      akcia: davka
+        ? {
+            text: 'Vrátiť',
+            onClick: async () => {
+              setHlasenie({ druh: 'pracuje', text: 'Prirážka sa vracia…' })
+              const x = await vratDavku(davka, p.id, 'prirazka')
+              setHlasenie(x.hlasenie)
+              if (x.polozka) {
+                setF(formularPrirazky(x.polozka))
+                onUlozena(x.polozka)
+              }
+            },
+          }
+        : undefined,
+    })
     onUlozena(v.polozka)
   }
   const bezNakupu = p.rezim === 'list' || p.cena === null || p.cena.nakupMj === null

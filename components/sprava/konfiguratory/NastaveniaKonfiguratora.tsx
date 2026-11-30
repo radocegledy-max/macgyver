@@ -204,11 +204,13 @@ function KrokyKonfiguratora({
   return (
     <CastSpravy
       nadpis={maDefiniciu ? NAZOV_SEKCII_PONUKY : 'Kroky'}
+      // k23 b-A2: premenovanie sekcie ide aj do krokov a dlaždíc aktívnej definície
       popis={
         maDefiniciu ? (
           <>
             Podľa sekcií sa zoskupia a zoradia riadky tohto konfigurátora v Tabuľke, v PDF ponuky a v Exceli. Nová zákazka ich dostane v tomto poradí,
-            existujúce sa nezmenia. Premenovanie premenuje aj sekciu položiek v cenníku. Kroky skladania sa menia v{' '}
+            existujúce sa nezmenia. Premenovanie premenuje aj sekciu položiek v cenníku a krokov a dlaždíc, ktoré do nej posielajú riadky.
+            Kroky skladania sa menia v{' '}
             <Link href={adresaZalozky(trasa, 'dlazdice')} className="font-bold text-accent-ink underline-offset-2 hover:underline">
               Dlaždiciach a voľbách
             </Link>

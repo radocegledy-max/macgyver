@@ -5,7 +5,7 @@
  */
 import { klucSekcie, klucSkupiny, type PocetSekcie, type ZdrojCenyCennika, type ZobrazenieCennika as ZobrazenieCennikaPoctov } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
-import { d } from '@/lib/kalkulacia/desatinne'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta, modulPodlaKodu, MODULY } from '@/lib/moduly'
 import type { CenaPolozkyCennika, PolozkaCennika, SablonaSekcie, Strana } from '@/lib/sprava/typy'
@@ -297,6 +297,20 @@ export function textRabatu(rabat: Cislo | null): string {
 /** Prirážka konfigurátora: „20 %“. */
 export function textPrirazky(prirazka: Cislo): string {
   return `${prirazkaVPoli(prirazka)}${NB}%`
+}
+
+/**
+ * Prirážka v hlavičke konfigurátora v zozname cenníka (kolo k23 b-C10): „predaj pri prirážke 20 %“, keď sa všetky
+ * položky predávajú tou istou prirážkou (konfigurátora alebo rovnakou vlastnou); pri zmiešaných prirážkach „predaj
+ * podľa položky“. Položka s cenníkovou cenou (predaj = cenník) prirážku nemá a nerozhoduje.
+ */
+export function textPredajaSkupiny(polozky: readonly Pick<PolozkaCennika, 'prirazka' | 'vlastnaPrirazka' | 'rezim'>[]): string | null {
+  const prva = polozky[0]
+  if (!prva) return null
+  const prirazky = new Set(polozky.filter((p) => p.rezim !== 'list').map((p) => cislo(d(p.vlastnaPrirazka ?? p.prirazka))))
+  if (prirazky.size > 1) return 'predaj podľa položky'
+  const [jedina] = [...prirazky]
+  return `predaj pri prirážke ${textPrirazky(jedina ?? prva.prirazka)}`
 }
 
 const ZDROJE: Record<ZdrojCenyCennika, string> = {

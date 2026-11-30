@@ -9,6 +9,7 @@ import type { SablonaSekcie } from '@/lib/sprava/typy'
 import { sablonaSekcieSchema } from '@/lib/sprava/vstupy'
 import { EditorRiadku, PridanieDoCiselnika } from './EditorRiadku'
 import { OznamPoradia, usePoradie } from './Poradie'
+import { vetaPremenovaniaSekcie } from './sekcie'
 import { chybyPoli } from './spolocne'
 import { Pole } from '@/components/ui/Pole'
 import { ZoznamCiselnika } from './ZoznamCiselnika'
@@ -79,6 +80,7 @@ export function SekcieModulu({ modulKod, nazovModulu, sablony, nastavModul, upra
           <UpravaSekcie
             key={s.id}
             s={s}
+            nazovModulu={nazovModulu}
             onHotovo={(zoznam, text) => {
               nastavModul(zoznam)
               setHlasenie({ druh: 'ok', text })
@@ -105,11 +107,13 @@ export function SekcieModulu({ modulKod, nazovModulu, sablony, nastavModul, upra
 
 function UpravaSekcie({
   s,
+  nazovModulu,
   onHotovo,
   onZoznam,
   onZavri,
 }: {
   s: SablonaSekcie
+  nazovModulu: string
   onHotovo: (zoznam: SablonaSekcie[], text: string) => void
   onZoznam: (zoznam: SablonaSekcie[]) => void
   onZavri: () => void
@@ -156,8 +160,8 @@ function UpravaSekcie({
           }
           return chybaOdpovede(o)
         }
-        const premenovane = o.premenovanePolozky > 0 ? ` V cenníku sa premenovala aj pri ${plural(o.premenovanePolozky, 'položke', 'položkách', 'položkách')}.` : ''
-        onHotovo(o.sablony, `Sekcia je uložená ako „${v.data}“.${premenovane}`)
+        // kde sa premenovala: cenník aj kroky konfigurátora (k23 b-A2)
+        onHotovo(o.sablony, vetaPremenovaniaSekcie(v.data, o.premenovanePolozky, nazovModulu, o.kroky))
         onZavri()
       }}
       onPrepniAktivnu={async () => {

@@ -218,9 +218,10 @@ test.describe('Admin', () => {
 
     // zvyčajne aj → pravidlo s prepínačom
     const zvycajne = navrh(page, `K „${POLOZKY.nater}“ zvyčajne aj „${POLOZKY.doprava}“`)
-    await expect(zvycajne.locator('[data-rz="dokaz"]')).toHaveText('Dôkaz: v 3 z 3 ponúk')
+    // dôkaz iba z ponúk s položkou A, konfigurátor skloňovaný (k23 b-C9)
+    await expect(zvycajne.locator('[data-rz="dokaz"]')).toHaveText(`Dôkaz: v 3 z 3 ponúk s položkou „${POLOZKY.nater}“`)
     await zvycajne.getByRole('button', { name: /^Prijať:/ }).click()
-    await expect(tabpanel(page)).toContainText(`Pravidlo je prijaté – v Skladaní ${KONFIGURATOR.nazov} ho agent ukáže v Súvislostiach.`)
+    await expect(tabpanel(page)).toContainText(`Pravidlo je prijaté – v konfigurátore ${KONFIGURATOR.nazov} ho agent v Skladaní ukáže v Súvislostiach.`)
     const pravidlo = page.getByRole('table', { name: 'Pravidlá zvyčajne aj' }).getByRole('row').filter({ hasText: `K „${POLOZKY.nater}“ zvyčajne aj „${POLOZKY.doprava}“` })
     const prepinac = pravidlo.getByRole('switch')
     await expect(prepinac).toHaveAttribute('aria-checked', 'true')

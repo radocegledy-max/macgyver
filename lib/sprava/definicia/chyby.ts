@@ -288,10 +288,14 @@ function zlucOdobrateVolby(chyby: readonly ChybaDefinicie[], def: DefiniciaKonfi
 export const CHYBA_SEKCIE_KROKU = 'Vyberte sekciu, do ktorej pôjdu riadky dlaždíc kroku – bez nej sa krok neuloží.'
 /** Chyba pri poli Odpočítať plochu dlaždice nového odpočtu, kým ju Admin nevyberie (kolo k22 C5). */
 export const CHYBA_DLAZDICE_ODPOCTU = 'Vyberte dlaždicu, ktorej plochu odpočet odpočíta.'
+/** Chyba pri názve nového rýchleho štartu, kým ho Admin nenapíše (kolo k23 b-C4 – bez predvoleného textu). */
+export const CHYBA_NAZVU_STARTU = 'Napíšte názov – rozpočtár ho uvidí na karte štartu v zákazke.'
+/** Chyba pri ikone nového rýchleho štartu, kým ju Admin nevyberie (kolo k23 b-C4 – bez predvoľby). */
+export const CHYBA_IKONY_STARTU = 'Vyberte ikonu karty štartu.'
 
 /**
  * Povinné voľby, ktoré editor nechá prázdne (kolo k22 C5 – nič predoznačené): sekcia nového kroku a dlaždica nového
- * odpočtu. Overenie by o nich hovorilo technicky („Text nesmie byť prázdny.“, tvar id) – editor ich povie ľudsky; jeho
+ * odpočtu; od kola k23 (b-C4) aj názov a ikona nového rýchleho štartu. Overenie by o nich hovorilo technicky („Text nesmie byť prázdny.“, tvar id) – editor ich povie ľudsky; jeho
  * hlášky na tých cestách (aj pod nimi) sa vynechajú.
  */
 function nevybrane(def: DefiniciaKonfiguratora): { chyby: ChybaEditora[]; cesty: string[] } {
@@ -314,6 +318,18 @@ function nevybrane(def: DefiniciaKonfiguratora): { chyby: ChybaEditora[]; cesty:
           chyby.push({ miesto: [krok.nazov, dl.nazov, 'odpočty'].join(' › '), sprava: CHYBA_DLAZDICE_ODPOCTU, krok: krok.id, dlazdica: dl.id, cast: 'odpocty', rychlyStart: null })
         }),
       )
+    }
+  })
+  // nový rýchly štart bez názvu a ikony (k23 b-C4) – ľudsky namiesto „Text nesmie byť prázdny.“
+  def.rychleStarty.forEach((r, i) => {
+    const miesto = r.nazov.trim() === '' ? 'nový rýchly štart' : `rýchly štart ${r.nazov}`
+    if (r.nazov.trim() === '') {
+      cesty.push(`rychleStarty.${i}.nazov`)
+      chyby.push({ miesto, sprava: CHYBA_NAZVU_STARTU, krok: null, dlazdica: null, cast: null, rychlyStart: r.id })
+    }
+    if (r.ikona === '') {
+      cesty.push(`rychleStarty.${i}.ikona`)
+      chyby.push({ miesto, sprava: CHYBA_IKONY_STARTU, krok: null, dlazdica: null, cast: null, rychlyStart: r.id })
     }
   })
   return { chyby, cesty }

@@ -62,6 +62,7 @@ import {
 import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
 import { cenyAPrirazkyDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
 import { citajSuborCennika, exportCennikaDb, MAX_RIADKOV_IMPORTU, naplanujImport, pouziPlanImportu, vzorImportuCennikaDb } from '@/lib/data/sprava/import'
+import { premenujSekciuVDefiniciiDb } from '@/lib/data/sprava/definicie'
 import {
   detailKonfiguratoraDb,
   nastaveniaKonfiguratorovDb,
@@ -70,6 +71,7 @@ import {
   zoradKonfiguratoryDb,
 } from '@/lib/data/sprava/konfiguratory'
 import { nastavObrazokPolozkyDb, ulozObrazokCennikaDb } from '@/lib/data/sprava/obrazky'
+import { casDavkyDb, rozpracovaneZakazkyDb, TVAR_DAVKY, vratDavkuCennikaDb } from '@/lib/data/sprava/vratenie'
 import { citanieAdmina, citaniePrihlaseneho, citanieSpravy, zapisSpravy, zapisZKonfiguratora } from '@/lib/data/sprava/pristup'
 import { OdkazNeulozeny, ulozDoCennikaDb } from '@/lib/data/sprava/zakazka'
 import {
@@ -97,6 +99,7 @@ import type {
   PravidlaCien,
   PoctyCennika,
   PolozkaKonfiguratora,
+  RozpracovanaZakazka,
   SablonaMiestnosti,
   SablonaSekcie,
   Strana,
@@ -104,6 +107,7 @@ import type {
   VysledokHromadnejAkcie,
   VysledokImportuCennika,
   VysledokUlozeniaDoCennika,
+  VysledokVrateniaCennika,
   ZaznamHistorie,
   ZobrazenieKonfiguratora,
   Zostava,
@@ -214,15 +218,22 @@ export async function zalozPolozkuCennika(vstup: VstupPolozkyCennika): Promise<O
   })
 }
 
-/** Úprava položky cenníka (iba zmenené polia; `ocakavanaVerzia` = verzia riadku pre súbežnú úpravu) – Admin. */
-export async function upravPolozkuCennika(id: string, zmeny: VstupZmienPolozkyCennika, ocakavanaVerzia?: number): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
+/**
+ * Úprava položky cenníka (iba zmenené polia; `ocakavanaVerzia` = verzia riadku pre súbežnú úpravu) – Admin. `davka` =
+ * na „Vrátiť“ (`vratZmenuCennika`, kolo k23 b-B4).
+ */
+export async function upravPolozkuCennika(id: string, zmeny: VstupZmienPolozkyCennika, ocakavanaVerzia?: number): Promise<Odpoved<{ polozka: DetailPolozkyCennika; davka?: string }>> {
   return zapisSpravy('upravPolozkuCennika', async (admin) => {
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenyPolozkyCennikaSchema.safeParse(zmeny)
     if (!v.success) return chybaVstupu(v.error)
-    await db().transaction((tx) => upravPolozkuCennikaDb(tx, id, v.data, kontext(admin.id, 'cennik.uprav'), ocakavanaVerzia))
-    return detailAleboChyba(id)
+    const davka = await db().transaction(async (tx) => {
+      await upravPolozkuCennikaDb(tx, id, v.data, kontext(admin.id, 'cennik.uprav'), ocakavanaVerzia)
+      return casDavkyDb(tx)
+    })
+    const detail = await detailAleboChyba(id)
+    return detail.ok ? { ...detail, davka } : detail
   })
 }
 
@@ -294,14 +305,32 @@ export async function odstranObrazokPolozky(id: string, ocakavanaVerzia?: number
   })
 }
 
-/** Nová cena položky s dátumom platnosti (zdroj „ručne“; história sa neprepisuje) – Admin. */
-export async function novaCenaPolozky(id: string, cena: VstupNovejCeny): Promise<Odpoved<{ polozka: DetailPolozkyCennika }>> {
+/**
+ * Nová cena položky s dátumom platnosti (zdroj „ručne“; história sa neprepisuje) – Admin. `davka` = na „Vrátiť“
+ * (`vratZmenuCennika`), `zakazky` = rozpracované zákazky s položkou (kolo k23 b-B4).
+ */
+export async function novaCenaPolozky(id: string, cena: VstupNovejCeny): Promise<Odpoved<{ polozka: DetailPolozkyCennika; davka?: string; zakazky?: RozpracovanaZakazka[] }>> {
   return zapisSpravy('novaCenaPolozky', async (admin) => {
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     const v = novaCenaSchema.safeParse(cena)
     if (!v.success) return chybaVstupu(v.error)
-    await db().transaction((tx) => novaCenaDb(tx, id, v.data, kontext(admin.id, 'cennik.cena')))
-    return detailAleboChyba(id)
+    const { davka, zakazky } = await db().transaction(async (tx) => {
+      await novaCenaDb(tx, id, v.data, kontext(admin.id, 'cennik.cena'))
+      return { davka: await casDavkyDb(tx), zakazky: await rozpracovaneZakazkyDb(tx, [id]) }
+    })
+    const detail = await detailAleboChyba(id)
+    return detail.ok ? { ...detail, davka, zakazky } : detail
+  })
+}
+
+/**
+ * „Vrátiť“ zmenu cenníka (uloženie ceny, prirážky, import) – `davka` z odpovede tej akcie (kolo k23 b-B4): ceny dávky
+ * sa zmažú, polia a nové položky sa vrátia (lib/data/sprava/vratenie.ts). Vráti iba zmeny toho istého admina – Admin.
+ */
+export async function vratZmenuCennika(davka: string): Promise<Odpoved<VysledokVrateniaCennika>> {
+  return zapisSpravy('vratZmenuCennika', async (admin) => {
+    if (typeof davka !== 'string' || !TVAR_DAVKY.test(davka)) return chyba('neplatne', 'Zmenu sa nepodarilo nájsť – načítajte stránku znova.')
+    return { ok: true, ...(await db().transaction((tx) => vratDavkuCennikaDb(tx, davka, { ...kontext(admin.id, 'cennik.vratit'), ktoId: admin.id }))) }
   })
 }
 
@@ -602,21 +631,30 @@ export async function zalozSablonuSekcie(vstup: { modulKod: string; nazov: strin
   })
 }
 
-/** Premenovanie (premenuje aj sekciu položiek cenníka modulu) alebo (de)aktivácia šablóny sekcie – Admin. */
+/**
+ * Premenovanie (premenuje aj sekciu položiek cenníka modulu a krokov, dlaždíc a súčastí aktívnej definície
+ * konfigurátora – nová revízia ako pri inej úprave definície, kolo k23 b-A2) alebo (de)aktivácia šablóny sekcie –
+ * Admin. `kroky` = kroky definície, v ktorých sa sekcia premenovala.
+ */
 export async function upravSablonuSekcie(
   id: string,
   zmeny: { nazov?: string; aktivna?: boolean },
   ocakavanaVerzia?: number,
-): Promise<Odpoved<{ sablony: SablonaSekcie[]; premenovanePolozky: number }>> {
+): Promise<Odpoved<{ sablony: SablonaSekcie[]; premenovanePolozky: number; kroky: string[] }>> {
   return zapisSpravy('upravSablonuSekcie', async (admin) => {
     if (!idSpravySchema.safeParse(id).success) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = zmenySablonySekcieSchema.safeParse(zmeny)
     if (!v.success) return chybaVstupu(v.error)
-    const { premenovanePolozky } = await db().transaction((tx) => upravSablonuSekcieDb(tx, id, v.data, kontext(admin.id, 'sablonaSekcie.uprav'), ocakavanaVerzia))
+    const { premenovanePolozky, kroky } = await db().transaction(async (tx) => {
+      const k = kontext(admin.id, 'sablonaSekcie.uprav')
+      const u = await upravSablonuSekcieDb(tx, id, v.data, k, ocakavanaVerzia)
+      const vDefinicii = u.premenovanie ? await premenujSekciuVDefiniciiDb(tx, u.premenovanie.modulKod, u.premenovanie.stara, u.premenovanie.nova, kontext(admin.id, 'definicia.uloz')) : null
+      return { premenovanePolozky: u.premenovanePolozky, kroky: vDefinicii?.kroky ?? [] }
+    })
     const sablony = await zoznamSablonSekciiDb(db())
     const modul = sablony.find((s) => s.id === id)?.modulKod
-    return { ok: true, sablony: sablony.filter((s) => s.modulKod === modul), premenovanePolozky }
+    return { ok: true, sablony: sablony.filter((s) => s.modulKod === modul), premenovanePolozky, kroky }
   })
 }
 

@@ -108,7 +108,7 @@ describe('export', () => {
 })
 
 describe('vzor importu', () => {
-  it('hlavička podľa formátu importu, dva ukážkové riadky; náhľad bez chýb a upozornení, použitie založí 2 položky s popisom', async () => {
+  it('hlavička podľa formátu importu, dva ukážkové riadky; ukážkové riadky import vynechá (k23 b-C6), prepísané kódy sa dajú hneď naimportovať bez chýb a upozornení – 2 položky s popisom', async () => {
     ako('rozpoctar')
     const vzor = ok(await vzorImportuCennika()).subor
     expect(vzor.nazov).toBe('cennik-vzor-importu.xlsx')
@@ -120,20 +120,30 @@ describe('vzor importu', () => {
     expect(h.rowCount).toBe(4)
     ako('admin')
     const bajty = new Uint8Array(Buffer.from(vzor.base64, 'base64'))
-    const n = ok(await nahladImportuCennika(formular(bajty, vzor.nazov))).nahlad
+    // vzor bez úprav: ukážkové riadky sa nepridajú (k23 b-C6)
+    const nVzoru = ok(await nahladImportuCennika(formular(bajty, vzor.nazov))).nahlad
+    expect(nVzoru.ukazky?.map((u) => u.riadok)).toEqual([3, 4])
+    expect(nVzoru.nove).toEqual([])
+    // riadky prepísané vlastnými kódmi (ako admin vzor vyplní)
+    const kod = STLPCE_CENNIKA.findIndex((s) => s.hlavicka === 'Kód') + 1
+    h.getRow(3).getCell(kod).value = 'VZOR-001'
+    h.getRow(4).getCell(kod).value = 'VZOR-002'
+    const vyplneny = new Uint8Array(await zosit.xlsx.writeBuffer())
+    const n = ok(await nahladImportuCennika(formular(vyplneny, vzor.nazov))).nahlad
     expect(n.chybne).toEqual([])
     expect(n.noviDodavatelia).toEqual([])
     expect(n.stlpce.ignorovane).toEqual([])
+    expect(n.ukazky).toEqual([])
     expect(n.nove.map((r) => [r.kod, r.modulKod, r.upozornenia])).toEqual([
-      ['UKAZKA-001', 'stavba-material', []],
-      ['UKAZKA-002', 'elektroinstalacia', []],
+      ['VZOR-001', 'stavba-material', []],
+      ['VZOR-002', 'elektroinstalacia', []],
     ])
     expect(n.nove[1]!.cena).toMatchObject({ nakupMj: null, cennikovaCena: '6.9', rabat: '0.15' })
-    expect(ok(await pouziImportCennika(formular(bajty, vzor.nazov), n.odtlacok))).toMatchObject({ nove: 2, chybne: 0, noviDodavatelia: 0 })
-    const [prva] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-001'))
+    expect(ok(await pouziImportCennika(formular(vyplneny, vzor.nazov), n.odtlacok))).toMatchObject({ nove: 2, chybne: 0, noviDodavatelia: 0 })
+    const [prva] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.kod, 'VZOR-001'))
     expect(prva).toMatchObject({ mj: 'm²', predvolenaVazba: 'steny', popis: expect.stringContaining('Ukážkový riadok') })
-    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-001'))
-    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'UKAZKA-002'))
+    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'VZOR-001'))
+    await db().delete(katalogPolozka).where(eq(katalogPolozka.kod, 'VZOR-002'))
     ako('citatel')
     expect((await vzorImportuCennika()).ok).toBe(false)
   })
@@ -156,7 +166,8 @@ describe('import', () => {
     // zmena ceny a sekcie, údaj, dodávateľ
     const zarubna = riadokPodla('ZÁRUBŇA OBLÔŽKOVÁ')
     zarubna.getCell(stlpec('Nákup / MJ')).value = 99.5
-    zarubna.getCell(stlpec('Platí od')).value = '1. 1. 2026'
+    // budúci dátum zo súboru platí, ako je (starší ako dnešná cena by platil od dnes – k23 b-A1)
+    zarubna.getCell(stlpec('Platí od')).value = '1. 1. 2099'
     zarubna.getCell(stlpec('Výrobca')).value = 'Sapeli'
     zarubna.getCell(stlpec('Dodávateľ')).value = 'drevo import s.r.o.'
     // archivácia
@@ -194,7 +205,7 @@ describe('import', () => {
     expect(n.zmenene.find((r) => r.nazov === 'Bezpečnostná kľučka')!.rozdiel).toEqual([{ pole: 'dodavatelId', popis: 'Dodávateľ', stara: expect.any(String), nova: 'Kľučky Nové (nový)' }])
     const zmenaZarubne = n.zmenene.find((r) => r.nazov === 'ZÁRUBŇA OBLÔŽKOVÁ')!
     expect(zmenaZarubne.rozdiel.map((x) => x.pole).sort()).toEqual(['cena', 'dodavatelId', 'udaje.vyrobca'])
-    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 1. 1. 2026)', nova: 'nákup 99,50 €' })
+    expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'cena')).toMatchObject({ popis: 'Cena (od 1. 1. 2099)', nova: 'nákup 99,50 €' })
     expect(zmenaZarubne.rozdiel.find((x) => x.pole === 'udaje.vyrobca')).toMatchObject({ stara: 'Solodoor', nova: 'Sapeli' })
     expect(n.zmenene.find((r) => r.nazov === 'Doprava')!.rozdiel).toEqual([{ pole: 'aktivna', popis: 'Aktívna', stara: 'áno', nova: 'nie' }])
     expect(n.bezZmeny).toHaveLength(8)
@@ -214,7 +225,8 @@ describe('import', () => {
     expect(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), 'x')).toMatchObject({ ok: false, dovod: 'konflikt' })
 
     const v = ok(await pouziImportCennika(formular(subor, 'cennik-dvere.xlsx'), n.odtlacok))
-    expect(v).toEqual({ ok: true, nove: 4, zmenene: 3, premenovane: 0, bezZmeny: 8, chybne: 4, noveCeny: 5, noviDodavatelia: 2 })
+    // dávka na „Vrátiť import“ a rozpracované zákazky (vzor sa nerata) – k23 b-B4
+    expect(v).toEqual({ ok: true, nove: 4, zmenene: 3, premenovane: 0, bezZmeny: 8, chybne: 4, noveCeny: 5, noviDodavatelia: 2, davka: expect.any(String), zakazky: [] })
     // noví dodávatelia sú založení a položky aj ich ceny na nich odkazujú
     const [nikto] = await db().select().from(dodavatel).where(eq(dodavatel.nazov, 'Nikto s.r.o.'))
     const [klucky] = await db().select().from(dodavatel).where(eq(dodavatel.nazov, 'Kľučky Nové'))
@@ -233,7 +245,7 @@ describe('import', () => {
     const [zarubnaDb] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.nazov, 'ZÁRUBŇA OBLÔŽKOVÁ'))
     expect(zarubnaDb).toMatchObject({ udaje: expect.objectContaining({ vyrobca: 'Sapeli' }) })
     const ceny = await db().select().from(katalogCena).where(eq(katalogCena.katalogPolozkaId, zarubnaDb!.id))
-    expect(ceny.find((c) => c.zdroj === 'import' && c.platnostOd === '2026-01-01')).toMatchObject({ nakupMj: '99.5000', zdrojPopis: 'import cennik-dvere.xlsx' })
+    expect(ceny.find((c) => c.zdroj === 'import' && c.platnostOd === '2099-01-01')).toMatchObject({ nakupMj: '99.5000', zdrojPopis: 'import cennik-dvere.xlsx' })
     const [doprava] = await db().select().from(katalogPolozka).where(and(eq(katalogPolozka.nazov, 'Doprava'), eq(katalogPolozka.modulKod, 'dvere')))
     expect(doprava?.aktivna).toBe(false)
     const [nova] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.kod, 'NOVA-1'))
@@ -320,12 +332,12 @@ describe('import', () => {
       expect(n3.nove.map((r) => r.nazov)).toEqual([`${P} Lepenie obkladu`])
       expect(n3.premenovania).toEqual([])
 
-      // iný dátum v súbore platí ako doteraz
+      // iný (novší než dnešná cena) dátum v súbore platí ako doteraz; starší platí od dnes (k23 b-A1)
       const r2 = riadok(`${P} Vynáška`)
       r2.getCell(stlpec('Nákup / MJ')).value = 250
-      r2.getCell(stlpec('Platí od')).value = '1. 2. 2026'
+      r2.getCell(stlpec('Platí od')).value = '1. 2. 2099'
       const n2 = ok(await nahladImportuCennika(formular(new Uint8Array(await zosit.xlsx.writeBuffer()), 'c.xlsx'))).nahlad
-      expect(n2.zmenene.find((r) => r.katalogPolozkaId === vynaska)?.rozdiel.find((x) => x.pole === 'cena')?.popis).toBe('Cena (od 1. 2. 2026)')
+      expect(n2.zmenene.find((r) => r.katalogPolozkaId === vynaska)?.rozdiel.find((x) => x.pole === 'cena')?.popis).toBe('Cena (od 1. 2. 2099)')
     } finally {
       await db().delete(katalogPolozka).where(like(katalogPolozka.nazov, `${P}%`))
     }

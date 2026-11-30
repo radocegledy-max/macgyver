@@ -5,7 +5,7 @@
  */
 import type { KrokSkriptu, PolozkaKroku, PovodSkriptu } from '@/lib/agent/kroky'
 import { nazovUcelu, type RozpisNakladu } from '@/lib/ai/naklad'
-import { percenta, vetaKroku, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
+import { percenta, vetaKroku, vKonfiguratore, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
 import type { Dokaz, ObsahNavrhu } from '@/lib/agent/zvyklosti'
 import type { KonfiguratorEditora, ParameterEditora } from '@/lib/data/agent/zvyklosti'
 import type { Cislo, Miestnost, Platba, Termin } from '@/lib/kalkulacia'
@@ -154,6 +154,9 @@ export function nadpisNavrhu(o: ObsahNavrhu, nazov: NazovKonfiguratora): string 
   }
 }
 
+/** Prvé písmeno veľké („v konfigurátore …“ na začiatku vety). */
+const velkym = (t: string) => t.charAt(0).toLocaleUpperCase('sk') + t.slice(1)
+
 /** Čo sa stane po „Prijať“ – tichá veta pod nadpisom návrhu. */
 export function vetaPrijatia(o: ObsahNavrhu, nazov: NazovKonfiguratora): string {
   switch (o.druh) {
@@ -161,7 +164,7 @@ export function vetaPrijatia(o: ObsahNavrhu, nazov: NazovKonfiguratora): string 
     case 'prikaz':
       return 'Po prijatí bude v Skriptoch – spustíte ho jedným klikom v paneli Agent, bez AI.'
     case 'zvycajne':
-      return `V Skladaní ${nazov(o.modul)} vám agent pripomenie „${o.pridat.nazov}“, keď v ponuke bude „${o.ak.nazov}“ – bez AI.`
+      return `${velkym(vKonfiguratore(nazov(o.modul)))} vám agent v Skladaní pripomenie „${o.pridat.nazov}“, keď v ponuke bude „${o.ak.nazov}“ – bez AI.`
     case 'prirazka':
       return `Nové zákazky dostanú v ${nazov(o.modul)} prirážku ${percenta(o.prirazka)} namiesto ${percenta(o.predvolena)}. Existujúce sa nezmenia.`
     case 'texty':
@@ -192,7 +195,7 @@ export function hlaskaPrijatia(o: ObsahNavrhu, nazov: NazovKonfiguratora, nazovS
     case 'prikaz':
       return `Skript „${nazovSkriptu ?? ''}“ je v Skriptoch.`
     case 'zvycajne':
-      return `Pravidlo je prijaté – v Skladaní ${nazov(o.modul)} ho agent ukáže v Súvislostiach.`
+      return `Pravidlo je prijaté – ${vKonfiguratore(nazov(o.modul))} ho agent v Skladaní ukáže v Súvislostiach.`
     case 'prirazka':
       return `Predvolená prirážka ${nazov(o.modul)} je ${percenta(o.prirazka)}.`
     case 'texty':

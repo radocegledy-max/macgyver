@@ -218,7 +218,18 @@ export type RiadokImportuZmeneny = {
   upozornenia: string[]
   /** rabat novej ceny je predvolený rabat dodávateľa (v súbore nebol); null = nie */
   rabatDodavatela: RabatDodavatelaImportu | null
+  /**
+   * predaj / MJ pred zmenou ceny a po nej (prirážka konfigurátora alebo vlastná prirážka položky – ako cenník); iba
+   * pri zmenenej cene (kolo k23 b-B1)
+   */
+  predaj?: { stary: Cislo | null; novy: Cislo | null }
 }
+
+/**
+ * Riadok, v ktorom sa „Predaj / MJ“ zo súboru líši od predaja, ktorý z neho vznikne (kolo k23 b-B1): stĺpec sa
+ * neimportuje – predaj sa počíta z nákupu a prirážky. `bude` null = položka bude bez ceny.
+ */
+export type PredajZoSuboruImportu = { riadok: number; nazov: string; vSubore: Cislo; bude: Cislo | null }
 
 /**
  * Ponúknuté premenovanie (kolo k21 B9): riadok novej položky (`riadok`, nový `nazov`) a existujúca položka toho istého
@@ -239,9 +250,19 @@ export type NahladImportuCennika = {
   chybne: { riadok: number; nazov: string; dovod: string }[]
   /** dodávatelia zo súboru, ktorí v Správe nie sú – použitie importu ich založí (názov, počet platných riadkov), podľa názvu */
   noviDodavatelia: { nazov: string; pocetRiadkov: number }[]
+  /** ukážkové riadky vzoru importu (kód „UKAZKA-…“) – import ich vynechá (kolo k23 b-C6) */
+  ukazky?: { riadok: number; nazov: string }[]
+  /** riadky s iným „Predaj / MJ“, než aký vznikne – stĺpec sa neimportuje (kolo k23 b-B1) */
+  predajZoSuboru?: PredajZoSuboruImportu[]
   /** odtlačok plánu zmien – `pouziImportCennika` ho porovná, aby sa použilo presne to, čo bolo v náhľade */
   odtlacok: string
 }
+
+/**
+ * Rozpracovaná zákazka s položkou cenníka (kolo k23 b-B4): názov a číslo rozpracovanej verzie – „P5b O v2“ (pri prvej
+ * verzii bez čísla).
+ */
+export type RozpracovanaZakazka = { id: string; nazov: string; verzia: number }
 
 export type VysledokImportuCennika = {
   nove: number
@@ -253,6 +274,25 @@ export type VysledokImportuCennika = {
   noveCeny: number
   /** počet založených dodávateľov */
   noviDodavatelia: number
+  /** dávka importu na „Vrátiť import“ (`vratZmenuCennika`); null = import nič nezapísal (kolo k23 b-B4) */
+  davka?: string | null
+  /** rozpracované zákazky, v ktorých sú položky so zmenenou cenou (kolo k23 b-B4) */
+  zakazky?: RozpracovanaZakazka[]
+}
+
+/**
+ * Výsledok „Vrátiť“ zmeny cenníka (kolo k23 b-B4): koľko cien zmizlo, koľko položiek sa vrátilo k doterajším údajom,
+ * koľko nových položiek a dodávateľov sa zmazalo (použitú novú položku iba archivuje), koľko zmien ostalo (položku
+ * medzitým niekto upravil) a ktoré rozpracované zákazky si novú cenu medzitým načítali (nechajú si ju – majú snímku).
+ */
+export type VysledokVrateniaCennika = {
+  ceny: number
+  polozky: number
+  nove: number
+  archivovane: number
+  dodavatelia: number
+  ostali: number
+  nacitali: RozpracovanaZakazka[]
 }
 
 export type SuborNaStiahnutie = { nazov: string; typ: string; base64: string }

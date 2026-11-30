@@ -106,7 +106,10 @@ describe('texty Správy → Agent', () => {
     expect(hlaskaPrijatia(skript, nazov, 'Zvyčajné položky – Okná')).toBe('Skript „Zvyčajné položky – Okná“ je v Skriptoch.')
     const zvycajne = { druh: 'zvycajne' as const, modul: 'stavba-praca', ak: { id: 'a', nazov: 'Obklad' }, pridat: { id: 'b', nazov: 'Silikón' }, pravidlo: { druh: 'cennik' as const } }
     expect(nadpisNavrhu(zvycajne, nazov)).toBe('K „Obklad“ zvyčajne aj „Silikón“')
-    expect(vetaPrijatia(zvycajne, nazov)).toBe('V Skladaní Stavba – práca vám agent pripomenie „Silikón“, keď v ponuke bude „Obklad“ – bez AI.')
+    // konfigurátor skloňovaný (k23 b-C9)
+    expect(vetaPrijatia(zvycajne, nazov)).toBe('V Stavbe – práca vám agent v Skladaní pripomenie „Silikón“, keď v ponuke bude „Obklad“ – bez AI.')
+    expect(vetaPrijatia({ ...zvycajne, modul: 'okna' }, nazov)).toBe('V konfigurátore Okná vám agent v Skladaní pripomenie „Silikón“, keď v ponuke bude „Obklad“ – bez AI.')
+    expect(hlaskaPrijatia(zvycajne, nazov)).toBe('Pravidlo je prijaté – v Stavbe – práca ho agent v Skladaní ukáže v Súvislostiach.')
     const prirazka = { druh: 'prirazka' as const, modul: 'okna', prirazka: '0.25', predvolena: '0.2' }
     expect(t(nadpisNavrhu(prirazka, nazov))).toBe('Predvolená prirážka Okná: 25 %')
     expect(t(vetaPrijatia(prirazka, nazov))).toBe('Nové zákazky dostanú v Okná prirážku 25 % namiesto 20 %. Existujúce sa nezmenia.')

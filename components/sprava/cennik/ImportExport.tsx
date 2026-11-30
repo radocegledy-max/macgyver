@@ -8,11 +8,11 @@ import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { mjL, pct, plural } from '@/lib/kalkulacia/format'
-import { exportCennika, nahladImportuCennika, pouziImportCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
-import type { NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
+import { exportCennika, nahladImportuCennika, pouziImportCennika, vratZmenuCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
+import type { NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
-import { noviDodavateliaImportu, poctyNahladuImportu, textVysledkuImportu } from './formular'
+import { noviDodavateliaImportu, poctyNahladuImportu, textBezZmeny, textVratenia, textVysledkuImportu, vetaPredajaZoSuboru, vetaRozpracovanych, vetaUkazok } from './formular'
 import { NADPIS_BLOKU } from './polia'
 import { cenaMj, nazovModulu, textRabatu } from './stav'
 
@@ -106,7 +106,8 @@ type Krok =
   | { druh: 'vyber' }
   /** `premenovat` = riadky ponúknutých premenovaní, ktoré Admin ťukol (nič predoznačené – kolo k21 B9) */
   | { druh: 'nahlad'; subor: File; nahlad: NahladImportuCennika; premenovat: ReadonlySet<number> }
-  | { druh: 'vysledok'; vysledok: VysledokImportuCennika }
+  /** `vratene` = text po „Vrátiť import“ (kolo k23 b-B4); null = import platí */
+  | { druh: 'vysledok'; vysledok: VysledokImportuCennika; vratene: string | null }
 
 /** Koľko riadkov skupiny náhľadu sa ukáže hneď (zvyšok „Ukázať všetky“) – veľký súbor nezahltí stránku. */
 const NAHLAD_RIADKOV = 30
@@ -148,6 +149,19 @@ function RozdielRiadku({ rozdiel }: { rozdiel: readonly ZmenaPolaImportu[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Predaj / MJ pri zmenenej cene (kolo k23 b-B1): „Predaj / MJ: 592,80 € → 638,40 €“ – ten istý tvar ako rozdiel. */
+function PredajRiadku({ predaj }: { predaj: NonNullable<RiadokImportuZmeneny['predaj']> }) {
+  return (
+    <span className="flex flex-wrap gap-x-1.5" data-rz="predaj-importu">
+      <span className="text-ink-2">Predaj / MJ:</span>
+      <span className="text-ink-2 line-through decoration-ink-3">{cenaMj(predaj.stary)}</span>
+      <span aria-hidden="true">→</span>
+      <span className="sr-only">na</span>
+      <span className="font-semibold num">{cenaMj(predaj.novy)}</span>
+    </span>
   )
 }
 
@@ -237,7 +251,18 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
       })
     }
     setHlasenie(null)
-    setKrok({ druh: 'vysledok', vysledok: v })
+    setKrok({ druh: 'vysledok', vysledok: v, vratene: null })
+    onHotovo?.()
+  }
+
+  // „Vrátiť import“ (kolo k23 b-B4): ceny a zmeny dávky preč – cenník je ako pred importom; bez potvrdenia
+  const vratit = async () => {
+    if (krok.druh !== 'vysledok' || !krok.vysledok.davka) return
+    setHlasenie({ druh: 'pracuje', text: 'Import sa vracia…' })
+    const v = await vratZmenuCennika(krok.vysledok.davka)
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
+    setHlasenie(null)
+    setKrok({ ...krok, vratene: textVratenia(v, 'import') })
     onHotovo?.()
   }
 
@@ -255,14 +280,41 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
   }
 
   if (krok.druh === 'vysledok') {
+    const zakazky = vetaRozpracovanych(krok.vysledok.zakazky)
+    const vratene = krok.vratene !== null
+    // jeden riadok stavu: výsledok importu („· Vrátiť import“ vedľa), počas vracania a po ňom jeho text (k23 b-B4)
+    const text = hlasenie?.druh === 'pracuje' ? hlasenie.text : (krok.vratene ?? textVysledkuImportu(krok.vysledok))
     return (
-      <div data-rz="vysledok-importu">
-        <p role="status" className="rounded-card bg-profit-soft px-[18px] py-4 font-extrabold text-profit">
-          {textVysledkuImportu(krok.vysledok)}
-        </p>
-        <p className="mt-3 text-[13px] font-medium text-ink-2">Zoznam cenníka je obnovený. Zmenené ceny majú v histórii zdroj „import“.</p>
+      <div data-rz="vysledok-importu" aria-busy={pracuje || undefined}>
+        <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card px-[18px] py-3', vratene ? 'bg-card ramik' : 'bg-profit-soft')}>
+          <p role="status" className={cx('min-w-0 flex-1 py-1', vratene ? 'font-bold text-ink' : 'font-extrabold text-profit')}>
+            {text}
+          </p>
+          {!vratene && krok.vysledok.davka && (
+            <button
+              type="button"
+              onClick={() => void vratit()}
+              disabled={pracuje}
+              className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-bold text-profit underline underline-offset-2 disabled:opacity-50"
+              data-rz="vratit-import"
+            >
+              Vrátiť import
+            </button>
+          )}
+        </div>
+        {hlasenie?.druh === 'chyba' && (
+          <p role="alert" className="mt-2 rounded-xl bg-error-soft px-3 py-2 text-sm font-semibold text-error">
+            {hlasenie.text}
+          </p>
+        )}
+        {!vratene && zakazky && (
+          <p className="mt-3 text-[13px] font-medium text-ink" data-rz="zakazky-importu">
+            {zakazky}
+          </p>
+        )}
+        {!vratene && <p className="mt-3 text-[13px] font-medium text-ink-2">Zoznam cenníka je obnovený. Zmenené ceny majú v histórii zdroj „import“.</p>}
         <div className="mt-4">
-          <Button variant="secondary" onClick={() => setKrok({ druh: 'vyber' })}>
+          <Button variant="secondary" onClick={() => setKrok({ druh: 'vyber' })} disabled={pracuje}>
             Importovať ďalší súbor
           </Button>
         </div>
@@ -283,6 +335,8 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
       if (!premenovat.delete(riadok)) premenovat.add(riadok)
       setKrok({ ...krok, premenovat })
     }
+    const ukazky = vetaUkazok(n.ukazky)
+    const predajZoSuboru = vetaPredajaZoSuboru(n.predajZoSuboru)
     const dlazdice: [string, number, string][] = [
       ['Nové', pocty.nove, 'nove'],
       ['Zmenené', pocty.zmenene, 'zmenene'],
@@ -310,6 +364,16 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
           Rozpoznané stĺpce: {n.stlpce.rozpoznane.join(', ') || '—'}.
           {n.stlpce.ignorovane.length > 0 && <> Ignorované: {n.stlpce.ignorovane.join(', ')}.</>}
         </p>
+        {predajZoSuboru && (
+          <p className="mt-2 text-[13px] font-semibold text-warn-ink" data-rz="predaj-zo-suboru">
+            {predajZoSuboru}
+          </p>
+        )}
+        {ukazky && (
+          <p className="mt-2 text-[13px] font-semibold text-warn-ink" data-rz="ukazky-importu">
+            {ukazky}
+          </p>
+        )}
 
         <Skupina
           nazov="Noví dodávatelia – pri importe sa založia"
@@ -349,6 +413,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
               <span className="text-ink-2 num">r. {r.riadok}</span> <span className="font-semibold">{r.nazov}</span>
               <span className="text-ink-2"> · {nazovModulu(r.modulKod)}</span>
               <RozdielRiadku rozdiel={r.rozdiel} />
+              {r.predaj && <PredajRiadku predaj={r.predaj} />}
               {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
               {r.upozornenia.map((u) => (
                 <span key={u} className="mt-1 block text-warn-ink">
@@ -386,7 +451,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
             </li>
           )}
         />
-        {n.bezZmeny.length > 0 && <p className="mt-5 text-[13px] font-medium text-ink-2">Bez zmeny: {plural(n.bezZmeny.length, 'položka', 'položky', 'položiek')} – ostanú, ako sú.</p>}
+        {n.bezZmeny.length > 0 && <p className="mt-5 text-[13px] font-medium text-ink-2">{textBezZmeny(n.bezZmeny.length)}</p>}
 
         <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-card px-5 pb-1 pt-3 md:-mx-6 md:px-6">
           <div className="flex flex-wrap gap-2">
@@ -449,7 +514,10 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
           Položka sa páruje podľa kódu, inak podľa názvu a konfigurátora. Riadok bez zhody je nová položka – keď v súbore so stĺpcami Sekcia a MJ
           (ako v exporte) chýba práve jedna položka toho istého konfigurátora, sekcie a MJ, náhľad ponúkne jej premenovanie.
         </li>
-        <li>Zmenená cena pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny alebo dátum doterajšej ceny = dnes); staré ceny ostávajú.</li>
+        <li>
+          Zmenená cena sa porovná s dnešnou a pribudne do histórie s dátumom zo stĺpca „Platí od“ (prázdny, dátum doterajšej ceny alebo starší = dnes);
+          staré ceny ostávajú. Predaj / MJ sa neimportuje – počíta sa z nákupu a prirážky.
+        </li>
         <li>Cenníková cena bez rabatu dostane predvolený rabat dodávateľa (Správa → Ceny a prirážky), ak ho dodávateľ má.</li>
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>

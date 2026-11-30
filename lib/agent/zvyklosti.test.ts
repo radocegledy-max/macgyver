@@ -81,7 +81,8 @@ describe('rozbor zvyklostí', () => {
     )
     const n = bez(rozborZvyklosti(p, kontext()))
     const skript = n.find((x) => x.druh === 'skript')!
-    expect(skript.veta).toBe('4 položky v Batérie a sanita dávate do ponuky spolu – skript ich pridá jedným klikom.')
+    // konfigurátor skloňovaný (k23 b-C9)
+    expect(skript.veta).toBe('4 položky v konfigurátore Batérie a sanita dávate do ponuky spolu – skript ich pridá jedným klikom.')
     expect(skript.dokaz.pocet).toBe(5)
     expect(skript.dokaz.z).toBe(6)
     expect(textDokazu(skript.dokaz)).toBe('v 5 zo 6 ponúk')
@@ -164,5 +165,7 @@ describe('rozbor zvyklostí', () => {
     expect(hashTextu('abc')).toBe(hashTextu('abc'))
     expect(hashTextu('abc')).not.toBe(hashTextu('abd'))
     expect(textDokazu({ pocet: 1, z: 1 })).toBe('v 1 z 1 ponuky')
+    // zvyčajne aj: dôkaz iba z ponúk s položkou A (k23 b-C9)
+    expect(textDokazu({ pocet: 3, z: 3 }, 'Zrkadlo')).toBe('v 3 z 3 ponúk s položkou „Zrkadlo“')
   })
 })
