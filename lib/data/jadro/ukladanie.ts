@@ -29,6 +29,7 @@ import {
   type VysledokUlozenia,
 } from '@/lib/operacie'
 import { chybaStrazcu, potrebneNaOverenie } from '@/lib/konfigurator/dynamicky/overenie'
+import { hodnotaPola } from '@/lib/pohlady/zakazky'
 import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { aktivneDefinicieDb, nacitajDefinicie } from './definicie'
 import {
@@ -151,6 +152,20 @@ function kanonickyJson(x: unknown): string {
 function zmenenePolia<T extends object, K extends keyof T & string>(stary: T, novy: T, polia: readonly K[]): K[] {
   return polia.filter((p) => !rovnake(stary[p], novy[p]))
 }
+
+/**
+ * Pole generovaného riadku konfigurátora (`konfigKluc`), ktoré sa zmenilo iba pod presnosťou, s ktorou ho ukazuje
+ * História zmien a porovnanie verzií (`hodnotaPola` – prirážka na desatiny percenta): vlastná prirážka riadku s predajom
+ * z cenníka je podiel predaja zaokrúhleného na 4 miesta a nákupu, po novom nákupe sa pohne o milióntiny („31,0 % →
+ * 31,0 %“). Riadok sa uloží celý, AuditLog ho nezapíše (kolo k23 b-C3); ručné riadky a nečíselné polia ako doteraz.
+ */
+function bezViditelnejZmeny(stara: Polozka, pole: (typeof POLIA_POLOZKY)[number], nova: unknown): boolean {
+  const a = stara[pole]
+  if (stara.konfigKluc === null || typeof a !== 'string' || typeof nova !== 'string' || !JE_CISLO.test(a) || !JE_CISLO.test(nova)) return false
+  return hodnotaPola(pole, a) === hodnotaPola(pole, nova)
+}
+
+const JE_CISLO = /^-?\d+(\.\d+)?$/
 
 /** Vyberie zo stĺpcov riadku iba zmenené polia. */
 function vyber<T extends object>(riadok: T, polia: readonly string[]): Partial<T> {
@@ -372,7 +387,7 @@ async function zapisZmeny(k: Kontext, stare: Entity, nove: Entity, novyRozpocet:
       .returning({ verziaRiadku: polozka.verziaRiadku })
     k.verzie[kluc] = overPocet(zmenene, kluc)
     if (stara.modul !== kod) k.audit.push(auditZaznam(k, kluc, 'polozka', id, 'modul', stara.modul, kod))
-    for (const pole of polia) k.audit.push(auditZaznam(k, kluc, 'polozka', id, pole, stara.p[pole], p[pole]))
+    for (const pole of polia) if (!bezViditelnejZmeny(stara.p, pole, p[pole])) k.audit.push(auditZaznam(k, kluc, 'polozka', id, pole, stara.p[pole], p[pole]))
   }
   // 4. zmazané položky (pred zmazaním sekcií)
   const zmazanePolozky = [...stare.polozky.keys()].filter((id) => !nove.polozky.has(id))
