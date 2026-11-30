@@ -914,3 +914,77 @@ vety sú pravda podľa toho, čo štart urobí.
 **AI a kredit (C11):** „Tento mesiac agent spravil 6 úloh bez AI (skripty a pravidlá) a žiadny voľný príkaz s AI.“
 (`textStatistiky`) a „AI tento mesiac stála 0,27 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch
 cien a voľných príkazoch agenta.“ (`ZA_CO_AI`); rozpis nákladu podľa účelu nie je.
+
+## 21. Kolo k22 – „pridaj“ pridáva, skript v inej zákazke, skript zo zvyklosti, vypni otvorený, slovosled, kam vec išla
+
+Nálezy štvrtého prechodu očami (docs/KOLO-K22.md §4 A1, A3, A5, B2, B5, C3, C4, k21 B11; odchýlky „§3 Odchýlky pri
+stavbe – B1“, „– B4“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení**.
+
+**„pridaj“ vždy pridáva, „nastav / zmeň na“ prepisuje (A3, R4):** „pridaj 2 hodiny murárske práce“ pri zapnutej dlaždici
+s jedným výskytom pripočíta („Murárske práce: 4 → 6 hod.“), vypnutú zapne s týmto číslom; prepisuje iba „nastav / zmeň
+… na N“ (`zmenZPrikazu` – „8 → 4 hod.“). Dlaždica vo viacerých výskytoch číslo nemení („… je v zákazke viackrát – číslo
+zmeníte v konfigurátore.“). Nejasná práca („pridaj 2 hodiny kontroly“) dá čipy prác, ktoré nesú počet a číslo s jednotkou
+z príkazu (`nejasne[].pred` / `za`, `AkciaVolby.text`) – ťuk na „Murárske práce“ = „pridaj 2 hodiny Murárske práce“ →
+„6 → 8 hod.“ (aj pri 390). Príklady pod poľom hodiny ani km neponúkajú; „pridaj <práca>“ z príkladu prácu zapne
+(fáza C – overené v 18 Réžia).
+
+**Skript v inej zákazke (A1, R3):** krok `rychlyStart` s vloženými výskytmi nesie voliteľné pole `start.miesta`
+(`MiestaKusov` v `lib/agent/kroky.ts`, paralelné s výskytmi, JSONB bez migrácie) – pri veci, ktorej rozmiestnenie
+nepovie výber značkami ani návrh: názov, značky a kusy každej miestnosti pôvodnej zákazky a kusy „Inde“ (`miestaKusov`
+v `lib/agent/zo-zakazky.ts`). Pri spustení (`rozmiestnenieZMiest` v `lib/agent/spustenie.ts`): miestnosť s rovnakým
+názvom → s rovnakými značkami (druh šablóny – Spálňa → Izba pre hostí so značkami spálne) → miestnosť z návrhu dlaždice,
+kam ešte nejde kus tej veci; čo nemá kam, sa nepridá a veta to povie („Detská izba v tejto zákazke nie je – vynechané:
+Radiátor 1 ks.“, `vetyKusovZoSkriptu`). Nič potichu do prvej miestnosti. Skript spred k22 (bez `miesta`): jediný výskyt
+veci s návrhom dostane kusy podľa návrhu („Radiátor: v skripte 6, tu 3 miestnosti s oknom – dal som 3.“), inak kusy
+ostanú na predvolenom mieste a veta to povie. Uloženie povie „Kusy 1 veci po miestnostiach dá skript v inej zákazke do
+miestností s rovnakým názvom alebo druhom – čo tam nebude, vynechá a povie to.“. Pole `miesta` ide (aj samé null) vždy,
+keď štart má vec s počtom na predvolenom mieste – aj zo „Uložiť ako skript“ z návrhu AI. **Návrat na vydanie spred k22
+pole nepozná** (`strictObject`) – postup v `docs/NASADENIE.md` (Kolo k22).
+
+**Skript zo zvyklosti a dlaždice (A5, R5):** skript s pôvodom `zvyklost` v konfigurátore s dlaždicami nepridá pôvodnú
+položku, ktorú rieši niektorá dlaždica (položka cenníka v hlavnom riadku, súčastiach alebo cenových voľbách –
+`katalogyDlazdic(def, { vsetkySucasti })`): „Montáž a demontáž okna je v dlaždici Montáž a demontáž – pridajte ju tam.“,
+pri zapnutej „… – tá už je v zákazke.“ (`vetyVDlazdici`). Skript zo zákazky nesie svoje pôvodné položky verne. Obrazovka
+Zvyklostí hovorí to isté z druhej strany – `VETA_ZDROJA_ZVYKLOSTI`: „Skripty a „zvyčajne aj“ sa učia iba z položiek
+pridaných mimo dlaždíc – zo starších zákaziek a zákaziek zo vzoru. Práca zložená dlaždicami sa nepočíta.“. Pôvod skriptu
+podá aj Nová zákazka so skriptom.
+
+**Vypni otvorený konfigurátor (B2):** „vypni kamenárstvo“ v otvorenom Kamenárstve ho vypne („Vypnuté: Kamenárstvo.“
+s Vrátiť), keď v rozpočte nie je dlaždica s tým istým slovom (pravidlo k17 „vypni klimatizácie“ ostáva); aj keď
+v ňom niečo je – **fáza C:** veta potom povie, čo s položkami je, tými istými slovami ako oznam kroku 1: „V konfigurátore
+Kamenárstvo ostávajú uložené 3 položky – do ponuky nepôjdu, kým ho nezapnete.“ (`zmenaKonfiguratorov` – `ModulPrikazu.polozky`).
+Vrátiť ho zapne aj s položkami. „odober kamenárstvo“ bez dlaždice v rozpočte = „V konfigurátore nie je: Pracovná doska
+ani Kamenné parapety.“; otázku bez volieb panel neukáže nikde – namiesto nej veta, čo napísať (`vetaBezVolieb`).
+
+**Slovosled a miestnosť pri dlaždici bez miestností (C4):** miestnosť na začiatku vety („v detskej izbe zmeň laminát na
+vinyl“, „do kuchyne pridaj …“, „zo spálne odober …“) agent presunie za vec (`presunMiestnosti`) a rozpozná bez AI.
+Dlaždica, ktorá sa neráta po miestnostiach (kusy, ručné množstvo, rozmer – `DlazdicaPrikazu.bezMiest`), sa pridá bez
+miestnosti s vetou „Po miestnostiach sa neráta: Stavebné púzdro pre posuvné dvere – pridal som 1 ks.“
+(`vetaNeratanaPoMiestnostiach`). Voľby vo vetách iba s malým prvým písmenom bežného slova (`malymVolba` – „Aktive
+Standard“, „Electrolux EW7W368SI“ ostávajú, C3).
+
+**Ručná miestnosť pri príkaze (k21 B11):** „pridaj klimatizáciu do každej izby“ (návrh kusov so značkou) a „Naraz:“
+s výberom podľa značky povedia „Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.“ – ten istý tvar
+ako štart („… – štart ju vynecháva, pridajte ju ťuknutím“) a 01 Kompletná („… – v počte Interiérové dvere (6) sa
+neráta“). Iba pri druhu, aký ručná miestnosť môže mať – **jeden zdroj so štartom** `druhyRucnejMiestnosti` a
+`rucneBezDruhu` z `lib/konfigurator/dynamicky/nepridane.ts` (fáza C zjednotila zdvojené pravidlo v `lib/agent/bez-druhu.ts`);
+pri „do kúpeľne“, menovanej miestnosti ani „do všetkých miestností“ veta nie je.
+
+**Kam vec išla – agent aj klik (B5, fáza C):** klik na dlaždicu veci, pás a odporúčanie povedia miestnosť a čo
+rovnakého druhu tam už je (`kamPridane`, `vetaKam`, `dovetokKam` v `lib/konfigurator/dynamicky/kam.ts`). Agent tými istými
+slovami (`vetaKamAgenta`): „pridaj kazetovú klimatizáciu“ → „Pridané: Kazetová klimatizácia – Obývačka · 3,5 kW.“
++ „Obývačka už má klimatizáciu.“; vec zapnutá ako klik (obrazovka bez úpravy kusov) + „Do miestnosti Obývačka – Obývačka
+už má klimatizáciu.“. Miesto, kam vec ide, sa nemení.
+
+**Verzia s novšou (fáza C, B3 A2):** v odoslanej verzii, keď zákazka má novšiu (`ZakazkaShellu.novsia`), panel píše
+„Verzia je odoslaná – agent ju nemení. Zmeny sa robia v najnovšej verzii.“ a výsledok „… túto zmenu nespravím. Zmeny sa
+robia v najnovšej verzii.“ (`vetaBezPrava`, `vetaZakazane` s `novsia` – ako pás `TEXTY.zamknuteNovsia`); bez novšej ako
+doteraz („Pre zmeny vytvorte novú verziu.“). Čitateľ dostane „Máte prístup len na čítanie …“ v odoslanej aj v staršej
+neodoslanej verzii (`rezimAgenta`). Po „Otvoriť verziu 2“ sa veta starého režimu zahodí.
+
+**AI a kredit (k21 C11, fáza C):** veta nákladu s rozpisom podľa účelu („AI tento mesiac stála 0,1883 USD: sprievodca
+novej zákazky 0,1235 USD, …, voľné príkazy agenta 0,0217 USD a návrhy cien 0,0081 USD.“ – `rozpisNakladu`, `nazovUcelu`
+v `lib/ai/naklad.ts`). Nadpis ráta úlohy agenta (`agent_uloha`), rozpis volania AI (`ai_spotreba`); keď rozpis má voľné
+príkazy agenta a úloha s AI zapísaná nie je (napr. zrušený príkaz), nadpis netvrdí „nič nerobil“ ani „žiadny voľný
+príkaz“, ale to, čo ráta: „Tento mesiac agent nespravil žiadnu úlohu bez AI (skripty a pravidlá).“ / „… spravil 3 úlohy
+bez AI (skripty a pravidlá).“ (`textStatistiky(s, rozpis)`).

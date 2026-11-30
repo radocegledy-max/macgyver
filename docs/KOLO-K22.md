@@ -216,3 +216,60 @@ zásteny / dverí v 03 vs. 09), A5 (z čoho sa majú Zvyklosti učiť – dlažd
 zákazka z tejto“ s klientom a konfigurátormi ako pravidlami). Dáta cenníka firmy na overenie: „Drážkovanie do panelu –
 železobetón 294,80 € / m“ a „pokládka kabeláže do drážky 416,90 € / ks“ (vyzerá na paušál so zlou MJ), „Kovanie – PR –
 Mušľa WC 79,34 €“ (cena ako posuvné krídlo), „Osadenie interiérových dverí“ a „Montáž kovania“ bez ceny.
+
+## 5. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k22`, B1 – B4, HEAD 7fad498) prešiel ako celok: brány, šev balíkov v prehliadači nad testovacou DB
+(zákazka s 8 miestnosťami vrátane ručného Šatníka a šablónami; zákazka s klimatizáciou a Kompletnou v 01 a 04; skript
+z bytu s 8 miestnosťami spustený v menšej zákazke s inými názvami miestností; zákazka bez miestností s 07 Okná; kópia
+VZOR s odoslanou v1 a rozpracovanou v2), Správa (editor 01 – nová dlaždica, nový krok, nový parameter, nový odpočet;
+04 Zvyčajné počty; cenník; Zvyklosti; AI a kredit), Čitateľ v odoslanej v1 a rozpracovanej v2, pri 1 440, 1 024 (aj
+s panelom Agent) a 390 px, svetlý aj tmavý, a celá sada E2E pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev | Čo | Prečo |
+|---|---|---|
+| 1 – AI a kredit (B2) | `textStatistiky(s, rozpis)`: keď rozpis nákladu má voľné príkazy agenta a úloha s AI zapísaná nie je, nadpis povie, čo ráta – „Tento mesiac agent nespravil žiadnu úlohu bez AI (skripty a pravidlá).“ / „… spravil 3 úlohy bez AI (skripty a pravidlá).“; bez nákladov ako doteraz („… zatiaľ nič nerobil.“), s úlohami s AI ako doteraz | nadpis ráta `agent_uloha`, rozpis `ai_spotreba` – „nič nerobil“ vedľa „voľné príkazy agenta 0,0217 USD“ si protirečilo (zrušený príkaz sa ráta ako úloha bez výsledku) |
+| 4 – kam vec išla (B1 × B4 B5) | `vetaKamAgenta` (`kam.ts`) vo vete agenta: „pridaj kazetovú klimatizáciu“ → „Pridané: Kazetová klimatizácia – Obývačka · 3,5 kW.“ + „Obývačka už má klimatizáciu.“; vec zapnutá ako klik + „Do miestnosti Obývačka – Obývačka už má klimatizáciu.“ | klik na dlaždicu to hovoril, agent nie |
+| 5 – verzia s novšou (B3 × panel) | `vetaBezPrava` / `vetaZakazane` s `novsia` (`ZakazkaShellu.novsia`): „Verzia je odoslaná – agent ju nemení. Zmeny sa robia v najnovšej verzii.“; `rezimAgenta` – Čitateľ aj v staršej neodoslanej verzii „len na čítanie“; veta starého režimu sa po „Otvoriť verziu 2“ zahodí (obe podoby) | panel posielal „vytvoriť novú verziu“, hoci pás hovoril „Zmeny sa robia v najnovšej verzii.“ |
+| 6 – kontrola klimatizácie (B4 B6) | slovník prívodu aj „napoj“, „vyvod“, „zasuv“, „elektr“ – vlastná položka 04 „Zásuvka pre klimatizáciu“ / „Vývod pre klimatizáciu“ bod umlčí (overené v prehliadači: panel aj Kontrola bez bodu) | 04 nemá dlaždicu prívodu ku klimatizácii – rozpočtár ho dáva vlastnou položkou; „Zásuvka pre klimatizáciu“ bola falošný poplach. Všeobecný „Kábel CYKY“ či zásuvka v mriežke bez mena veci ostávajú bez umlčania (B4) |
+| 7 – axe rýchle štarty (B3 §5) | `RychleStarty.tsx`: pás pod 768 px sa posúva iba s kartou na ťuknutie, samé stíšené karty idú pod seba | rad bez fokusovateľného obsahu bol posuvný (`scrollable-region-focusable` na 07 v zákazke bez miestností) |
+| 10 – návrat a skript (B1 A1) | `scripts/db/navrat-k22-miesta.sql` – pred návratom odstráni `start.miesta` zo skriptov, krokov prijatých príkazov AI a návrhov zvyklostí | schéma krokov 069432e je `strictObject`: skript uložený v k22 by vrátila ako neplatný (overené schémou zo 069432e nad skriptom z prehliadača); po SQL ho prečíta, k22 ho spustí ako skript spred k22 |
+| 11 – jeden zdroj druhu (B1 × B4) | `lib/agent/bez-druhu.ts` používa `druhyRucnejMiestnosti` a `rucneBezDruhu` z `nepridane.ts` | zdvojené pravidlo; správanie bez zmeny |
+| 12 – vypni s obsahom (B1 B2) | `zmenaKonfiguratorov` – `ModulPrikazu.polozky`: „Vypnuté: Kamenárstvo.“ + „V konfigurátore Kamenárstvo ostávajú uložené 3 položky – do ponuky nepôjdu, kým ho nezapnete.“ (ako oznam kroku 1); Vrátiť vráti konfigurátor aj s položkami | veta mlčala o položkách |
+
+**Overené bez zmeny:**
+
+- **2 – ručná miestnosť jedny slová:** 17 „Do každej izby“ – „Šatník nemá druh miestnosti – štart ju vynecháva, pridajte
+  ju ťuknutím“; agent „pridaj klimatizáciu do každej izby“ – „Šatník nemá druh miestnosti – vynechal som ju, pridajte ju
+  ťuknutím.“; 01 Kompletná – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“; štart Kúpeľňa,
+  17 „Obývačka a spálňa“, 04 Kuchyňa, 08 Háčiky a agent „do kúpeľne“ bez vety.
+- **3 – skript × štarty × Zvyklosti:** skript z bytu s 8 miestnosťami (radiátory Obývačka 2, Kuchyňa, Spálňa, Detská
+  izba, Šatník) v zákazke „Denná izba, Kuchynský kút, Izba pre hostí, Kúpeľňa s WC“ dal 2 / 1 / 1 podľa druhu a povedal
+  „Detská izba v tejto zákazke nie je – vynechané: Radiátor 1 ks.“ a to isté o Šatníku (nič do prvej miestnosti); skript
+  zo zvyklosti v 07 – „Skript nič nepridal. Montáž a demontáž okna je v dlaždici Montáž a demontáž – pridajte ju tam.“;
+  Zvyklosti – „Skripty a „zvyčajne aj“ sa učia iba z položiek pridaných mimo dlaždíc … Práca zložená dlaždicami sa
+  nepočíta.“ – hovoria o tom istom.
+- **6 – klimatizácia:** 04 Kompletná bez prívodu – jeden bod v paneli aj v Kontrole (kľúč `poznamka:privod:…`, nič
+  dvakrát); kazetová bez Sadrokartónového stropu bod podhľadu, so stropom bez neho.
+- **8 – príklady:** príklady v paneli hodiny ani km neponúkajú; v 18 „pridaj demontáž elektroinštalácie“ prácu zapne,
+  „zvýš prirážku na 105 %“ dá návrh.
+- **9 – čísla:** „Skladanie · 07 Okná · 4. z 8“ pri vypnutom 06 (pod 768 px „4. z 8“), bočný panel 01, 03, 04, 07 …,
+  karty kroku 1 „07 Okná“; meno PDF v1 z Ponuky, Vydaných ponúk aj zoznamu verzií „Ponuka-C-sev-verzie-v1.pdf“, XLSX
+  „Rozpocet-C-sev-verzie-v1.xlsx“.
+- **10 – opačne:** skript bez `miesta` (ako spred k22) v k22 – „Radiátor: v skripte 6, tu 3 miestnosti s oknom – dal som
+  3.“ a kusy 1 / 1 / 1.
+- **13 – čip nejasnej práce pri 390:** „pridaj 2 hodiny kontroly“ → čip „Murárske práce“ → „6 → 8 hod.“, „nastav … na 4
+  hodiny“ → „8 → 4 hod.“.
+- **Prechod očami:** editor 01 (nová dlaždica „Riadok v rozpočte: Záverečné upratovanie“, nový krok s prázdnou sekciou
+  a chybou, parameter „žiadna – vyberie rozpočtár“, odpočet „— vyberte dlaždicu —“), 04 Zvyčajné počty, cenník pri 390
+  s predajom pod názvom, štarty 01 / 04 / 08 / 11 / 17, 11 odporúčanie a oznam „Kúpeľňa už má otočné dvere“, 17 kazetová
+  „Obývačka a Spálňa už majú klimatizáciu“, slovosled „v obývačke zmeň výkon klimatizácie na 3,5 kW“ bez AI, verzie (klik
+  v zozname → v2, pás, porovnanie pri 390 „v1 66 131,21 € → v2 66 447,46 € (+316,25 €)“, termín „cca. 5 týždňov“ v súhrne
+  aj „V ponuke bude“), Čitateľ v1 / v2. Kópia VZOR v1 66 131,21 € (zlatý súčet).
+
+**Ostalo vedome:** pri 1 440 s otvoreným panelom Agent prekryje panel pravú časť spodnej lišty v kroku 1, vo Výmerách aj
+na obrazovke vypnutého konfigurátora („Ďalej“ je pod panelom) – tak sa správa rám aj pred k22, Skladanie s časťami
+obrazovky obsah zúži. axe `target-size` na kartách mriežky 04 pri 390 („čiastočne zakryté“) iba pri polohe karty pod
+lepiacou spodnou lištou; po posunutí karty do zorného poľa 0 – nejde o zmenu k22.
+
+**Merania** (podrobne `docs/ODCHYLKY.md` „Kolo k22“): brány nad zlúčeným stavom 7fad498 – typecheck a lint 0 / 0, `db:generate` bez novej migrácie („No schema changes“), Vitest s pokrytím 332 súborov / 3 470 testov, prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,15 / 87,38 / 94,68 / 96,42 %), build; po opravách fázy C Vitest s pokrytím 332 súborov / 3 472 testov, prahy prešli (celkovo 94,15 / 87,38 / 94,68 / 96,42 %) (nové testy v `components/agent/pohlad.test.ts`, `components/sprava/agent/texty.test.ts`, `lib/konfigurator/dynamicky/k22.test.ts`; nové očakávanie v `lib/agent/k21.test.ts` – Čitateľ v staršej verzii), snímky 01 – 18 a zlaté sady bez úpravy očakávaní. **E2E celá sada** (build s opravami fázy C, čerstvá testovacia databáza pri každom projekte; prešlo / preskočené / zlyhalo): desk-1440 **520 / 6 / 0** (23,2 min), lap-1024 **230 / 296 / 0** (12,5 min), mobil-390 **321 / 205 / 0** (15,8 min); preskočené = testy viazané na inú šírku; žiadny nestály test. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 82 behov – Správa (editor 01: nová dlaždica, nový krok, parameter, odpočet; 04 Zvyčajné počty; cenník; Zvyklosti; AI a kredit) pri 1 440 svetlý, 1 024 tmavý, 390 svetlý aj tmavý; zákazka (štarty 01 / 04 / 08 / 11, 07 bez miestností, 11 odporúčanie, 17 kazetová, 17 s panelom pri 1 024, 18 čipy, Kontrola, porovnanie, Texty ponuky) a Čitateľ (v1 / v2 – krok 1, Výmery, Skladanie s panelom, Ponuka) – 80 bez porušenia, bez vodorovného pretečenia; 2× `target-size` na karte mriežky 04 pri 390 (svetlý aj tmavý) iba v polohe pod lepiacou spodnou lištou (po posunutí do zorného poľa 0 – prvok aj lišta sú spred k22). `db:napln-spravu` nad naplnenou testovacou databázou po celej sade: „Nič nebolo treba doplniť.“

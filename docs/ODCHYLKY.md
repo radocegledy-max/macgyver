@@ -4,12 +4,71 @@
 materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinštalácia kolo k15, pre 05 Podlaha kolo k16,
 pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôvodnými položkami a nálezy prechodu očami kolo
 k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20, tretí prechod očami
-(Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21.** Inak
+(Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21, štvrtý prechod očami (celá zákazka
+od nuly – skripty v inej zákazke, verzie, editor bez predoznačenia, klimatizácia) kolo k22.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k22 – štvrtý prechod očami (celá zákazka od nuly) (29. – 30. 11. 2026)
+
+**Prečo:** tri prechody očami išli po oblastiach; nikto ešte neprešiel celú zákazku od nuly tak, ako ju urobí
+rozpočtár (8 miestností vrátane ručného Šatníka, 16 zo 18 konfigurátorov, Ponuka, PDF a XLSX, odoslanie, v2 so zmenami
+od klienta, porovnanie). Čísla sa naprieč obrazovkami zhodovali (v1 57 886,52 €, v2 54 655,37 €); prechod P4 našiel
+23 nálezov (A 5 · B 7 · C 11). Opravených 19 a dva zvyšky k21 v balíkoch B1 (agent a skripty), B2 (Správa), B3 (zákazky
+a Ponuka), B4 (štarty, pásy a súvislosti); B7, C1, C2, C9 menia PDF / XLSX alebo dáta cenníka (R2) a čakajú na súhlas
+zadávateľa. Rozhodnutia, odchýlky balíkov a fáza C: `docs/KOLO-K22.md`; agent `docs/AGENT.md` §21; klimatizácia
+`docs/KONFIGURATOR-KLIMATIZACIE.md` „Kolo k22“.
+
+**Čo platí teraz:**
+
+- **Agent a skripty (B1):** skript v inej zákazke dá kusy vecí do miestností s rovnakým názvom alebo druhom, čo nemá
+  kam, povie vetou (krok nesie `start.miesta`); „pridaj N hod“ pripočíta, „nastav / zmeň na“ prepíše, čip nejasnej
+  práce nesie počet; skript zo zvyklosti nepridá položku, ktorú rieši dlaždica; „vypni <otvorený konfigurátor>“ ho vypne;
+  otázka bez volieb nikdy; voľby vo vetách bez zmenšenia značiek a kódov; miestnosť na začiatku vety bez AI, dlaždica
+  bez miestností s vetou; „… do každej izby“ povie vynechanú ručnú miestnosť.
+- **Správa (B2):** názov riadku novej dlaždice a otázka nového kroku idú za názvom, popis odpočtu za dlaždicou, kým ich
+  admin neprepíše; nový krok bez sekcie, nový parameter s cenou „žiadna – vyberie rozpočtár“ (`bezPredvolenej`), nový
+  odpočet bez dlaždice; Zvyklosti povedia, z čoho sa učia; Zvyčajné počty značkami ľudsky; cenník pod 600 px s predajom
+  pod názvom; AI a kredit s rozpisom nákladu podľa účelu.
+- **Zákazky a Ponuka (B3):** klik v zozname otvorí najnovšiu verziu, staršia má pás „Otvoriť verziu 2 (rozpracovaná)“
+  (rozpočtár aj Čitateľ, bez nemožného činu); Texty ponuky povedia termín ako PDF; dlaždice kroku 1 s číslom 01 – 18,
+  „Skladanie · 07 Okná · 6. zo 17“, „Ďalej“ aj pri vypnutom konfigurátore; porovnanie pri 390 „v1 … → v2 … (rozdiel)“;
+  jedno meno súboru vydanej verzie.
+- **Štarty, pásy a súvislosti (B4):** veta o ručnej miestnosti iba pri výbere, kam by mohla patriť (izby), počet z návrhu
+  podľa značky; pás, odporúčanie a dlaždica povedia miestnosť a „… už má …“; klimatizácia s kontrolou prívodu
+  a podhľadu (panel Agent aj Kontrola pred odoslaním, „Otvoriť konfigurátor …“).
+- **Šev (fáza C):** AI a kredit – nadpis netvrdí opak rozpisu; agent v odoslanej verzii s novšou „Zmeny sa robia
+  v najnovšej verzii.“ (ako pás) a Čitateľ aj v staršej verzii „len na čítanie“; „pridaj kazetovú klimatizáciu“ povie
+  „Obývačka už má klimatizáciu.“ ako klik; „vypni <otvorený>“ s obsahom povie, že položky ostávajú uložené; kontrola
+  prívodu spozná vlastnú položku 04 („Zásuvka pre klimatizáciu“); rad rýchlych štartov bez posunu, keď v ňom nie je
+  karta na ťuknutie (axe); jeden zdroj druhu ručnej miestnosti; SQL pred návratom na vydanie spred k22.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K22.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| A1 | kusy podľa miestností tejto zákazky, inak veta | pole `start.miesta` v kroku (JSONB, bez migrácie); veta bez zhody rodu („vynechané: Radiátor 1 ks“); skript spred k22 podľa návrhu („v skripte 6, tu 3 … – dal som 3“) | výber značkami ani návrh rozmiestnenie nepovie; rod názvu z definície nepoznáme |
+| A1 × návrat | – | staré vydanie pole `miesta` neprečíta (strictObject) – pred návratom `scripts/db/navrat-k22-miesta.sql` (fáza C) | bez migrácie nie je miesto, ktoré by stará schéma prijala |
+| A5 | skript nepridá položku, ktorú rieši dlaždica | iba skript zo zvyklosti (pôvod `zvyklost`) | skript zo staršej zákazky by v konfigurátore s dlaždicami nepridal nič |
+| B2 | vypnúť otvorený, ak z neho nič nie je v rozpočte | vypne aj s obsahom (Vrátiť), keď v rozpočte nie je dlaždica s tým istým slovom; fáza C – veta povie, že položky ostávajú uložené | zadanie B1 chcelo aj stav s obsahom; veta mlčala o položkách |
+| C5 | „žiadna“ predvolená voľba | `predvolena: null` + `bezPredvolenej: true`; `bezPredvolenej` už nie je znak polí k17 | samotné null by v zákazke vybralo prvú voľbu |
+| C11 | jeden tvar mena vydanej verzie | jeden tvar pre každú verziu, bez čísla ponuky | rozpočtár hľadá súbor podľa zákazky; číslo ponuky je v PDF |
+| B5 | „už má“ pri veci toho istého kroku | iba vec rovnakého druhu (podstatné meno v `tvary` alebo zhoda počtov); fáza C – aj agent | umývadlo a vaňa v jednom kroku by hlásili nezmysel |
+| B6 | kontrola prívodu a podhľadu | slovník viet `POTREBY_POZNAMOK`, kontrola za celý konfigurátor; fáza C – prívod spozná aj vlastnú položku so slovom zásuvka / vývod / napojenie / elektro a menom veci | 04 nemá dlaždicu prívodu ku klimatizácii; všeobecný kábel sa ku klimatizácii priradiť nedá |
+| k21 C11 | rozpis nákladu | rozpis z `ai_spotreba.ucel`; fáza C – nadpis bez rozporu s rozpisom | nadpis ráta úlohy, rozpis volania AI |
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; schéma, `lib/operacie`
+a `lib/kalkulacia` sa nezmenili, `lib/store` iba o texty. Nové zápisy: `start.miesta` v krokoch skriptu (aj v krokoch
+prijatého príkazu AI a v návrhoch zvyklostí), `bezPredvolenej` pri novom parametri s cenou (pole k17), meno súboru
+vydanej verzie. Návrat na 069432e bez obnovy databázy, ale so `scripts/db/navrat-k22-miesta.sql` (`docs/NASADENIE.md`).
+Snímky výstupu a zlaté sady 01 – 18 bez úpravy očakávaní; PDF a XLSX sa nemenia (okrem mena súboru).
+
+**Merania** (fáza C): brány nad zlúčeným stavom 7fad498 – typecheck a lint 0 / 0, `db:generate` bez novej migrácie („No schema changes“), Vitest s pokrytím 332 súborov / 3 470 testov, prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,15 / 87,38 / 94,68 / 96,42 %), build; po opravách fázy C Vitest s pokrytím 332 súborov / 3 472 testov, prahy prešli (celkovo 94,15 / 87,38 / 94,68 / 96,42 %) (nové testy v `components/agent/pohlad.test.ts`, `components/sprava/agent/texty.test.ts`, `lib/konfigurator/dynamicky/k22.test.ts`; nové očakávanie v `lib/agent/k21.test.ts` – Čitateľ v staršej verzii), snímky 01 – 18 a zlaté sady bez úpravy očakávaní. **E2E celá sada** (build s opravami fázy C, čerstvá testovacia databáza pri každom projekte; prešlo / preskočené / zlyhalo): desk-1440 **520 / 6 / 0** (23,2 min), lap-1024 **230 / 296 / 0** (12,5 min), mobil-390 **321 / 205 / 0** (15,8 min); preskočené = testy viazané na inú šírku; žiadny nestály test. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 82 behov – Správa (editor 01: nová dlaždica, nový krok, parameter, odpočet; 04 Zvyčajné počty; cenník; Zvyklosti; AI a kredit) pri 1 440 svetlý, 1 024 tmavý, 390 svetlý aj tmavý; zákazka (štarty 01 / 04 / 08 / 11, 07 bez miestností, 11 odporúčanie, 17 kazetová, 17 s panelom pri 1 024, 18 čipy, Kontrola, porovnanie, Texty ponuky) a Čitateľ (v1 / v2 – krok 1, Výmery, Skladanie s panelom, Ponuka) – 80 bez porušenia, bez vodorovného pretečenia; 2× `target-size` na karte mriežky 04 pri 390 (svetlý aj tmavý) iba v polohe pod lepiacou spodnou lištou (po posunutí do zorného poľa 0 – prvok aj lišta sú spred k22). `db:napln-spravu` nad naplnenou testovacou databázou po celej sade: „Nič nebolo treba doplniť.“
+
+**Neoverené:** kópia ostrých dát (iba testovacia DB – generálka koordinátora); staré vydanie 069432e spustené nad dátami k22 (overená iba schéma krokov zo 069432e nad skriptom z k22 a SQL pred návratom); skutočný netechnický používateľ a čítačka obrazovky naživo; Safari / iOS a Firefox; skutočné AI (mock); zoznam návrhov v Zvyklostiach s odoslanými ponukami (testovacia DB ich nemá – prázdny stav a skript zo zvyklosti vložený do DB áno); vec zapnutá agentom ako klik bez úpravy kusov s vetou „Do miestnosti …“ (iba jednotkový test – v prehliadači išiel príkaz cestou úpravy kusov); Čitateľ v staršej neodoslanej verzii v paneli (iba jednotkový test – testovacie dáta takú verziu nemali); zákazka premenovaná po odoslaní (meno PDF a XLSX vydanej verzie sa vtedy líši – B3).
 
 ## Kolo k21 – tretí prechod očami (Správa do hĺbky) a nestály test histórie (29. 11. 2026)
 

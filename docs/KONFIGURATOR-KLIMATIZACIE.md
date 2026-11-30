@@ -719,3 +719,38 @@ Kontrola Excelu sa neaplikuje (§2.4 – hárok nemá množstvá ani ceny prác)
 
 Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
 s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.
+
+## § Kolo k22 – kontrola prívodu a podhľadu, kam kus išiel
+
+Nálezy B5 a B6 štvrtého prechodu očami (`docs/KOLO-K22.md` §4, R6, odchýlky B4 a §5 Fáza C). Definícia
+`lib/data/jadro/definicie/klimatizacie.ts` sa **nemení** (je v ostrej DB ako revízia 1) – opravy sú v kóde, ktorý skladá
+vety a kontroly. Výstup 17 (snímka `snimka-17.test.ts`) bez zmeny.
+
+**Tiché vety s „Otvoriť“:** veta bloku, ktorá menuje iný konfigurátor zákazky (katalógový názov s veľkým písmenom za
+„v / vo“ – `konfiguratoryVTexte` v `lib/konfigurator/dynamicky/poznamky.ts`), má odkaz „Otvoriť konfigurátor
+Elektroinštalácia“ / „Otvoriť Stavbu – práca“; veta o drážke oba. Odkaz z definície (garniža v 16) ostáva „Otvoriť“.
+
+**Kontrola prívodu a podhľadu** (`suvislostiPoznamok` v `lib/konfigurator/dynamicky/suvislosti.ts`, súčasť
+`suvislostiModulu` – panel Agent → Kontrola súvislostí aj Kontrola pred odoslaním, jeden bod s kľúčom
+`poznamka:<potreba>:<cieľ>`, aj v čísle na tlačidle Agent; do `PRAVIDLA` sa nepridalo nič, bod sa nezdvojí):
+- či a kde sa kontroluje, rozhodne veta definície – musí platiť pre výskyt (`ak`, `kym`) a menovať iný konfigurátor;
+  čo hľadať, povie slovník `POTREBY_POZNAMOK` v `lib/ai/suvislosti.ts` (prívod; podhľad = sadrokartónový strop);
+- **prívod** – „V miestnostiach Obývačka a Spálňa je klimatizácia, ale v konfigurátore Elektroinštalácia sa elektrický
+  prívod neráta.“ Mlčí, keď v zapnutej Elektroinštalácii je položka, ktorá menuje vec dlaždice (klimatizácia, kazetová)
+  a slovo prívodu: prívod, kábel, istič, okruh, zapojenie, pripojenie, **fáza C:** aj napojenie, vývod, zásuvka,
+  elektro… – 04 nemá dlaždicu prívodu ku klimatizácii, rozpočtár ho dáva vlastnou položkou („Zásuvka pre
+  klimatizáciu“, „Vývod pre klimatizáciu“; overené v prehliadači – bod zmizne v paneli aj v Kontrole). Všeobecný
+  „Kábel CYKY 3x2,5“, zásuvka v mriežke 04 či trojfázový prívod k doske bez mena veci kontrolu neumlčia (nedá sa
+  povedať, že sú pre klimatizáciu);
+- **podhľad** – pri kazetovej: „V miestnosti Obývačka je kazetová klimatizácia, ale v Stavbe – práca sa podhľad
+  neráta.“ s odkazom na krok Sadrokartónového stropu; mlčí pri dlaždici Sadrokartónový strop (aj v inej miestnosti –
+  kontrola je za celý konfigurátor) alebo pôvodnej položke „SDK podhľad“;
+- cieľ vypnutý: „… konfigurátor Elektroinštalácia je v tejto zákazke vypnutý.“; cieľ s pôvodnými položkami: „… –
+  v Stavbe – práca sú pôvodné položky, skontrolujte tam, či je medzi nimi: podhľad.“; klimatizácia aj kazetová bez
+  prívodu = jedna súvislosť s oboma vecami.
+
+**Kam kus išiel (B5):** klik na Kazetovú klimatizáciu, ktorej prvý kus ide do Obývačky vedľa nástennej: oznam „Pridané:
+Kazetová klimatizácia, do miestnosti Obývačka – Obývačka už má klimatizáciu“ s Vrátiť (`kamPridane`, `dovetokKam`
+v `lib/konfigurator/dynamicky/kam.ts`; „rovnaký druh“ = to isté podstatné meno v `tvary`). Agent „pridaj kazetovú
+klimatizáciu“ to od fázy C povie rovnako („Obývačka už má klimatizáciu.“ – `vetaKamAgenta`). Miesto, kam kus ide, sa
+nemení.

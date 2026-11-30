@@ -363,6 +363,65 @@ s tou istou položkou; import exportu cenníka bez úprav → náhľad „Bez zm
 Agent → AI a kredit veta bez „0 s AI“; v zákazke firmy 2026-001 súčasti Maľby s cenou MJ na 4 miesta a karty štartov
 s „· N bez ceny“; obnoviť História zmien, Skladanie a Ponuku (Ctrl R) – nič dvakrát, konzola bez chýb.
 
+**Kolo k22 (štvrtý prechod očami – celá zákazka od nuly, `docs/KOLO-K22.md`):** **bez migrácie** (posledná ostáva
+0017), bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** – `db:napln-spravu` nad naplnenou
+databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou po celej sade E2E). Schéma
+(`lib/db`), `lib/operacie` a `lib/kalkulacia` sa nezmenili, `lib/store` iba o texty. Definície konfigurátorov v DB sa
+nemenia (opravy sú v kóde viet a kontrol). PDF a XLSX sa nemenia, okrem **mena stiahnutého súboru** vydanej verzie:
+„Ponuka-<názov zákazky>-v<N>.pdf“ / „Rozpocet-<názov zákazky>-v<N>.xlsx“ – rovnaké pred odoslaním, po ňom aj z Vydaných
+ponúk (predtým „Ponuka-2026-005-1-v1.pdf“). Zápisy, ktoré k22 robí inak než 069432e:
+- **skript firmy** (Uložiť zákazku ako skript, aj z návrhu AI): krok rýchleho štartu s vecami nesie nové pole
+  `start.miesta` (kde boli kusy v pôvodnej zákazke – názov, značky a kusy miestností, „Inde“; JSONB v `agent_skript.kroky`,
+  rovnako v krokoch prijatého príkazu AI `agent_uloha.obsah.kroky` a v návrhoch zvyklostí);
+- **editor Dlaždice a voľby:** nový parameter s cenou má `bezPredvolenej: true` („žiadna – vyberie rozpočtár“ – pole
+  definície existuje od k17, jadro ho pozná); pri premenovaní dlaždice ide prvý text šablóny názvu riadku za názvom
+  (bežná úprava definície); nový krok bez sekcie a nový odpočet bez dlaždice sa **neuložia** (overenie editora aj
+  servera – `overDefiniciu` odmietne prázdne id dlaždice odpočtu), do DB sa taký stav nedostane.
+
+Čo uvidí používateľ po nasadení:
+- Zákazka: skript z inej zákazky dá kusy do miestností s rovnakým názvom alebo druhom a čo nemá kam, povie („Detská izba
+  v tejto zákazke nie je – vynechané: Radiátor 1 ks.“); „pridaj 2 hodiny …“ pripočíta („4 → 6 hod.“); „vypni <otvorený
+  konfigurátor>“ ho vypne a povie, že položky ostávajú uložené; „v obývačke zmeň …“ bez AI; „Šatník nemá druh miestnosti
+  …“ iba pri výbere do izieb (štart, agent, 01 Kompletná pri počte dverí); pás, odporúčanie, dlaždica aj agent povedia
+  miestnosť a „… už má …“; klimatizácia s kontrolou prívodu a podhľadu (panel Agent, Kontrola pred odoslaním, „Otvoriť
+  konfigurátor Elektroinštalácia“); dlaždice kroku 1 s číslom 01 – 18, „Skladanie · 07 Okná · 6. zo 17“, „Ďalej“ aj na
+  obrazovke vypnutého konfigurátora; klik v zozname zákaziek otvorí najnovšiu verziu, staršia má „Otvoriť verziu 2
+  (rozpracovaná)“; Texty ponuky povedia termín ako v PDF; porovnanie verzií pri mobile „v1 … → v2 … (rozdiel)“.
+- Správa: nová dlaždica s názvom riadku podľa svojho názvu, nový krok / parameter / odpočet nič predoznačené; Zvyčajné
+  počty „Kúpeľňa“, „Mokrá miestnosť“ (nie „kupelna“); cenník na mobile s predajom pod názvom; Zvyklosti povedia, z čoho sa
+  učia; AI a kredit s rozpisom nákladu podľa účelu a nadpisom, ktorý mu neprotirečí.
+
+**Návrat na vydanie pred k22 (`20261129-202411-069432e`):** `scripts/navrat.sh 20261129-202411-069432e` **bez obnovy
+databázy, ale s jedným krokom nad dátami skriptov**. Staré vydanie má schému krokov skriptu `strictObject` – skript
+uložený od k22 s `start.miesta` neprečíta (overené: schéma krokov zo 069432e nad skriptom uloženým v k22 vráti „neplatný
+dokument“ – skript by sa nespustil a Správa by ho ukázala na opravu; po odstránení poľa ho prečíta). Preto **pred
+návratom (alebo hneď po ňom)**:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/db/navrat-k22-miesta.sql   # odstráni iba start.miesta, opakovať sa dá
+```
+
+Overené na testovacej databáze: skript s `miesta` → po skripte bez poľa, schéma 069432e ho prečíta; k22 ten istý skript
+spustí ako skript spred k22 („Radiátor: v skripte 6, tu 3 miestnosti s oknom – dal som 3.“), druhé spustenie SQL nič
+nezmení. Stratí sa iba rozmiestnenie kusov podľa názvov miestností (staré vydanie ho nevie použiť). Ostatné zápisy k22
+staré vydanie prečíta:
+- `bezPredvolenej` pri novom parametri pozná (k17) a ráta rovnako (riadok bez ceny, kým rozpočtár nevyberie); editor
+  069432e však definíciu s takým parametrom berie ako „s poľami k17“ (`dlazdicaK17`) a v editore 01 – 05 ukáže navyše
+  polia k17 – vzhľad editora, nie výpočet;
+- odpočet bez dlaždice ani krok bez sekcie v uloženej definícii nebudú (k22 ich neuloží);
+- premenovaná dlaždica s názvom riadku za názvom je bežná definícia;
+- mená súborov sa vrátia na staré („Ponuka-<číslo ponuky>-v1.pdf“ pri vydanej verzii).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; v zákazke firmy otvoriť
+konfigurátor s vecami a v paneli Agent „pridaj 2 hodiny …“ v 18 (pripočíta) – Vrátiť; dlaždice kroku 1 s číslami
+01 – 18 a kontext Skladania „· N. z M“; zoznam zákaziek → zákazka s odoslanou v1 a v2 otvorí v2, „Otvoriť verziu 1“ →
+pás „Otvoriť verziu 2 (rozpracovaná)“ a panel Agent „Zmeny sa robia v najnovšej verzii.“; stiahnuť PDF v1 z Ponuky
+aj z Vydaných ponúk – rovnaké meno „Ponuka-<názov zákazky>-v1.pdf“; Texty ponuky – súhrn termínu = text v PDF; Správa →
+Agent → AI a kredit – nadpis a rozpis bez rozporu; Správa → Konfigurátory → 01 → Dlaždice a voľby → „Nová dlaždica“
+(prepísať názov → „Riadok v rozpočte: <názov>“), „+ Nový krok“ (sekcia prázdna) – **Zahodiť zmeny, nič neukladať**;
+04 → krok Miestnosti → Zvyčajné počty ľudsky; cenník pri mobile s predajom pod názvom; v 17 so zapnutou Elektroinštaláciou
+bez prívodu bod v paneli aj v Kontrole raz; konzola bez chýb.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

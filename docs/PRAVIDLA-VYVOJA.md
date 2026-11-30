@@ -15,6 +15,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` | **návrh a stav konfigurátora 03 Zdravotechnika** (veci po miestnostiach: kusy, „Inde“, riadky montáže, prepis ceny podľa položky, odporúčanie z iného konfigurátora, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` | **návrh a stav konfigurátora 04 Elektroinštalácia** (mriežka miestnosti × veci, zvyčajné počty, číslo pravidla v zákazke, deliteľ, zlúčené riadky, predaj podľa cenníka s vlastnou prirážkou položky – migrácia 0017; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-PODLAHA.md` | **návrh a stav konfigurátora 05 Podlaha** (karty výrobkov z cenníka, rezerva výskytu, podložka v baleniach, lišty z obvodu, prepojenie na pokládku v 01, údaje výrobku do ponuky, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
+| `docs/KOLO-K22.md` | **kolo k22**: štvrtý prechod očami (celá zákazka od nuly – 23 nálezov, §4); skript v inej zákazke s kusmi po miestnostiach (pole `miesta`), „pridaj“ pripočíta, skript zo zvyklosti a dlaždice, vypni otvorený konfigurátor, slovosled; editor bez predvoleného textu a predoznačenia (názov riadku za dlaždicou, `bezPredvolenej`), Zvyčajné počty ľudsky, cenník pri 390, rozpis nákladu AI; najnovšia verzia zo zoznamu a pás „Otvoriť verziu 2“, termín ako v PDF, čísla 01 – 18 a „6. zo 17“, porovnanie pri 390, jedno meno súboru; ručná miestnosť iba pri výbere do izieb, kam vec išla, kontrola prívodu a podhľadu klimatizácie; §3 odchýlky B1 – B4, §5 fáza C |
 | `docs/KOLO-K21.md` | **kolo k21**: tretí prechod očami (Správa do hĺbky – 30 nálezov, §4) a nestály test histórie (príčina v ráme – kontexty po hydratácii); editor konfigurátora (otázka pri „Upraviť v cenníku“, vety o dopade na rýchle štarty), Sekcie ponuky a bez Zostáv, kód šablóny miestnosti z názvu, premenovanie v importe, História zmien s rozdielom, ručná miestnosť v štarte, Čitateľ; §3 odchýlky balíkov T, B1 – B3, §5 fáza C |
 | `docs/KOLO-K20.md` | **kolo k20**: druhý prechod očami nad dátami firmy (24 nálezov, §4) – import pôvodného zošita, sprievodca so vzorom s dlaždicou a odhad zo zapnutých, odoslanie a „Vytvoriť novú verziu“ v Skladaní a Výmerách, pásy prác bez miestností a s 0 ks, agent „odober“ bez vypnutia iného konfigurátora, Správa (skripty, miestnosti, tabuľky podľa šírky); §3 odchýlky balíkov, §5 fáza C |
 | `docs/KOLO-K19.md` | **kolo k19**: prechod očami nad dátami firmy (23 nálezov, §4) a dorobky agenta – štart aj podľa názvu (S1), agent a pôvodné položky (S2); §3 odchýlky balíkov, §5 fáza C |
@@ -81,10 +82,24 @@ components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, 
                   Sekcia a MJ – tvar exportu, aj CSV; nič predoznačené), zmenená cena s nezmeneným „Platí od“ = dnes; História
                   zmien – rozdiel časti definície („odstránená voľba Laminát“, „posunutý krok“), bez starej hodnoty iba nová
                   (bez šípky), filter „Zmazané zákazky“ iba keď také záznamy sú (`ENTITY_ZAKAZIEK` v `lib/sprava/vstupy.ts`))
+                · sprava k22: `definicia/upravy.ts` – `premenujDlazdicu` / `nazovRiadkuIdeZaDlazdicou` (prvý text šablóny
+                  názvu riadku ide za názvom dlaždice, kým ho admin neprepíše), `premenujKrok` (otázka za názvom kroku),
+                  `novyOdpocet` / `bezDlazdiceOdpoctu` / `zmenDlazdicuOdpoctu` / `popisOdpoctu` (nový odpočet bez dlaždice,
+                  popis za dlaždicou), `chyby.ts` – `CHYBA_SEKCIE_KROKU`, `CHYBA_DLAZDICE_ODPOCTU` (nový krok bez sekcie a
+                  odpočet bez dlaždice sa neuložia), nový parameter s cenou `bezPredvolenej: true` („žiadna – vyberie
+                  rozpočtár“; `dlazdicaK17` ho už nepovažuje za pole k17); Zvyčajné počty značkami ľudsky (`nazovZnacky`);
+                  cenník pod 600 px boxu „predaj … / MJ“ pod názvom; AI a kredit – `textNakladuAi(naklad, rozpis)`
+                  a `textStatistiky(s, rozpis)` (nadpis netvrdí opak rozpisu – fáza C)
                 · nastavenia · pouzivatelia · ucet · sprievodca · shell (obchod, paleta, téma; k21 T: register palety
                   `vytvorRegisterPalety` mimo hodnoty kontextu, téma `useTema()`, Agent `useModalnyAgent()` – pravidlo
                   o kontextoch rámu nižšie)
                 · vies (PoleIcDph – IČ DPH s „Overiť vo VIES“ pri firme, dodávateľovi a klientovi)
+                · k22: `zakazky/NovaVerzia.tsx` – `TlacidloNovsejVerzie` („Otvoriť verziu 2 (rozpracovaná)“ v páse staršej
+                  verzie – krok 1, Výmery, Skladanie cez `StavUkladania`, Ponuka; aktivuje najnovšiu a ostane na obrazovke);
+                  `ram/kroky.ts` – `predponaKontextuSkladania` („Skladanie · 07 Okná“), `kratkyKontextSkladania` („6. zo 17“),
+                  `susediaKonfiguratora` (Späť / „Ďalej: Okná“ aj na obrazovke vypnutého konfigurátora); číslo 01 – 18 na
+                  dlaždici kroku 1; `modul/dynamicky/RychleStarty.tsx` – pás štartov pod 768 px sa posúva iba s kartou na
+                  ťuknutie (inak karty pod sebou – axe, fáza C)
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
                 z volieb, miestnosti, ceny, odhady (100 % pokrytie); `zaokruhlenieSuctu` = riadok „Zaokrúhlenie“
                 na obrazovke Ponuka (súčet z enginu mínus sumy na centy – kolo k19 B1); `odhad.ts` = odhad sumy
@@ -96,7 +111,12 @@ lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z);
 lib/db          schéma Drizzle, dotazy, migrácie (lib/data/sprava/definicie.ts – `castDoAuditu`: zápis poradia a kroku
                 do AuditLogu nesie od k21 aj názvy krokov, štartov a dlaždíc; porovnanie častí ich neráta)
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
-lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov); k21: `ZakazkaShellu.lenCitanie` (Čitateľ – vety
+lib/pohlady     čisté pohľady obrazoviek (texty, zoznamy, súhra krokov); k22: `verzia.ts` – `STAV_VERZIE`, `NovsiaVerzia`,
+                `textNovsejVerzie`, `vetaVerzieNaCitanie` (pás staršej verzie), `ZakazkaShellu.novsia` (najnovšia verzia, keď je
+                otvorená staršia; zo `AktivnyRozpocet.verzia.najnovsia`) – vety „Zmeny sa robia v najnovšej verzii.“ pásu aj
+                panela Agent; `ponuka.ts` – `terminVSuhrne`, `vetaTerminuVPonuke` (súhrn a rozbalenie Textov ponuky berú
+                `textTerminu` – to isté ako PDF a XLSX); `zakazky.ts` – `skratkaVerzie`, `uzkyRiadokPorovnania` (porovnanie
+                pod 768 px „v1 … → v2 … (rozdiel)“); k21: `ZakazkaShellu.lenCitanie` (Čitateľ – vety
                 bez nemožného činu `vetaIbaNaCitanie`, `vetaIbaNaCitanieVymer`); k20: `ZakazkaShellu.novaVerzia` (posledná
                 verzia odoslaná a rola s úpravou), `bezInternych` (porovnanie verzií bez zisku a nákupu, kým nie sú
                 zapnuté interné údaje), `rozpracovanaVerzia` („odoslaná · rozpracovaná v2“)
@@ -121,14 +141,22 @@ lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = defi
                 ktoré pridá viac vecí; jedinečný kľúč `OdporucaniePohladu.kluc`); kolo k21: cena MJ súčasti a riadku
                 `cenaMjNaObrazovke` (2 – 4 miesta ako Rozpočet naživo a PDF), `vetaPresunu` („Obklad 60 × 120 → Mozaika
                 30 × 30“), ručná miestnosť bez druhu v štarte `vetaBezDruhu` (časť `bezDruhu` v `nepridaneZoStartu` – karta,
-                oznam aj panel Agent)
+                oznam aj panel Agent); kolo k22: `druhyRucnejMiestnosti` / `rucneBezDruhu` (druh, aký by ručná miestnosť mohla
+                mať – značky šablón, z ktorých každá je aspoň v dvoch šablónach; jeden zdroj pre štart aj agenta), veta pri
+                počte z návrhu `vetaNavrhuBezDruhu` / `vetaBezDruhuVPocte`; `kam.ts` – `kamPridane`, `vetaKam`, `dovetokKam`,
+                `textUz`, `vetaKamAgenta` (kam pás, odporúčanie, dlaždica aj agent vec dali a čo rovnakého druhu tam už je –
+                „Kúpeľňa už má otočné dvere“); `poznamky.ts` – `konfiguratoryVTexte` (tichá veta menuje iný konfigurátor →
+                „Otvoriť konfigurátor …“); `suvislostiPoznamok` v `suvislosti.ts` (kontrola prívodu a podhľadu podľa slovníka
+                `POTREBY_POZNAMOK` v `lib/ai/suvislosti.ts`, súčasť `suvislostiModulu`)
 lib/sprava      server actions Správy; definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb (k17.ts – polia
                 kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`; k21: `starty.ts` – `dopadZmenyNaStarty`,
                 `vetaDopaduNaStarty` = veta pri odobratí voľby a skrytí dlaždice, ktoré štarty ju budú dávať inak, jadrom pred
                 zmenou a po nej); `vstupy-miestnosti.ts` – kód novej šablóny miestnosti z názvu `kodNovejMiestnosti` (bez
                 diakritiky, najviac 20 znakov, pri zhode „-2“; vytvára ho server, pole Kód vo formulári nie je), `jeKodZNazvu`
 lib/ai          Claude API, nástroje, prompty; suvislosti.ts – spúšťač pravidla bez množstva alebo s množstvom 0
-                súvislosť nespustí (kolo k19 C9)
+                súvislosť nespustí (kolo k19 C9), `POTREBY_POZNAMOK` (k22 – prívod, podhľad); naklad.ts – `rozpisNakladu`,
+                `nazovUcelu`, `NAZVY_UCELOV` (rozpis nákladu podľa `ai_spotreba.ucel`, časti dajú presne celok – k22);
+                `lib/agent/zvyklosti.ts` – `VETA_ZDROJA_ZVYKLOSTI` (z čoho sa Zvyklosti učia)
 lib/asistent    pohľad panela Agent v Skladaní; `pocetNaTlacidleAgenta` = číslo na tlačidle Agent bez položiek, ktoré
                 majú iba „bez ceny“ / „bez množstva“ (ukazuje ich spodná lišta), a bez návrhov cien pre ne – server
                 (`kontrolaModulu`) a Kontrola pred odoslaním rátajú ďalej `pocetNaTlacidle` (kolo k19 B7)
@@ -154,11 +182,20 @@ lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.
                 sa zahodí (fáza C). Kolo k21: `druhDlazdice` – materiál a výrobky ako „položky“ (`vetaKroku(…, jeVec,
                 jePolozka)`; Správa a História zmien z `polozkyKonfiguratorovDb`); Čitateľ – `jeSkriptFirmy` (server action,
                 iba áno / nie) a „Skript mení zákazku – máte prístup len na čítanie.“; príklady agenta iba s miestnosťou,
-                kde príkaz pôjde (`KartaPrikazu.volne`)
+                kde príkaz pôjde (`KartaPrikazu.volne`). Kolo k22: krok `rychlyStart` nesie voliteľné `start.miesta`
+                (`MiestaKusov` – kde boli kusy vecí v pôvodnej zákazke; `miestaKusov` v zo-zakazky.ts, `rozmiestnenieZMiest`
+                v spustenie.ts – rovnaký názov → druh → návrh, čo nemá kam, povie `vetyKusovZoSkriptu`; staré vydanie pole
+                nepozná – `docs/NASADENIE.md`); „pridaj N hod“ pripočíta, „nastav / zmeň na“ prepíše (čip nejasnej práce nesie
+                počet); skript zo zvyklosti nepridá položku, ktorú rieši dlaždica (`vetyVDlazdici`, `katalogyDlazdic(…,
+                { vsetkySucasti })`); „vypni <otvorený>“ ho vypne a povie, že položky ostávajú uložené; miestnosť na začiatku
+                vety `presunMiestnosti`, dlaždica bez miestností `DlazdicaPrikazu.bezMiest` + `vetaNeratanaPoMiestnostiach`;
+                otázka bez volieb nikdy (`vetaBezVolieb`); `malymVolba`; `bez-druhu.ts` (ručná miestnosť pri „do každej izby“);
+                `vetaBezPrava` / `vetaZakazane` s `novsia`, `rezimAgenta` (Čitateľ aj v staršej verzii)
 lib/import      importér Excelu a seed; k20: pevná cena z opravy vzorca zaokrúhlená na presnosť ceny MJ, kontrola pred
                 založením `chybaUlozenia` (`ulozenie.ts` – číslo, ktoré DB neuloží bez straty presnosti, ľudskou vetou
                 s hárkom a riadkom)
-lib/export      PDF a XLSX
+lib/export      PDF a XLSX; `subor.ts` – jedno meno súboru verzie „Ponuka-<názov zákazky>-v<N>.pdf“ /
+                „Rozpocet-<názov zákazky>-v<N>.xlsx“ (Ponuka, Vydané ponuky aj zoznam verzií; číslo ponuky je iba v PDF – k22 C11)
 lib/klient      objekt ponuky pre klienta (bez interných údajov); hlavička z firmy zákazky
 lib/firmy       firmy, ktoré vystavujú ponuku: typy, vstupy (zod), výber firmy pre zákazku
 lib/vies        overenie IČ DPH vo VIES: normalizácia a tvar, služba (iba server, mock VIES_MOCK_SUBOR), server
