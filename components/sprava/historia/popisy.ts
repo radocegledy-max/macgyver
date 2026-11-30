@@ -116,6 +116,8 @@ const OPERACIE: Record<string, string> = {
   'cennik.zmenaCien': 'Hromadná zmena cien',
   'cennik.presun': 'Presun v cenníku',
   'cennik.import': 'Import cenníka',
+  // „Vrátiť“ pri uložení ceny, prirážke a importe (kolo k23 b-B4 – fáza C)
+  'cennik.vratit': 'Vrátená zmena cenníka',
   'cennik.zZakazky': 'Uložené do cenníka zo zákazky',
   'cennik.obrazok': 'Obrázok položky cenníka',
   'dodavatel.zaloz': 'Nový dodávateľ',

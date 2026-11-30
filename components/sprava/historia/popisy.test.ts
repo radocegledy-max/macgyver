@@ -42,6 +42,7 @@ describe('popis operácie', () => {
   it('známe operácie ľudsky, nie technický kľúč', () => {
     expect(popisOperacie(zaznam({ operacia: 'polozka.uprav', pole: 'mnozstvo' }))).toBe('Upravená položka')
     expect(popisOperacie(zaznam({ operacia: 'cennik.cena', entita: 'katalog_polozka', pole: 'cena' }))).toBe('Nová cena v cenníku')
+    expect(popisOperacie(zaznam({ operacia: 'cennik.vratit', entita: 'katalog_polozka', pole: 'cena' }))).toBe('Vrátená zmena cenníka')
     expect(popisOperacie(zaznam({ operacia: 'dodavatel.deaktivuj', entita: 'dodavatel', pole: 'aktivny' }))).toBe('Deaktivovaný dodávateľ')
     expect(popisOperacie(zaznam({ operacia: 'sablonaSekcie.zorad', entita: 'sablona_sekcie', pole: 'poradie' }))).toBe('Poradie sekcií konfigurátora')
     expect(popisOperacie(zaznam({ operacia: 'konfigurator.uprav', entita: 'nastavenie_modulu', pole: 'skryty' }))).toBe('Nastavenie konfigurátora')
