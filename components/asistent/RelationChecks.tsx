@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { textVlastnejPolozky } from '@/lib/agent/vlastna-polozka'
 import { textPraceSuvislosti } from '@/lib/asistent/pohlad'
 import { useAsistent } from './AsistentKontext'
 
@@ -29,15 +30,23 @@ const ikona = (ok: boolean) =>
  * Kolo k17 (celá rodina súvislostí – `suvislostiModulu`): aj veci a plochy práce z iného konfigurátora, zhoda počtov
  * („Okná – tu 4, v Stavbe – práca 2.“ + odkaz) a súvislosti zákazky („Odobrať“, „Doplniť“ – cez panel Agent, veta
  * s Vrátiť). Nič z toho neblokuje PDF ani odoslanie.
+ *
+ * Kolo k23: súvislosť, ktorá menuje iný konfigurátor zákazky, má „Otvoriť <konfigurátor>“ na krok, kde vec rieši
+ * dlaždica (a-C4); „Pridať položku“ v Skladaní konfigurátora s dlaždicami otvorí vlastnú položku kroku s predvyplneným
+ * názvom a ostane v Skladaní, bez nej veta, kam vec patrí (a-B8); odkaz na telefóne panel zavrie.
  */
 export function RelationChecks() {
-  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, sPracami, prepojenia, vykonajCin } = useAsistent()
+  const { suvislosti, upravy, pridava, chybaSuvislosti, pridajSuvislost, pridajPracu, otvorVlastnu, sPracami, prepojenia, vykonajCin, modalny, zavri } = useAsistent()
   const zoznam = useRef<HTMLUListElement>(null)
   // bez pravidiel pre konfigurátor sa časť neukáže (pokojný panel)
   if (suvislosti.length === 0 && prepojenia.length === 0 && !chybaSuvislosti) return null
   const naPracu = (pravidlo: string) => {
     if (!pridajPracu(pravidlo)) return
     requestAnimationFrame(() => zoznam.current?.querySelector<HTMLElement>(`li[data-pravidlo="${CSS.escape(pravidlo)}"]`)?.focus({ preventScroll: true }))
+  }
+  // odkaz na iný konfigurátor: na telefóne panel cez celé okno zakryje cieľ – zavrie sa (kolo k23 a-C4)
+  const naOdkaz = () => {
+    if (modalny) zavri({ fokus: false })
   }
   return (
     <section className="mt-6" aria-labelledby="rz-a3">
@@ -48,6 +57,10 @@ export function RelationChecks() {
         {suvislosti.map((s) => {
           const praca = s.pridat && upravy ? s.praca : null
           const idPrace = `rz-praca-${s.pravidlo}`
+          // kolo k23 (a-B8): v Skladaní konfigurátora s dlaždicami „Pridať položku“ = vlastná položka kroku s názvom;
+          // bez nej veta, kam vec patrí (nikdy nie Tabuľka bez slova)
+          const vlastna = s.pridat && upravy && !praca ? s.vlastna : null
+          const idVlastnej = `rz-vlastna-${s.pravidlo}`
           return (
             <li
               key={s.pravidlo}
@@ -56,7 +69,7 @@ export function RelationChecks() {
               data-praca={praca?.dlazdica}
               // po „Pridať prácu“ sem ide focus (tlačidlo zmizlo); obrys vnútri – zoznam orezáva okraje
               tabIndex={sPracami ? -1 : undefined}
-              className={cx('flex min-h-12 items-center gap-3 border-t border-line-2 px-3.5 py-1.5 text-[14px] first:border-t-0', sPracami && 'focus-visible:-outline-offset-2')}
+              className={cx('flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line-2 px-3.5 py-1.5 text-[14px] first:border-t-0', sPracami && 'focus-visible:-outline-offset-2')}
             >
               <span aria-hidden="true" className={ikona(s.ok)}>
                 {s.ok ? '✓' : '!'}
@@ -69,11 +82,22 @@ export function RelationChecks() {
                     {textPraceSuvislosti(praca)}
                   </span>
                 )}
+                {vlastna && (
+                  <span id={idVlastnej} data-rz="vlastna-suvislosti" className="block text-[13px] text-ink-2">
+                    {textVlastnejPolozky(vlastna)}
+                  </span>
+                )}
               </span>
               {praca ? (
                 <Button variant="secondary" size="sm" onClick={() => naPracu(s.pravidlo)} disabled={pridava !== null} aria-describedby={idPrace} className="shrink-0">
                   Pridať prácu
                 </Button>
+              ) : vlastna ? (
+                !('bez' in vlastna) && (
+                  <Button variant="secondary" size="sm" onClick={() => otvorVlastnu(s.pravidlo)} aria-describedby={idVlastnej} className="shrink-0" data-rz="pridat-vlastnu">
+                    Pridať položku
+                  </Button>
+                )
               ) : (
                 s.pridat &&
                 upravy && (
@@ -81,6 +105,16 @@ export function RelationChecks() {
                     Pridať položku
                   </Button>
                 )
+              )}
+              {/* súvislosť, ktorá menuje iný konfigurátor zákazky (kolo k23 a-C4) – pod vetou, cez celú šírku riadku */}
+              {s.odkazy.length > 0 && (
+                <span className="flex basis-full flex-wrap gap-2 pl-9">
+                  {s.odkazy.map((o) => (
+                    <ButtonLink key={o.kod} href={o.href} variant="secondary" size="sm" data-rz="odkaz-suvislosti" onClick={naOdkaz} className="max-w-full whitespace-normal text-left">
+                      {o.text}
+                    </ButtonLink>
+                  ))}
+                </span>
               )}
             </li>
           )
@@ -95,7 +129,7 @@ export function RelationChecks() {
             <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
               <span>{text}</span>
               {cin.druh === 'odkaz' ? (
-                <ButtonLink href={cin.href} variant="secondary" size="sm" className="max-w-full whitespace-normal text-left">
+                <ButtonLink href={cin.href} variant="secondary" size="sm" onClick={naOdkaz} className="max-w-full whitespace-normal text-left">
                   {cin.text}
                 </ButtonLink>
               ) : (

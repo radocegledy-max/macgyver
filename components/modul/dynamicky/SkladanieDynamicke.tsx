@@ -40,7 +40,7 @@ import { RozpocetNazivo } from './RozpocetNazivo'
 import { RychleStarty } from './RychleStarty'
 import { SpodnaListaDynamicka } from './SpodnaListaDynamicka'
 import { SuhrnRiadkov } from './SuhrnRiadkov'
-import { VlastnaPraca } from './VlastnaPraca'
+import { VlastnaPraca, type ZiadostVlastnej } from './VlastnaPraca'
 
 /** Od tejto šírky okna je rozpočet naživo pravý stĺpec (bočný panel 272 px + ≥ 1 008 px obsahu), inak dialóg. */
 const SIROKE_OKNO = '(min-width: 80rem)'
@@ -152,6 +152,8 @@ function Obrazovka() {
   // panel agenta pri pravom okraji zaberie miesto rozpočtu naživo
   const asistentOtvoreny = useAgentAkJe()?.otvoreny ?? false
   const [dialog, setDialog] = useState(false)
+  // žiadosť o formulár vlastnej položky s názvom (kolo k23 a-B8) – `n` odlíši opakovaný ťuk
+  const [vlastna, setVlastna] = useState<ZiadostVlastnej | null>(null)
   const krok = (definicia.kroky[index] ?? definicia.kroky[0]) as Krok
 
   // dialóg rozpočtu sa zavrie, keď sa okno rozšíri na pravý stĺpec
@@ -247,6 +249,15 @@ function Obrazovka() {
           return true
         case 'zostava':
           return true
+        case 'vlastna': {
+          // „Pridať položku“ zo súvislosti (kolo k23 a-B8, balík B2): krok a v ňom formulár vlastnej položky s názvom
+          const i = definicia.kroky.findIndex((k) => k.id === z.krok)
+          if (i < 0) return false
+          flushSync(() => setDialog(false))
+          if (i !== index) prejdi({ index: i }, { bezFokusu: true })
+          setVlastna((x) => ({ krok: z.krok, nazov: z.nazov, n: (x?.n ?? 0) + 1 }))
+          return true
+        }
       }
     }
     return () => {
@@ -282,7 +293,7 @@ function Obrazovka() {
             {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
             <section aria-label="Kroky konfigurátora" className="flex scroll-mt-3 flex-col gap-4">
               <KrokyKonfiguratora />
-              <ObsahKroku krok={krok} />
+              <ObsahKroku krok={krok} vlastna={vlastna} onVlastna={() => setVlastna(null)} />
             </section>
           </div>
         </Stranka>
@@ -309,7 +320,7 @@ function Obrazovka() {
  * s vlastnou prácou, detaily. Materiál z prác (02): skupina sa ponúkne, iba keď jej práca v zákazke je; vlastný
  * materiál skupiny je v skupine; krok bez prác má vetu a „Upraviť práce“.
  */
-function ObsahKroku({ krok }: { krok: Krok }) {
+function ObsahKroku({ krok, vlastna, onVlastna }: { krok: Krok; vlastna: ZiadostVlastnej | null; onVlastna: () => void }) {
   const { definicia, konfig, upravy, prace, viditelne } = useDynamicky()
   const { index } = useKonfigurator()
   const n = viditelne.length
@@ -368,7 +379,7 @@ function ObsahKroku({ krok }: { krok: Krok }) {
                 const d = dlazdicaKonfigu(definicia, konfig, v.id)
                 return d ? <DlazdicaPrace key={v.id} dl={d.dlazdica} vlastna={v} /> : null
               })}
-              {upravy && krok.vlastnaPraca && <VlastnaPraca krok={krok.id} />}
+              {upravy && krok.vlastnaPraca && <VlastnaPraca krok={krok.id} otvorit={vlastna?.krok === krok.id ? vlastna : null} onOtvorena={onVlastna} />}
             </div>
           )}
         </>

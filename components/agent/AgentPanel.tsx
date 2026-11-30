@@ -38,7 +38,9 @@ const bezOdberu = () => () => {}
  * Upozornenia – portálom z obrazovky; Ponuka: texty pre klienta; Zákazky a Správa: návrhy zo zvyklostí) · tichý
  * riadok. Biela plocha s mäkkým tieňom, bez nábehu; od 768 px pri pravom okraji (460 px) a nemodálny – obsah vedľa
  * ostáva ovládateľný; pod 768 px cez celé okno ako modálny dialóg v `body` (ostatné `inert`, Tab neopustí panel).
- * Focus do poľa; krížik a Esc zavrú panel a vrátia focus na tlačidlo Agent.
+ * Focus do poľa, pod 768 px na nadpis panela (kolo k23 a-C2 – klávesnica telefónu by zakryla Kontrolu súvislostí); krížik
+ * a Esc zavrú panel a vrátia focus na tlačidlo Agent. Kým príkaz beží, Spustiť je nečinné; príkaz, ktorý zákazku zmenil
+ * bez AI, sa z poľa vymaže a ostane vo výsledku (kolo k23 a-B5).
  */
 export function AgentPanel() {
   const { modalny } = usePanelAgenta()
@@ -49,9 +51,15 @@ export function AgentPanel() {
 function Panel() {
   const { modalny, zavri, poleRef, pripojSlot } = usePanelAgenta()
   const ref = useRef<HTMLElement>(null)
+  const nadpis = useRef<HTMLHeadingElement>(null)
 
+  // pod 768 px (panel cez celé okno) focus na nadpis – klávesnica telefónu by hneď zakryla Kontrolu súvislostí, kvôli
+  // ktorej sa panel na stavbe otvára; pole sa otvorí až ťuknutím (kolo k23 a-C2). Focus ostáva v dialógu.
   useLayoutEffect(() => {
-    poleRef.current?.focus({ preventScroll: true })
+    if (modalny) nadpis.current?.focus({ preventScroll: true })
+    else poleRef.current?.focus({ preventScroll: true })
+    // iba pri otvorení – zmena šírky otvoreného panela focus neprenáša
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poleRef])
 
   useEffect(() => {
@@ -89,7 +97,9 @@ function Panel() {
     >
       {/* div, nie header: panel nie je v <main> – <header> by bol druhý „banner“ (axe) */}
       <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-lg font-extrabold tracking-[-0.01em]">Agent</h2>
+        <h2 ref={nadpis} tabIndex={-1} data-rz="agent-nadpis" className="text-lg font-extrabold tracking-[-0.01em] outline-none">
+          Agent
+        </h2>
         <button
           type="button"
           data-rz="agent-x"
@@ -120,7 +130,7 @@ function Panel() {
 // ---------------------------------------------------------------------------------------------------------------
 
 function PolePrikazu() {
-  const { text, nastavText, spusti, zastupny, poleRef, poznamka } = usePanelAgenta()
+  const { text, nastavText, spusti, bezi, zastupny, poleRef, poznamka } = usePanelAgenta()
   const naKlaves = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
@@ -147,7 +157,15 @@ function PolePrikazu() {
           aria-describedby={poznamka ? 'rz-agent-poznamka' : undefined}
           className={cx(TRIEDA_POLA, 'h-11 flex-1')}
         />
-        <Button variant="secondary" size="md" onClick={() => spusti()} className="shrink-0">
+        {/* počas behu nečinné (kolo k23 a-B5) – `aria-disabled`, nie `disabled`: focus ostane na tlačidle */}
+        <Button
+          variant="secondary"
+          size="md"
+          data-rz="spustit"
+          onClick={() => spusti()}
+          aria-disabled={bezi || undefined}
+          className="shrink-0 aria-disabled:cursor-default aria-disabled:opacity-50"
+        >
           Spustiť
         </Button>
       </div>
@@ -307,6 +325,12 @@ function VysledokViet({ v }: { v: Extract<VysledokAgenta, { druh: 'vety' }> }) {
   const moze = useMozeVratit(obchod, v.vratit, v.vratene)
   return (
     <Box ai={v.ai}>
+      {/* príkaz, ktorý zákazku zmenil – pole je už prázdne (kolo k23 a-B5) */}
+      {v.prikaz && (
+        <p data-rz="cmd-prikaz" className="mb-1 text-[13px] text-ink-2 [overflow-wrap:anywhere]">
+          „{v.prikaz}“
+        </p>
+      )}
       <p className={cx('text-[15px] font-bold leading-5', TON_HLAVNEJ[v.ton])}>{v.vety.hlavna}</p>
       {v.vety.dalsie.length > 0 && (
         <ul className="mt-1 grid gap-0.5 text-[13px] text-ink-2">

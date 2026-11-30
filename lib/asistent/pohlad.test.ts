@@ -174,7 +174,7 @@ describe('zoznam upozornení a počet na tlačidle (R30, Main:1838–1839)', () 
     }
     const dvere = pocetModulu(bezOsadenia, 'dvere')
     expect(dvere.suvislosti.map((x) => [x.stav, x.novyNavrh, x.poznamka])).toEqual([
-      ['chyba', null, 'Osadenie patrí do konfigurátora „Stavba – práca“ – doplňte položku tam.'],
+      ['chyba', null, 'Osadenie patrí do konfigurátora „Stavba – práca“.'],
     ])
     expect([pocetModulu(VZOR, 'dvere').pocet, dvere.pocet]).toEqual([0, 1])
 

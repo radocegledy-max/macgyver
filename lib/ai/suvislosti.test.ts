@@ -233,7 +233,7 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     expect(chyba).toMatchObject({
       stav: 'chyba',
       text: 'Dlažba nemá pokládku',
-      poznamka: 'Pokládka patrí do konfigurátora „Stavba – práca“ – doplňte položku tam.',
+      poznamka: 'Pokládka patrí do konfigurátora „Stavba – práca“.',
       // položka by pribudla mimo otvoreného modulu – návrh nie je
       novyNavrh: null,
     })
@@ -271,7 +271,7 @@ describe('súvislosti v moduloch 2 – 18 (vzorová zákazka bez falošného pop
     expect(k).toMatchObject({
       stav: 'chyba',
       text: 'Laminátová podlaha nemá podložku a pokládku',
-      poznamka: 'Pokládka patrí do konfigurátora „Stavba – práca“ – doplňte položku tam.',
+      poznamka: 'Pokládka patrí do konfigurátora „Stavba – práca“.',
     })
     expect(k.novyNavrh?.operacie.map((o) => (o.typ === 'polozka.pridaj' ? [o.modul, o.polozka.predmet] : null))).toEqual([['podlaha', 'Podložka pod laminátovú podlahu']])
   })

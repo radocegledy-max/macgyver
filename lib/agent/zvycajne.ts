@@ -31,10 +31,11 @@ export type RiadokZvycajne = {
 
 /**
  * Riadky pre Súvislosti: pravidlo, ktorého položka A je v konfigurátore a B nie je (ani ako generovaný riadok
- * s rovnakým odkazom na cenník). Poradie podľa pravidiel.
+ * s rovnakým odkazom na cenník). Poradie podľa pravidiel. Kolo k23 (b-A3): `vDlazdiciach` = položky, ktoré rieši zapnutá
+ * dlaždica (`polozkyZapnutychDlazdic`) – vec je v zákazke z dlaždice aj s inou voľbou typu, ponuka sa neukáže.
  */
-export function vyhodnotZvycajne(modul: Pick<Modul, 'kod' | 'polozky'>, pravidla: readonly PravidloZvycajne[]): RiadokZvycajne[] {
-  const vModule = new Set(modul.polozky.flatMap((p) => (p.katalogPolozkaId ? [p.katalogPolozkaId] : [])))
+export function vyhodnotZvycajne(modul: Pick<Modul, 'kod' | 'polozky'>, pravidla: readonly PravidloZvycajne[], vDlazdiciach: ReadonlySet<string> = new Set()): RiadokZvycajne[] {
+  const vModule = new Set([...modul.polozky.flatMap((p) => (p.katalogPolozkaId ? [p.katalogPolozkaId] : [])), ...vDlazdiciach])
   return pravidla
     .filter((p) => p.modul === modul.kod && vModule.has(p.akId) && !vModule.has(p.pridatId))
     .map((p) => ({

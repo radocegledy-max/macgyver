@@ -33,6 +33,11 @@ export type ZiadostKonfiguratora =
    * (doplnenie ceny zo spodnej lišty, z Kontroly pred odoslaním, z palety)
    */
   | { druh: 'vyskyt'; vyskyt: string; pole?: 'cena' }
+  /**
+   * dynamický konfigurátor (kolo k23 a-B8): otvorí krok a v ňom formulár vlastnej položky („Vlastná práca“) s názvom
+   * `nazov` – „Pridať položku“ zo súvislosti; rozpočet sa nemení, kým rozpočtár nepridá
+   */
+  | { druh: 'vlastna'; krok: string; nazov: string }
 
 /** Cieľ skoku na položku modulu: výskyt dynamického konfigurátora (generovaný riadok) alebo tabuľka (pôvodná položka). */
 export type CielPolozky =

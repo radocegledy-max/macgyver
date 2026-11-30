@@ -32,6 +32,9 @@ const OD_ZNAKOV = 2
 
 type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdroj: string; katalog: { id: string; snimka: SnimkaCeny; predaj: Cislo | null } | null }
 
+/** Žiadosť zvonka (kolo k23 a-B8 – „Pridať položku“ zo súvislosti): otvoriť formulár s názvom; `n` = poradie žiadosti. */
+export type ZiadostVlastnej = { krok: string; nazov: string; n: number }
+
 /**
  * „Vlastná práca“ na konci kroku (predloha `formaDl` / `htmlNova`): dlaždica, ktorá rozbalí formulár – názov práce
  * s našepkávaním z cenníka firmy (výber doplní názov, jednotku, cenu a položku cenníka), jednotka, cena za jednotku
@@ -42,7 +45,7 @@ type Formular = { nazov: string; mj: string; cena: string; mnozstvo: string; zdr
  * množstvo“ pole Množstvo; kusové MJ majú počítadlo, ostatné zadané množstvo. Rovnako definícia bez plôch (03 –
  * „Vlastná položka“, ukážka `htmlNova`): z miestností sa tam nič neráta.
  */
-export function VlastnaPraca({ krok }: { krok: string }) {
+export function VlastnaPraca({ krok, otvorit = null, onOtvorena }: { krok: string; otvorit?: ZiadostVlastnej | null; onOtvorena?: () => void }) {
   const { konfig, zmen, akcia, modul, kod, definicia, material: zPrac } = useDynamicky()
   // materiál z prác (02) a definícia bez plôch (03 – veci): pole Množstvo namiesto „odkiaľ množstvo“ (z miestností nie)
   // definícia s vecami a plochami (kolo k17 – 16 tapety, 17 výkon podľa plochy) ostáva pri vecnej položke ako 03
@@ -60,6 +63,26 @@ export function VlastnaPraca({ krok }: { krok: string }) {
   const [navrhy, setNavrhy] = useState<{ dotaz: string; polozky: PolozkaKonfiguratora[] } | null>(null)
   const poradie = useRef(0)
   const dotaz = f.katalog ? '' : f.nazov.trim()
+
+  // „Pridať položku“ zo súvislosti (kolo k23 a-B8): formulár sa otvorí s predvyplneným názvom (stav sa upraví pri
+  // vykreslení, focus do názvu po ňom) – rozpočet sa nemení, kým rozpočtár nepridá
+  const [vybavena, setVybavena] = useState<number | null>(null)
+  if (otvorit && otvorit.n !== vybavena) {
+    setVybavena(otvorit.n)
+    setOtvorena(true)
+    setF((x) => ({ ...x, nazov: otvorit.nazov, katalog: null }))
+    setChyba(null)
+  }
+  useEffect(() => {
+    if (vybavena === null) return
+    const el = document.getElementById(`${id}-n`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+    // vybavená – po návrate na krok sa formulár znova sám neotvorí
+    onOtvorena?.()
+    // iba pri novej žiadosti
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vybavena, id])
 
   useEffect(() => {
     if (!otvorena || dotaz.length < OD_ZNAKOV) return

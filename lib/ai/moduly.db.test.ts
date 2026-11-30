@@ -314,7 +314,7 @@ describe('kontrola a súvislosti v moduloch 2 – 18', () => {
         pravidlo: 'dvere-zarubna-kovanie-osadenie',
         stav: 'chyba',
         text: 'Dvere nemajú osadenie',
-        poznamka: 'Osadenie patrí do konfigurátora „Stavba – práca“ – doplňte položku tam.',
+        poznamka: 'Osadenie patrí do konfigurátora „Stavba – práca“.',
         navrh: null,
       }),
     ])

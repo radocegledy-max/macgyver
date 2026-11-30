@@ -411,6 +411,13 @@ function nazovModulu(rozpocet: Rozpocet, kod: string): string {
   return rozpocet.moduly.find((m) => m.kod === kod)?.nazov ?? MODULY.find((m) => m.kod === kod)?.nazov ?? kod
 }
 
+/**
+ * Iný konfigurátor, ktorý poznámka súvislosti menuje (kolo k23 a-C4): požiadavka tam patrí, je tam iba mimo súčtu, bez
+ * množstva, alebo je tam konfigurátor vypnutý – panel k nemu dá „Otvoriť <konfigurátor>“ (krok, kde požiadavku rieši
+ * dlaždica, ak ju definícia má). Otvorený konfigurátor ani „viac konfigurátorov“ tu nie sú.
+ */
+export type InyKonfigurator = { kod: string; poziadavky: Poziadavka[] }
+
 /** Generátor id nových položiek (UUID; testy podajú deterministický). */
 export type NoveId = () => string
 
@@ -428,7 +435,7 @@ export function vyhodnotSuvislosti(
   rozpocet: Rozpocet,
   modulKod: string,
   moznosti: { noveId?: NoveId; vysledok?: VysledokModulu; vysledokZakazky?: VysledokZakazky } = {},
-): (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] {
+): (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null; ine: InyKonfigurator[] })[] {
   const modul = rozpocet.moduly.find((m) => m.kod === modulKod)
   if (!modul) return []
   const pravidla = pravidlaModulu(modulKod)
@@ -465,7 +472,7 @@ export function vyhodnotSuvislosti(
     return q !== null && d(q).gt(0)
   }
 
-  const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null })[] = []
+  const out: (KontrolaSuvislosti & { novyNavrh: NovyNavrh | null; ine: InyKonfigurator[] })[] = []
   for (const pravidlo of pravidla) {
     // spúšťač bez množstva (alebo 0) súvislosť nespustí (kolo k19 C9 – zákazka spred konfigurátora: 36 položiek
     // klimatizácií bez množstva by inak dali „✓ Potrubie … má drážkovanie“ nad rozpočtom 0,00 €)
@@ -511,7 +518,9 @@ export function vyhodnotSuvislosti(
     const inde = chybajuce.filter((z) => domovPoziadavky(z, modulKod) !== modulKod)
     for (const kod of new Set(inde.map((z) => domovPoziadavky(z, modulKod)))) {
       const z = inde.filter((x) => domovPoziadavky(x, modulKod) === kod).map((x) => x.nominativ)
-      poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'patrí', 'patria')} do konfigurátora „${nazovModulu(rozpocet, kod)}“ – doplňte ${z.length > 1 ? 'ich' : 'položku'} tam.`)
+      // kolo k23 (a-C4): bez „doplňte položku tam“ – v konfigurátore s dlaždicami to položka nie je; panel pridá
+      // „Otvoriť <konfigurátor>“ (`ine`)
+      poznamky.push(`${zoznamA(z)} ${sloveso(z.length, 'patrí', 'patria')} do konfigurátora „${nazovModulu(rozpocet, kod)}“.`)
     }
     for (const [kod, z] of poModuloch(lenBezMnozstva)) {
       const kde = kod === null ? '' : ` v konfigurátore „${nazovModulu(rozpocet, kod)}“`
@@ -520,6 +529,17 @@ export function vyhodnotSuvislosti(
 
     const doModulu = chybajuce.filter((z) => domovPoziadavky(z, modulKod) === modulKod)
     const novyNavrh = doModulu.length > 0 ? navrhDoplnenia(rozpocet, modul, spustace.at(-1) as Polozka, doModulu, pravidlo, noveId) : null
+    // konfigurátory, ktoré poznámka menuje (iný než otvorený) a požiadavky, ktoré tam sú alebo patria (kolo k23 a-C4)
+    const ine = new Map<string, Poziadavka[]>()
+    const doIneho = (kod: string | null, z: Poziadavka) => {
+      if (kod === null || kod === modulKod) return
+      const x = ine.get(kod) ?? []
+      if (!x.includes(z)) ine.set(kod, [...x, z])
+    }
+    for (const x of lenMimo) doIneho(x.kod, x.z)
+    for (const x of lenVypnute) doIneho(x.kod, x.z)
+    for (const z of inde) doIneho(domovPoziadavky(z, modulKod), z)
+    for (const x of lenBezMnozstva) doIneho(x.kod, x.z)
     out.push({
       pravidlo: pravidlo.kod,
       stav,
@@ -530,6 +550,7 @@ export function vyhodnotSuvislosti(
       navrh: null,
       novyNavrh,
       povod: 'pravidlo',
+      ine: [...ine].map(([kod, poziadavky]) => ({ kod, poziadavky })),
     })
   }
   return out

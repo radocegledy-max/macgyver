@@ -34,27 +34,30 @@ function VPaneli() {
     ukazka,
     // tá istá veta ako agent na ostatných obrazovkách: povie aj skripty firmy a pravidlá bez AI (kolo k12)
     poznamkaAi: stavAi && stavAi.stav !== 'ok' && stavAi.sprava ? bezAiAgenta(stavAi.sprava) : null,
-    casti: <CastiSkladania kod={kod} onZvycajne={setZvycajne} />,
+    casti: <CastiSkladania kod={kod} zvycajne={zvycajne} onZvycajne={setZvycajne} />,
   })
 }
 
 /** Časti Skladania v paneli Agent: Návrhy cien, Súvislosti (+ Zvyčajne pridávate), Upozornenia. */
-function CastiSkladania({ kod, onZvycajne }: { kod: string; onZvycajne: (n: number) => void }) {
+function CastiSkladania({ kod, zvycajne, onZvycajne }: { kod: string; zvycajne: number; onZvycajne: (n: number) => void }) {
   return (
     <>
       <PriceSuggestions />
       <RelationChecks />
       <ZvycajneAj kod={kod} onPocet={onZvycajne} />
       <WarningList />
-      <VsetkoVPoriadku />
+      <VsetkoVPoriadku zvycajne={zvycajne} />
     </>
   )
 }
 
-/** Keď nie je čo ukázať (žiadne návrhy cien, súvislosti ani upozornenia), jedna tichá veta namiesto prázdnych častí. */
-function VsetkoVPoriadku() {
+/**
+ * Keď nie je čo ukázať (žiadne návrhy cien, súvislosti, „Zvyčajne pridávate“ ani upozornenia), jedna tichá veta namiesto
+ * prázdnych častí – pri ponuke „Zvyčajne aj“ netvrdí, že nič nie je (kolo k23 b-A3).
+ */
+function VsetkoVPoriadku({ zvycajne }: { zvycajne: number }) {
   const { navrhyCien, suvislosti, upozornenia } = useAsistent()
-  if (navrhyCien.length > 0 || suvislosti.length > 0 || upozornenia.length > 0) return null
+  if (navrhyCien.length > 0 || suvislosti.length > 0 || upozornenia.length > 0 || zvycajne > 0) return null
   return (
     <p data-rz="asistent-v-poriadku" className="mt-6 rounded-card border border-line px-4 py-3.5 text-ink-2">
       Konfigurátor nemá žiadne upozornenia ani položky bez ceny.

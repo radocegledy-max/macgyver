@@ -8,6 +8,9 @@ import { useKonfigurator } from '@/components/modul/KonfiguratorKontext'
 import { useSkokNaCiel } from '@/components/modul/useSkokNaCiel'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import type { OdpovedKontrolyAsistenta } from '@/app/api/ai/asistent/route'
+import { miestaRiadkov } from '@/lib/agent/do-miestnosti'
+import { odkazySuvislosti, type OdkazSuvislosti } from '@/lib/agent/odkazy-suvislosti'
+import { nazvyNavrhu, vlastnaPolozkaSuvislosti, type VlastnaPolozkaSuvislosti } from '@/lib/agent/vlastna-polozka'
 import { HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi, jePokojnaChyba } from '@/lib/ai/stream-klient'
 import { vyhodnotSuvislosti } from '@/lib/ai/suvislosti'
@@ -32,6 +35,7 @@ import {
   type RiadokSuvislosti,
 } from '@/lib/asistent/pohlad'
 import type { Operacia } from '@/lib/operacie'
+import { poziadajModul } from '@/lib/konfigurator/skoky'
 import { TRASY } from '@/lib/moduly'
 import type { Obchod, RezimUprav } from '@/lib/store'
 import { useObchod, useRozpocet } from '@/lib/store/react'
@@ -67,7 +71,7 @@ export type HodnotaAsistenta = {
   zamietniCenu: (polozkaId: string, navrhId: string | null) => void
   prijmiVsetkyCeny: () => void
 
-  suvislosti: RiadokSuvislosti[]
+  suvislosti: RiadokSuvislostiPanela[]
   /** pravidlo, ktorého položka sa práve pridáva */
   pridava: string | null
   chybaSuvislosti: string | null
@@ -76,6 +80,11 @@ export type HodnotaAsistenta = {
   pridajPracu: (pravidlo: string) => boolean
   /** otvorený konfigurátor má práce (dynamický, obrazovka konfigurátora) – riadky môžu ponúknuť „Pridať prácu“ */
   sPracami: boolean
+  /**
+   * „Pridať položku“ v Skladaní konfigurátora s dlaždicami (kolo k23 R6, a-B8): otvorí vlastnú položku kroku
+   * s predvyplneným názvom (obrazovka ostane v Skladaní, na telefóne sa panel zavrie); false = nedá sa
+   */
+  otvorVlastnu: (pravidlo: string) => boolean
   /**
    * súvislosti prepojenia po miestnostiach (kolo k16 – 05 Podlaha a pokládka v 01): „V miestnosti Kuchyňa je nová
    * podlaha, ale …“ (odkaz na krok 01), „V Stavbe – práca sa kladie … v miestnosti Chodba, ale podlaha pre ňu nie je.“
@@ -95,6 +104,13 @@ export type HodnotaAsistenta = {
   pocet: number
   skocNa: (ciel: CielUpozornenia) => void
 }
+
+/**
+ * Riadok Kontroly súvislostí v paneli: kolo k23 – `odkazy` = „Otvoriť <konfigurátor>“ pri súvislosti, ktorá menuje iný
+ * konfigurátor zákazky (a-C4); `vlastna` = „Pridať položku“ otvorí vlastnú položku kroku (a-B8), null = doterajšie
+ * „Pridať položku“ (Tabuľka, klasický konfigurátor)
+ */
+export type RiadokSuvislostiPanela = RiadokSuvislosti & { odkazy: OdkazSuvislosti[]; vlastna: VlastnaPolozkaSuvislosti | null }
 
 const KontextAsistenta = createContext<HodnotaAsistenta | null>(null)
 
@@ -253,10 +269,17 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
         : null,
     [otvoreny, upravy, definiciaPrac, definiciaIdPrac, sPolozkou, odlozeny, kod],
   )
-  const suvislosti = useMemo(
-    () => riadkySuvislosti(kontrolySuvislosti.map((k) => ({ ...k, pridat: k.novyNavrh !== null, praca: prace?.get(k.pravidlo) ?? null }))),
-    [kontrolySuvislosti, prace],
-  )
+  const suvislosti = useMemo((): RiadokSuvislostiPanela[] => {
+    const riadky = riadkySuvislosti(kontrolySuvislosti.map((k) => ({ ...k, pridat: k.novyNavrh !== null, praca: prace?.get(k.pravidlo) ?? null })))
+    return riadky.map((r, i) => {
+      const k = kontrolySuvislosti[i] as (typeof kontrolySuvislosti)[number]
+      // kolo k23 (a-C4): súvislosť, ktorá menuje iný konfigurátor zákazky – „Otvoriť <konfigurátor>“ so skokom na krok
+      const odkazy = r.ok ? [] : odkazySuvislosti(rozpocet, konfiguratoryZakazky, k.ine)
+      // kolo k23 (R6, a-B8): „Pridať položku“ v Skladaní konfigurátora s dlaždicami = vlastná položka kroku s názvom
+      const vlastna = r.pridat && !r.praca && definiciaPrac && modul && k.novyNavrh ? vlastnaPolozkaSuvislosti(definiciaPrac, modul, k.spustace.map((x) => x.id), nazvyNavrhu(k.novyNavrh.operacie)) : null
+      return { ...r, odkazy, vlastna }
+    })
+  }, [kontrolySuvislosti, prace, rozpocet, konfiguratoryZakazky, definiciaPrac, modul])
 
   // súvislosti prepojenia po miestnostiach (kolo k16) a kolo k17 celá rodina (veci, plochy, zhoda počtov, zákazka):
   // bez servera a bez AI, nad stavom obchodu
@@ -560,19 +583,47 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
 
   /**
    * „Pridať prácu“ (dynamický konfigurátor, kolo k12): nič sa nehádá – práca sa znova overí nasucho nad aktuálnym
-   * stavom (riadok mohol ukazovať odložený výsledok) a zapne ju panel Agent ako „pridaj <práca>“ (jedna dávka, jedno
-   * Vrátiť, veta s Vrátiť vo výsledku panela, úloha bez AI). Žiadny návrh AI, ručná položka ani volanie servera.
+   * stavom (riadok mohol ukazovať odložený výsledok) a zapne ju panel Agent (jedna dávka, jedno Vrátiť, veta s Vrátiť vo
+   * výsledku panela, úloha bez AI). Žiadny návrh AI, ručná položka ani volanie servera. Kolo k23 (R6, a-B3): práca ide do
+   * miestností výskytov, ktoré súvislosť spustili (spúšťače pravidla – dlažba v Kúpeľni a WC → nivelizácia tam).
    */
   const pridajPracu = useCallback(
     (pravidlo: string): boolean => {
       if (!upravy || !definiciaPrac || !definiciaIdPrac || !pridajPracuAgenta) return false
       setChybaSuvislosti(null)
-      const praca = praceSuvislosti({ rozpocet: obchod.stav().rozpocet, modulKod: kod, definicia: definiciaPrac, definiciaId: definiciaIdPrac, pravidla: [pravidlo] }).prace.get(pravidlo)
-      if (praca && pridajPracuAgenta(praca.dlazdica)) return true
+      const s = obchod.stav()
+      const praca = praceSuvislosti({ rozpocet: s.rozpocet, modulKod: kod, definicia: definiciaPrac, definiciaId: definiciaIdPrac, pravidla: [pravidlo] }).prace.get(pravidlo)
+      const m = s.rozpocet.moduly.find((x) => x.kod === kod)
+      const v = s.vysledok.moduly[kod]
+      const spustace = m && v ? (vyhodnotSuvislosti(s.rozpocet, kod, { vysledok: v, vysledokZakazky: s.vysledok, noveId: idNavrhuSuvislosti() }).find((x) => x.pravidlo === pravidlo)?.spustace ?? []) : []
+      const miesta = m ? miestaRiadkov(m, spustace.map((x) => x.id), s.rozpocet.miestnosti) : null
+      if (praca && pridajPracuAgenta(praca.dlazdica, miesta)) return true
       setChybaSuvislosti('Prácu sa nepodarilo pridať. Skúste to znova.')
       return false
     },
     [upravy, definiciaPrac, definiciaIdPrac, pridajPracuAgenta, obchod, kod],
+  )
+
+  /**
+   * „Pridať položku“ v Skladaní konfigurátora s dlaždicami (kolo k23 R6, a-B8): nad aktuálnym stavom znova zistí krok
+   * a názov a požiada obrazovku konfigurátora o formulár vlastnej položky (`poziadajModul` – žiadosť `vlastna`); na telefóne
+   * panel zavrie, aby bol formulár vidieť. Rozpočet sa nemení – pridá až „Pridať do kroku“ (oznam s Vrátiť).
+   */
+  const otvorVlastnu = useCallback(
+    (pravidlo: string): boolean => {
+      if (!upravy || !definiciaPrac) return false
+      setChybaSuvislosti(null)
+      const s = obchod.stav()
+      const m = s.rozpocet.moduly.find((x) => x.kod === kod)
+      const vm = s.vysledok.moduly[kod]
+      const k = m && vm ? vyhodnotSuvislosti(s.rozpocet, kod, { vysledok: vm, vysledokZakazky: s.vysledok, noveId: idNavrhuSuvislosti() }).find((x) => x.pravidlo === pravidlo) : undefined
+      const v = m && k?.novyNavrh ? vlastnaPolozkaSuvislosti(definiciaPrac, m, k.spustace.map((x) => x.id), nazvyNavrhu(k.novyNavrh.operacie)) : null
+      if (!v || 'bez' in v) return false
+      if (modalny) zavri({ fokus: false })
+      poziadajModul(kod, { druh: 'vlastna', krok: v.krok, nazov: v.nazov })
+      return true
+    },
+    [upravy, definiciaPrac, obchod, kod, modalny, zavri],
   )
 
   /** Tlačidlo súvislosti prepojenia (kolo k16): pás návrhu cez panel Agent – veta s Vrátiť vo výsledku panela. */
@@ -691,6 +742,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridajSuvislost: (p) => void pridajSuvislost(p),
       pridajPracu,
       sPracami: praceAgenta !== null,
+      otvorVlastnu,
       prepojenia,
       pridajPrepojenie,
       vykonajCin,
@@ -720,6 +772,7 @@ export function AsistentProvider({ children }: { children: ReactNode }) {
       pridajSuvislost,
       pridajPracu,
       praceAgenta,
+      otvorVlastnu,
       prepojenia,
       pridajPrepojenie,
       vykonajCin,

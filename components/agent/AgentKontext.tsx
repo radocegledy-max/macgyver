@@ -11,6 +11,8 @@ import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
 import type { UdalostPrikazu, VysledokGenerovania, VysledokPrikazu } from '@/lib/ai/typy'
 import { hladajZakazky, jeSkriptFirmy, oznacUlohu, spustiSkriptAkcia, stavAgenta, ulozSkript, zapisUlohu, type StavAgenta, type VstupUlohy } from '@/lib/agent/akcie'
+import { poBehuPrikazu, strazBehu } from '@/lib/agent/beh'
+import { vetyDoMiestnosti, zapniDoMiestnosti, type MiestaSpustaca, type VysledokDoMiestnosti } from '@/lib/agent/do-miestnosti'
 import { vetaBezDruhuPrikazu } from '@/lib/agent/bez-druhu'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import { cielePrechodov, jeObrazovkaZakazky, obrazovkaZCesty, prikladyObrazovky, zakazkaZCesty, zastupnyText } from '@/lib/agent/obrazovky'
@@ -180,7 +182,11 @@ export type TonVysledku = 'ok' | 'tichy' | 'upozornenie'
 export type VysledokAgenta =
   | { druh: 'nic' }
   | { druh: 'bezi'; ai: boolean; text: string; priebeh: string }
-  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean }
+  /**
+   * `prikaz` (kolo k23 a-B5) = príkaz, ktorý zákazku zmenil bez AI – pole sa po ňom vyprázdni (dvojťuk ho nezopakuje)
+   * a príkaz ostane vo výsledku
+   */
+  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean; prikaz?: string }
   | { druh: 'volby'; ai: boolean; text: string; volby: Volba[] }
   /** príkaz poradcu (AI alebo cieľ bez AI): priebeh, návrh s Prijať / Zamietnuť, odpoveď */
   | { druh: 'ai'; ai: boolean; prikaz: string; stav: StavPrikazu; kod: string | null }
@@ -204,10 +210,17 @@ type HodnotaAgenta = {
   /** práce otvoreného dynamického konfigurátora v Skladaní zákazky (null inde – aj v Tabuľke konfigurátora) */
   prace: ObsluhaDlazdic | null
   /**
-   * „Pridať prácu“ z kontroly súvislostí (kolo k12): zapne dlaždicu ako pravidlo „pridaj <práca>“ – jedna dávka, jedno
-   * Vrátiť, veta vo výsledku panela, úloha bez AI; false = práca sa nedá pridať (už je zapnutá, bez práva)
+   * „Pridať prácu“ z kontroly súvislostí (kolo k12) a „Zvyčajne aj → Pridať“ (kolo k23 b-A3): zapne dlaždicu – jedna
+   * dávka, jedno Vrátiť, veta vo výsledku panela, úloha bez AI. Kolo k23 (R6, a-B3): do miestností výskytu, ktorý ju
+   * spustil (`miesta`; null = predvolené miestnosti ako klik), veta ich menuje („Pridaná práca: Nivelizácia – Kúpeľňa,
+   * WC.“). false = nedá sa (už je zapnutá, bez práva, iná obrazovka)
    */
-  pridajPracu: (id: string) => boolean
+  pridajPracu: (id: string, miesta?: MiestaSpustaca | null) => boolean
+  /**
+   * zmena zákazky z časti panela mimo pravidiel agenta (kolo k23 b-A3 – „Zvyčajne aj“ ako pôvodná položka v Skladaní):
+   * jedna dávka cez obchod, veta s Vrátiť vo výsledku panela (obrazovka ostane, kde je); false = nepodarilo sa
+   */
+  vykonajZmenu: (operacie: Operacia[], veta: string, text: string) => boolean
   /**
    * tlačidlo súvislosti prepojenia (kolo k16 – „V Stavbe – práca sa kladie plávajúca podlaha v miestnosti Chodba, ale
    * podlaha pre ňu nie je.“): to isté ako pás návrhu a fráza „podlaha ako pokládka“ – jedna dávka, veta s Vrátiť vo
@@ -234,6 +247,8 @@ export type HodnotaPanela = {
   /** pokojná veta pod poľom (bez práva meniť zákazku, AI nebeží) */
   poznamka: string | null
   spusti: (text?: string) => void
+  /** príkaz práve beží (kolo k23 a-B5) – Spustiť je nečinné, ďalší ťuk ani Enter ho nezopakujú */
+  bezi: boolean
   spustiSkript: (id: string, nazov: string) => void
   /** čip nejasnej práce: zapne vybranú dlaždicu (ako „pridaj <práca>“) */
   zapniDlazdicu: (id: string) => void
@@ -373,6 +388,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const [obsluhaDlazdic, prihlasDlazdice] = useState<ObsluhaDlazdic | null>(null)
   const [stav, setStav] = useState<StavAgenta | null>(null)
   const [text, setText] = useState('')
+  /** príkaz práve beží (kolo k23 a-B5) – tlačidlo Spustiť je nečinné; stráž behu (`strazBehu`) je nižšie */
+  const [bezi, setBezi] = useState(false)
   /** agent práve spustil prechod na inú obrazovku */
   const poPrechode = useRef(false)
   const [vysledok, setVysledok] = useState<VysledokAgenta>({ druh: 'nic' })
@@ -406,6 +423,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const navrh = useRef<{ id: string; uloha: Promise<string | null>; obsluha: ObsluhaAi | null } | null>(null)
   const sablony = useRef<SablonaMiestnosti[] | null>(null)
   const odpojeny = useRef(false)
+  // jeden beh príkazu naraz (kolo k23 a-B5): stráž zastaví druhý ťuk ešte pred prekreslením (dvojťuk, pomalá sieť);
+  // stav tlačidla Spustiť nastaví stráž (setter po odpojení nič nespraví)
+  const [straz] = useState(() => strazBehu(setBezi))
 
   useEffect(() => {
     odpojeny.current = false
@@ -633,6 +653,20 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'nic' })
     },
     [vysledok.druh, zahodNavrh],
+  )
+
+  /**
+   * Po čine panela (kolo k23 a-B5): keď zmenil zákazku (nový krok histórie oproti `pred`), pole sa vyprázdni – dvojťuk
+   * ani Enter ten istý príkaz nezopakujú – a príkaz ostane vo vete výsledku bez AI. Bez zmeny (otázka čipmi, „Nič sa
+   * nezmenilo“, návrh AI) ostáva text v poli na úpravu.
+   */
+  const poVykonani = useCallback(
+    (pred: number | null, prikaz: string | null) => {
+      if (!obchod || odpojeny.current || !poBehuPrikazu(pred, obchod.poslednyKrok()).vyprazdnit) return
+      setText('')
+      if (prikaz) setVysledok((v) => (v.druh === 'vety' && !v.ai ? { ...v, prikaz } : v))
+    },
+    [obchod],
   )
 
   /** Zatvorí panel na mobile (prechod na inú obrazovku – panel by ju prekryl). */
@@ -1385,9 +1419,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
+      const pred = obchod?.poslednyKrok() ?? null
       odoberPovodneRiadky(o.kod, ids, null, text)
+      poVykonani(pred, text)
     },
-    [zahodNavrh, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, odoberPovodneRiadky],
+    [zahodNavrh, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, odoberPovodneRiadky, obchod, poVykonani],
   )
 
   const vykonajUpravu = useCallback(
@@ -1466,26 +1502,71 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (id: string) => {
       const d = obsluhaDlazdic?.dlazdice.find((x) => x.id === id)
       if (!d) return
-      setText(`pridaj ${d.nazov}`)
-      vykonajDlazdice({ druh: 'dlazdice', zapnut: d.zapnuta ? [] : [id], uzZapnute: d.zapnuta ? [id] : [], nenajdene: [], nejasne: [] }, `pridaj ${d.nazov}`)
+      const prikaz = `pridaj ${d.nazov}`
+      setText(prikaz)
+      const pred = obchod?.poslednyKrok() ?? null
+      vykonajDlazdice({ druh: 'dlazdice', zapnut: d.zapnuta ? [] : [id], uzZapnute: d.zapnuta ? [id] : [], nenajdene: [], nejasne: [] }, prikaz)
+      poVykonani(pred, prikaz)
     },
-    [obsluhaDlazdic, vykonajDlazdice],
+    [obsluhaDlazdic, vykonajDlazdice, obchod, poVykonani],
   )
 
   /**
-   * „Pridať prácu“ v Kontrole súvislostí (kolo k12): to isté ako čip práce – príkaz „pridaj <práca>“ v poli, zapnutie
-   * ako klik (jedno Vrátiť), veta „Pridaná práca: …“ s Vrátiť, úloha `pravidlo`. Čakajúci návrh AI sa zahodí ako pri
-   * novom príkaze.
+   * „Pridať prácu“ v Kontrole súvislostí (kolo k12) a „Zvyčajne aj → Pridať“ (kolo k23 b-A3): zapnutie dlaždice (jedno
+   * Vrátiť), veta s Vrátiť vo výsledku panela, úloha `pravidlo`; čakajúci návrh AI sa zahodí ako pri novom príkaze. Kolo
+   * k23 (R6, a-B3): do miestností výskytu, ktorý ju spustil (`zapniDoMiestnosti`), veta ich menuje; pole ostane prázdne
+   * (nejde o napísaný príkaz). Obrazovka ukáže výskyt v jeho kroku ako po kliku.
    */
   const pridajPracu = useCallback(
-    (id: string): boolean => {
-      const d = praceObrazovky?.dlazdice.find((x) => x.id === id)
-      if (!d || d.zapnuta || !obchod || bezPrava) return false
+    (id: string, miesta: MiestaSpustaca | null = null): boolean => {
+      const o = praceObrazovky
+      const d = o?.dlazdice.find((x) => x.id === id)
+      if (!o || !d || d.zapnuta || !obchod || bezPrava) return false
       zahodNavrh()
-      zapniDlazdicu(id)
-      return true
+      if (!o.uprav) {
+        zapniDlazdicu(id)
+        return true
+      }
+      const drz: { v: VysledokDoMiestnosti | null } = { v: null }
+      const vysledokUpravy = o.uprav((k0, konfig) => {
+        const v = zapniDoMiestnosti(sKontextom(k0, o.definicia), konfig, id, miesta)
+        drz.v = v
+        return v.vyskyt === null ? null : { konfig: v.konfig, ukaz: { dlazdica: id, vyskyt: v.vyskyt } }
+      })
+      const text = `pridaj ${d.nazov}`
+      if (vysledokUpravy === 'chyba' || drz.v === null) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Nepodarilo sa to pridať – načítajte stránku znova.'), vratit: null })
+        void uloha({ druh: 'pravidlo', vysledok: 'chyba', text })
+        return false
+      }
+      const ulozene = vysledokUpravy === 'ulozene'
+      const miestnosti = [...obchod.stav().rozpocet.miestnosti].sort((a, b) => a.poradie - b.poradie)
+      const vv = ulozene ? vetyDoMiestnosti(drz.v, d.nazov, o.definicia, miestnosti, { material: zdrojeMaterialu(o.definicia).length > 0 }) : vety(`Už je v zákazke: ${d.nazov} (${d.krok}).`)
+      setText('')
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: vv, vratit: ulozene ? obchod.poslednyKrok() : null })
+      void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
+      return ulozene
     },
-    [praceObrazovky, obchod, bezPrava, zahodNavrh, zapniDlazdicu],
+    [praceObrazovky, obchod, bezPrava, zahodNavrh, zapniDlazdicu, sKontextom, uloha],
+  )
+
+  /**
+   * Zmena zákazky z časti panela mimo pravidiel (kolo k23 b-A3): jedna dávka, veta s Vrátiť vo výsledku panela. Bez práva
+   * veta prečo; false = nič sa nezmenilo.
+   */
+  const vykonajZmenu = useCallback(
+    (operacie: Operacia[], veta: string, text: string): boolean => {
+      if (!obchod) return false
+      if (bezPrava) {
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
+        return false
+      }
+      zahodNavrh()
+      const pred = obchod.poslednyKrok()
+      vykonajPravidlo(operacie, vety(veta), text)
+      return obchod.poslednyKrok() !== pred
+    },
+    [obchod, bezPrava, rezimPrava, novsia, zahodNavrh, vykonajPravidlo],
   )
 
   /** Tlačidlo súvislosti prepojenia (kolo k16): ako pás návrhu – veta s Vrátiť vo výsledku panela; čakajúci návrh AI sa zahodí. */
@@ -1762,22 +1843,31 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezimPrava, novsia, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem, povodneModulu],
   )
 
+  /**
+   * Jeden beh naraz (kolo k23 a-B5): kým príkaz beží (aj čakanie na server pri pomalej sieti), ďalší ťuk na Spustiť,
+   * Enter ani čip ho nespustia znova. Úprava textu počas behu AI ho zruší (`nastavText` → `zahodNavrh`) a beh skončí.
+   */
+  const jedenBeh = useCallback((fn: () => Promise<void>) => straz.spusti(fn), [straz])
+
   const spusti = useCallback(
-    async (vstup?: string) => {
-      const t = (vstup ?? text).trim()
-      if (vstup !== undefined) setText(vstup)
-      zahodNavrh()
-      if (t === '') {
-        setVysledok({ druh: 'nic' })
-        poleRef.current?.focus({ preventScroll: true })
-        return
-      }
-      // skripty a šablóny miestností treba pred rozpoznaním (prvé otvorenie panela ich ešte môže načítavať)
-      const s = stav ?? (await nacitajStav())
-      if (odpojeny.current) return
-      await vykonaj(rozpoznajPrikaz(t, kontextPrikazu(s)), t, s)
-    },
-    [text, zahodNavrh, stav, nacitajStav, vykonaj, kontextPrikazu],
+    (vstup?: string) =>
+      jedenBeh(async () => {
+        const t = (vstup ?? text).trim()
+        if (vstup !== undefined) setText(vstup)
+        zahodNavrh()
+        if (t === '') {
+          setVysledok({ druh: 'nic' })
+          poleRef.current?.focus({ preventScroll: true })
+          return
+        }
+        const pred = obchod?.poslednyKrok() ?? null
+        // skripty a šablóny miestností treba pred rozpoznaním (prvé otvorenie panela ich ešte môže načítavať)
+        const s = stav ?? (await nacitajStav())
+        if (odpojeny.current) return
+        await vykonaj(rozpoznajPrikaz(t, kontextPrikazu(s)), t, s)
+        poVykonani(pred, t)
+      }),
+    [jedenBeh, text, zahodNavrh, obchod, stav, nacitajStav, vykonaj, kontextPrikazu, poVykonani],
   )
 
   // ------------------------------------------------------------------------------------------- rozhodnutia
@@ -1845,8 +1935,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   // ------------------------------------------------------------------------------------------- hodnoty
 
   const hodnota = useMemo<HodnotaAgenta>(
-    () => ({ rola, otvoreny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti }),
-    [rola, otvoreny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu, pridajPrepojenie, vykonajCinSuvislosti],
+    () => ({ rola, otvoreny, otvor, zavri, pocet, kontajner, prihlas, prihlasDlazdice, prace: praceObrazovky, pridajPracu, vykonajZmenu, pridajPrepojenie, vykonajCinSuvislosti }),
+    [rola, otvoreny, otvor, zavri, pocet, kontajner, praceObrazovky, pridajPracu, vykonajZmenu, pridajPrepojenie, vykonajCinSuvislosti],
   )
   const panel = useMemo<HodnotaPanela>(
     () => ({
@@ -1863,7 +1953,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       zastupny,
       poznamka,
       spusti: (t) => void spusti(t),
-      spustiSkript: (id, nazov) => void spustiSkript(id, nazov),
+      bezi,
+      // čip skriptu tiež iba raz naraz (dvojťuk pri pomalej sieti by skript spustil dvakrát – kolo k23 a-B5)
+      spustiSkript: (id, nazov) => void jedenBeh(() => spustiSkript(id, nazov)),
       zapniDlazdicu,
       odoberPovodne,
       prijmi,
@@ -1876,7 +1968,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       zavri,
       modalny,
     }),
-    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, spustiSkript, zapniDlazdicu, odoberPovodne, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
+    [rola, obrazovka, vZakazke, obchod, stav, registracia, text, nastavText, vysledok, priklady, zastupny, poznamka, spusti, bezi, jedenBeh, spustiSkript, zapniDlazdicu, odoberPovodne, prijmi, zamietni, vratit, ulozAkoSkript, otvorUlozenie, pripojSlot, zavri, modalny],
   )
 
   return (
