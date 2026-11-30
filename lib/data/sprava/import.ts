@@ -12,8 +12,13 @@
  * - stĺpec, ktorý v súbore je, je záväzný (prázdna bunka textu = prázdna hodnota); výnimky: prázdny kód, konfigurátor
  *   a ceny = bez zmeny; stĺpec, ktorý v súbore nie je, sa nemení;
  * - zmenená cena (nákup, cenníková cena, rabat) = nový záznam histórie cien so zdrojom `import` a platnosťou zo stĺpca
- *   „Platí od“ (prázdne = dnes); história sa neprepisuje. „Platí od“ zhodné s doterajšou platnou cenou (neupravené
- *   z exportu) pri zmenenej cene = dnes (kolo k21 B9) – iný dátum zo súboru platí ako doteraz;
+ *   „Platí od“ (prázdne = dnes); história sa neprepisuje. Porovnáva sa s cenou platnou dnes (kolo k23 b-A1): „Platí od“
+ *   zhodné s doterajšou platnou cenou (neupravené z exportu, k21 B9) alebo staršie (starý export – „v súbore je staršia
+ *   cena – nahradí dnešnú“) pri zmenenej cene = dnes; iný dátum zo súboru platí ako doteraz;
+ * - stĺpec „Predaj / MJ“ (a ostatné stĺpce iba z exportu) sa neimportuje – predaj sa počíta z nákupu a prirážky; náhľad
+ *   pri zmenenej cene ukáže predaj pred a po (`predaj`) a riadky, v ktorých súbor uvádza iný predaj (`predajZoSuboru`)
+ *   (kolo k23 b-B1);
+ * - ukážkové riadky vzoru importu (kód „UKAZKA-…“) sa vynechajú (`ukazky`, kolo k23 b-C6);
  * - **premenovanie** (kolo k21 B9): riadok bez zhody (nová položka bez kódu) a existujúca aktívna položka toho istého
  *   konfigurátora, sekcie a MJ, ktorá v súbore chýba, tvoria pár – iba jednoznačný (jediná chýbajúca položka pre riadok
  *   aj jediný riadok pre ňu) a iba v súbore so stĺpcami Sekcia a MJ (tvar exportu). Náhľad ho ponúkne
@@ -28,7 +33,7 @@
 import { createHash } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import { eq } from 'drizzle-orm'
-import { aktualnaCena, dnesnyDatum, rovnakaCena, rovnakaMj, type ZakladCeny } from '@/lib/cennik'
+import { aktualnaCena, dnesnyDatum, predajCennika, rovnakaCena, rovnakaMj, type ZakladCeny } from '@/lib/cennik'
 import { POLIA_UDAJOV_CENNIKA } from '@/lib/cennik/polozka'
 import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
@@ -36,10 +41,12 @@ import { dodavatel, katalogCena, katalogPolozka, mernaJednotka, sablonaSekcie } 
 import type { Cislo } from '@/lib/kalkulacia'
 import { fcislo, fd, fpr, norm, pct } from '@/lib/kalkulacia/format'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { MODULY } from '@/lib/moduly'
 import type {
   NahladImportuCennika,
   PolozkaCennika,
+  PredajZoSuboruImportu,
   RiadokImportuNovy,
   RiadokImportuPremenovany,
   RiadokImportuZmeneny,
@@ -49,9 +56,10 @@ import type {
 } from '@/lib/sprava/typy'
 import { cisloZTextu, datumZTextu, podielZPercent, type FilterCennika, type ZmenyPolozkyCennika } from '@/lib/sprava/vstupy'
 import { ChybaDat } from '../jadro/zakazky'
-import { archivujPolozkyCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
+import { archivujPolozkyCennikaDb, modulySPredajomZCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
 import { zalozDodavatelaDb } from './dodavatelia'
-import { kanon } from './spolocne'
+import { kanon, prirazkyModulov } from './spolocne'
+import { casDavkyDb, rozpracovaneZakazkyDb } from './vratenie'
 
 /** Najviac riadkov súboru (ochrana servera). */
 export const MAX_RIADKOV_IMPORTU = 10_000
@@ -106,8 +114,12 @@ export const STLPCE_CENNIKA: readonly { kluc: KlucStlpca; hlavicka: string; alia
   { kluc: 'aktivna', hlavicka: 'Aktívna' },
 ]
 
-/** Stĺpce, ktoré dáva iba export (import ich ticho preskočí). */
+/** Stĺpce, ktoré dáva iba export (import ich nezapíše; „Predaj / MJ“ náhľad porovná s výsledným predajom – k23 b-B1). */
 const STLPCE_IBA_EXPORT = ['Predaj / MJ', 'Prirážka modulu %', 'Použitá v zákazkách']
+
+/** Kód ukážkových riadkov vzoru importu – import ich vynechá (kolo k23 b-C6). */
+export const KOD_UKAZKY = 'UKAZKA-'
+const jeUkazka = (kod: string | null) => kod !== null && kod.toUpperCase().startsWith(KOD_UKAZKY)
 
 const klucHlavicky = (text: string) => norm(text).replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -251,6 +263,7 @@ type ExistujucaPolozka = {
   poznamka: string
   dodavatelId: string | null
   aktivna: boolean
+  vlastnaPrirazka: Cislo | null
   ceny: { id: string; platnostOd: string; vytvorene: string; nakupMj: Cislo | null; cennikovaCena: Cislo | null; rabat: Cislo | null }[]
 }
 
@@ -302,11 +315,12 @@ export type PlanImportu = {
   odtlacok: string
 }
 
-/** Výsledok riadku nad (prípadnou) položkou cenníka – ešte nezapísaný do plánu. */
-type VysledokRiadku =
+/** Výsledok riadku nad (prípadnou) položkou cenníka – ešte nezapísaný do plánu; `predaj` = predaj / MJ po importe. */
+type VysledokRiadku = (
   | { druh: 'nova'; zmena: NovaZImportu; nahlad: RiadokImportuNovy }
   | { druh: 'zmena'; zmena: ZmenaZImportu; nahlad: RiadokImportuZmeneny }
   | { druh: 'bez'; nahlad: NahladImportuCennika['bezZmeny'][number] }
+) & { predaj: Cislo | null }
 
 /** Nová položka bez kódu – kandidát na premenovanie chýbajúcej položky (`vysledok` ju spočíta nad tou položkou). */
 type KandidatPremenovania = { riadok: number; modulKod: string; sekcia: string; mj: string; vysledok: (p: ExistujucaPolozka) => VysledokRiadku }
@@ -344,6 +358,13 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   })
   const ma = (k: KlucStlpca) => indexy.has(k)
   const bunka = (r: RiadokSuboru, k: KlucStlpca) => (indexy.has(k) ? (r.bunky[indexy.get(k) as number] ?? '').trim() : '')
+  // „Predaj / MJ“ zo súboru sa neimportuje – náhľad ho iba porovná s predajom, ktorý vznikne (k23 b-B1)
+  const iPredaja = t.hlavicka.findIndex((h) => klucHlavicky(h) === klucHlavicky('Predaj / MJ'))
+  const predajZoSuboru = (r: RiadokSuboru): Cislo | null => {
+    if (iPredaja < 0) return null
+    const v = cisloZTextu((r.bunky[iPredaja] ?? '').trim(), 'cena')
+    return v.ok ? v.hodnota : null
+  }
 
   // stav cenníka
   const polozky = await tx.select().from(katalogPolozka)
@@ -370,6 +391,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     poznamka: p.poznamka,
     dodavatelId: p.dodavatelId,
     aktivna: p.aktivna,
+    vlastnaPrirazka: kanon(p.vlastnaPrirazka),
     ceny: cenyPodla.get(p.id) ?? [],
   }))
   const podlaKodu = new Map(existujuce.filter((p) => p.kod).map((p) => [(p.kod as string).toLowerCase(), p]))
@@ -384,12 +406,22 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   const mj = (await tx.select({ znacka: mernaJednotka.znacka }).from(mernaJednotka).where(eq(mernaJednotka.aktivna, true))).map((r) => r.znacka)
   const sablony = await tx.select({ modulKod: sablonaSekcie.modulKod, nazov: sablonaSekcie.nazov }).from(sablonaSekcie).where(eq(sablonaSekcie.aktivna, true))
   const sablonaPodla = new Set(sablony.map((s) => `${s.modulKod}\u0000${klucSekcie(s.nazov)}`))
+  // predaj / MJ ako cenník (prirážka konfigurátora, v konfigurátore s predajom z cenníka vlastná prirážka položky)
+  const { globalna, moduly: prirazky } = await prirazkyModulov(tx)
+  const sPredajomZCennika = await modulySPredajomZCennikaDb(tx)
+  const predajPolozky = (cena: ZakladCeny | null, modulKod: string | null, vlastnaPrirazka: Cislo | null): Cislo | null => {
+    const vlastna = modulKod !== null && sPredajomZCennika.has(modulKod) ? vlastnaPrirazka : null
+    const vlastny = vlastna !== null && cena ? predajPriVlastnejPrirazke(cena, vlastna) : null
+    return vlastny ?? predajCennika(cena, (modulKod ? prirazky.get(modulKod) : undefined) ?? globalna).predajMj
+  }
 
   const zmeny: PlanImportu['zmeny'] = []
   const nove: RiadokImportuNovy[] = []
   const zmenene: RiadokImportuZmeneny[] = []
   const bezZmeny: NahladImportuCennika['bezZmeny'] = []
   const chybne: NahladImportuCennika['chybne'] = []
+  const ukazky: { riadok: number; nazov: string }[] = []
+  const predajeZoSuboru: PredajZoSuboruImportu[] = []
   const videneKody = new Map<string, number>()
   const videnePolozky = new Map<string, number>()
   // položky, o ktorých súbor hovorí (aj riadok s chybou alebo viacerými zhodami) – nechýbajú, nepremenúvajú sa
@@ -416,6 +448,11 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     }
     // párovanie
     const kod = bunka(r, 'kod') || null
+    // ukážkový riadok vzoru importu sa nepridá (k23 b-C6)
+    if (jeUkazka(kod)) {
+      ukazky.push({ riadok: r.riadok, nazov })
+      continue
+    }
     let polozka: ExistujucaPolozka | null = null
     if (kod) {
       if (kod.length > 100) {
@@ -535,10 +572,12 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
           rabat: pouzitRabat ? rabatRiadku : (aktualna?.rabat ?? null),
         }
       }
-      // „Platí od“ zhodné s doterajšou platnou cenou (neupravené z exportu) = zmenená cena platí od dnes (k21 B9);
-      // iný dátum zo súboru platí, ako je
+      // porovnáva sa s cenou platnou dnes (k23 b-A1): „Platí od“ zhodné s doterajšou platnou cenou (neupravené
+      // z exportu – k21 B9) alebo staršie (starý export) = zmenená cena platí od dnes, história sa neprepisuje; iný
+      // dátum zo súboru (novší, budúci) platí, ako je
       const platnaDnes = polozka ? aktualnaCena(polozka.ceny, datum) : null
-      const platiOd = polozka && platnostText !== '' && platnaDnes?.platnostOd === platnostOd ? datum : (platnostOd as string)
+      const starsiAkoDnesna = polozka !== null && platnostText !== '' && platnaDnes !== null && (platnostOd as string) < platnaDnes.platnostOd
+      const platiOd = polozka && platnostText !== '' && platnaDnes !== null && (platnostOd as string) <= platnaDnes.platnostOd ? datum : (platnostOd as string)
       const zaznamCeny = (c: ZakladCeny, dodavatelId: string | null): ZaznamCeny => ({
         ...c,
         rabat: c.cennikovaCena === null ? null : c.rabat,
@@ -565,6 +604,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         }
         return {
           druh: 'nova',
+          predaj: predajPolozky(platna, hodnoty.modulKod, null),
           zmena: { druh: 'nova', riadok: r.riadok, hodnoty, aktivna: aktivna ?? true, cena: platna ? zaznamCeny(platna, hodnoty.dodavatelId) : null, novyDodavatel },
           nahlad: {
             riadok: r.riadok,
@@ -615,20 +655,31 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       const aktualna = aktualnaCena(polozka.ceny, platiOd)
       const zakladAktualnej = aktualna ? { nakupMj: aktualna.nakupMj, cennikovaCena: aktualna.cennikovaCena, rabat: aktualna.rabat } : null
       const novaCena = cenaZoSuboru(zakladAktualnej)
+      const modulPolozky = modulKod ?? polozka.modulKod
+      const predajTeraz = predajPolozky(zakladAktualnej, modulPolozky, polozka.vlastnaPrirazka)
       let cena: ZaznamCeny | null = null
+      let predaj: RiadokImportuZmeneny['predaj']
       if (novaCena && (novaCena.nakupMj !== null || novaCena.cennikovaCena !== null) && !rovnakaCena(zakladAktualnej, novaCena)) {
         cena = zaznamCeny(novaCena, (z.dodavatelId === undefined ? polozka.dodavatelId : z.dodavatelId) ?? null)
         rozdiel.push({ pole: 'cena', popis: `Cena (od ${fd(platiOd)})`, stara: suhrnCenyText(zakladAktualnej), nova: suhrnCenyText(novaCena) })
+        predaj = { stary: predajTeraz, novy: predajPolozky(novaCena, modulPolozky, polozka.vlastnaPrirazka) }
+        if (starsiAkoDnesna) upozornenia.push(`V súbore je staršia cena (platí od ${fd(platnostOd as string)}) – nahradí dnešnú.`)
       }
-      if (rozdiel.length === 0) return { druh: 'bez', nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov } }
+      if (rozdiel.length === 0) return { druh: 'bez', predaj: predajTeraz, nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov } }
       return {
         druh: 'zmena',
+        predaj: predaj ? predaj.novy : predajTeraz,
         zmena: { druh: 'zmena', riadok: r.riadok, id: polozka.id, zmeny: z, aktivna: zmenaAktivnej, cena, novyDodavatel },
-        nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulKod ?? polozka.modulKod, rozdiel, upozornenia, rabatDodavatela: cena ? zDodavatela : null },
+        nahlad: { riadok: r.riadok, katalogPolozkaId: polozka.id, nazov, modulKod: modulPolozky, rozdiel, upozornenia, rabatDodavatela: cena ? zDodavatela : null, ...(predaj ? { predaj } : {}) },
       }
     }
 
     const v = vysledok(polozka)
+    // „Predaj / MJ“ v súbore iný, než aký vznikne – stĺpec sa neimportuje (k23 b-B1)
+    const vSubore = predajZoSuboru(r)
+    if (vSubore !== null && (v.predaj === null || !d(v.predaj).toDecimalPlaces(2).eq(d(vSubore).toDecimalPlaces(2)))) {
+      predajeZoSuboru.push({ riadok: r.riadok, nazov, vSubore, bude: v.predaj })
+    }
     if (v.druh === 'nova') {
       zmeny.push(v.zmena)
       nove.push(v.nahlad)
@@ -671,6 +722,8 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       bezZmeny,
       chybne,
       noviDodavatelia: novi.map((d) => ({ nazov: d.nazov, pocetRiadkov: d.pocetRiadkov })).sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
+      ukazky,
+      predajZoSuboru: predajeZoSuboru,
     },
     odtlacok,
   }
@@ -678,7 +731,8 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
 
 /**
  * Zapíše plán importu (v transakcii volajúceho): najprv nových dodávateľov, potom nové položky, zmeny polí, archiváciu
- * a nové ceny (zdroj `import`). `premenovat` = riadky, pri ktorých Admin v náhľade zvolil premenovanie – namiesto novej
+ * a nové ceny (zdroj `import`). Vráti aj dávku na „Vrátiť import“ a rozpracované zákazky s položkami so zmenenou cenou
+ * (kolo k23 b-B4). `premenovat` = riadky, pri ktorých Admin v náhľade zvolil premenovanie – namiesto novej
  * položky sa premenuje existujúca (kolo k21 B9); riadok, ktorý pár nemá, sa ignoruje (overí ho volajúci).
  */
 export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu, nazovSuboru: string, ktoId: string, premenovat: ReadonlySet<number> = new Set()): Promise<VysledokImportuCennika> {
@@ -690,6 +744,8 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
   }
   const dodavatel = (kluc: string | null, inak: string | null) => (kluc ? (idDodavatela.get(kluc) as string) : inak)
   let noveCeny = 0
+  // položky so zmenenou cenou – „koho sa týka“ (rozpracované zákazky, k23 b-B4)
+  const sNovouCenou: string[] = []
   const premenovane = new Map(plan.premenovania.filter((x) => premenovat.has(x.riadok)).map((x) => [x.riadok, x.zmena]))
   for (const zPlanu of plan.zmeny) {
     const z = zPlanu.druh === 'nova' ? (premenovane.get(zPlanu.riadok) ?? zPlanu) : zPlanu
@@ -708,9 +764,11 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
       if (z.cena) {
         await vlozCenuDb(tx, z.id, { ...z.cena, dodavatelId: dodavatel(z.novyDodavatel, z.cena.dodavatelId), zdrojPopis }, k, 'import')
         noveCeny += 1
+        sNovouCenou.push(z.id)
       }
     }
   }
+  const zapisane = plan.zmeny.length > 0 || idDodavatela.size > 0
   return {
     nove: plan.nahlad.nove.length - premenovane.size,
     zmenene: plan.nahlad.zmenene.length,
@@ -719,6 +777,8 @@ export async function pouziPlanImportu(tx: DbAleboTransakcia, plan: PlanImportu,
     chybne: plan.nahlad.chybne.length,
     noveCeny,
     noviDodavatelia: idDodavatela.size,
+    davka: zapisane ? await casDavkyDb(tx) : null,
+    zakazky: await rozpracovaneZakazkyDb(tx, sNovouCenou),
   }
 }
 
@@ -780,7 +840,8 @@ type RiadokVzoru = Partial<Record<KlucStlpca, string | number>>
  * Vzor importu cenníka (Správa → Cenník → Import → „Stiahnuť vzor“): XLSX s vetou nad hlavičkou (import ju preskočí),
  * hlavičkou podľa formátu importu (`STLPCE_CENNIKA`, KONCEPT-2 „Formát importu cenníka“, bez stĺpcov iba pre export)
  * a dvoma ukážkovými riadkami – nákup / MJ a cenníková cena s rabatom. Konfigurátor, sekcia a MJ sú z číselníkov
- * firmy, dodávateľ prázdny (import by ho založil), takže súbor sa dá hneď naimportovať bez chyby a upozornenia.
+ * firmy, dodávateľ prázdny (import by ho založil), takže riadok prepísaný vlastnou položkou sa dá hneď naimportovať bez
+ * chyby a upozornenia. Ukážkové riadky (kód „UKAZKA-…“) import vynechá (kolo k23 b-C6).
  */
 export async function vzorImportuCennikaDb(tx: DbAleboTransakcia): Promise<SuborNaStiahnutie> {
   const jednotky = await tx.select({ znacka: mernaJednotka.znacka }).from(mernaJednotka).where(eq(mernaJednotka.aktivna, true))
@@ -793,7 +854,7 @@ export async function vzorImportuCennikaDb(tx: DbAleboTransakcia): Promise<Subor
   const dnes = fd(dnesnyDatum())
   const riadky: RiadokVzoru[] = [
     {
-      kod: 'UKAZKA-001',
+      kod: `${KOD_UKAZKY}001`,
       nazov: 'Penetračný náter (ukážka)',
       konfigurator: nazovModulu('stavba-material'),
       sekcia: prvaSekcia('stavba-material'),
@@ -807,7 +868,7 @@ export async function vzorImportuCennikaDb(tx: DbAleboTransakcia): Promise<Subor
       aktivna: 'áno',
     },
     {
-      kod: 'UKAZKA-002',
+      kod: `${KOD_UKAZKY}002`,
       nazov: 'Zásuvka jednonásobná (ukážka)',
       konfigurator: nazovModulu('elektroinstalacia'),
       sekcia: prvaSekcia('elektroinstalacia'),

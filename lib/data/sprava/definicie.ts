@@ -55,6 +55,7 @@ import {
   ulozSpotrebuDoDefinicie,
   vsetkyDlazdice,
   type MiestoDlazdice,
+  premenujSekciu,
 } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import type { Zmenene } from '@/lib/sprava/typy'
@@ -487,6 +488,23 @@ export async function ulozDefiniciuDb(tx: DbAleboTransakcia, kod: string, dokume
   const aktivna = await zamknutaRevizia(tx, n.definiciaId)
   const { definicia, varovania } = await overNaServeri(tx, kod, dokument, aktivna?.definicia ?? null)
   return { ...(await zapisDefiniciuDb(tx, kod, n, aktivna, definicia, k)), varovania }
+}
+
+/**
+ * Premenovanie sekcie ponuky v aktívnej definícii konfigurátora (kolo k23 b-A2): krok, dlaždica a súčasť so sekciou
+ * `stara` dostanú `nova` – tou istou cestou ako iná úprava definície v editore (zámok nastavenia, overenie na serveri,
+ * nová revízia, keď ju používa zákazka – staré zákazky ostanú na svojej, audit). Konfigurátor bez definície alebo bez
+ * tej sekcie = null. Vráti názvy krokov, kde sa sekcia premenovala.
+ */
+export async function premenujSekciuVDefiniciiDb(tx: DbAleboTransakcia, kod: string, stara: string, nova: string, k: KontextZapisu): Promise<{ kroky: string[] } | null> {
+  const n = await zamkniNastavenie(tx, kod, k.ktoId)
+  const aktivna = await zamknutaRevizia(tx, n.definiciaId)
+  if (!aktivna) return null
+  const { definicia, kroky } = premenujSekciu(aktivna.definicia, stara, nova)
+  if (kroky.length === 0) return null
+  const overena = await overNaServeri(tx, kod, definicia, aktivna.definicia)
+  await zapisDefiniciuDb(tx, kod, n, aktivna, overena.definicia, k)
+  return { kroky }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

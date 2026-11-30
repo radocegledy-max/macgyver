@@ -172,7 +172,9 @@ export async function zalozSablonuSekcieDb(tx: DbAleboTransakcia, v: { modulKod:
 
 /**
  * Úprava šablóny sekcie (názov, aktívna). Premenovanie premenuje aj sekciu položiek cenníka modulu s pôvodným názvom
- * (bez ohľadu na veľkosť písmen). Vráti novú verziu riadku a počet premenovaných položiek cenníka.
+ * (bez ohľadu na veľkosť písmen). Vráti novú verziu riadku, počet premenovaných položiek cenníka a pri premenovaní
+ * modul so starým a novým názvom – definíciu konfigurátora premenuje volajúci v tej istej transakcii
+ * (`premenujSekciuVDefiniciiDb`, kolo k23 b-A2).
  */
 export async function upravSablonuSekcieDb(
   tx: DbAleboTransakcia,
@@ -180,7 +182,7 @@ export async function upravSablonuSekcieDb(
   zmeny: { nazov?: string; aktivna?: boolean },
   k: KontextZapisu,
   ocakavanaVerzia?: number,
-): Promise<{ verziaRiadku: number; premenovanePolozky: number }> {
+): Promise<{ verziaRiadku: number; premenovanePolozky: number; premenovanie: { modulKod: string; stara: string; nova: string } | null }> {
   const [r] = await tx.select().from(sablonaSekcie).where(eq(sablonaSekcie.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Sekcia šablóny neexistuje.')
   await overVerziu(tx, r, ocakavanaVerzia, `Sekciu „${r.nazov}“`)
@@ -195,7 +197,7 @@ export async function upravSablonuSekcieDb(
     nove.aktivna = zmeny.aktivna
     audit.push(zaznamSpravy(k, 'sablona_sekcie', id, 'aktivna', r.aktivna, zmeny.aktivna))
   }
-  if (audit.length === 0) return { verziaRiadku: r.verziaRiadku, premenovanePolozky: 0 }
+  if (audit.length === 0) return { verziaRiadku: r.verziaRiadku, premenovanePolozky: 0, premenovanie: null }
   const [u] = await tx.update(sablonaSekcie).set({ ...nove, zmenilId: k.ktoId }).where(eq(sablonaSekcie.id, id)).returning({ verziaRiadku: sablonaSekcie.verziaRiadku })
   let premenovanePolozky = 0
   if (nove.nazov !== undefined) {
@@ -208,7 +210,7 @@ export async function upravSablonuSekcieDb(
     for (const p of polozky) audit.push(zaznamSpravy(k, 'katalog_polozka', p.id, 'sekcia', r.nazov, nove.nazov))
   }
   await zapisAudit(tx, audit)
-  return { verziaRiadku: u!.verziaRiadku, premenovanePolozky }
+  return { verziaRiadku: u!.verziaRiadku, premenovanePolozky, premenovanie: nove.nazov !== undefined ? { modulKod: r.modulKod, stara: r.nazov, nova: nove.nazov } : null }
 }
 
 /**

@@ -31,6 +31,7 @@ import type {
   VolbaZaklad,
   VyskytStartu,
 } from '@/lib/kalkulacia/konfigurator/typy'
+import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator/ceny'
 import { d } from '@/lib/kalkulacia/desatinne'
@@ -1038,4 +1039,30 @@ export function sFrazami<T extends object, K extends string>(o: T, kluc: K, fraz
   if (frazy.length > 0) kopia[kluc] = [...frazy]
   else delete kopia[kluc]
   return kopia as T
+}
+
+/**
+ * Premenovanie sekcie ponuky v definícii (kolo k23 b-A2, rozhodnutie R8): krok, dlaždica aj súčasť, ktorá posiela
+ * riadky do sekcie `stara` (bez ohľadu na veľkosť písmen a okrajové medzery – ako šablóna sekcií), ich pošle do `nova`.
+ * Vráti novú definíciu a názvy krokov, v ktorých sa niečo premenovalo (prázdne = definícia sekciu nenesie, tá istá
+ * definícia). Slová väzby na zákazku (`kZakazke.obsah.sekcia` – začiatky slov sekcií iného konfigurátora) sa nemenia.
+ */
+export function premenujSekciu(def: DefiniciaKonfiguratora, stara: string, nova: string): { definicia: DefiniciaKonfiguratora; kroky: string[] } {
+  const kluc = klucSekcie(stara)
+  const kroky: string[] = []
+  const sekcia = <T extends string | null>(x: T): T => (x !== null && klucSekcie(x) === kluc ? (nova as T) : x)
+  const dlazdica = (dl: Dlazdica): Dlazdica => {
+    const sucasti = dl.sucasti.map((s) => (s.sekcia !== null && sekcia(s.sekcia) !== s.sekcia ? { ...s, sekcia: nova } : s))
+    const zmenena = sekcia(dl.sekcia) !== dl.sekcia || sucasti.some((s, i) => s !== dl.sucasti[i])
+    return zmenena ? { ...dl, sekcia: sekcia(dl.sekcia), sucasti } : dl
+  }
+  const noveKroky = def.kroky.map((k) => {
+    const dlazdice = k.dlazdice.map(dlazdica)
+    const detaily = k.detaily ? { ...k.detaily, dlazdice: k.detaily.dlazdice.map(dlazdica) } : null
+    const zmeneny = sekcia(k.sekcia) !== k.sekcia || dlazdice.some((x, i) => x !== k.dlazdice[i]) || (detaily?.dlazdice.some((x, i) => x !== k.detaily?.dlazdice[i]) ?? false)
+    if (!zmeneny) return k
+    kroky.push(k.nazov)
+    return { ...k, sekcia: sekcia(k.sekcia), dlazdice, detaily }
+  })
+  return kroky.length === 0 ? { definicia: def, kroky } : { definicia: { ...def, kroky: noveKroky }, kroky }
 }
