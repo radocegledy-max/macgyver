@@ -371,9 +371,9 @@ function PrepojenieEditor({
             napoveda={
               pr.tlacidlo.includes(ZASTUPNY_VOLBY) ? (
                 <>
-                  Na miesto „{ZASTUPNY_VOLBY}“ dá zákazka názvy navrhnutých volieb. Rozpočtár uvidí tlačidlo{' '}
+                  Na miesto „{ZASTUPNY_VOLBY}“ dá zákazka názvy navrhnutých volieb. Rozpočtár uvidí napríklad tlačidlo{' '}
                   <strong className="font-bold text-ink" data-rz="ukazka-tlacidla">
-                    {ukazkaTlacidlaNavrhu(pr.tlacidlo, volbyTu.filter((v) => Object.values(pr.volby).includes(v.id)))}
+                    {ukazkaTlacidlaNavrhu(pr.tlacidlo, volbyTu.filter((v) => Object.values(pr.volby).includes(v.id)).slice(0, 1))}
                   </strong>
                   .
                 </>
