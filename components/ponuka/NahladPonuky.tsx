@@ -105,7 +105,8 @@ export function NahladPonuky({ ponuka, nacitava = false }: NahladPonukyProps) {
   const h = ponuka.hlavicka
   const z = ponuka.zhrnutie
   return (
-    <div data-rz="nahlad-ponuky" aria-busy={nacitava || undefined} className="@container">
+    // papier: vždy svetlý ako PDF, aj v tmavom režime (kolo k23 b-C8)
+    <div data-rz="nahlad-ponuky" data-papier="" aria-busy={nacitava || undefined} className="@container">
       <article className={DOKUMENT}>
         <Hlavicka h={h} />
         <TextPonuky text={ponuka.texty.uvod} druh="uvod" />

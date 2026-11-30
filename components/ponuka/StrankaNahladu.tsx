@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
+import { useAgentAkJe } from '@/components/agent/AgentKontext'
+import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
@@ -63,7 +64,7 @@ function NahladZoServera({ obnova, onPonuka }: { obnova: number; onPonuka: (p: P
       {stav.ponuka ? (
         <NahladPonuky ponuka={stav.ponuka} nacitava={nacitava} />
       ) : (
-        <div aria-busy={nacitava || undefined} className="mx-auto grid min-h-56 max-w-[940px] place-items-center rounded-card bg-card p-5 ramik">
+        <div data-papier="" aria-busy={nacitava || undefined} className="mx-auto grid min-h-56 max-w-[940px] place-items-center rounded-card bg-card p-5 ramik">
           <p role="status" className="text-sm font-medium text-ink-2">
             {nacitava ? 'Načítava sa náhľad ponuky…' : ''}
           </p>
@@ -96,21 +97,29 @@ export type FirmaNahladu = {
  *
  * Kolo k9: pri viacerých firmách je pod nadpisom riadok **Ponuku vystavuje** (`FirmaPonuky`) – zmena firmy jedným
  * klikom náhľad hneď načíta znova (hlavička s dodávateľom novej firmy); odoslaná verzia ukáže firmu zo snímky.
+ *
+ * Kolo k23 (R9 – náhľad je papier, a-C1, b-C8): v prvom riadku iba Hľadať (bez Agenta a Vrátiť zmenu – rozpočtár podá
+ * telefón klientovi a ťuk ponuku nezmení; otvorený panel Agent sa zavrie), „Späť na ponuku“ ostáva; dokument je vždy
+ * svetlý ako PDF aj v tmavom režime (`data-papier` – svetlé tokeny, rám okolo ostáva tmavý).
  */
 export function StrankaNahladu({ firma }: { firma: FirmaNahladu }) {
   const router = useRouter()
+  const agent = useAgentAkJe()
+  const zavriAgenta = useEffectEvent(() => {
+    if (agent?.otvoreny) agent.zavri({ fokus: false })
+  })
+  useEffect(() => zavriAgenta(), [])
   const [obnova, setObnova] = useState(0)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [vystavila, setVystavila] = useState<string | null>(null)
   return (
     <div data-rz="stranka-nahladu">
-      <HlavickaObrazovky
-        nadtitul={
-          <OdkazSpat href={TRASY.ponuka} text="Späť na ponuku" />
-        }
-        nadpis="Náhľad pre klienta"
-        popis="Takto ponuku dostane klient – PDF vyzerá rovnako. Náklad, prirážky ani zisk v nej nie sú."
-      />
+      <HlavickaRamu kontext={<OdkazSpat href={TRASY.ponuka} text="Späť na ponuku" />} bezUprav>
+        <div className="min-w-0">
+          <h1 className="text-[30px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">Náhľad pre klienta</h1>
+          <p className="mt-1.5 text-base font-medium text-ink-2">Takto ponuku dostane klient – PDF vyzerá rovnako. Náklad, prirážky ani zisk v nej nie sú.</p>
+        </div>
+      </HlavickaRamu>
       {(!firma.uzamknuta || vystavila !== null) && (
         <FirmaPonuky
           firmy={firma.firmy}

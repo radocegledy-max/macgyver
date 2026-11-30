@@ -241,14 +241,17 @@ export function Skladanie() {
 }
 
 /**
- * Vypnutý konfigurátor (priama adresa, bočný panel alebo vypnutie agentom na jeho obrazovke): jedna veta, „Zapnúť
- * v zákazke“ (tá istá operácia ako dlaždica v kroku 1 a prepínač v Ponuke) alebo späť na krok 1; Čitateľ iba späť. Dole
+ * Vypnutý konfigurátor (priama adresa, bočný panel alebo vypnutie agentom na jeho obrazovke): jedna veta, „Zapnúť“ (tá
+ * istá operácia ako dlaždica v kroku 1 a prepínač v Ponuke – s oznamom „Zapnuté: Svietidlá · Vrátiť“ pri spodnej lište
+ * obrazovky, ktorá sa otvorí, kolo k23 a-C5) alebo späť na krok 1; Čitateľ iba späť. Jedno slovo „vypnutý“ ako krok 1
+ * a Ponuka. Dole
  * spodná lišta ako pri ostatných konfigurátoroch (kolo k22 C6): Späť na predošlý zapnutý konfigurátor (inak Výmery)
  * a hlavné „Ďalej: Okná“ – ďalší zapnutý v poradí modulov, inak Ponuka. Hlavné tlačidlo je iba Ďalej (Zapnúť je
  * vedľajšie – jedno hlavné tlačidlo na obrazovke).
  */
 export function VypnutyKonfigurator() {
-  const { kod, katalog, upravy, vykonaj } = useKonfigurator()
+  const obchod = useObchod()
+  const { kod, katalog, upravy } = useKonfigurator()
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
   const poradie = useVysledok((v) => v.poradieModulov)
   const { predosly, dalsi } = susediaKonfiguratora(kod, moduly, poradie)
@@ -258,7 +261,7 @@ export function VypnutyKonfigurator() {
         <HlavickaRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`}>
           <div className="min-w-0">
             <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-              Tento konfigurátor je v zákazke vypnutý
+              Tento konfigurátor je vypnutý
             </h1>
             <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
           </div>
@@ -269,12 +272,13 @@ export function VypnutyKonfigurator() {
               variant="secondary"
               data-rz="zapnut-konfigurator"
               onClick={() => {
-                vykonaj(zmenaVPonuke(kod, true))
+                // oznam s Vrátiť ako pri vypnutí – v obchode, lebo obrazovka sa zmení na konfigurátor (kolo k23 a-C5)
+                if (obchod.vykonaj(zmenaVPonuke(kod, true)).ok) obchod.ohlas(`Zapnuté: ${katalog.nazov}`)
                 // obrazovka sa zmení na prvú sekciu – focus na nadpis
                 requestAnimationFrame(() => document.querySelector<HTMLElement>(SEL_NADPISU)?.focus())
               }}
             >
-              Zapnúť v zákazke
+              Zapnúť
             </Button>
           )}
           <ButtonLink href={TRASY.konfiguratory} variant={upravy ? 'quiet' : 'secondary'}>
