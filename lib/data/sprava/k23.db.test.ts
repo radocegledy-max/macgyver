@@ -253,6 +253,28 @@ describe('b-B4 – Vrátiť a koho sa zmena týka', () => {
     expect(ok(await pouziImportCennika(formular(csv(['Názov', 'Konfigurátor', 'Nákup / MJ'], [[`${P} Import A`, 'Dvere', '10']])), n2.odtlacok)).davka).toBeNull()
     await db().delete(katalogPolozka).where(like(katalogPolozka.nazov, `${P}%`))
   })
+
+  it('import: novú položku medzitým použila zákazka – Vrátiť import ju archivuje, riadok zákazky aj jeho cena ostanú (fáza C)', async () => {
+    const subor = csv(['Názov', 'Konfigurátor', 'MJ', 'Nákup / MJ'], [[`${P} Import použitá`, 'Dvere', 'ks', '30']])
+    const n = ok(await nahladImportuCennika(formular(subor))).nahlad
+    const v = ok(await pouziImportCennika(formular(subor), n.odtlacok))
+    const [nova] = await db().select().from(katalogPolozka).where(eq(katalogPolozka.nazov, `${P} Import použitá`))
+    const z = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: `${P} Použitá` }, pouzivatelia.admin.id))
+    try {
+      // rozpočtár ju pridal do zákazky (riadok s cenou z importu)
+      const [m] = await db().select({ id: modul.id }).from(modul).where(and(eq(modul.verziaId, z.verziaId), eq(modul.kod, 'dvere')))
+      const [r] = await db().update(polozka).set({ katalogPolozkaId: nova!.id, nakupMj: '30.0000', zmenene: new Date() }).where(eq(polozka.id, (await db().select({ id: polozka.id }).from(polozka).where(eq(polozka.modulId, m!.id)).limit(1))[0]!.id)).returning()
+      const x = ok(await vratZmenuCennika(v.davka!))
+      // archivovaná, nie zmazaná; veta o archivácii, nie „si novú cenu medzitým načítala“
+      expect(x).toMatchObject({ ceny: 1, nove: 0, archivovane: 1, nacitali: [] })
+      expect((await db().select().from(katalogPolozka).where(eq(katalogPolozka.id, nova!.id)))[0]!.aktivna).toBe(false)
+      const [poVrateni] = await db().select().from(polozka).where(eq(polozka.id, r!.id))
+      expect(poVrateni).toMatchObject({ katalogPolozkaId: nova!.id, nakupMj: '30.0000' })
+    } finally {
+      await db().delete(zakazka).where(like(zakazka.nazov, `${P} %`))
+      await db().delete(katalogPolozka).where(like(katalogPolozka.nazov, `${P}%`))
+    }
+  })
 })
 
 describe('b-A2 – premenovanie sekcie aj v definícii', () => {

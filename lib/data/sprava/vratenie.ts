@@ -100,6 +100,9 @@ export async function vratDavkuCennikaDb(tx: DbAleboTransakcia, davka: string, k
   const zaznamy: ZaznamDavky[] = riadky.map((r) => ({ entita: r.entita, entitaId: r.entitaId, pole: r.pole, stara: zJsonu(r.stara), nova: zJsonu(r.nova) }))
   const v: VysledokVrateniaCennika = { ceny: 0, polozky: 0, nove: 0, archivovane: 0, dodavatelia: 0, ostali: 0, nacitali: [] }
 
+  // nové položky dávky (import) – zákazka, ktorá ju medzitým použila, cenu „nenačítala“: povie to veta o archivácii
+  const idNovych = new Set(zaznamy.filter((z) => z.entita === 'katalog_polozka' && z.pole === null && z.stara === null).map((z) => z.entitaId))
+
   // 1. ceny dávky – kto si ich medzitým načítal (rozpracované zákazky s tou istou cenou), potom preč
   const idCien = zaznamy.flatMap((z) => (z.entita === 'katalog_polozka' && z.pole === 'cena' && z.nova && typeof (z.nova as { id?: unknown }).id === 'string' ? [(z.nova as { id: string }).id] : []))
   const ceny = idCien.length > 0 ? await tx.select().from(katalogCena).where(inArray(katalogCena.id, idCien)) : []
@@ -116,6 +119,7 @@ export async function vratDavkuCennikaDb(tx: DbAleboTransakcia, davka: string, k
     const nacitali = new Map<string, RozpracovanaZakazka>()
     // „medzitým“ = riadok má cenu z dávky a zmenil sa po jej zápise (snímka spred dávky s tou istou sumou nie)
     for (const r of vZakazkach) {
+      if (r.kp !== null && idNovych.has(r.kp)) continue
       if (ceny.some((c) => c.katalogPolozkaId === r.kp && r.zmenene >= c.vytvorene && rovnakaAkoCena(r, c))) nacitali.set(r.id, { id: r.id, nazov: r.nazov, verzia: r.verzia })
     }
     v.nacitali = [...nacitali.values()]
@@ -166,7 +170,7 @@ export async function vratDavkuCennikaDb(tx: DbAleboTransakcia, davka: string, k
   }
 
   // 3. nové položky dávky – zmazať; použitú v zákazke alebo zostave iba archivovať
-  const nove = [...new Set(zaznamy.filter((z) => z.entita === 'katalog_polozka' && z.pole === null && z.stara === null).map((z) => z.entitaId))]
+  const nove = [...idNovych]
   const existujuce = nove.length > 0 ? await tx.select({ id: katalogPolozka.id, aktivna: katalogPolozka.aktivna }).from(katalogPolozka).where(inArray(katalogPolozka.id, nove)) : []
   if (existujuce.length > 0) {
     const ids = existujuce.map((x) => x.id)
