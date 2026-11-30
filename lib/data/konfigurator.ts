@@ -6,6 +6,7 @@
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import type { DefiniciaKonfiguratora, PolozkaDefinicie, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
+import type { CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajRevizie, sablonaMiestnostiDb } from './jadro/definicie'
 import { nacitajAktivnyRozpocetAkJe } from './rozpocet'
@@ -52,4 +53,21 @@ export async function nacitajKonfiguratorModulu(kod: string): Promise<Konfigurat
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   )
+}
+
+/**
+ * Dnešné ceny položiek cenníka definícií všetkých konfigurátorov aktívnej verzie (kolo k23 R7 – bod Kontroly pred
+ * odoslaním „N položiek má v cenníku inú cenu · Načítať všetky“): kód modulu → snímka ako `cenyDefinicie` pre pripnutú
+ * revíziu modulu. Iba rozpracovaná najnovšia verzia a rola s úpravami – inak null (odoslaná verzia sa nemení).
+ */
+export async function cenyCennikaZakazky(): Promise<CenyCennika | null> {
+  const aktivny = await nacitajAktivnyRozpocetAkJe()
+  if (!aktivny?.smieUpravovat) return null
+  const moduly = aktivny.rozpocet.moduly.flatMap((m) => {
+    const def = m.konfig ? aktivny.definicie[m.konfig.definiciaId] : undefined
+    return def ? [{ kod: m.kod, ids: katalogyDefinicie(def) }] : []
+  })
+  if (moduly.length === 0) return {}
+  const { ceny } = await db().transaction((tx) => cenyKatalogovDb(tx, [...new Set(moduly.flatMap((m) => m.ids))]), { isolationLevel: 'repeatable read', accessMode: 'read only' })
+  return Object.fromEntries(moduly.map((m) => [m.kod, Object.fromEntries(m.ids.flatMap((id) => (ceny[id] ? [[id, ceny[id]] as const] : [])))]))
 }

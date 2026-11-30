@@ -47,6 +47,11 @@ export type KontrolaPonukyProps = {
   onBrzda: (b: Brzda) => void
   /** úprava klienta s focusom na chýbajúcom poli (IČ DPH = s rozbalenými firemnými údajmi) */
   onKlient: (pole: 'meno' | 'adresa' | 'icDph') => void
+  /**
+   * čin nálezu bez dialógu (kolo k23): „Zapnúť“ prenesenie daňovej povinnosti, „Načítať všetky“ ceny z cenníka – jedna
+   * zmena s Vrátiť; vynechané = nálezy bez činu
+   */
+  onCin?: (kluc: 'prenesenie' | 'ceny') => void
 }
 
 type Skok = { druh: 'tlacidlo'; onClick: () => void } | { druh: 'odkaz'; href: string }
@@ -99,7 +104,10 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
  * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“ Rola bez úprav
  * (Čitateľ): „Na doplnenie:“ a skok na chýbajúcu cenu / množstvo „Ukázať“ (kolo k19 C8).
  */
-export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient }: KontrolaPonukyProps) {
+export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient, onCin }: KontrolaPonukyProps) {
+  // tiché body (kolo k23 a-B9 – prenesenie daňovej povinnosti) sa nerátajú a nebrzdia „Ponuka je pripravená.“
+  const hlavicka = vsetkyHlavicky.filter((n) => !n.tichy)
+  const tiche = vsetkyHlavicky.filter((n) => n.tichy)
   const pocet = brzdy.length + hlavicka.length + suvislosti.length
   const pripravena = pocet === 0
   // dlhý zoznam (úzky stĺpec vedľa krátkej tabuľky) – prvých 5 nálezov a „Zobraziť všetky (N)“
@@ -143,6 +151,15 @@ export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin
               ...hlavicka.map((n) => {
               const klient = n.kluc === 'klient'
               const icDph = n.kluc === 'icDph'
+              // „N položiek má v cenníku inú cenu · Načítať všetky“ (kolo k23 R7)
+              if (n.kluc === 'ceny' || n.kluc === 'prenesenie') {
+                const kluc = n.kluc
+                return (
+                  <Nalez key={kluc} kluc={kluc} skok={upravy && onCin ? { druh: 'tlacidlo', onClick: () => onCin(kluc) } : null} cin={n.cin ?? ''} popisCinu={n.cin ?? ''}>
+                    {n.text}
+                  </Nalez>
+                )
+              }
               const skok: Skok | null =
                 n.kluc === 'firma'
                   ? admin
@@ -193,6 +210,21 @@ export function KontrolaPonuky({ brzdy, hlavicka, suvislosti = [], upravy, admin
             </div>
           )}
         </>
+      )}
+      {/* tichý bod (kolo k23 a-B9): bez bodky upozornenia, čin vedľa vety – iba s úpravami */}
+      {upravy && tiche.length > 0 && (
+        <ul className="border-t border-line-2" aria-label="Odporúčanie pred odoslaním">
+          {tiche.map(({ kluc, text, cin }) => (
+            <li key={kluc} data-nalez={kluc} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-[13px] font-medium text-ink-2">
+              <span className="min-w-0 flex-1 basis-48">{text}</span>
+              {onCin && (kluc === 'prenesenie' || kluc === 'ceny') && (
+                <Button variant="secondary" size="sm" data-rz={`cin-${kluc}`} onClick={() => onCin(kluc)}>
+                  {cin}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

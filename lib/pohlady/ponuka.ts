@@ -5,18 +5,19 @@
  * iba vyberajú a skladajú texty. Adresy exportov na jednom mieste.
  */
 import { d } from '@/lib/kalkulacia/desatinne'
-import { NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { fpr, NB, parseNum, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { zaokruhlenieSuctu, type Cislo, type Rozpocet, type VysledokZakazky } from '@/lib/kalkulacia'
 import { TERMIN_DOHODOU, textTerminu } from '@/lib/klient/zostav'
 import { textDph } from '@/lib/klient/zobrazenie'
 import { jeDynamicky, skokNaPolozku, type KonfiguratoryZakazky, type SkokNaPolozku } from '@/lib/konfigurator/ciel'
+import type { NacitanieCien } from '@/lib/konfigurator/dynamicky/ceny'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { upravRozpocet } from '@/lib/operacie/bunka'
 import { naPresnost, vRozsahu } from '@/lib/operacie/cisla'
 import { formatujCas } from '@/lib/store/texty'
 import { trasaKonfiguratora } from './sprava'
-import type { StavIcDphKlienta } from './zakazky'
+import { rozdielEur, type StavIcDphKlienta } from './zakazky'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Adresy exportov (app/api/export) a obrazoviek
@@ -143,6 +144,19 @@ export type ObsahPonuky = {
   brzdy: Brzda[]
 }
 
+/**
+ * Položka so zadanou predajnou cenou, ktorej chýba nákup (kolo k23 R5 – a-A1): engine ju ráta ako bez ceny (riadok bez
+ * nákupu nemá zisk a do súčtu nevstupuje – výpočet sa nemení), predaj / MJ však má.
+ */
+export function chybaNakup(v: Pick<VysledokZakazky['moduly'][string]['polozky'][string], 'bezCeny' | 'predajMj' | 'nakupMj'> | undefined): boolean {
+  return v !== undefined && v.bezCeny && v.predajMj !== null && v.nakupMj === null
+}
+
+/** „1 položke chýba nákup – bez neho sa riadok neráta“, „2 položkám chýba nákup – bez neho sa riadky nerátajú“. */
+export function vetaChybaNakup(n: number): string {
+  return n === 1 ? '1 položke chýba nákup – bez neho sa riadok neráta' : `${n} položkám chýba nákup – bez neho sa riadky nerátajú`
+}
+
 /** Kam vedie oprava iných upozornení modulu: dotknutá položka, inak miesto, kde sa ten údaj mení. */
 function cielInych(ine: VysledokZakazky['moduly'][string]['upozornenia'], polozkaId: string | null): CielBrzdy {
   if (polozkaId) return 'polozka'
@@ -186,8 +200,13 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
       brzdy.push({ kod: m.kod, cislo: m.poradie, nazov: m.nazov, text, polozkaId, bezCeny: false, ibaPriklad, ine: true, ciel: cielInych(ine, polozkaId) })
       continue
     }
+    // položka so zadanou predajnou cenou bez nákupu (kolo k23 R5 – a-A1): engine ju ráta ako bez ceny a do súčtu ju nedá
+    // (výpočet sa nemení) – Kontrola nepovie „bez ceny“ pri zadanej cene, povie, čo chýba
+    const bezNakupu = Object.values(r.polozky).filter(chybaNakup).length
+    const bezCeny = r.bezCeny - bezNakupu
     const casti = [
-      r.bezCeny > 0 && `${plural(r.bezCeny, 'položka', 'položky', 'položiek')} bez ceny`,
+      bezCeny > 0 && `${plural(bezCeny, 'položka', 'položky', 'položiek')} bez ceny`,
+      bezNakupu > 0 && vetaChybaNakup(bezNakupu),
       r.bezMnozstva > 0 && (r.bezCeny > 0 ? `${r.bezMnozstva} bez množstva` : `${plural(r.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva`),
     ].filter(Boolean)
     // skok na prvú položku bez ceny alebo bez množstva v poradí modulu (ako „Zostáva doriešiť“ na rozcestníku kedysi)
@@ -270,6 +289,38 @@ export function popisModulovPonuky(cisla: readonly number[], platitelDph = true)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ceny v zákazke (kolo k23 R7 – b-B2, b-C1): bod Kontroly a oznam po načítaní dnešných cien
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Bod Kontroly pred odoslaním (rozpracovaná verzia): „3 položky majú v cenníku inú cenu (+548,18 €).“ · Načítať všetky
+ * (`nacitanieCien` – jedna zmena s Vrátiť); bez zmeny predaja, no s cenou „príklad“, ktorú cenník potvrdil, „… má
+ * v cenníku už skutočnú cenu namiesto „príklad“.“. Nič = null.
+ */
+export function nalezCien(n: Pick<NacitanieCien, 'operacie' | 'pocet' | 'rozdiel' | 'priklady'> | null): NalezHlavicky | null {
+  if (!n || n.operacie.length === 0) return null
+  if (n.pocet > 0) return { kluc: 'ceny', text: `${plural(n.pocet, 'položka má', 'položky majú', 'položiek má')} v cenníku inú cenu (${rozdielEur(n.rozdiel)}).`, cin: 'Načítať všetky' }
+  if (n.priklady > 0) return { kluc: 'ceny', text: `${plural(n.priklady, 'položka má', 'položky majú', 'položiek má')} v cenníku už skutočnú cenu namiesto „príklad“.`, cin: 'Načítať všetky' }
+  return null
+}
+
+/** Najviac položiek cenníka menovaných v ozname po načítaní cien (ďalšie „a 2 ďalšie“). */
+const NAJVIAC_ZMIEN_CIEN = 3
+
+/**
+ * Oznam po „Načítať aktuálne ceny“ (konfigurátor aj „Načítať všetky“ z Kontroly): „Nové ceny: Plastové okno 592,80 →
+ * 638,40 €, Montáž okna 138,51 → 150,00 € (+125,67 €).“; bez zmeny „Ceny sú aktuálne – nič sa nezmenilo.“
+ */
+export function oznamNacitaniaCien(n: Pick<NacitanieCien, 'operacie' | 'zmeny' | 'rozdiel' | 'priklady'>): string {
+  if (n.operacie.length === 0) return 'Ceny sú aktuálne – nič sa nezmenilo.'
+  const zmeny = n.zmeny.filter((z, i) => n.zmeny.findIndex((x) => x.katalog === z.katalog) === i)
+  if (zmeny.length === 0) return n.priklady > 0 ? 'Ceny „príklad“ potvrdil cenník – suma sa nezmenila.' : 'Načítané z cenníka – ceny sa nezmenili.'
+  const casti = zmeny.slice(0, NAJVIAC_ZMIEN_CIEN).map((z) => `${z.nazov || 'Položka'} ${fpr(z.stara)} → ${fpr(z.nova)}${NB}€`)
+  const dalsie = zmeny.length > NAJVIAC_ZMIEN_CIEN ? ` a ${plural(zmeny.length - NAJVIAC_ZMIEN_CIEN, 'ďalšia', 'ďalšie', 'ďalších')}` : ''
+  return `Nové ceny: ${casti.join(', ')}${dalsie} (${rozdielEur(n.rozdiel)}).`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Hlavička a stav verzie
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -299,10 +350,30 @@ export function vetaStavuVerzie(verzia: { cislo: number; uzamknuta: boolean; uza
  * povinnosti (kolo k9: `stavIcDphKlienta` – platné iba s overením vo VIES pre číslo v zákazke; vynechané = nekontroluje
  * sa).
  */
-export type ChybaHlavicky = { klient: boolean; adresa: boolean; firma: readonly string[]; icDphKlienta?: StavIcDphKlienta }
+export type ChybaHlavicky = {
+  klient: boolean
+  adresa: boolean
+  firma: readonly string[]
+  icDphKlienta?: StavIcDphKlienta
+  /** IČ DPH klienta je slovenské („SK…“) – prenesenie pri stavebných prácach sa ponúkne iba pri ňom (kolo k23 a-B9) */
+  icDphKlientaSk?: boolean
+}
 
-/** Nález hlavičky; `cin` = text opravného činu, kde nie je „Doplniť“ (IČ DPH klienta: „Overiť vo VIES“ …). */
-export type NalezHlavicky = { kluc: 'klient' | 'adresa' | 'firma' | 'icDph'; text: string; cin?: string }
+/**
+ * Nález Kontroly pred odoslaním mimo konfigurátorov; `cin` = text činu, kde nie je „Doplniť“ (IČ DPH klienta: „Overiť
+ * vo VIES“ …). Kolo k23: `prenesenie` – tichý bod „Zapnúť“ (jedna zmena s Vrátiť, `tichy` – nebrzdí „Ponuka je
+ * pripravená“), `ceny` – „N položiek má v cenníku inú cenu · Načítať všetky“ (`nalezCien`).
+ */
+export type NalezHlavicky = { kluc: 'klient' | 'adresa' | 'firma' | 'icDph' | 'prenesenie' | 'ceny'; text: string; cin?: string; tichy?: true }
+
+/** Tichý bod Kontroly (kolo k23 a-B9, R2): klient s platným slovenským IČ DPH a ponuka bez prenesenia daňovej povinnosti. */
+export const NALEZ_ZAPNUT_PRENESENIE = {
+  text: 'Klient má platné IČ DPH – pri stavebných prácach sa zvyčajne uplatní prenesenie daňovej povinnosti.',
+  cin: 'Zapnúť',
+} as const
+
+/** Oznam po „Zapnúť“ z Kontroly (s Vrátiť). */
+export const OZNAM_PRENESENIA = 'Prenesenie daňovej povinnosti je zapnuté – daň odvedie odberateľ.'
 
 /** Veta kontroly, keď má verzia prenesenie daňovej povinnosti a klient nemá platne overené IČ DPH (neblokuje). */
 export const NALEZ_PRENESENIA: Record<Exclude<StavIcDphKlienta, 'platne'>, { text: string; cin: string }> = {
@@ -314,8 +385,10 @@ export const NALEZ_PRENESENIA: Record<Exclude<StavIcDphKlienta, 'platne'>, { tex
 /**
  * Nálezy hlavičky: čo chýba a čo by klient namiesto toho v PDF dostal. `prenesenie` = na verzii je zapnuté prenesenie
  * daňovej povinnosti (mení sa naživo v dialógu DPH) – vtedy aj jedna veta, ak IČ DPH klienta nie je platne overené.
+ * Bez prenesenia u firmy, ktorá je platiteľ DPH (`platitelDph`), a klienta s platným slovenským IČ DPH tichý bod
+ * „… zvyčajne uplatní prenesenie daňovej povinnosti · Zapnúť“ (kolo k23 a-B9; texty PDF a XLSX sa nemenia – R2).
  */
-export function nalezyHlavicky(c: ChybaHlavicky, prenesenie = false): NalezHlavicky[] {
+export function nalezyHlavicky(c: ChybaHlavicky, prenesenie = false, platitelDph = true): NalezHlavicky[] {
   const out: NalezHlavicky[] = []
   if (c.klient) out.push({ kluc: 'klient', text: 'Chýba meno klienta – v PDF bude [KLIENT].' })
   if (c.adresa) out.push({ kluc: 'adresa', text: 'Chýba adresa klienta – v PDF bude [ADRESA].' })
@@ -326,6 +399,7 @@ export function nalezyHlavicky(c: ChybaHlavicky, prenesenie = false): NalezHlavi
     out.push({ kluc: 'firma', text: udaje && logo ? 'Chýbajú údaje firmy a logo' : udaje ? 'Chýbajú údaje firmy' : 'Chýba logo firmy' })
   }
   if (prenesenie && c.icDphKlienta && c.icDphKlienta !== 'platne') out.push({ kluc: 'icDph', ...NALEZ_PRENESENIA[c.icDphKlienta] })
+  if (!prenesenie && platitelDph && c.icDphKlienta === 'platne' && c.icDphKlientaSk) out.push({ kluc: 'prenesenie', ...NALEZ_ZAPNUT_PRENESENIE, tichy: true })
   return out
 }
 

@@ -192,7 +192,7 @@ describe('porovnanie verzií', () => {
     // číslo konfigurátora na dve miesta ako v Ponuke (kolo k20 C4); nákup je interný údaj
     expect(pohlad.zmenene[0]).toMatchObject({ predmet: p.predmet, modul: '01 Stavba – práca' })
     expect(pohlad.zmenene[0]?.zmeny).toEqual([{ pole: 'Nákup / MJ', stara: hodnotaPola('nakupMj', p.nakupMj), nova: s('100,00_€'), interne: true }])
-    expect(pohlad.moduly.map((m) => [m.cislo, m.polozky])).toEqual([[1, '1 zmenené']])
+    expect(pohlad.moduly.map((m) => [m.cislo, m.polozky])).toEqual([[1, s('1_zmenená')]])
     expect(pohlad.moduly[0]?.rozdiel.startsWith('+')).toBe(true)
     expect(pohlad.sucty.map((x) => [x.popis, x.zmenene])).toEqual([
       ['Spolu bez DPH', true],

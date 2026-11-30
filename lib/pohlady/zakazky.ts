@@ -116,6 +116,14 @@ export function stavIcDphKlienta(k: Pick<PrehladZakazky['klient'], 'icDph' | 'vi
   return k.vies.stav
 }
 
+/**
+ * IČ DPH je slovenské („SK2020000001“, aj s medzerami a malými písmenami) – prenesenie daňovej povinnosti pri
+ * stavebných prácach sa ponúkne iba pri ňom (kolo k23 a-B9).
+ */
+export function jeSlovenskeIcDph(icDph: string | null | undefined): boolean {
+  return /^SK/.test((icDph ?? '').replace(/\s+/g, '').toUpperCase())
+}
+
 /** Má klient firemné údaje (IČO, DIČ alebo IČ DPH)? Fyzická osoba nie – obrazovka sa netvári ako formulár pre firmu. */
 export function maFiremneUdaje(k: Pick<PrehladZakazky['klient'], 'ico' | 'dic' | 'icDph'>): boolean {
   return Boolean(k.ico?.trim() || k.dic?.trim() || k.icDph?.trim())
@@ -289,8 +297,11 @@ const NAZVY_POLI: Record<string, string> = {
 const REZIMY: Record<string, string> = { inherit: 'prirážka modulu', own: 'vlastná prirážka', fixed: 'pevná cena', list: 'cenník − rabat' }
 const CENY = new Set(['nakupMj', 'pevnaCena', 'cennikovaCena'])
 const PODIELY = new Set(['vlastnaPrirazka', 'prirazka', 'rabat', 'sadzbaDph'])
-/** Polia s interným údajom (náklad, prirážka, rabat) – ukážu sa iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4). */
-const INTERNE_POLIA = new Set(['nakupMj', 'vlastnaPrirazka', 'prirazka', 'rabat'])
+/**
+ * Polia s interným údajom (náklad, prirážka, rabat) – ukážu sa iba pri zapnutom „Zobraziť náklad a zisk“ (kolo k20 C4);
+ * aj režim ceny („prirážka modulu → vlastná prirážka“ hovorí o prirážke – kolo k23 b-C2).
+ */
+const INTERNE_POLIA = new Set(['nakupMj', 'vlastnaPrirazka', 'prirazka', 'rabat', 'rezim'])
 
 export function nazovPola(pole: string): string {
   return pole.startsWith('udaje.') ? `Údaje – ${pole.slice(6)}` : (NAZVY_POLI[pole] ?? pole)
@@ -359,7 +370,7 @@ export type PohladPorovnania = {
     stara: Cislo
     nova: Cislo
     rozdiel: string
-    /** „+1 · −0 · 2 zmenené“ */
+    /** „+1 · −2 · 1 zmenená“, „6 zmenených“ (kolo k23 b-C2) */
     polozky: string
     zmeny: ZmenaNaZobrazenie[]
   }[]
@@ -417,7 +428,7 @@ export function pohladPorovnania(p: PorovnanieVerzii): PohladPorovnania {
         stara: m.predaj.stara,
         nova: m.predaj.nova,
         rozdiel: rozdielEur(m.predaj.rozdiel),
-        polozky: [m.pridane && `+${m.pridane}`, m.odobrate && `−${m.odobrate}`, m.zmenene && `${m.zmenene} zmenené`].filter(Boolean).join(' · '),
+        polozky: [m.pridane && `+${m.pridane}`, m.odobrate && `−${m.odobrate}`, m.zmenene && plural(m.zmenene, 'zmenená', 'zmenené', 'zmenených')].filter(Boolean).join(' · '),
         zmeny: zobrazZmeny(m.zmeny),
       })),
     pridane: p.polozky.pridane.map((x) => ({ id: x.id, predmet: x.predmet || 'Bez názvu', modul: nazovModulu(x.modul), predaj: eur(x.predaj) })),
