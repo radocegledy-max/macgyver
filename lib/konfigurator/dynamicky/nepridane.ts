@@ -357,7 +357,7 @@ export function druhyRucnejMiestnosti(sablony: readonly Pick<SablonaMiestnosti, 
 const voVybere = (druh: readonly string[], v: VyberDruhu) => druh.some((z) => v.znacky.includes(z)) && !druh.some((z) => v.okrem.includes(z))
 
 /** Ručné miestnosti zákazky bez druhu: žiadna značka a žiadna šablóna (`sablonaMiestnosti`), v poradí zákazky. */
-function rucneBezDruhu(miestnosti: readonly Miestnost[], sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): Miestnost[] {
+export function rucneBezDruhu(miestnosti: readonly Miestnost[], sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): Miestnost[] {
   return [...miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => m.znacky.length === 0 && sablonaMiestnosti(m, sablony) === null)
 }
 

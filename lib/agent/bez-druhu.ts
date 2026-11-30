@@ -12,43 +12,26 @@
 import { najdiDlazdicu, rozdelenieNavrhu, vyberMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, NavrhMnozstva, SablonaMiestnosti, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost } from '@/lib/kalkulacia/typy'
-import { sablonaMiestnosti } from '@/lib/konfigurator/dynamicky/nepridane'
+import { druhyRucnejMiestnosti, rucneBezDruhu as rucneBezDruhuZakazky } from '@/lib/konfigurator/dynamicky/nepridane'
 import type { KartaPridana, KusyPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { zoznam } from './texty'
 
 type Sablony = readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[] | undefined
 
-/** Ručné miestnosti bez druhu (bez značky a bez šablóny), v poradí miestností; bez šablón firmy žiadne. */
+/** Ručné miestnosti bez druhu (bez značky a bez šablóny – to isté pravidlo ako štart), v poradí miestností; bez šablón firmy žiadne. */
 function rucneBezDruhu(miestnosti: readonly Miestnost[], sablony: Sablony): Miestnost[] {
   if (!sablony || sablony.length === 0) return []
-  return [...miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => m.znacky.length === 0 && sablonaMiestnosti(m, sablony) === null)
+  return rucneBezDruhuZakazky(miestnosti, sablony)
 }
 
 /**
- * Druhy, aké môže mať ručná miestnosť (to isté pravidlo ako štart v kole k22 B1 – `druhyRucnejMiestnosti` balíka B4):
- * značky šablón firmy, z ktorých každá je aspoň v dvoch šablónach (izba – áno; kúpeľňa, kuchyňa, WC, chodba – nie).
- * „Do každej kúpeľne“ ručnú miestnosť nevynechá – nemohla by ňou byť.
- */
-function druhyRucnej(sablony: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): string[][] {
-  const pomenovane = sablony.filter((s) => s.nazov.trim() !== '')
-  const pocet = new Map<string, number>()
-  for (const s of pomenovane) for (const z of new Set(s.znacky)) pocet.set(z, (pocet.get(z) ?? 0) + 1)
-  const out: string[][] = []
-  for (const s of pomenovane) {
-    const znacky = [...new Set(s.znacky)]
-    if (znacky.length === 0 || znacky.some((z) => (pocet.get(z) ?? 0) < 2)) continue
-    if (!out.some((x) => [...x].sort().join(',') === [...znacky].sort().join(','))) out.push(znacky)
-  }
-  return out
-}
-
-/**
- * Ručné miestnosti, ktoré by výber dal, keby mali niektorý druh ručnej miestnosti (`druhyRucnej`), ktorý má značku
- * výberu – každá zvlášť (hypotéza ako pri štarte).
+ * Ručné miestnosti, ktoré by výber dal, keby mali niektorý druh ručnej miestnosti, ktorý má značku výberu – každá zvlášť
+ * (hypotéza ako pri štarte). Druhy dáva jeden zdroj so štartom `druhyRucnejMiestnosti` (fáza C k22): značky šablón firmy,
+ * z ktorých každá je aspoň v dvoch šablónach (izba – áno; kúpeľňa, kuchyňa, WC, chodba – nie).
  */
 function vynechane(miestnosti: readonly Miestnost[], sablony: Sablony, znacky: readonly string[], vyberie: (hyp: readonly Miestnost[], kod: string) => boolean): Pick<Miestnost, 'kod' | 'nazov'>[] {
   const rucne = rucneBezDruhu(miestnosti, sablony)
-  const druhy = rucne.length > 0 && sablony ? druhyRucnej(sablony).filter((druh) => druh.some((z) => znacky.includes(z))) : []
+  const druhy = rucne.length > 0 && sablony ? druhyRucnejMiestnosti(sablony).filter((druh) => druh.some((z) => znacky.includes(z))) : []
   return rucne.flatMap((m) => {
     const vyberie1 = (druh: readonly string[]) => vyberie(miestnosti.map((x) => (x.kod === m.kod ? { ...x, znacky: [...druh] } : x)), m.kod)
     return druhy.some(vyberie1) ? [{ kod: m.kod, nazov: m.nazov }] : []
