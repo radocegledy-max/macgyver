@@ -15,6 +15,7 @@ import { useRozpocet, useVysledok } from '@/lib/store/react'
 import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, pocetVyplnenychVymer, stavKroku, textDalsichKonfiguratorov, textKrokuVymery, textVybranych, type CisloKroku, type StavKroku } from './kroky'
 import { Logo } from './Logo'
 import { PonukaUctu, type PouzivatelRamu } from './PonukaUctu'
+import { UpravovaliAj } from './UpravovaliAj'
 import { usePrvyKonfigurator } from './useKrokyZakazky'
 
 /** Skupina Správy v bočnom paneli (`skupinySpravy(rola)` zo servera – iba obrazovky, ktoré rola vidí). */
@@ -184,6 +185,8 @@ function NavigaciaZakazky({ zakazka, cesta }: { zakazka: ZakazkaPanela | null; c
             </p>
           ))}
         {z?.oznacenie && <p className="mt-0.5 text-xs font-bold text-panel-accent">{z.oznacenie}</p>}
+        {/* kto zákazku pred chvíľou upravoval (kolo k23 a-A3) */}
+        <UpravovaliAj zakazkaId={zakazka?.id ?? null} className="mt-1 text-xs font-semibold leading-[1.35] text-panel-ink-2" />
       </div>
       <KrokyZakazky aktivny={aktivny} cesta={cesta} />
     </>

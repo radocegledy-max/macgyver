@@ -75,19 +75,17 @@ export function TlacidloNovejVerzie({ nova, className }: { nova: NovaVerzia; cla
 }
 
 /**
- * „Otvoriť verziu 2 (rozpracovaná)“ v páse staršej verzie – Ponuka, Skladanie, Výmery a krok 1 (kolo k22 A2): aktivuje
- * zákazku bez pevnej verzie (cookie = vždy najnovšia – ten istý čin ako „Otvoriť zákazku“ a klik v zozname zákaziek)
- * a obnoví obrazovku; rozpočtár ostane na tej istej obrazovke, už v najnovšej verzii (pás zmizne, focus dostane nadpis
- * obrazovky). Smie každý prihlásený, aj Čitateľ. Pri najnovšej verzii nič.
+ * Otvorí najnovšiu verziu zákazky (cookie bez pevnej verzie = vždy najnovšia – ten istý čin ako „Otvoriť zákazku“
+ * a klik v zozname zákaziek) a obnoví obrazovku; rozpočtár ostane na tej istej obrazovke, už v najnovšej verzii, focus
+ * dostane nadpis obrazovky (tlačidlo zanikne). Zdieľa ho pás staršej verzie (kolo k22 A2) a oznam pri lište po
+ * odpovedi „uzamknutá“ (kolo k23 a-B6 – „Verziu 4 medzitým vytvoril … · Otvoriť verziu 4“).
  */
-export function TlacidloNovsejVerzie({ className }: { className?: string }) {
-  const novsia = useUdajeShellu().zakazka?.novsia ?? null
+export function useOtvorNajnovsiu(): { otvor: (zakazkaId: string, cislo: number) => Promise<void>; stav: Hlasenie | null } {
   const router = useRouter()
   const [stav, setStav] = useState<Hlasenie | null>(null)
-  if (!novsia) return null
-  const otvor = async () => {
-    setStav({ druh: 'pracuje', text: `Otvára sa verzia ${novsia.cislo}…` })
-    const o = await aktivujZakazku(novsia.zakazkaId)
+  const otvor = async (zakazkaId: string, cislo: number) => {
+    setStav({ druh: 'pracuje', text: `Otvára sa verzia ${cislo}…` })
+    const o = await aktivujZakazku(zakazkaId)
     if (!o.ok) return setStav({ druh: 'chyba', text: o.sprava })
     setStav(null)
     // tlačidlo s pásom po obnovení zanikne – nadpis obrazovky ostáva (tá istá obrazovka), focus na ňom
@@ -98,9 +96,26 @@ export function TlacidloNovsejVerzie({ className }: { className?: string }) {
     }
     router.refresh()
   }
+  return { otvor, stav }
+}
+
+/**
+ * „Otvoriť verziu 2 (rozpracovaná)“ v páse staršej verzie – Ponuka, Skladanie, Výmery a krok 1 (kolo k22 A2): otvorí
+ * najnovšiu verziu (`useOtvorNajnovsiu`). Smie každý prihlásený, aj Čitateľ. Pri najnovšej verzii nič.
+ */
+export function TlacidloNovsejVerzie({ className }: { className?: string }) {
+  const novsia = useUdajeShellu().zakazka?.novsia ?? null
+  const { otvor, stav } = useOtvorNajnovsiu()
+  if (!novsia) return null
   return (
     <>
-      <Button variant="secondary" data-rz="otvorit-novsiu-verziu" disabled={stav?.druh === 'pracuje'} onClick={() => void otvor()} className={className}>
+      <Button
+        variant="secondary"
+        data-rz="otvorit-novsiu-verziu"
+        disabled={stav?.druh === 'pracuje'}
+        onClick={() => void otvor(novsia.zakazkaId, novsia.cislo)}
+        className={className}
+      >
         {textNovsejVerzie(novsia)}
       </Button>
       {stav?.druh === 'chyba' && (

@@ -5,7 +5,8 @@ import { cloneElement, isValidElement, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import type { Hlasenie } from '@/components/ui/RiadokStavu'
+import { OznamUkladania, RiadokUlozenia } from './PasUkladania'
 
 /** Čin v spodnej lište: odkaz (`href`) alebo tlačidlo (`onClick`). */
 export type CinListy = {
@@ -37,7 +38,8 @@ export type SpodnaListaProps = {
   cinStavu?: ReactNode
   /**
    * nad riadkom lišty: oznam po okamžitom čine s „Vrátiť“ (`RiadokStavu` – živá oblasť ostáva v DOM aj bez hlášky,
-   * `data-rz="oznam-listy"`); neuvedené = obrazovka oznam nemá
+   * `data-rz="oznam-listy"`); neuvedené = obrazovka oznam nemá. Hláška obchodu (konflikt, oznam s Vrátiť) má prednosť
+   * a nad ňou je tichý stav ukladania (`RiadokUlozenia`, `OznamUkladania` – kolo k23 a-A2, a-A3)
    */
   oznam?: Hlasenie | null
   /** vpravo: jediné hlavné tlačidlo (48 px, plný akcent, šípka) – „Ďalej: Ostatné práce“, „Ďalej: Ponuka“ */
@@ -109,7 +111,9 @@ function Cin({ cin, hlavny, nazov, children }: { cin: CinListy; hlavny: boolean;
 }
 
 /**
- * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; vľavo stav
+ * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; nad riadkom
+ * lišty stav ukladania a hláška obchodu na každej šírke („Neuložené (3) – bez pripojenia · Skúsiť znova“, konflikt –
+ * kolo k23 a-A2, a-A3) alebo oznam obrazovky; vľavo stav
  * („V tomto konfigurátore **2 položky** · **479,02 €**“), vpravo tiché **Späť** a hlavné tlačidlo s názvom toho, čo
  * nasleduje (**Ďalej: Ostatné práce**). Na mobile je stav nad tlačidlami (celá šírka), pod ním Späť a hlavné tlačidlo
  * iba „Ďalej“ (celý text ostáva prístupným názvom – `skratDalej`).
@@ -136,12 +140,15 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
   )
   return (
     <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
-      {oznam !== undefined && (
-        // flex: box oznamu je široký ako jeho text (Vrátiť hneď za ním), na mobile najviac cez celú šírku
-        <div data-rz="oznam-listy" className="flex w-full max-w-[80rem] px-4 has-[p]:pt-1 md:px-6 lg:px-10">
-          <RiadokStavu hlasenie={oznam} />
-        </div>
-      )}
+      {/* tichý stav ukladania (kolo k23 a-A2) – bez neho prázdny, nezaberá miesto */}
+      <div data-rz="ulozenie-listy" className="flex w-full max-w-[80rem] px-4 md:px-6 lg:px-10">
+        <RiadokUlozenia />
+      </div>
+      {/* flex: box oznamu je široký ako jeho text (Vrátiť hneď za ním), na mobile najviac cez celú šírku; hláška obchodu
+          (konflikt, oznam s Vrátiť – kolo k23 a-A3) má prednosť pred oznamom obrazovky */}
+      <div data-rz="oznam-listy" className="flex w-full max-w-[80rem] px-4 has-[p]:pt-1 md:px-6 lg:px-10">
+        <OznamUkladania oznam={oznam ?? null} />
+      </div>
       <div className={cx('flex w-full max-w-[80rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:min-h-[76px] md:flex-nowrap md:px-6 md:py-3.5 lg:px-10', UZKA.riadok)}>
         {cinStavu === undefined ? (
           riadokStavu
