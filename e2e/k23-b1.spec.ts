@@ -305,10 +305,13 @@ test('a-A1 pevná predajná bez nákupu: štítok „chýba nákup – bez neho 
   // štítok sekcie ich ráta zvlášť – „1 bez nákupu“, nie „bez ceny“
   await expect(hlavicka).toContainText(obsahuje('1 bez nákupu'))
   await expect(hlavicka).not.toContainText('bez ceny')
-  // Doplniť cenu: focus do Nákup / MJ (od 1 024 px bunka riadku so štítkom, pod ním detail s formulárom)
+  // Doplniť cenu: focus do Nákup / MJ – bunka riadku, keď ju mriežka ukazuje (box od @lap: desk 1 440), inak pole v detaile
+  // riadku, ktorý sa otvorí (lap 1 024 s bočným panelom aj mobil – fáza C k23)
   await riadok.getByRole('button', { name: 'Doplniť cenu' }).click()
-  await expect(page.getByRole('textbox', { name: jeMobil(page) ? /^Nákup \/ MJ/ : `Nákup za MJ – ${nazov}` }).first()).toBeFocused()
-  if (!jeMobil(page)) await page.getByRole('button', { name: `Detail položky ${nazov}` }).click()
+  const bunka = page.getByRole('textbox', { name: `Nákup za MJ – ${nazov}` })
+  const vBunke = await bunka.isVisible()
+  await expect(vBunke ? bunka : page.locator('[data-detail]').getByRole('textbox', { name: /^Nákup \/ MJ/ })).toBeFocused()
+  if (vBunke) await page.getByRole('button', { name: `Detail položky ${nazov}` }).click()
   const veta = page.locator('[data-rz="chyba-nakup"]')
   await expect(veta).toHaveText('Bez nákupu sa riadok do súčtu neráta – doplňte aj Nákup / MJ.')
   // pole Nákup / MJ má vetu ako popis
