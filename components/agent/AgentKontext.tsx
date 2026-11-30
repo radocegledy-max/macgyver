@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
+import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { zamietniNavrhVsade } from '@/components/asistent/zamietnutie'
 import { bezAiAgenta, HLASKY } from '@/lib/ai/hlasky'
 import { citajStreamAi } from '@/lib/ai/stream-klient'
@@ -37,6 +38,7 @@ import {
 import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaBezVolieb, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
+import { vetaKamAgenta } from '@/lib/konfigurator/dynamicky/kam'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { povodnePolozky as povodneModuluPohladu, vetaPovodnychOznamu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -362,6 +364,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const detailZakazky = obrazovka === 'zakazka' ? zakazkaZCesty(cesta) : null
   const { definicie } = useKonfiguratoryZakazky()
   const rezim = useRezim(obchod)
+  // fáza C k22: odoslaná verzia s novšou – vety agenta ako pás B3 („Zmeny sa robia v najnovšej verzii.“)
+  const novsia = useUdajeShellu().zakazka?.novsia !== undefined
   const modalny = useModalnyAgent()
 
   const [otvoreny, setOtvoreny] = useState(false)
@@ -377,8 +381,9 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const [rezimVysledku, setRezimVysledku] = useState(rezim)
   if (rezimVysledku !== rezim) {
     setRezimVysledku(rezim)
-    const stara = vetaZakazane(rezimAgenta(rezimVysledku, rola))
-    if ((vysledok.druh === 'vety' && vysledok.vety.hlavna === stara) || (vysledok.druh === 'neviem' && vysledok.sprava === stara)) setVysledok({ druh: 'nic' })
+    // veta starého režimu s novšou verziou aj bez nej (po „Otvoriť verziu 2“ sa zmení aj údaj o novšej verzii)
+    const stare = [false, true].map((n) => vetaZakazane(rezimAgenta(rezimVysledku, rola), n))
+    if ((vysledok.druh === 'vety' && stare.includes(vysledok.vety.hlavna)) || (vysledok.druh === 'neviem' && vysledok.sprava !== null && stare.includes(vysledok.sprava))) setVysledok({ druh: 'nic' })
   }
   const [ulozenie, setUlozenie] = useState<{ nazov: string | null } | null>(null)
   // kontajner častí obrazovky – iba v prehliadači (na serveri null). V hodnote kontextu je od prvého vykreslenia
@@ -484,7 +489,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const skripty = useMemo(() => stav?.skripty ?? [], [stav])
   const ukazkaKonfiguratora = obrazovka === 'skladanie' ? ukazkaObrazovky : null
   const cisloZakazky = stav?.cisloZakazky ?? null
-  const bezPrava = vZakazke ? vetaBezPrava(rezimPrava, spusta) : null
+  const bezPrava = vZakazke ? vetaBezPrava(rezimPrava, spusta, novsia) : null
   const lenCitanie = bezPrava !== null
   const praceObrazovky = obrazovka === 'skladanie' && vZakazke ? obsluhaDlazdic : null
   const dlazdiceObrazovky = praceObrazovky?.dlazdice ?? null
@@ -599,7 +604,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   const poznamkaAi = registracia?.poznamkaAi ?? null
   const pocet = registracia?.pocet ?? 0
   // kolo k20 (B4): výsledok „túto zmenu nespravím“ hovorí to isté ako veta pod poľom – ukáže sa iba jedna (výsledok)
-  const zakazane = bezPrava !== null && ((vysledok.druh === 'vety' && vysledok.vety.hlavna === vetaZakazane(rezimPrava)) || (vysledok.druh === 'neviem' && vysledok.sprava === vetaZakazane(rezimPrava)))
+  const zakazane = bezPrava !== null && ((vysledok.druh === 'vety' && vysledok.vety.hlavna === vetaZakazane(rezimPrava, novsia)) || (vysledok.druh === 'neviem' && vysledok.sprava === vetaZakazane(rezimPrava, novsia)))
   const poznamka = zakazane ? null : (bezPrava ?? (vZakazke && obrazovka === 'skladanie' ? poznamkaAi : null))
 
   // ------------------------------------------------------------------------------------------- úlohy
@@ -706,7 +711,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         return
       }
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       setVysledok({ druh: 'bezi', ai: false, text: `Spúšťam skript „${nazov}“…`, priebeh: '' })
@@ -734,7 +739,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: o.vety, vratit: obchod.poslednyKrok() })
     },
-    [obchod, vZakazke, obrazovka, router, zavri, bezPrava, rezimPrava],
+    [obchod, vZakazke, obrazovka, router, zavri, bezPrava, rezimPrava, novsia],
   )
 
   /** Príkaz s AI (alebo cieľový príkaz poradcu bez AI) cez obsluhu obrazovky; výsledok ako v Skladaní. */
@@ -742,7 +747,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     async (text: string, obsluha: ObsluhaAi | null, ciel: boolean) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = new AbortController()
@@ -799,7 +804,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: !ciel, ton: 'upozornenie', vety: vety(v.sprava), vratit: null })
       void uloha({ druh: ciel ? 'pravidlo' : 'ai', vysledok: 'chyba', text })
     },
-    [obchod, bezPrava, rezimPrava, obrazovka, neviem, uloha],
+    [obchod, bezPrava, rezimPrava, novsia, obrazovka, neviem, uloha],
   )
 
   /** Text pre klienta v Ponuke: text ponuky a e-mail cez `/api/ai/generuj` (stream), zhrnutie zmien bez AI. */
@@ -975,7 +980,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (dlazdica: string, text: string, krok?: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1050,7 +1055,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, ineZakazky, uloha],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, ineZakazky, uloha],
   )
 
   /**
@@ -1062,7 +1067,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (r: Extract<Rozpoznanie, { druh: 'start' }> | null, text: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1137,7 +1142,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, sKontextom, uloha],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, sKontextom, uloha],
   )
 
   /** „pridaj podložku a lišty“ (kolo k16): to isté ako klik na odporúčanie kroku („Pridať všetky tri“) – iba pridáva. */
@@ -1145,7 +1150,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (r: Extract<Rozpoznanie, { druh: 'odporucanie' }>, text: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1178,7 +1183,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: v, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, ineZakazky, uloha],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, ineZakazky, uloha],
   )
 
   /** Práce dynamického konfigurátora: zapne dlaždice ako klik (jedna dávka, jedno Vrátiť) a povie, čo pribudlo. */
@@ -1186,7 +1191,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (r: Extract<Rozpoznanie, { druh: 'dlazdice' }>, text: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1252,10 +1257,11 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       // kolo k17: aj číslo s jednotkou MJ dlaždice („… 3 hodiny“ – `nastavit`)
       const uprav = o.uprav
       if (((r.kusy?.length ?? 0) > 0 || (r.nastavit?.length ?? 0) > 0) && uprav) {
-        const drz: { v: VysledokPrikazuPrac | null } = { v: null }
+        const drz: { v: VysledokPrikazuPrac | null; pred: KonfigModulu | null } = { v: null, pred: null }
         const stav = uprav((k, konfig) => {
           const x = pridajZPrikazu(k, konfig, { zapnut: r.zapnut, kusy: r.kusy ?? [], ...(r.nastavit ? { nastavit: r.nastavit } : {}) })
           drz.v = x
+          drz.pred = konfig
           return x.konfig === konfig ? null : { konfig: x.konfig, ukaz: x.ukaz }
         })
         const v = drz.v
@@ -1271,12 +1277,15 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         const vn = vetyNeratanych(r.bezMiestnosti, o.dlazdice, (id) => (pridana(id) ? mnozstvoBezMiestnosti(o.definicia, v.konfig, id) : null))
         // kolo k22 (k21 B11): „do každej izby“ vynechá ručnú miestnosť bez druhu – povie to ako štart
         const bd = vetaBezDruhuPrikazu(o.definicia, r.kusy ?? [], v.veci, [], miestnosti, o.sablony)
-        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: { ...vv, dalsie: [...vv.dalsie, ...vn, ...(bd ? [bd] : [])] }, vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
+        // fáza C k22: vec išla do miestnosti, ktorá už má inú vec rovnakého druhu – povie to ako klik na dlaždicu (B5)
+        const uz = drz.pred && stav === 'ulozene' ? vetaKamAgenta(o.definicia, drz.pred, v.konfig, miestnosti, { ibaUz: true }) : null
+        setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: { ...vv, dalsie: [...(uz ? [uz] : []), ...vv.dalsie, ...vn, ...(bd ? [bd] : [])] }, vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
         void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
         return
       }
       // obrazovka bez úpravy kusov: vec sa zapne ako klik (prvý kus na predvolené miesto)
       const zapnut = uprav ? r.zapnut : [...r.zapnut, ...(r.kusy ?? []).flatMap((x) => (o.dlazdice.some((d) => d.id === x.id && !d.zapnuta) && !r.zapnut.includes(x.id) ? [x.id] : []))]
+      const konfigPred = obchod.stav().rozpocet.moduly.find((m) => m.kod === o.kod)?.konfig ?? null
       const v = zapnut.length > 0 ? o.zapni(zapnut) : { zapnute: [], ponechane: [] }
       if (v === null) {
         setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Prácu sa nepodarilo pridať – načítajte stránku znova.'), vratit: null })
@@ -1289,13 +1298,16 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       // kolo k22 (C4): dlaždica, ktorá sa neráta po miestnostiach, s miestnosťou v príkaze – pridaná s množstvom
       const konfigPo = obchod.stav().rozpocet.moduly.find((m) => m.kod === o.kod)?.konfig ?? null
       const vn = vetyNeratanych(r.bezMiestnosti, o.dlazdice, (id) => (konfigPo && v.zapnute.some((d) => d.id === id) ? mnozstvoBezMiestnosti(o.definicia, konfigPo, id) : null))
+      // fáza C k22: vec zapnutá ako klik – kam išla a čo rovnakého druhu tam už je, tými istými slovami ako pás (B5)
+      const kam = konfigPred && konfigPo && v.zapnute.length > 0 ? vetaKamAgenta(o.definicia, konfigPred, konfigPo, miestnostiZakazky) : null
+      if (kam) vd.dalsie.unshift(kam)
       vd.dalsie.push(...vn)
       const poctu = [...vetyPoctu(r.pocetNepouzity ?? [], o.dlazdice), ...(r.bezMiesta ?? []).map((b) => vetaBezMiesta(b.cast, miestnostiZakazky))]
       const vv = poctu.length === 0 ? vd : v.zapnute.length + r.uzZapnute.length + r.nenajdene.length + r.nejasne.length === 0 ? { ...vd, hlavna: poctu[0] as string, dalsie: poctu.slice(1) } : { ...vd, dalsie: [...vd.dalsie, ...poctu] }
       setVysledok({ druh: 'vety', ai: false, ton: v.zapnute.length > 0 ? 'ok' : 'tichy', vety: vv, vratit: v.zapnute.length > 0 ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: 'hotovo', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav, vykonajKarty],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, uloha, kontextPrikazu, stav, vykonajKarty],
   )
 
   /** „vyplň zvyčajné počty“ (kolo k15): ako tlačidlo „Vyplniť zvyčajné počty“ – jedna zmena volieb, jedno Vrátiť. */
@@ -1303,7 +1315,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     (r: Extract<Rozpoznanie, { druh: 'zvycajne' }>, text: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const uprav = obsluhaDlazdic?.uprav
@@ -1332,7 +1344,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: stav === 'ulozene' ? 'ok' : 'tichy', vety: vetyZvycajnych(drz.v, r, miestnosti), vratit: stav === 'ulozene' ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: stav === 'ulozene' ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, uloha],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, uloha],
   )
 
   /**
@@ -1365,7 +1377,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setText(text)
       zahodNavrh()
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1375,14 +1387,14 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       }
       odoberPovodneRiadky(o.kod, ids, null, text)
     },
-    [zahodNavrh, bezPrava, rezimPrava, obsluhaDlazdic, neviem, odoberPovodneRiadky],
+    [zahodNavrh, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, odoberPovodneRiadky],
   )
 
   const vykonajUpravu = useCallback(
     (r: Extract<Rozpoznanie, { druh: 'odobrat' | 'zmenit' }>, text: string) => {
       if (!obchod) return
       if (bezPrava) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
         return
       }
       const o = obsluhaDlazdic
@@ -1447,7 +1459,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: { hlavna, dalsie, preskocene: [] }, vratit: ulozene ? obchod.poslednyKrok() : null })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
-    [obchod, bezPrava, rezimPrava, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha, povodneModulu, odoberPovodneRiadky],
+    [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, sKontextom, kontextPrikazu, stav, uloha, povodneModulu, odoberPovodneRiadky],
   )
 
   const zapniDlazdicu = useCallback(
@@ -1618,11 +1630,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
         case 'konfiguratory': {
           if (bezPrava) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
             return
           }
           const moduly = kontextPrikazu(s).konfiguratory
-          const z = zmenaKonfiguratorov(r, moduly)
+          // fáza C k22: vypnutie konfigurátora s položkami povie, že ostávajú uložené (ako oznam kroku 1)
+          const polozkyModulov = obchod?.stav().rozpocet.moduly ?? []
+          const z = zmenaKonfiguratorov(r, moduly.map((m) => ({ ...m, polozky: polozkyModulov.find((x) => x.kod === m.kod)?.polozky.length ?? 0 })))
           // iba nejasná časť („elektro“ = Elektroinštalácia aj Elektrospotrebiče) → výber čipmi, nič sa nehádá
           const nejasna = r.nejasne[0]
           if (z.operacie.length === 0 && nejasna && r.nejasne.length === 1 && r.nenajdene.length === 0) {
@@ -1649,7 +1663,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         case 'miestnosti': {
           if (!obchod) return
           if (bezPrava) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
             return
           }
           if (sablony.current === null) {
@@ -1686,7 +1700,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         case 'odobratPovodne': {
           // „odober všetky pôvodné položky“ (kolo k19, S2) = „Odobrať všetky“ v zozname Pôvodné položky
           if (bezPrava) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
             return
           }
           const kod = obsluhaDlazdic?.kod
@@ -1701,7 +1715,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         }
         case 'pracaCiKonfigurator': {
           if (bezPrava) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava)), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety(vetaZakazane(rezimPrava, novsia)), vratit: null })
             return
           }
           // sedí na prácu aj na konfigurátor („pridaj dlažbu“) → otázka čipmi, nič sa nehádá ani nemení
@@ -1734,7 +1748,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           }
           // odoslaná verzia, prístup len na čítanie: AI by aj tak nič nezmenila – pokojná veta s príkladmi
           if (vZakazke && bezPrava) {
-            neviem(vetaZakazane(rezimPrava))
+            neviem(vetaZakazane(rezimPrava, novsia))
             void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
             return
           }
@@ -1745,7 +1759,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return
       }
     },
-    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezimPrava, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem, povodneModulu],
+    [spustiSkript, spustiAi, spustiText, vykonajDlazdice, vykonajZvycajne, vykonajPrepojenie, vykonajOdporucanie, vykonajStart, vykonajUpravu, obsluhaDlazdic, prikazAiObrazovky, spusta, uloha, zavri, zavriNaMobile, router, bezPrava, rezimPrava, novsia, kontextPrikazu, vykonajPravidlo, obchod, definicie, vZakazke, obrazovka, neviem, povodneModulu],
   )
 
   const spusti = useCallback(

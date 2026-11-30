@@ -6,7 +6,7 @@ import { rozpoznajPrikaz, type KontextPrikazu } from '@/lib/agent/prikaz'
 import { dlazdicePrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { miestnostiVzoru } from '@/lib/testy/konfigurator'
 import { definicia03, konfig03, prazdnyKonfig03, vec } from '@/lib/testy/zdravotechnika'
-import { pridanieMiestnosti, prikladPrace, rezimSkriptov, textZhrnutiaZmien, vetaBezPrava, vetaZakazane, vetaBezSkriptov, vetaMimoZakazky, vetaSkriptovMimoZakazky, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
+import { pridanieMiestnosti, prikladPrace, rezimAgenta, rezimSkriptov, textZhrnutiaZmien, vetaBezPrava, vetaZakazane, vetaBezSkriptov, vetaMimoZakazky, vetaSkriptovMimoZakazky, vetyDlazdic, vetyMiestnosti, volbyPraceCiKonfiguratora, zmenaKonfiguratorov } from './pohlad'
 
 const NB = ' '
 
@@ -38,6 +38,18 @@ describe('panel Agent – skripty podľa obrazovky a roly', () => {
     expect(vetaZakazane('iba-citanie')).toMatch(/len na čítanie/)
     for (const co of ['konfiguratory', 'miestnosti', 'ulozitSkript', 'skript'] as const) expect(vetaMimoZakazky(co)).toMatch(/zákazk/)
   })
+
+  it('fáza C k22: odoslaná verzia s novšou neposiela vytvoriť ďalšiu (ako pás B3); Čitateľ ani v staršej verzii nedostane nemožný čin', () => {
+    expect(vetaBezPrava('zamknute', true)).toBe('Verzia je odoslaná – agent ju nemení. Pre zmeny vytvorte novú verziu.')
+    expect(vetaBezPrava('zamknute', true, true)).toBe('Verzia je odoslaná – agent ju nemení. Zmeny sa robia v najnovšej verzii.')
+    expect(vetaZakazane('zamknute')).toBe('Verzia je odoslaná – túto zmenu nespravím. Vytvorte novú verziu.')
+    expect(vetaZakazane('zamknute', true)).toBe('Verzia je odoslaná – túto zmenu nespravím. Zmeny sa robia v najnovšej verzii.')
+    expect(vetaZakazane('stara', true)).toBe('Toto je staršia verzia – túto zmenu nespravím. Zmeny robte v poslednej verzii.')
+    expect(rezimAgenta('zamknute', 'citatel')).toBe('iba-citanie')
+    expect(rezimAgenta('stara', 'citatel')).toBe('iba-citanie')
+    expect(rezimAgenta('stara', 'rozpoctar')).toBe('stara')
+    expect(rezimAgenta('zamknute', 'admin')).toBe('zamknute')
+  })
 })
 
 describe('zapnutie konfigurátorov z príkazu', () => {
@@ -67,6 +79,16 @@ describe('zapnutie konfigurátorov z príkazu', () => {
     expect(nic.vety.hlavna).toBe('Už zapnutý: Dvere.')
     expect(zmenaKonfiguratorov({ zapnut: [], vypnut: [], nenajdene: [] }, moduly).vety.hlavna).toBe('Nič sa nezmenilo.')
     expect(zmenaKonfiguratorov({ zapnut: ['neznamy'], vypnut: [], nenajdene: [] }, moduly).operacie).toEqual([])
+  })
+
+  it('fáza C k22: vypnutý konfigurátor s položkami povie, že ostávajú uložené (ako oznam kroku 1)', () => {
+    const sPolozkami = (n: number) => [{ kod: 'kamenarstvo', nazov: 'Kamenárstvo', zapnuty: true, polozky: n }]
+    const veta = (n: number) => zmenaKonfiguratorov({ zapnut: [], vypnut: ['kamenarstvo'], nenajdene: [] }, sPolozkami(n)).vety
+    expect(veta(3).hlavna).toBe('Vypnuté: Kamenárstvo.')
+    expect(veta(3).dalsie).toEqual([`V konfigurátore Kamenárstvo ostávajú uložené 3${NB}položky – do ponuky nepôjdu, kým ho nezapnete.`])
+    expect(veta(1).dalsie).toEqual([`V konfigurátore Kamenárstvo ostáva uložená 1${NB}položka – do ponuky nepôjde, kým ho nezapnete.`])
+    expect(veta(5).dalsie).toEqual([`V konfigurátore Kamenárstvo ostáva uložených 5${NB}položiek – do ponuky nepôjde, kým ho nezapnete.`])
+    expect(veta(0).dalsie).toEqual([])
   })
 })
 

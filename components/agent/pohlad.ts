@@ -61,26 +61,28 @@ export function vetaSkriptovMimoZakazky(pocet: number, vypnute = 0): string {
 
 /**
  * Režim úprav pre vety agenta (kolo k21 C5): Čitateľ v odoslanej verzii novú verziu vytvoriť nemôže – dôvodom je jeho
- * prístup, nie verzia („Pre zmeny vytvorte novú verziu.“ by ho posielala robiť nemožné). Ostatné ako obchod.
+ * prístup, nie verzia („Pre zmeny vytvorte novú verziu.“ by ho posielala robiť nemožné). Rovnako v staršej neodoslanej
+ * verzii („Zmeny robte v poslednej verzii.“ – fáza C k22, ako pás B3 `TEXTY.staraCitanie`). Ostatné ako obchod.
  */
 export function rezimAgenta(rezim: RezimUprav | null, rola: Rola): RezimUprav | null {
-  return rola === 'citatel' && rezim === 'zamknute' ? 'iba-citanie' : rezim
+  return rola === 'citatel' && (rezim === 'zamknute' || rezim === 'stara') ? 'iba-citanie' : rezim
 }
 
 /**
  * Pokojná veta, prečo príkaz nemôže meniť zákazku (null = smie): odoslaná alebo staršia verzia, prístup len na
- * čítanie. Prechody, hľadanie a texty fungujú ďalej.
+ * čítanie. Prechody, hľadanie a texty fungujú ďalej. `novsia` = zákazka má novšiu verziu (`ZakazkaShellu.novsia`) –
+ * odoslaná verzia neposiela vytvoriť ďalšiu, zmeny sa robia v najnovšej (fáza C k22, ako pás B3 `TEXTY.zamknuteNovsia`).
  */
-export function vetaBezPrava(rezim: RezimUprav | null, spusta: boolean): string | null {
-  if (rezim === 'zamknute') return 'Verzia je odoslaná – agent ju nemení. Pre zmeny vytvorte novú verziu.'
+export function vetaBezPrava(rezim: RezimUprav | null, spusta: boolean, novsia = false): string | null {
+  if (rezim === 'zamknute') return `Verzia je odoslaná – agent ju nemení. ${novsia ? 'Zmeny sa robia v najnovšej verzii.' : 'Pre zmeny vytvorte novú verziu.'}`
   if (rezim === 'stara') return 'Toto je staršia verzia – agent ju nemení. Zmeny robte v poslednej verzii.'
   if (rezim === 'iba-citanie' || !spusta) return 'Máte prístup len na čítanie – agent vám otvorí obrazovku alebo nájde zákazku, zákazku nemení.'
   return null
 }
 
-/** Krátka veta výsledku príkazu, ktorý by menil zákazku bez práva (dlhšie vysvetlenie je pod poľom). */
-export function vetaZakazane(rezim: RezimUprav | null): string {
-  if (rezim === 'zamknute') return 'Verzia je odoslaná – túto zmenu nespravím. Vytvorte novú verziu.'
+/** Krátka veta výsledku príkazu, ktorý by menil zákazku bez práva (dlhšie vysvetlenie je pod poľom); `novsia` ako vyššie. */
+export function vetaZakazane(rezim: RezimUprav | null, novsia = false): string {
+  if (rezim === 'zamknute') return `Verzia je odoslaná – túto zmenu nespravím. ${novsia ? 'Zmeny sa robia v najnovšej verzii.' : 'Vytvorte novú verziu.'}`
   if (rezim === 'stara') return 'Toto je staršia verzia – túto zmenu nespravím. Zmeny robte v poslednej verzii.'
   return 'Zákazku nemením – máte prístup len na čítanie.'
 }
@@ -109,12 +111,15 @@ export function vetaMimoZakazky(co: 'konfiguratory' | 'miestnosti' | 'ulozitSkri
 // Konfigurátory („zapni podlahy a elektro“)
 // ---------------------------------------------------------------------------------------------------------------
 
-type ModulPrikazu = { kod: string; nazov: string; zapnuty: boolean }
+/** `polozky` = počet položiek konfigurátora v zákazke (veta pri vypnutí – fáza C k22); chýba = nehovorí sa. */
+type ModulPrikazu = { kod: string; nazov: string; zapnuty: boolean; polozky?: number }
 
 /**
  * Zapnutie / vypnutie konfigurátorov z príkazu: operácie `modul.uprav { zapnuty }` iba pre tie, ktoré treba zmeniť
  * (jedna dávka = jedno Vrátiť), a vety výsledku („Zapnuté: Podlaha a Elektroinštalácia.“, „Už zapnuté: …“,
- * „Nenašiel som: „xyz“.“).
+ * „Nenašiel som: „xyz“.“). Vypnutý konfigurátor s položkami povie, čo s nimi je – to isté ako oznam kroku 1
+ * (`oznamVypnutia`): „V konfigurátore Kamenárstvo ostávajú uložené 3 položky – do ponuky nepôjdu, kým ho nezapnete.“, „… ostáva uložená 1 položka – do ponuky nepôjde …“
+ * (fáza C k22 – „vypni <otvorený konfigurátor>“ s obsahom).
  */
 export function zmenaKonfiguratorov(
   r: { zapnut: readonly string[]; vypnut: readonly string[]; nenajdene: readonly string[]; nejasne?: readonly { cast: string; kody: readonly string[] }[] },
@@ -133,6 +138,11 @@ export function zmenaKonfiguratorov(
   const casti: string[] = []
   if (zapnut.length > 0) casti.push(`Zapnuté: ${zoznam(zapnut.map(nazov))}.`)
   if (vypnut.length > 0) casti.push(`Vypnuté: ${zoznam(vypnut.map(nazov))}.`)
+  for (const kod of vypnut) {
+    const n = podlaKodu.get(kod)?.polozky ?? 0
+    const dve = n >= 2 && n <= 4
+    if (n > 0) casti.push(`V konfigurátore ${nazov(kod)} ${n === 1 ? 'ostáva uložená' : dve ? 'ostávajú uložené' : 'ostáva uložených'} ${plural(n, 'položka', 'položky', 'položiek')} – do ponuky ${dve ? 'nepôjdu' : 'nepôjde'}, kým ho nezapnete.`)
+  }
   if (uzZapnute.length > 0) casti.push(`Už ${uzZapnute.length === 1 ? 'zapnutý' : 'zapnuté'}: ${zoznam(uzZapnute.map(nazov))}.`)
   if (uzVypnute.length > 0) casti.push(`Už ${uzVypnute.length === 1 ? 'vypnutý' : 'vypnuté'}: ${zoznam(uzVypnute.map(nazov))}.`)
   if (r.nenajdene.length > 0) casti.push(`Nenašiel som: ${zoznam(r.nenajdene.map((n) => `„${n}“`))}.`)

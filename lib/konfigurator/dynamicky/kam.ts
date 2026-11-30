@@ -166,3 +166,17 @@ export function dovetokKam(k: KamPridane): string {
   const uz = textUz(k.uz)
   return `, ${textKam(k)}${uz ? ` – ${uz}` : ''}`
 }
+
+/**
+ * Veta agenta po pridaní veci príkazom (fáza C k22 – „pridaj kazetovú klimatizáciu“ hovorí ako klik na dlaždicu): kam
+ * kusy pribudli a čo rovnakého druhu tam už bolo – „Do miestnosti Obývačka – Obývačka už má klimatizáciu.“. Pri vete,
+ * ktorá miestnosti už menuje („Pridané: Kazetová klimatizácia – Obývačka.“ – `ibaUz`), iba „Obývačka už má
+ * klimatizáciu.“. Nič nepribudlo (alebo pri `ibaUz` nič rovnakého druhu) = null.
+ */
+export function vetaKamAgenta(definicia: DefiniciaKonfiguratora, pred: KonfigModulu, po: KonfigModulu, miestnosti: readonly Miestnost[], { ibaUz = false }: { ibaUz?: boolean } = {}): string | null {
+  const kam = kamPridane(definicia, pred, po, miestnosti)
+  if (!kam) return null
+  if (!ibaUz) return vetaKam(kam)
+  const uz = textUz(kam.uz)
+  return uz ? `${uz}.` : null
+}

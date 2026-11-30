@@ -17,7 +17,7 @@ import { definiciaVyrobkov, prazdnyKonfigVyrobkov } from '@/lib/testy/vyrobky'
 import { novaPolozka, novyModul, novyRozpocet } from '@/lib/testy/tvorba'
 import { vec } from '@/lib/testy/zdravotechnika'
 import { prepniDlazdicu, zapniDlazdicu, type KontextAkcie } from './akcie'
-import { dovetokKam, kamPridane, nazovVo4Pade, rovnakyDruh, textUz, vetaKam } from './kam'
+import { dovetokKam, kamPridane, nazovVo4Pade, rovnakyDruh, textUz, vetaKam, vetaKamAgenta } from './kam'
 import { druhyRucnejMiestnosti, nepridaneZoStartu, vetaBezDruhuVPocte, vetaNavrhuBezDruhu, vetyNepridania } from './nepridane'
 import { odporucaniaKroku, rychleStarty, vetyVyskytu, type ZakladPohladu } from './pohlad'
 import { konfiguratoryVTexte } from './poznamky'
@@ -142,6 +142,14 @@ describe('B5 – kam pás, odporúčanie alebo dlaždica vec dali', () => {
     const k = kamPridane(d17, pred, p.konfig, m)
     expect(textUz(k!.uz)).toBe('Obývačka už má klimatizáciu')
     expect(`Pridané: Kazetová klimatizácia${dovetokKam(k!)}`).toBe('Pridané: Kazetová klimatizácia, do miestnosti Obývačka – Obývačka už má klimatizáciu')
+    // fáza C k22: agent („pridaj kazetovú klimatizáciu“) tými istými slovami
+    expect(vetaKamAgenta(d17, pred, p.konfig, m)).toBe('Do miestnosti Obývačka – Obývačka už má klimatizáciu.')
+    expect(vetaKamAgenta(d17, pred, p.konfig, m, { ibaUz: true })).toBe('Obývačka už má klimatizáciu.')
+    const prazdny = prazdnyKonfig17()
+    const sama = prepniDlazdicu(ka(d17, m), prazdny, 'kazeta')
+    expect(vetaKamAgenta(d17, prazdny, sama.konfig, m)).toBe('Do miestnosti Obývačka.')
+    expect(vetaKamAgenta(d17, prazdny, sama.konfig, m, { ibaUz: true })).toBeNull()
+    expect(vetaKamAgenta(d17, pred, pred, m)).toBeNull()
   })
 
   it('veci, ktoré v miestnosti bývajú vedľa seba (umývadlo a vaňa v 09), sa nehlásia; druh aj podľa zhody počtov', () => {
@@ -224,6 +232,12 @@ describe('B6 – tiché vety s „Otvoriť“ a kontrola prívodu a podhľadu', 
     ])
     expect(suvislostiPoznamok(zakazka(klima, { p04: ['Prívod ku klimatizácii – kábel a istič'] }), DEF, 'klimatizacie')).toEqual([])
     expect(suvislostiPoznamok(zakazka(klima, { p04: ['Zapojenie klimatizácie'] }), DEF, 'klimatizacie')).toEqual([])
+    // fáza C k22: vlastná položka v 04, ktorou rozpočtár prívod dáva (04 nemá dlaždicu prívodu ku klimatizácii)
+    for (const p of ['Zásuvka pre klimatizáciu', 'Vývod pre klimatizáciu', 'Napojenie klimatizácie – Obývačka', 'Elektroinštalácia ku klimatizácii']) {
+      expect(suvislostiPoznamok(zakazka(klima, { p04: [p] }), DEF, 'klimatizacie'), p).toEqual([])
+    }
+    // všeobecný kábel alebo zásuvka bez mena veci prívod ku klimatizácii nepovie
+    expect(suvislostiPoznamok(zakazka(klima, { p04: ['Kábel CYKY 3x2,5', 'Zásuvka 230 V'] }), DEF, 'klimatizacie').map((x) => x.kod)).toEqual(['poznamka:privod:elektroinstalacia'])
     // vypnutá Elektroinštalácia (položka tam je, ale v ponuke nebude)
     expect(suvislostiPoznamok(zakazka(klima, { p04: ['Prívod ku klimatizácii'], z04: false }), DEF, 'klimatizacie').map((x) => x.text)).toEqual([
       'V miestnostiach Obývačka a Spálňa je klimatizácia, ale konfigurátor Elektroinštalácia je v tejto zákazke vypnutý.',
