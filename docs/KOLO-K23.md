@@ -50,7 +50,7 @@ nezmenila. axe (WCAG 2.2 AA) našiel 0 porušení v 67 behoch a cesta bez myši 
 
 Chyby sú tam, kde prechody pri stole nemohli byť: bez signálu, dvaja naraz, správca mení ceny. Koordinátor rozhodol:
 
-- **R1 – Opraví sa 33 nálezov v štyroch balíkoch** (tabuľka §4): B1 ukladanie a dvaja naraz, B2 agent a súvislosti,
+- **R1 – Opraví sa všetkých 35 nálezov v štyroch balíkoch** (a-A1 a a-B9 iba časťou, ktorá nemení výstup) (tabuľka §4): B1 ukladanie a dvaja naraz, B2 agent a súvislosti,
   B3 konfigurátory a ceny v zákazke, B4 Správa. Najmenšou zmenou, všeobecne (rozhoduje tvar definície, nie kód modulu
   ani vzorový byt), s testami.
 - **R2 – Výstup sa ani v tomto kole nemení.** Do zoznamu pre kolo, ktoré mení výstup so súhlasom zadávateľa, pribudnú:
