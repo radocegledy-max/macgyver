@@ -82,6 +82,14 @@ describe('texty Správy → Agent', () => {
     expect(t(textStatistiky({ bezAi: 1, sAi: 0 }))).toBe('Tento mesiac agent spravil 1 úlohu bez AI (skripty a pravidlá) a žiadny voľný príkaz s AI.')
     expect(t(textStatistiky({ bezAi: 0, sAi: 2 }))).toBe('Tento mesiac agent spravil 0 úloh bez AI (skripty a pravidlá) a 2 voľné príkazy s AI.')
     expect(textStatistiky({ bezAi: 0, sAi: 0 })).toBe('Tento mesiac agent zatiaľ nič nerobil.')
+    // fáza C k22: rozpis má voľné príkazy agenta, úlohy s AI nie sú – nadpis netvrdí opak rozpisu
+    const sPrikazmi = { spolu: '0.1883', casti: [{ nazov: 'sprievodca novej zákazky', nakladUsd: '0.1666' }, { nazov: 'voľné príkazy agenta', nakladUsd: '0.0217' }] }
+    const bezPrikazov = { spolu: '0.1666', casti: [{ nazov: 'sprievodca novej zákazky', nakladUsd: '0.1666' }] }
+    expect(textStatistiky({ bezAi: 0, sAi: 0 }, sPrikazmi)).toBe('Tento mesiac agent nespravil žiadnu úlohu bez AI (skripty a pravidlá).')
+    expect(t(textStatistiky({ bezAi: 3, sAi: 0 }, sPrikazmi))).toBe('Tento mesiac agent spravil 3 úlohy bez AI (skripty a pravidlá).')
+    expect(t(textStatistiky({ bezAi: 3, sAi: 2 }, sPrikazmi))).toBe('Tento mesiac agent spravil 3 úlohy bez AI (skripty a pravidlá) a 2 voľné príkazy s AI.')
+    expect(textStatistiky({ bezAi: 0, sAi: 0 }, bezPrikazov)).toBe('Tento mesiac agent zatiaľ nič nerobil.')
+    expect(textStatistiky({ bezAi: 0, sAi: 0 }, { spolu: '0', casti: [] })).toBe('Tento mesiac agent zatiaľ nič nerobil.')
     // náklad AI tento mesiac – suma ako v tabuľke Spotreba (usd: 2 – 4 desatinné miesta)
     expect(t(textNakladuAi('0.21'))).toBe('AI tento mesiac stála 0,21 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.')
     expect(t(textNakladuAi('0.012345'))).toBe('AI tento mesiac stála 0,0123 USD – platí sa pri sprievodcovi novej zákazky, textoch ponuky, návrhoch cien a voľných príkazoch agenta.')

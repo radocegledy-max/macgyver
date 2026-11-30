@@ -36,7 +36,7 @@ export function NastaveniaAi({ nastavenia: zoServera, ai: aiZoServera, spotreba,
     <>
       <TichyBlok as="section" ikona="asistent" aria-label="Úlohy agenta tento mesiac" data-rz="statistika-agenta">
         <div className="min-w-0 flex-[1_1_320px] py-0.5">
-          <p className="font-extrabold text-ink">{textStatistiky(statistika)}</p>
+          <p className="font-extrabold text-ink">{textStatistiky(statistika, spotreba.mesiac)}</p>
           <p data-rz="naklad-ai" className="mt-0.5 font-semibold text-ink">
             {textNakladuAi(statistika.nakladUsd, spotreba.mesiac)}
           </p>

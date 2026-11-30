@@ -4,7 +4,7 @@
  * lib/kalkulacia/format, kroky skriptu ako vety `vetaKroku` (lib/agent/texty).
  */
 import type { KrokSkriptu, PolozkaKroku, PovodSkriptu } from '@/lib/agent/kroky'
-import type { RozpisNakladu } from '@/lib/ai/naklad'
+import { nazovUcelu, type RozpisNakladu } from '@/lib/ai/naklad'
 import { percenta, vetaKroku, zoznam, type NazovKonfiguratora } from '@/lib/agent/texty'
 import type { Dokaz, ObsahNavrhu } from '@/lib/agent/zvyklosti'
 import type { KonfiguratorEditora, ParameterEditora } from '@/lib/data/agent/zvyklosti'
@@ -103,7 +103,12 @@ export function polozkyEditora(konfiguratory: readonly { kod: string; polozky?: 
  * príkazov s AI.“ Bez príkazu s AI „… a žiadny voľný príkaz s AI.“ – nie „0 s AI“, ktoré vedľa nákladu za AI (sprievodca,
  * texty) pôsobilo ako chyba (kolo k21 C11).
  */
-export function textStatistiky(s: { bezAi: number; sAi: number }): string {
+export function textStatistiky(s: { bezAi: number; sAi: number }, rozpis?: RozpisNakladu): string {
+  // fáza C k22: rozpis nákladu (`ai_spotreba` – každé volanie AI) môže mať voľné príkazy agenta aj vtedy, keď úloha s AI
+  // zapísaná nie je (zrušený príkaz sa ráta ako úloha bez výsledku) – nadpis vtedy nepovie „nič nerobil“ ani „žiadny
+  // voľný príkaz“, iba to, čo naozaj ráta: úlohy bez AI (skripty a pravidlá); náklad príkazov povie veta pod ním
+  const prikazyVRozpise = s.sAi === 0 && (rozpis?.casti.some((c) => c.nazov === nazovUcelu('agent')) ?? false)
+  if (prikazyVRozpise) return s.bezAi === 0 ? 'Tento mesiac agent nespravil žiadnu úlohu bez AI (skripty a pravidlá).' : `Tento mesiac agent spravil ${plural(s.bezAi, 'úlohu', 'úlohy', 'úloh')} bez AI (skripty a pravidlá).`
   if (s.bezAi === 0 && s.sAi === 0) return 'Tento mesiac agent zatiaľ nič nerobil.'
   const sAi = s.sAi === 0 ? 'žiadny voľný príkaz' : plural(s.sAi, 'voľný príkaz', 'voľné príkazy', 'voľných príkazov')
   return `Tento mesiac agent spravil ${plural(s.bezAi, 'úlohu', 'úlohy', 'úloh')} bez AI (skripty a pravidlá) a ${sAi} s${NB}AI.`
