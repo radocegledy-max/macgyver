@@ -550,8 +550,11 @@ test('agent na mriežke: „pridaj 6 zásuviek do obývačky“ prejde na krok, 
   // panel prekrýva pravú časť obsahu (od 768 px pri pravom okraji, pod 768 px celú obrazovku) – mriežka a editor sa
   // overujú so zavretým panelom (Esc); obrazovka sa medzitým nemení
   const spusti = async (text: string) => {
-    if (!(await panel.isVisible())) await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
-    await expect(prikaz).toBeFocused()
+    if (!(await panel.isVisible())) {
+      await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
+      // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+      await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel.getByRole('heading', { name: 'Agent' }) : prikaz).toBeFocused()
+    } else await expect(prikaz).toBeFocused()
     await prikaz.fill(text)
     await prikaz.press('Enter')
   }

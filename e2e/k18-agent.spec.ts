@@ -40,7 +40,8 @@ const res = (page: Page) => panel(page).locator('[data-rz="cmd-stav"] [data-rz="
 async function otvorPanel(page: Page): Promise<void> {
   await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
   await expect(panel(page)).toBeVisible()
-  await expect(pole(page)).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel(page).getByRole('heading', { name: 'Agent' }) : pole(page)).toBeFocused()
 }
 
 async function prikaz(page: Page, text: string): Promise<void> {
@@ -112,7 +113,9 @@ test('17: „zmeň výkon klimatizácie v spálni na 5 kW“ → Vrátiť; „od
   expect(await vyskyty()).toEqual([['k35', { m1: '1', m3: '1' }]])
   await page.screenshot({ path: `${SNIMKY}/e2e-03-otazka-cipmi-${testInfo.project.name}.png` })
   await res(page).getByRole('button', { name: /^Spálňa/ }).click()
-  await expect(pole(page)).toHaveValue('odober klimatizáciu z miestnosti Spálňa')
+  // príkaz, ktorý zákazku zmenil, je vo vete výsledku a pole je prázdne – dvojťuk ho nezopakuje (kolo k23 a-B5)
+  await expect(res(page).locator('[data-rz="cmd-prikaz"]')).toHaveText('„odober klimatizáciu z miestnosti Spálňa“')
+  await expect(pole(page)).toHaveValue('')
   await expect(res(page)).toContainText('Odobraté: Klimatizácia – Spálňa.')
   await cakajNaUlozenie(page)
   expect(await vyskyty()).toEqual([['k35', { m1: '1' }]])

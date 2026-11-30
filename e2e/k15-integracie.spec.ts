@@ -46,7 +46,8 @@ const res = (page: Page) => panel(page).locator('[data-rz="cmd-stav"] [data-rz="
 async function otvorPanel(page: Page): Promise<void> {
   await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
   await expect(panel(page)).toBeVisible()
-  await expect(pole(page)).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel(page).getByRole('heading', { name: 'Agent' }) : pole(page)).toBeFocused()
 }
 
 async function prikaz(page: Page, text: string): Promise<void> {
@@ -106,7 +107,9 @@ test('pravidlo bez AI: „vyplň zvyčajné počty“ → 25 / 12 / 16 / 3 → V
   expect((await stav04(id)).kusy.zasuvky).toEqual([{ miestnosti: { m1: '6' }, inde: '0' }])
   await page.screenshot({ path: `${SNIMKY}/02-kam-mam-pridat-${testInfo.project.name}.png` })
   await res(page).getByRole('button', { name: 'Kuchyňa' }).click()
-  await expect(pole(page)).toHaveValue('pridaj 4 zásuvky do miestnosti Kuchyňa')
+  // príkaz, ktorý zákazku zmenil, je vo vete výsledku a pole je prázdne – dvojťuk ho nezopakuje (kolo k23 a-B5)
+  await expect(res(page).locator('[data-rz="cmd-prikaz"]')).toHaveText('„pridaj 4 zásuvky do miestnosti Kuchyňa“')
+  await expect(pole(page)).toHaveValue('')
   await expect(res(page)).toContainText(obsahuje('Pridané: Zásuvky – Kuchyňa 4× (spolu 10 ks).'))
   await cakajNaUlozenie(page)
   expect((await stav04(id)).kusy.zasuvky).toEqual([{ miestnosti: { m1: '6', m2: '4' }, inde: '0' }])

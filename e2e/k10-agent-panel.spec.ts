@@ -45,7 +45,8 @@ const vysledok = (page: Page) => panel(page).locator('[data-rz="cmd-stav"]')
 async function otvorPanel(page: Page): Promise<void> {
   await tlacidlo(page).click()
   await expect(panel(page)).toBeVisible()
-  await expect(pole(page)).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel(page).getByRole('heading', { name: 'Agent' }) : pole(page)).toBeFocused()
 }
 
 async function prikaz(page: Page, text: string): Promise<void> {

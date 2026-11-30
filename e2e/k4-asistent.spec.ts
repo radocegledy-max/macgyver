@@ -66,7 +66,8 @@ async function otvor(page: Page, nazov: string, kod = SANITA): Promise<void> {
 async function otvorPanel(page: Page): Promise<void> {
   await tlacidlo(page).click()
   await expect(panel(page)).toBeVisible()
-  await expect(prikaz(page)).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel(page).getByRole('heading', { name: 'Agent' }) : prikaz(page)).toBeFocused()
 }
 
 test('panel z prvého riadku obsahu: počet, Esc a návrat focusu; od 768 px nemodálny (skladanie ostáva ovládateľné), pod 768 px modálny', async ({ page }, testInfo) => {

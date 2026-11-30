@@ -46,7 +46,8 @@ const popisPrace = (page: Page, pravidlo: string) => riadok(page, pravidlo).loca
 async function otvorPanel(page: Page): Promise<void> {
   await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
   await expect(panel(page)).toBeVisible()
-  await expect(pole(page)).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel(page).getByRole('heading', { name: 'Agent' }) : pole(page)).toBeFocused()
 }
 
 /** Voľby modulu 01 v uloženej zákazke (null = bez volieb). */
@@ -100,11 +101,12 @@ test('Obklad stien bez silikónu: „Pridať prácu“ zapne Silikónovanie ako 
   const navrhyPred = await pocetNavrhovAi(id)
 
   await r.getByRole('button', { name: 'Pridať prácu' }).click()
-  // ako pravidlo „pridaj <práca>“: veta s Vrátiť vo výsledku panela, bez AI
-  await expect(res(page)).toContainText('Pridaná práca: Silikónovanie (Obklady).')
+  // ako pravidlo „pridaj <práca>“: veta s Vrátiť vo výsledku panela, bez AI; kolo k23 (a-B3): veta povie, odkiaľ sa
+  // práca ráta, pole ostane prázdne (nejde o napísaný príkaz)
+  await expect(res(page)).toContainText('Pridaná práca: Silikónovanie – ráta sa z miestností, kde je obklad stien.')
   await expect(res(page)).toContainText('bez AI')
   await expect(res(page).getByText('AI', { exact: true })).toHaveCount(0)
-  await expect(pole(page)).toHaveValue('pridaj Silikónovanie')
+  await expect(pole(page)).toHaveValue('')
   // riadok sa sám zmení na splnený; focus ostane pri ňom (tlačidlo zmizlo)
   await expect(r).toHaveAttribute('data-ok', 'true')
   await expect(r).toContainText('Obklad má špárovanie a silikón')
@@ -143,7 +145,8 @@ test('Dlažba bez nivelizácie: „Pridať prácu“ zapne Nivelizáciu, konfigu
   await expect(r).toContainText('Dlažba nemá niveláciu')
   await expect(popisPrace(page, 'dlazba-nivelizacia')).toHaveText('Práca: Nivelizácia (Murovanie a omietky)')
   await r.getByRole('button', { name: 'Pridať prácu' }).click()
-  await expect(res(page)).toContainText('Pridaná práca: Nivelizácia (Murovanie a omietky).')
+  // kolo k23 (R6, a-B3): do miestností výskytu, ktorý súvislosť spustil (dlažba je iba v Kúpeľni), veta ich menuje
+  await expect(res(page)).toContainText('Pridaná práca: Nivelizácia – Kúpeľňa.')
   await expect(res(page)).toContainText('Predvolené voľby ostali: Hrúbka – do 3 mm.')
   await expect(r).toHaveAttribute('data-ok', 'true')
   await expect(r).toContainText('Dlažba má niveláciu')
@@ -151,8 +154,8 @@ test('Dlažba bez nivelizácie: „Pridať prácu“ zapne Nivelizáciu, konfigu
   await expect(page.locator('[data-rz="konfigurator"]')).toHaveAttribute('data-krok', '2')
   await expect(riadokVyskytu(vyskytyNaObrazovke(page, 'nivelizacia').first())).toHaveAttribute('aria-expanded', 'true')
   await cakajNaUlozenie(page)
-  // ako klik: prvý výskyt s predvolenými miestnosťami (všetky) a voľbou
-  expect(vyskyty(await volby01(id), 'nivelizacia')).toMatchObject([{ miestnosti: ['m1', 'm2', 'm3'], parametre: { hr: 'h3' } }])
+  // kolo k23 (R6, a-B3): výskyt v miestnostiach dlažby (Kúpeľňa m3), nie predvolené miestnosti dlaždice (všetky)
+  expect(vyskyty(await volby01(id), 'nivelizacia')).toMatchObject([{ miestnosti: ['m3'], parametre: { hr: 'h3' } }])
   expect(await rucne(id)).toEqual([])
   if (testInfo.project.name === 'mobil-390') await bezPretecenia(page)
 
@@ -179,7 +182,7 @@ test('Obklad bez prepínača Špárovanie: „nemá špárovanie a silikón“ �
   // práca je iba na silikón; Dlažba (súčasť „Špárovanie dlažby“) sa neponúkne
   await expect(popisPrace(page, 'obklad-sparovanie')).toHaveText('Práca: Silikónovanie (Obklady)')
   await r.getByRole('button', { name: 'Pridať prácu' }).click()
-  await expect(res(page)).toContainText('Pridaná práca: Silikónovanie (Obklady).')
+  await expect(res(page)).toContainText('Pridaná práca: Silikónovanie – ráta sa z miestností, kde je obklad stien.')
   await expect(r).toContainText('Obklad nemá špárovanie')
   await expect(r).not.toContainText('silikón')
   await expect(r.getByRole('button')).toHaveText(['Pridať položku'])

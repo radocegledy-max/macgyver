@@ -1854,12 +1854,12 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       jedenBeh(async () => {
         const t = (vstup ?? text).trim()
         if (vstup !== undefined) setText(vstup)
-        zahodNavrh()
+        // prázdne pole (aj druhý ťuk dvojťuku po vykonanom príkaze – kolo k23 a-B5): výsledok s Vrátiť ostane, focus do poľa
         if (t === '') {
-          setVysledok({ druh: 'nic' })
           poleRef.current?.focus({ preventScroll: true })
           return
         }
+        zahodNavrh()
         const pred = obchod?.poslednyKrok() ?? null
         // skripty a šablóny miestností treba pred rozpoznaním (prvé otvorenie panela ich ešte môže načítavať)
         const s = stav ?? (await nacitajStav())

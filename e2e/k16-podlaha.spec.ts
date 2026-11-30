@@ -594,7 +594,8 @@ test('agent na obrazovke kariet: „pridaj laminát do obývačky a spálne“ z
   const pole = panel.getByRole('textbox', { name: 'Čo mám spraviť?' })
   const res = panel.locator('[data-rz="cmd-stav"] [data-rz="cmd-res"]')
   await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
-  await expect(pole).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel.getByRole('heading', { name: 'Agent' }) : pole).toBeFocused()
   const prikaz = async (text: string) => {
     await pole.fill(text)
     await pole.press('Enter')
@@ -639,7 +640,8 @@ test('agent na obrazovke kariet: „pridaj laminát do obývačky a spálne“ z
   await expect(suv.locator('[data-rz="praca-suvislosti"]')).toHaveText('Práca: Podložka pod podlahu (Podložka a lišty)')
   await expect(suv.getByRole('button', { name: 'Pridať položku' })).toHaveCount(0)
   await suv.getByRole('button', { name: 'Pridať prácu' }).click()
-  await expect(res).toContainText('Pridaná práca: Podložka pod podlahu (Podložka a lišty).')
+  // kolo k23 (a-B3): dlaždica bez miestností – veta povie, že sa ráta za celý byt
+  await expect(res).toContainText('Pridaná práca: Podložka pod podlahu – ráta sa za celý byt, nie po miestnostiach.')
   await cakajNaUlozenie(page)
   let s = await stav05(id)
   expect(s.dlazdice).toEqual(['podlaha', 'podlozka'])

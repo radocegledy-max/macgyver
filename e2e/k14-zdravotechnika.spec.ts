@@ -235,7 +235,8 @@ test('agent na obrazovke veci: „pridaj 4 radiátory“ prejde na Kúrenie a ro
   await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
   const panel = page.getByRole('dialog', { name: 'Agent' })
   const pole = panel.getByRole('textbox', { name: 'Čo mám spraviť?' })
-  await expect(pole).toBeFocused()
+  // pod 768 px focus na nadpis panela – klávesnica telefónu nezakryje Kontrolu súvislostí (kolo k23 a-C2)
+  await expect((page.viewportSize()?.width ?? 1440) < 768 ? panel.getByRole('heading', { name: 'Agent' }) : pole).toBeFocused()
   // príklad pod poľom ukáže, čo agent s vecami vie (počet = kusy návrhu v zákazke – 4 miestnosti s oknom)
   await expect(panel.locator('[data-rz="agent-priklady"]')).toContainText('pridaj 4× radiátor')
 
