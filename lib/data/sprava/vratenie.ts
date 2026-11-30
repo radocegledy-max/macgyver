@@ -106,7 +106,7 @@ export async function vratDavkuCennikaDb(tx: DbAleboTransakcia, davka: string, k
   if (ceny.length > 0) {
     const polozkyCien = [...new Set(ceny.map((c) => c.katalogPolozkaId))]
     const vZakazkach = await tx
-      .select({ id: zakazka.id, nazov: zakazka.nazov, verzia: verziaRozpoctu.cislo, kp: polozka.katalogPolozkaId, nakupMj: polozka.nakupMj, cennikovaCena: polozka.cennikovaCena, rabat: polozka.rabat })
+      .select({ id: zakazka.id, nazov: zakazka.nazov, verzia: verziaRozpoctu.cislo, kp: polozka.katalogPolozkaId, nakupMj: polozka.nakupMj, cennikovaCena: polozka.cennikovaCena, rabat: polozka.rabat, zmenene: polozka.zmenene })
       .from(polozka)
       .innerJoin(modul, eq(modul.id, polozka.modulId))
       .innerJoin(verziaRozpoctu, eq(verziaRozpoctu.id, modul.verziaId))
@@ -114,8 +114,9 @@ export async function vratDavkuCennikaDb(tx: DbAleboTransakcia, davka: string, k
       .where(and(inArray(polozka.katalogPolozkaId, polozkyCien), eq(verziaRozpoctu.stav, 'rozpracovana'), isNull(zakazka.archivovanaKedy), ne(zakazka.id, VZOR_ZAKAZKA_ID)))
       .orderBy(desc(zakazka.zmenene), zakazka.nazov)
     const nacitali = new Map<string, RozpracovanaZakazka>()
+    // „medzitým“ = riadok má cenu z dávky a zmenil sa po jej zápise (snímka spred dávky s tou istou sumou nie)
     for (const r of vZakazkach) {
-      if (ceny.some((c) => c.katalogPolozkaId === r.kp && rovnakaAkoCena(r, c))) nacitali.set(r.id, { id: r.id, nazov: r.nazov, verzia: r.verzia })
+      if (ceny.some((c) => c.katalogPolozkaId === r.kp && r.zmenene >= c.vytvorene && rovnakaAkoCena(r, c))) nacitali.set(r.id, { id: r.id, nazov: r.nazov, verzia: r.verzia })
     }
     v.nacitali = [...nacitali.values()]
     await tx.delete(katalogCena).where(inArray(katalogCena.id, ceny.map((c) => c.id)))

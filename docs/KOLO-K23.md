@@ -116,6 +116,23 @@ Nerobí sa (nápady pre zadávateľa a ďalšie kolá):
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B4
+
+| č. | odchýlka od návrhu | prečo |
+|---|---|---|
+| b-A1 | Od dnes ide zmenená cena, keď je „Platí od“ zo súboru prázdne, **rovnaké alebo staršie** ako dátum dnešnej ceny (veta „V súbore je staršia cena (platí od …) – nahradí dnešnú.“). Dátum novší ako dnešná cena (aj v minulosti) a budúci platí ako doteraz (k21 B9); budúci sa porovná s cenou platnou k nemu. Dva existujúce testy importu (`import.db.test.ts` – 1. 1. 2026 a 1. 2. 2026) majú dátum 2099, aby ďalej overovali „iný dátum platí“ | inak by sa každý dodávateľský cenník s minulým dátumom tváril ako starý export; staršie ako dnešná cena je presne prípad starého exportu |
+| b-B1 | Predaj pred a po je samostatné pole riadku náhľadu (`predaj`), nie ďalší riadok `rozdiel`; veta o stĺpci „Predaj / MJ“ je jedna pre celý súbor (najviac 3 riadky menom, ďalšie počtom), aj pri riadku bez zmeny ceny | `rozdiel` overujú existujúce testy; admin, ktorý zmenil iba predaj, sa tak dozvie, že sa nič nestane |
+| b-B4 | Dávka = čas transakcie (`now()`, mikrosekundy) v AuditLogu + admin + operácie `cennik.cena` / `cennik.uprav` / `cennik.import` (`lib/data/sprava/vratenie.ts`), bez migrácie. „Vrátiť import“ vráti aj polia (kým majú hodnotu z importu), zmaže nové položky (použitú v zákazke archivuje) a nových dodávateľov – nielen ceny. „Vrátiť“ dostalo aj „Uložiť prirážku“. Vzorová zákazka sa medzi rozpracované nerátá. „Vrátiť import“ je vedľa riadku stavu (mimo `role=status`) | `katalog_cena` (zdroj, čas vzniku) by vrátil iba ceny, `ulozena_davka` patrí zákazke; AuditLog nesie starú hodnotu každého poľa aj id ceny. Inak by cenník po „Vrátiť import“ nebol ako pred ním. Text stavu ostáva jedna veta (overuje ho aj k21 B2) |
+| b-A2 | Premenujú sa sekcie kroku, dlaždice aj súčasti aktívnej definície toho konfigurátora (nová revízia, ak ju používa zákazka). Slová väzby na zákazku (`kZakazke.obsah.sekcia` – začiatky slov sekcií iného konfigurátora) sa nemenia | sú to slová na hľadanie v inom konfigurátore, nie názov sekcie |
+| b-A2, b-C9 | „v konfigurátore Stavba – práca“ píše existujúci `vKonfiguratore` (k20 C2): pri Stavbe „v Stavbe – práca“, inak „v konfigurátore Kovovýroba“; veta prijatia „zvyčajne aj“ je „V Stavbe – práca vám agent v Skladaní pripomenie …“ | zhoda s vetami krokov skriptov a Správy; „v Skladaní Kovovýroba“ by bolo opäť nesklonené |
+| b-C9 | „v 3 z 3 ponúk **s položkou „Zrkadlo“**“ namiesto „so Zrkadlom“ | inštrumentál ľubovoľného názvu položky („RÁM PRE ZRKADLO“) sa nedá vyskloňovať; agent v paneli (B2) ostáva pri „(v 3 z 3 ponúk)“ – názov A je vo vete |
+| b-B3 | Hlási sa iba parameter, ktorý účinok **mal a stratil** (porovnanie s uloženou dlaždicou); veta je aj počas úpravy v pätke panela („Upozornenie – uloží sa aj tak“), nielen po uložení. Bez otázky „Odobrať ho?“ | informačný parameter, ktorý nikdy nič nerátal, by inak hlásil stále; nič potvrdzovacie |
+| b-C4 | Bez predvoľby je iba ikona nového rýchleho štartu (dlaždica ostáva). Ikony majú aj `title`. „Odtieň“ a „Vzorka“ pri bielej sa nerobili | mimo bodov zadania |
+| b-C5 | „{volby}“ ostáva v poli textom (nie čip); pod poľom ľudsky, čo z neho bude, a živá ukážka tlačidla; keď chýba, veta a „Vrátiť názvy volieb“. Značka voľby v podmienke je výber zo značiek volieb parametra menom (`nazovZnacky`; mená značiek berú aj hlavný riadok a súčasti – „podlozka“ = Podložka); parameter bez značiek volieb ostáva pri poli. Nadpis „Naraz: – návrhy miestností“ nemenený | čip by bol nový prvok editora; najmenšia zmena |
+| b-C6 | Ukážkový riadok = kód začínajúci „UKAZKA-“ (bez ohľadu na veľkosť písmen). Existujúci test vzoru: vzor bez úprav nepridá nič, s prepísanými kódmi pridá 2 položky ako doteraz | ten istý kód dáva vzor |
+| b-C10 | Prirážka hlavičky sa ráta zo všetkých položiek konfigurátora na strane (nie z prvej sekcie); cenníková cena nerozhoduje | hlavička patrí konfigurátoru |
+| E2E | `k16-sprava-podlaha` vyberie ikonu nového štartu, `k10-agent-sprava` overuje nové vety Zvyklostí | ikona je povinná, texty podľa b-C9 |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K23/p/NALEZY.md` (a-) a `K23/p2/NALEZY.md` (b-).
