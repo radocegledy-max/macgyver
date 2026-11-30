@@ -110,7 +110,7 @@ Nerobí sa (nápady pre zadávateľa a ďalšie kolá):
 | Balík | Vetva / worktree | Port · DB | Územie |
 |---|---|---|---|
 | **B1 – ukladanie a dvaja naraz** | `k23-b1` · `/srv/macguyver/wt/k23-b1` | 3321 · `macguyver_w3_test` | `lib/store/**`, `components/modul/*.tsx` (mimo `dynamicky/`), `components/ram/**`, `components/ponuka/**`, `components/miestnosti/**`, `components/zakazky/**`, `lib/data/ukladanie.ts`, nové čítanie histórie pre „upravoval aj“ (`lib/data/pritomnost.ts`), `e2e/k23-b1*.spec.ts` |
-| **B2 – agent a súvislosti** | `k23-b2` · `/srv/macguyver/wt/k23-b2` | 3322 · `macguyver_w4_test` | `lib/agent/**` (okrem `zvyklosti.ts`), `components/agent/**`, `components/asistent/**`, `lib/ai/suvislosti.ts`, `components/tabulka/**` (štítok a „Doplniť cenu“), `e2e/k23-b2*.spec.ts` |
+| **B2 – agent a súvislosti** | `k23-b2` · `/srv/macguyver/wt/k23-b2` | 3322 · `macguyver_w4_test` | `lib/agent/**` (okrem `zvyklosti.ts`), `components/agent/**`, `components/asistent/**`, `lib/ai/suvislosti.ts`, `e2e/k23-b2*.spec.ts` |
 | **B3 – konfigurátory a ceny v zákazke** | `k23-b3` · `/srv/macguyver/wt/k23-b3` | 3323 · `macguyver_w5_test` | `lib/konfigurator/dynamicky/**`, `components/modul/dynamicky/**`, `lib/pohlady/**`, `lib/operacie/konfig.ts` (načítanie cien), `e2e/k23-b3*.spec.ts` |
 | **B4 – Správa** | `k23-b4` · `/srv/macguyver/wt/k23-b4` | 3324 · `macguyver_w6_test` | `components/sprava/**`, `lib/sprava/**`, `lib/data/sprava/**`, `lib/agent/zvyklosti.ts`, `e2e/k23-b4*.spec.ts` |
 
@@ -122,7 +122,7 @@ Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky)
 
 | č. | čo | rozhodnutie | balík |
 |---|---|---|---|
-| a-A1 | pevná predajná 15 € × 6 m² bez nákupu: „bez ceny“, mimo súčtu, v PDF „— —“ | výpočet bez zmeny; štítok, Kontrola a „Doplniť cenu“ povedia „chýba nákup“ (R5); XLSX riadok → R2 | B2 |
+| a-A1 | pevná predajná 15 € × 6 m² bez nákupu: „bez ceny“, mimo súčtu, v PDF „— —“ | výpočet bez zmeny; štítok a „Doplniť cenu“ (B1) a Kontrola (B3) povedia „chýba nákup“ (R5); XLSX riadok → R2 | B1 · B3 |
 | a-A2 | bez signálu: hláška navrchu mimo obrazovky, po návrate siete nič, obnovenie zahodí zmeny | samo-uloženie po `online` a návrate do karty, `beforeunload`, stav pri lište (R3) | B1 |
 | a-A3 | dvaja naraz: rôzne súčty, prvá zmena po zmene druhého zahodená bez viditeľnej vety | čerstvý stav pri prechode a návrate, konflikt ako oznam, „upravoval aj“ (R4) | B1 |
 | a-B1 | 10 Svietidlá: „Textilné tienidlá 750 €“, „Difuzéry 170,70 €“ zapnuté, hoci sa nerátajú | súčasť s nesplnenou podmienkou sa v „Z čoho sa to skladá“ neukáže | B3 |
