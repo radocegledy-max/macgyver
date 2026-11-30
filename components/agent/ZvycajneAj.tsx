@@ -15,7 +15,7 @@ import { useAgentAkJe, useModalnyAgent } from './AgentKontext'
 
 /**
  * „Zvyčajne aj“ v Skladaní (docs/AGENT.md §5) – riadky prijatých pravidiel zo zvyklostí v časti Súvislosti panela
- * agenta: „K ‚Obklad stien‘ zvyčajne pridávate ‚Silikónovanie‘ (v 5 zo 6 ponúk).“ + „Pridať“ (bez AI, jedna dávka,
+ * agenta: K „Obklad stien“ zvyčajne pridávate „Silikónovanie“ (v 5 zo 6 ponúk). + „Pridať“ (bez AI, jedna dávka,
  * jedno Vrátiť zmenu; položka z cenníka s pravidlom množstva ako krok skriptu). Riadok zmizne, keď položka v
  * konfigurátore je. Pravidlá sa načítajú raz pri otvorení konfigurátora. `onPocet` = počet riadkov pre tlačidlo Agent.
  *

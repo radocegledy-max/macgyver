@@ -17,6 +17,7 @@ import {
   stitokBezCeny,
   stitokBezNakupu,
   textBezCeny,
+  vetaChybaNakup,
   ukazovateleDetailu,
   vzhladRiadku,
 } from './riadok'
@@ -133,6 +134,9 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
     expect(chybaNakup(vPevna)).toBe(true)
     expect(texty(stitkyRiadku(pevna, vPevna, nazovVymery(vzor), true))).toEqual(['pevná predajná cena', STITOK_CHYBA_NAKUP, '[Doplniť cenu]'])
     expect(STITOK_CHYBA_NAKUP).toBe('chýba nákup – bez neho sa riadok neráta')
+    // bod Kontroly tými istými slovami ako štítok (fáza C k23 – jeden zdroj)
+    expect(vetaChybaNakup(1)).toBe(`1 položke ${STITOK_CHYBA_NAKUP}`)
+    expect(vetaChybaNakup(2)).toBe('2 položkám chýba nákup – bez neho sa riadky nerátajú')
     expect(stitokBezNakupu(1)).toBe(`1${NB}bez nákupu`)
     // generovaný riadok s cenou bez nákupu
     expect(texty(stitkyRiadku({ ...pevna, konfigKluc: 'v1:hlavny' }, vPevna, nazovVymery(vzor), true))).toEqual([

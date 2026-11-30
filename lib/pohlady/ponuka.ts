@@ -11,6 +11,7 @@ import { TERMIN_DOHODOU, textTerminu } from '@/lib/klient/zostav'
 import { textDph } from '@/lib/klient/zobrazenie'
 import { jeDynamicky, skokNaPolozku, type KonfiguratoryZakazky, type SkokNaPolozku } from '@/lib/konfigurator/ciel'
 import type { NacitanieCien } from '@/lib/konfigurator/dynamicky/ceny'
+import { chybaNakup as chybaNakupRiadku, vetaChybaNakup } from '@/lib/konfigurator/riadok'
 import { cisloNaDveMiesta, TRASY } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import { upravRozpocet } from '@/lib/operacie/bunka'
@@ -134,7 +135,7 @@ export type ObsahPonuky = {
   riadky: RiadokObsahu[]
   /** zapnuté konfigurátory s položkami – riadky zoznamu ponuky */
   vPonuke: RiadokObsahu[]
-  /** vypnuté konfigurátory s položkami – tichý riadok „Vypnuté z ponuky (N)“ s možnosťou zapnúť */
+  /** vypnuté konfigurátory s položkami – tichý riadok „Vypnuté konfigurátory (N)“ s možnosťou zapnúť (kolo k23 a-C5) */
   vypnute: RiadokObsahu[]
   sucty: SuctyPonuky
   /**
@@ -146,16 +147,14 @@ export type ObsahPonuky = {
 
 /**
  * Položka so zadanou predajnou cenou, ktorej chýba nákup (kolo k23 R5 – a-A1): engine ju ráta ako bez ceny (riadok bez
- * nákupu nemá zisk a do súčtu nevstupuje – výpočet sa nemení), predaj / MJ však má.
+ * nákupu nemá zisk a do súčtu nevstupuje – výpočet sa nemení), predaj / MJ však má. To isté pravidlo a slová ako štítok
+ * riadku (`lib/konfigurator/riadok.ts` – jeden zdroj, fáza C k23).
  */
 export function chybaNakup(v: Pick<VysledokZakazky['moduly'][string]['polozky'][string], 'bezCeny' | 'predajMj' | 'nakupMj'> | undefined): boolean {
-  return v !== undefined && v.bezCeny && v.predajMj !== null && v.nakupMj === null
+  return v !== undefined && chybaNakupRiadku(v)
 }
 
-/** „1 položke chýba nákup – bez neho sa riadok neráta“, „2 položkám chýba nákup – bez neho sa riadky nerátajú“. */
-export function vetaChybaNakup(n: number): string {
-  return n === 1 ? '1 položke chýba nákup – bez neho sa riadok neráta' : `${n} položkám chýba nákup – bez neho sa riadky nerátajú`
-}
+export { vetaChybaNakup }
 
 /** Kam vedie oprava iných upozornení modulu: dotknutá položka, inak miesto, kde sa ten údaj mení. */
 function cielInych(ine: VysledokZakazky['moduly'][string]['upozornenia'], polozkaId: string | null): CielBrzdy {

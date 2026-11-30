@@ -81,11 +81,15 @@ const velkym = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
  * „Položku „Stierkovanie stien“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. …“. Keď sa neuložilo
  * Vrátiť (Znova), veta to povie – nie ticho (kolo k23 a-A3): „Vrátiť sa nedalo: položku … medzitým zmenil …“.
  */
+/** Čo urobiť po konflikte (fáza C k23): zmenu spraviť znova nad aktuálnym stavom. */
+const ZNOVA = 'Ak ju ešte chcete, spravte ju znova.'
+
 export function textKonfliktu(nazov: string, kto: string, kedy: string, cin: 'spat' | 'znova' | null = null): string {
   const cas = formatujCas(kedy)
   const kto2 = `používateľ ${kto}${cas ? ` ${cas}` : ''}`
   if (cin) return `${cin === 'spat' ? 'Vrátiť' : 'Zopakovať'} sa nedalo: ${nazov} medzitým zmenil ${kto2}. Zobrazuje sa aktuálny stav.`
-  return `${velkym(nazov)} medzitým zmenil ${kto2}. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.`
+  // „Zopakovať moju zmenu“ nie je (voľby konfigurátora sa ukladajú celé – kolo k23 a-A3) – veta povie, čo urobiť (fáza C)
+  return `${velkym(nazov)} medzitým zmenil ${kto2}. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. ${ZNOVA}`
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * „Zvyčajne aj“ v Skladaní (docs/AGENT.md §5) – deterministická kontrola nad prijatými pravidlami zo zvyklostí:
- * „K ‚Obklad stien‘ zvyčajne pridávate ‚Silikónovanie‘ (v 5 zo 6 ponúk).“ + „Pridať“. Bez AI; pridanie je krok
+ * K „Obklad stien“ zvyčajne pridávate „Silikónovanie“ (v 5 zo 6 ponúk). + „Pridať“. Bez AI; pridanie je krok
  * skriptu `polozky` s pravidlom množstva B (rovnaké ako zostava) – jedna dávka, jedno Vrátiť.
  */
 import type { Modul, Rozpocet } from '@/lib/kalkulacia'
@@ -24,7 +24,10 @@ export type PravidloZvycajne = {
 
 export type RiadokZvycajne = {
   pravidloId: string
-  /** „K ‚Obklad stien‘ zvyčajne pridávate ‚Silikónovanie‘ (v 5 zo 6 ponúk).“ */
+  /**
+   * K „Obklad stien“ zvyčajne pridávate „Silikónovanie“ (v 5 zo 6 ponúk). – úvodzovky ako návrh a pravidlo v Správe →
+   * Zvyklosti (fáza C k23 – jedny slová)
+   */
   text: string
   pridatNazov: string
 }
@@ -41,7 +44,7 @@ export function vyhodnotZvycajne(modul: Pick<Modul, 'kod' | 'polozky'>, pravidla
     .map((p) => ({
       pravidloId: p.id,
       pridatNazov: p.pridatNazov,
-      text: `K ‚${p.akNazov}‘ zvyčajne pridávate ‚${p.pridatNazov}‘ (${textDokazu(p)}).`,
+      text: `K „${p.akNazov}“ zvyčajne pridávate „${p.pridatNazov}“ (${textDokazu(p)}).`,
     }))
 }
 

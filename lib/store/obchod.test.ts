@@ -302,7 +302,7 @@ describe('ukladanie', () => {
     expect(pol(s.rozpocet, 'p2')?.mnozstvo).toBe('7')
     expect(s.hlaska).toEqual({
       druh: 'konflikt',
-      text: 'Položku „Zmenil iný“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.',
+      text: 'Položku „Zmenil iný“ medzitým zmenil používateľ Eva Nováková 11. 11. 2026 o 22:05. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. Ak ju ešte chcete, spravte ju znova.',
       entita: 'polozka:p1',
       kto: 'Eva Nováková',
       kedy: '2026-11-11T21:05:00Z',
@@ -342,7 +342,7 @@ describe('ukladanie', () => {
     t.volania[0]?.vyries({ ok: false, dovod: 'konflikt', entita: 'polozka:x1', kto: 'Eva', kedy: 'neplatné', aktualnyStav: { rozpocet: bezQ1, verzie } })
     await o.cakajNaUlozenie()
     expect(o.stav().rozpocet).toBe(bezQ1)
-    expect(o.stav().hlaska?.text).toBe('Položku „X1“ medzitým zmenil používateľ Eva. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
+    expect(o.stav().hlaska?.text).toBe('Položku „X1“ medzitým zmenil používateľ Eva. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. Ak ju ešte chcete, spravte ju znova.')
     expect(o.stav().historia).toEqual({ spat: 0, znova: 0 })
     expect(t.volania).toHaveLength(1)
   })

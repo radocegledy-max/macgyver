@@ -5,7 +5,7 @@ import { cx } from './cx'
 import { Icon } from './Icon'
 
 export type RozbalenieProps = {
-  /** text tichého riadku (zároveň prístupný názov tlačidla), napr. „Vypnuté z ponuky (2)“ */
+  /** text tichého riadku (zároveň prístupný názov tlačidla), napr. „Vypnuté konfigurátory (2)“ */
   nazov: ReactNode
   /** tichý text vpravo od názvu (napr. „2 poznámky · dohodou“) – súčasť názvu tlačidla */
   popis?: ReactNode
@@ -30,7 +30,7 @@ export type RozbalenieProps = {
  * ukazovalo na existujúci prvok. Rozbalenie bez animácie (Koncept 3 §2 – povolené do 200 ms, tu netreba).
  *
  * ```tsx
- * <Rozbalenie nazov="Vypnuté z ponuky (2)">…</Rozbalenie>
+ * <Rozbalenie nazov="Vypnuté konfigurátory (2)">…</Rozbalenie>
  * <Rozbalenie nazov="Texty ponuky – úvod, poznámky, termíny a platby" otvorene={o} onPrepni={setO}>…</Rozbalenie>
  * ```
  */

@@ -76,6 +76,14 @@ export function chybaNakup(v: Pick<VysledokPolozky, 'bezCeny' | 'predajMj' | 'na
 /** Štítok riadku s cenou bez nákupu (namiesto „bez ceny“). */
 export const STITOK_CHYBA_NAKUP = 'chýba nákup – bez neho sa riadok neráta'
 
+/**
+ * Bod Kontroly pred odoslaním tými istými slovami ako štítok riadku (fáza C k23 – jeden zdroj): „1 položke chýba nákup –
+ * bez neho sa riadok neráta“, „2 položkám chýba nákup – bez neho sa riadky nerátajú“.
+ */
+export function vetaChybaNakup(n: number): string {
+  return n === 1 ? `1 položke ${STITOK_CHYBA_NAKUP}` : `${n} položkám chýba nákup – bez neho sa riadky nerátajú`
+}
+
 /** Veta formulára „Doplniť cenu“, keď je predaj zadaný a chýba nákup (pri „Pevná predajná“ – a-A1). */
 export const VETA_CHYBA_NAKUP = 'Bez nákupu sa riadok do súčtu neráta – doplňte aj Nákup / MJ.'
 

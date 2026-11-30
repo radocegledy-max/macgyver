@@ -579,7 +579,7 @@ describe('zvyčajne aj v Skladaní', () => {
     const r = rozpocet()
     const m1 = r.moduly[0]!
     expect(vyhodnotZvycajne(m1, [pravidlo, { ...pravidlo, id: 'r2', modul: 'm2' }])).toEqual([
-      { pravidloId: 'r1', pridatNazov: 'Silikón', text: 'K ‚Penetrácia‘ zvyčajne pridávate ‚Silikón‘ (v 5 zo 6 ponúk).' },
+      { pravidloId: 'r1', pridatNazov: 'Silikón', text: 'K „Penetrácia“ zvyčajne pridávate „Silikón“ (v 5 zo 6 ponúk).' },
     ])
     const v = pridanieZvycajne(r, pravidlo, cennik([PENETRACIA, SILIKON]), { bezneVymery: [], noveId: () => 'nova' })
     expect(v.pridane).toEqual([{ modul: 'm1', pocet: 1 }])

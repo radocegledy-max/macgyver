@@ -49,10 +49,10 @@ describe('texty obchodu', () => {
 
   it('hláška konfliktu s časom aj bez neho', () => {
     expect(textKonfliktu('nastavenia zákazky', 'Ján', '2026-11-11T08:00:00Z')).toBe(
-      'Nastavenia zákazky medzitým zmenil používateľ Ján 11. 11. 2026 o 09:00. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.',
+      'Nastavenia zákazky medzitým zmenil používateľ Ján 11. 11. 2026 o 09:00. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. Ak ju ešte chcete, spravte ju znova.',
     )
     expect(textKonfliktu('modul „Okná“', 'Ján', '')).toBe(
-      'Modul „Okná“ medzitým zmenil používateľ Ján. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.',
+      'Modul „Okná“ medzitým zmenil používateľ Ján. Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. Ak ju ešte chcete, spravte ju znova.',
     )
   })
 })
