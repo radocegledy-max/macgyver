@@ -1,6 +1,6 @@
 'use client'
 
-import { useAgentObrazovky, type RegistraciaObrazovky } from '@/components/agent/AgentKontext'
+import { useAgentAkJe, useAgentObrazovky, type RegistraciaObrazovky } from '@/components/agent/AgentKontext'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -51,7 +51,7 @@ import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
-import { KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
+import { BodCienVPaneli, KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
 import { suvislostiModulu } from '@/lib/konfigurator/dynamicky/suvislosti'
 import { maInuCenu, nacitanieCien, type CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
@@ -161,8 +161,7 @@ const TICHY_CIN = '-mx-2 flex min-h-11 items-center justify-between gap-2 rounde
  * sa neuplatní (ani upozornenie kontroly na IČ DPH klienta). Súčty počíta obchod (engine s platiteľom z rámu).
  */
 export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, admin, firma, texty = null, chybaHlavicky, zoSnimky = false, porovnanieVerzii = null, cenyCennika = null }: ObrazovkaPonukyProps) {
-  // panel Agent: texty pre klienta (text ponuky, e-mail, zhrnutie zmien medzi dvoma poslednými verziami)
-  useAgentObrazovky({ porovnanie: porovnanieVerzii })
+  const agent = useAgentAkJe()
   const router = useRouter()
   const obchod = useObchod()
   const konfiguratory = useKonfiguratoryZakazky()
@@ -213,6 +212,20 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
     [smieOdoslat, cenyCennika, kodyVPonuke, rozpocet, konfiguratory.definicie],
   )
   const nalezy = [...(smieOdoslatVerziu && chybaHlavicky ? nalezyHlavicky(chybaHlavicky, prenesenie, obsah.sucty.platitelDph) : []), ...(nalezCenyZakazky ? [nalezCenyZakazky] : [])]
+  /** „Načítať všetky“ z panela Agent: ten istý čin ako v Kontrole, veta s Vrátiť vo výsledku panela (obrazovka ostane). */
+  const nacitajCenyVPaneli = () => {
+    if (!cenyCennika || !agent) return
+    const n = nacitanieCien(obchod.stav().rozpocet, konfiguratory.definicie, cenyCennika, () => globalThis.crypto.randomUUID(), obsah.vPonuke.map((r) => r.kod))
+    if (n.operacie.length > 0 && agent.vykonajZmenu(n.operacie, oznamNacitaniaCien(n), 'Načítať všetky ceny z cenníka')) setHlasenie(null)
+  }
+
+  // panel Agent: texty pre klienta (text ponuky, e-mail, zhrnutie zmien medzi dvoma poslednými verziami) a bod cien
+  // tou istou vetou a tým istým činom ako v Kontrole (kolo k23 R7, fáza C) – oznam s Vrátiť je vo výsledku panela
+  const castiAgenta = useAgentObrazovky({
+    porovnanie: porovnanieVerzii,
+    pocet: nalezCenyZakazky ? 1 : 0,
+    casti: nalezCenyZakazky ? <BodCienVPaneli nalez={nalezCenyZakazky} onCin={nacitajCenyVPaneli} /> : null,
+  })
   // súvislosti prepojenia po miestnostiach (kolo k16 – podlaha 05 a pokládka v 01) a kolo k17 celá rodina (veci,
   // plochy, zhoda počtov, súvislosti zákazky): skok do konfigurátora, kde sa rieši; nič neblokuje PDF ani odoslanie
   const suvislosti = useMemo<NalezSuvislosti[]>(
@@ -580,6 +593,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       {dialog?.druh === 'prirazka' && <DialogPrirazky kod={dialog.kod} onZavri={() => setDialog(null)} />}
       {/* Ponuka nemá spodnú lištu – stav ukladania a hláška obchodu pri spodku okna (kolo k23 a-A2, a-A3) */}
       <PasUkladaniaSamostatny className="mt-6" />
+      {castiAgenta}
     </div>
   )
 }

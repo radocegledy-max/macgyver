@@ -95,6 +95,32 @@ function Nalez({ kluc, children, cin, popisCinu, skok }: { kluc: string; childre
 }
 
 /**
+ * Bod cien v paneli Agent na obrazovke Ponuka (kolo k23 R7, fáza C): tá istá veta a ten istý čin ako bod Kontroly pred
+ * odoslaním („1 položka má v cenníku inú cenu (+136,80 €).“ · Načítať všetky); oznam s Vrátiť je vo výsledku panela.
+ * Iba rozpracovaná verzia s úpravami (bod inak nevznikne).
+ */
+export function BodCienVPaneli({ nalez, onCin }: { nalez: NalezHlavicky; onCin: () => void }) {
+  return (
+    <section className="mt-6" aria-labelledby="rz-ceny-zakazky" data-rz="agent-bod-cien">
+      <h3 id="rz-ceny-zakazky" className="stitok-stlpca text-ink-2">
+        Ceny v zákazke
+      </h3>
+      <ul className="mt-1.5 overflow-hidden rounded-card border border-line">
+        <li data-nalez={nalez.kluc} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2 text-[14px]">
+          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-warn-soft text-xs font-extrabold text-warn-ink">
+            !
+          </span>
+          <span className="min-w-0 flex-1 basis-40">{nalez.text}</span>
+          <Button variant="secondary" size="sm" data-rz="agent-nacitat-ceny" onClick={onCin}>
+            {nalez.cin}
+          </Button>
+        </li>
+      </ul>
+    </section>
+  )
+}
+
+/**
  * Box **Kontrola pred odoslaním** (Vzhľad B §4.5, stĺpec vpravo od tabuľky ponuky): nadpis s počtom nálezov a pod ním
  * nálezy ako riadky – bodka upozornenia, čo chýba, a celý riadok je skok, ktorý to opraví: položky bez ceny / množstva a iné
  * upozornenia enginu → skok do konfigurátora na položku (`lib/konfigurator/skoky`), súčet splátok → platobné

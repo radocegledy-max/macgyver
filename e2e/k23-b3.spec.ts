@@ -247,6 +247,13 @@ test('b-B2: nová cena v cenníku – štítok „v cenníku už“, bod Kontrol
     const p = ponuka(page)
     const bod = p.kontrola.locator('[data-nalez="ceny"]')
     await expect(bod).toContainText(/\d+\s(položka má|položky majú|položiek má) v cenníku inú cenu \(\+[\d\s\u00a0\u202f]+,\d{2}\s€\)\.Načítať všetky/)
+    // ten istý bod raz aj v paneli Agent (R7, fáza C k23) – tá istá veta a čin
+    await nastrojeRamu(page).getByRole('button', { name: /^Agent/ }).first().click()
+    const vPaneli = panel(page).locator('[data-rz="agent-bod-cien"] [data-nalez="ceny"]')
+    await expect(vPaneli).toHaveCount(1)
+    await expect(vPaneli).toContainText(/\d+\s(položka má|položky majú|položiek má) v cenníku inú cenu \(\+[\d\s\u00a0\u202f]+,\d{2}\s€\)\.Načítať všetky/)
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
     const spoluPred = await p.spoluSDph.textContent()
     await bod.getByRole('button', { name: /^Načítať všetky/ }).click()
     const hlasenie = page.locator('[data-rz="hlasenie-ponuky"]')
