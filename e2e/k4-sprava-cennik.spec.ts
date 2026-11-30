@@ -382,7 +382,7 @@ test.describe('Admin', () => {
     expect(riadky).toHaveLength(2)
     expect(riadky[1]).toContain(kod)
 
-    // vzor z ponuky sa dá hneď naimportovať (náhľad 2 nové položky bez chýb – nepoužije sa)
+    // vzor z ponuky sa dá hneď načítať bez chýb; jeho dva ukážkové riadky náhľad vynechá s vetou (k23 b-C6)
     const [vzor] = await Promise.all([page.waitForEvent('download'), importExport(page, 'Stiahnuť vzor importu')])
     expect(vzor.suggestedFilename()).toBe('cennik-vzor-importu.xlsx')
     await importExport(page, 'Importovať z Excelu alebo CSV…')
@@ -391,7 +391,8 @@ test.describe('Admin', () => {
     await expect(pole).toHaveAttribute('type', 'file')
     await pole.setInputFiles({ name: vzor.suggestedFilename(), mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: readFileSync(await vzor.path()) })
     const nahlad = panel(page).locator('[data-rz="nahlad-importu"]')
-    await expect(nahlad.locator('[data-pocet="nove"] dd')).toHaveText('2')
+    await expect(nahlad.locator('[data-pocet="nove"] dd')).toHaveText('0')
+    await expect(nahlad.locator('[data-rz="ukazky-importu"]')).toHaveText(/^Toto sú ukážkové riadky zo vzoru – nepridajú sa: .+ \(ukážka\), .+ \(ukážka\)\.$/)
     await expect(nahlad.locator('[data-rz="import-chybne"]')).toHaveCount(0)
     await panel(page).getByRole('button', { name: 'Vybrať iný súbor' }).click()
 

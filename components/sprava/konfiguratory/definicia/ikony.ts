@@ -97,7 +97,7 @@ const NAZVY_IKON: Readonly<Record<string, string>> = {
   meter: 'meter – zameranie',
   prilba: 'prilba',
   protokol: 'protokol',
-  nastroj: 'kľúč – vlastná práca',
+  nastroj: 'kľúč',
   plus: 'plus',
   obrazok: 'obrázok',
   vrstvy: 'vrstvy',
