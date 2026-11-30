@@ -379,7 +379,9 @@ export const PRAVIDLA: readonly Pravidlo[] = [
 export type PotrebaPoznamky = { kod: string; veta: Vzor; nazov: string; hladat: Vzor; vec?: true }
 
 export const POTREBY_POZNAMOK: readonly PotrebaPoznamky[] = [
-  { kod: 'privod', veta: { vzory: ['privod'] }, nazov: 'elektrický prívod', hladat: { vzory: ['privod', 'kabel', 'istic', 'okruh', 'zapoj', 'pripoj'] }, vec: true },
+  // fáza C k22: aj vlastná položka „Zásuvka pre klimatizáciu“, „Vývod pre klimatizáciu“, „Napojenie klimatizácie“ (04 nemá
+  // dlaždicu prívodu – rozpočtár ho dáva vlastnou položkou); všeobecný kábel alebo zásuvka bez mena veci nestačí
+  { kod: 'privod', veta: { vzory: ['privod'] }, nazov: 'elektrický prívod', hladat: { vzory: ['privod', 'kabel', 'istic', 'okruh', 'zapoj', 'pripoj', 'napoj', 'vyvod', 'zasuv', 'elektr'] }, vec: true },
   // podhľad = sadrokartónový strop (01 „Sadrokartónový strop“ – „Montáž sádrokartónových stropov“)
   { kod: 'podhlad', veta: { vzory: ['podhlad'] }, nazov: 'podhľad', hladat: { vzory: ['podhlad', 'sadrokarton', 'sdk'], aj: ['podhlad', 'strop'] } },
 ]

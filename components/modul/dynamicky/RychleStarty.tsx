@@ -10,7 +10,7 @@ import { useDynamicky } from './KontextDynamicky'
 /**
  * Rýchle štarty (predloha `#rychly`, „Začnite jedným klikom“) – kým modul nemá žiadny výskyt (pôvodné položky sa
  * nerátajú): vedľajšie tlačidlá s ikonou, názvom a odhadom z enginu („30 položiek · 11 479 €“). Klik nastaví voľby
- * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním.
+ * štartu jednou dávkou (oznam „Nastavené: …“ s Vrátiť) a otvorí prvý krok. Na mobile vodorovný pás so zachytávaním (iba keď je v ňom karta na ťuknutie – inak karty pod sebou, fáza C k22).
  * Štart, ktorý pridá menej než v zákazke so šablónami firmy (vec nemá kam ísť, miestnosť nemá označenie svojej šablóny,
  * zákazka nemá miestnosti, iný konfigurátor nemá, podľa čoho – `nepridaneZoStartu`), povie pod sumou čo a prečo
  * a oznam po ťuku to zopakuje; štart, ktorý by nepridal nič, je stíšená karta bez kliku s vetou, čo treba urobiť
@@ -25,6 +25,10 @@ export function RychleStarty() {
   const starty = useMemo(() => rychleStarty(z), [z])
   if (starty.length === 0) return null
   const povodne = z.povodne ?? null
+  // fáza C k22 (axe scrollable-region-focusable): pás pod 768 px sa posúva iba vtedy, keď je v ňom aspoň jedna karta na
+  // ťuknutie (klávesnica sa naň dostane cez ňu); samé stíšené karty („Najprv pridajte miestnosť …“) idú pod seba
+  const posuvny = starty.some((s) => s.nedostupny === null)
+  const karta = posuvny ? 'shrink-0 basis-[78%] snap-start md:basis-auto' : ''
   return (
     <section aria-labelledby="rychle-starty" aria-describedby={povodne ? 'rychle-starty-povodne' : undefined} className="@container flex flex-col gap-2" data-rz="rychle-starty">
       <h2 id="rychle-starty" className="stitok-stlpca text-ink-2">
@@ -35,7 +39,9 @@ export function RychleStarty() {
           {vetaPovodnychStartu(povodne)}
         </p>
       )}
-      <div className={`-m-0.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto p-0.5 [scrollbar-width:none] md:grid md:overflow-visible ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 md:@min-[560px]:grid-cols-3'}`}>
+      <div
+        className={`-m-0.5 flex gap-2.5 p-0.5 md:grid md:overflow-visible ${posuvny ? 'snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]' : 'flex-col'} ${starty.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 md:@min-[560px]:grid-cols-3'}`}
+      >
         {starty.map((s) =>
           s.nedostupny !== null ? (
             // štart by nepridal nič (vec nemá kam ísť) – stíšená karta bez kliku, namiesto „0 položiek“ čo treba urobiť
@@ -44,7 +50,7 @@ export function RychleStarty() {
               data-rz="rychly-start"
               data-start={s.id}
               data-nedostupny=""
-              className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card-2 px-3.5 py-2.5 text-left ramik md:basis-auto"
+              className={`flex min-h-[62px] items-center gap-3 rounded-card bg-card-2 px-3.5 py-2.5 text-left ramik ${karta}`}
             >
               <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-card text-ink-2">
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
@@ -73,7 +79,7 @@ export function RychleStarty() {
               }}
               data-rz="rychly-start"
               data-start={s.id}
-              className="flex min-h-[62px] shrink-0 basis-[78%] snap-start items-center gap-3 rounded-card bg-card px-3.5 py-2.5 text-left ramik transition-shadow duration-150 hover:ramik-vybrany md:basis-auto"
+              className={`flex min-h-[62px] items-center gap-3 rounded-card bg-card px-3.5 py-2.5 text-left ramik transition-shadow duration-150 hover:ramik-vybrany ${karta}`}
             >
               <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
                 <Icon name={ikonaDlazdice(s.ikona)} size={20} />
