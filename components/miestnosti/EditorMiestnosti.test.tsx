@@ -85,4 +85,14 @@ describe('EditorMiestnosti', () => {
     expect(renderToStaticMarkup(<SuhrnMiestnosti miestnosti={MI} vypocet={V} />)).toContain('podlahy')
     expect(renderToStaticMarkup(<SuhrnMiestnosti miestnosti={[]} vypocet={V} />)).toBe('')
   })
+
+  it('nezvyčajne veľký rozmer: tichá veta s Opraviť; iba na čítanie bez Opraviť; bežný rozmer bez vety (kolo k23 a-B7)', () => {
+    const wc = mi('m2', 'WC', '148', '0.9')
+    const h = renderToStaticMarkup(<EditorMiestnosti miestnosti={[wc]} vypocet={V} sablona={SABLONA} upravy onZmena={nic} />)
+    expect(h).toContain('data-rz="nezvycajny-rozmer" data-rozmer="dlzka"')
+    expect(h).toContain('Dĺžka 148\u00A0m – nemysleli ste 1,48\u00A0m?')
+    expect(h).toContain('aria-label="Opraviť na 1,48 m (Dĺžka – WC)"')
+    expect(renderToStaticMarkup(<EditorMiestnosti miestnosti={[wc]} vypocet={V} sablona={SABLONA} upravy={false} onZmena={nic} />)).not.toContain('Opraviť')
+    expect(html()).not.toContain('nezvycajny-rozmer')
+  })
 })

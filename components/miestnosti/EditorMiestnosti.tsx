@@ -15,17 +15,22 @@ import { useObchodAkJe } from '@/lib/store/react'
 import {
   cipySablony,
   nazovPoOpusteni,
+  nezvyclajnyRozmer,
   odobratie,
+  opravaRozmeru,
   pridanieVlastnej,
   pridanieZoSablony,
   stitokMiestnosti,
   suhrnMiestnosti,
   textPola,
+  textRozmeruPola,
   textVzorca,
+  vetaRozmeru,
   vypocetRiadku,
   zmenaCisla,
   zmenaNazvu,
   type CiselnePoleMiestnosti,
+  type RozmerMiestnosti,
 } from './miestnosti'
 
 export type EditorMiestnostiProps = {
@@ -67,6 +72,13 @@ const POLIA: readonly { pole: CiselnePoleMiestnosti; popis: string; jednotka: st
   { pole: 'okna', popis: 'Okná', jednotka: 'ks' },
 ]
 
+const ROZMERY: readonly RozmerMiestnosti[] = ['dlzka', 'sirka', 'vyska']
+const POPIS_ROZMERU: Record<RozmerMiestnosti, string> = { dlzka: 'Dĺžka', sirka: 'Šírka', vyska: 'Výška' }
+
+/** Tichý čin vo vete pod riadkom („Opraviť“): podčiarknutý, cieľ dotyku 44 px bez zvýšenia riadku. */
+const CIN_VETY =
+  '-my-3 inline-flex min-h-11 items-center rounded-lg px-1 font-bold text-ink-2 underline decoration-1 underline-offset-4 transition-colors duration-150 hover:bg-card-2 hover:text-ink'
+
 /** Značka histórie písania do jedného poľa (rovnaká značka = jeden krok Vrátiť zmenu). */
 const znackaPola = (kod: string, pole: string) => `miestnost:${kod}:${pole}`
 
@@ -99,6 +111,9 @@ export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti
  * - **vzorec** pod tabuľkou s konštantami verzie;
  * - **zbalený** stav: súhrn a štítky miestností; iba na čítanie bez pridania, ✕ a s poľami `readonly`.
  * Pod 620 px šírky editora (container query) sú polia s popisom pod sebou, nič nepreteká, ciele majú 44 px.
+ * Kolo k23 a-B7: nezvyčajne veľký rozmer (dĺžka / šírka nad 15 m, výška nad 5 m – `HRANICE_ROZMERU`) dostane pod
+ * riadkom tichú vetu „Dĺžka 148 m – nemysleli ste 1,48 m? · Opraviť“; Opraviť je jedna zmena s Vrátiť (oznam pri
+ * spodnej lište), nič neblokuje.
  */
 export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena, zbalene = false, suhrn = true }: EditorMiestnostiProps) {
   const id = useId()
@@ -248,7 +263,9 @@ type PropsRiadku = {
 
 /** Riadok miestnosti: názov, päť čísel s jednotkou, ✕ a tichý výpočet z enginu pod nimi. */
 function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: PropsRiadku) {
+  const obchod = useObchodAkJe()
   const vypocetR = vypocetRiadku(m, vypocet)
+  const nezvycajne = ROZMERY.flatMap((p) => nezvyclajnyRozmer(m, p) ?? [])
   const nazov = m.nazov.trim() || `${poradie}. miestnosť`
   // výpočet pod riadkom sa pri písaní rozmeru ticho zvýrazní (pole, do ktorého sa píše, je v inom prvku)
   const vypocetRef = useZvyraznenie<HTMLParagraphElement>(`vypocet:${m.kod}`, vypocetR ? vypocetR.map((c) => c.hodnota).join('|') : '')
@@ -273,6 +290,34 @@ function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: Pr
       ) : (
         <span aria-hidden="true" className="hidden @min-[620px]:block" />
       )}
+      {nezvycajne.map((n) => {
+        const navrh = n.navrh
+        return (
+          <p key={n.pole} data-rz="nezvycajny-rozmer" data-rozmer={n.pole} className="col-span-full flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-ink-2 num">
+            <span>
+              {POPIS_ROZMERU[n.pole]} {vetaRozmeru(n)}
+            </span>
+            {upravy && navrh !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  aria-label={`Opraviť na ${textRozmeruPola(navrh)} m (${POPIS_ROZMERU[n.pole]} – ${nazov})`}
+                  onClick={() => {
+                    onZmena([opravaRozmeru(m, { ...n, navrh })])
+                    obchod?.ohlas(`Opravené: ${nazov} – ${POPIS_ROZMERU[n.pole].toLowerCase()} ${textRozmeruPola(navrh)} m`)
+                    // Opraviť zanikne – focus späť do poľa rozmeru
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-miestnost="${m.kod}"] [data-pole="${n.pole}"]`)?.focus())
+                  }}
+                  className={CIN_VETY}
+                >
+                  Opraviť
+                </button>
+              </>
+            )}
+          </p>
+        )
+      })}
       <p ref={vypocetRef} data-rz="vypocet-miestnosti" className="col-span-full -mx-1 rounded-md px-1 text-xs font-medium text-ink-2 num [&_strong]:font-bold [&_strong]:text-ink">
         {vypocetR ? (
           vypocetR.map((c, i) => (

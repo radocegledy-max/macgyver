@@ -162,6 +162,48 @@ export function nazovPoOpusteni(m: Miestnost, povodny: string, poradie: number):
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Nezvyčajne veľký rozmer (kolo k23 a-B7) – „148“ z pásma v centimetroch do poľa v metroch
+// ---------------------------------------------------------------------------------------------------------------
+
+export type RozmerMiestnosti = 'dlzka' | 'sirka' | 'vyska'
+
+/**
+ * Od koľkých metrov je rozmer miestnosti nezvyčajný: dĺžka a šírka 15 m (aj veľká obývačka s kuchyňou v byte či dome
+ * má do ~12 m; 15 m už je sála alebo hala – a „148“ cm, „90“ cm či „485“ cm zapísané do poľa v metroch sú vždy nad
+ * tým), výška 5 m (bežná izba 2,4 – 3,2 m, podkrovie či starší byt do ~4,5 m; „260“ cm je nad tým). Iba tichá veta,
+ * nič neblokuje – skutočne veľkú miestnosť rozpočtár nechá tak.
+ */
+export const HRANICE_ROZMERU: Readonly<Record<RozmerMiestnosti, number>> = { dlzka: 15, sirka: 15, vyska: 5 }
+
+export type NezvyclajnyRozmer = {
+  pole: RozmerMiestnosti
+  /** zadaný rozmer v m */
+  hodnota: Cislo
+  /** čo asi myslel – v centimetroch (÷ 100), inak v milimetroch (÷ 1 000); null = ani jedno nesedí */
+  navrh: Cislo | null
+}
+
+/** Rozmer miestnosti nad hranicou (`HRANICE_ROZMERU`) s návrhom, čo asi rozpočtár myslel; inak null. */
+export function nezvyclajnyRozmer(m: Pick<Miestnost, RozmerMiestnosti>, pole: RozmerMiestnosti): NezvyclajnyRozmer | null {
+  const x = m[pole]
+  const hranica = HRANICE_ROZMERU[pole]
+  if (x === null || d(x).lte(hranica)) return null
+  const navrh = [100, 1000].map((delitel) => naPresnost(String(d(x).div(delitel)), 'mnozstvo')).find((n) => d(n).lte(hranica) && !d(n).isZero())
+  return { pole, hodnota: x, navrh: navrh ?? null }
+}
+
+/** „148 m – nemysleli ste 1,48 m?“; bez návrhu „148 000 m je nezvyčajne veľa – rozmery sú v metroch.“ */
+export function vetaRozmeru(n: NezvyclajnyRozmer): string {
+  const m = (x: Cislo) => `${fcislo(x, 0, 3)}${NB}m`
+  return n.navrh ? `${m(n.hodnota)} – nemysleli ste ${m(n.navrh)}?` : `${m(n.hodnota)} je nezvyčajne veľa – rozmery sú v metroch.`
+}
+
+/** Oprava na návrh – jedna zmena (jeden krok Vrátiť zmenu). */
+export function opravaRozmeru(m: Pick<Miestnost, 'kod'>, n: NezvyclajnyRozmer & { navrh: Cislo }): Operacia {
+  return { typ: 'miestnost.uprav', kod: m.kod, zmeny: { [n.pole]: n.navrh } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Texty
 // ---------------------------------------------------------------------------------------------------------------
 

@@ -65,6 +65,20 @@ export type Stitok = {
   trieda: string
 }
 
+/**
+ * Riadok s predajnou cenou (napr. pevnou), ale bez nákupu: do súčtu sa neráta (výpočet `lib/kalkulacia` sa nemení –
+ * kolo k23 R5), obrazovka však nesmie tvrdiť „bez ceny“ – cena je zadaná, chýba nákup (a-A1).
+ */
+export function chybaNakup(v: Pick<VysledokPolozky, 'bezCeny' | 'predajMj' | 'nakupMj'>): boolean {
+  return v.bezCeny && v.predajMj !== null && v.nakupMj === null
+}
+
+/** Štítok riadku s cenou bez nákupu (namiesto „bez ceny“). */
+export const STITOK_CHYBA_NAKUP = 'chýba nákup – bez neho sa riadok neráta'
+
+/** Veta formulára „Doplniť cenu“, keď je predaj zadaný a chýba nákup (pri „Pevná predajná“ – a-A1). */
+export const VETA_CHYBA_NAKUP = 'Bez nákupu sa riadok do súčtu neráta – doplňte aj Nákup / MJ.'
+
 /** Štítok pod názvom položky (Vzhľad B – `Chip`: 24 px, polomer 8 px, 12 px / 800). */
 const CHIP = 'inline-flex min-h-6 items-center rounded-lg px-2 py-0.5 text-xs font-extrabold '
 const CHIP_AKCENT = CHIP + 'bg-accent-soft text-accent-ink'
@@ -96,7 +110,7 @@ export function stitkyRiadku(
   if (jeGenerovany(p)) {
     stitok('zKonfiguratora', 'z konfigurátora', CHIP_AKCENT)
     if (p.rezim === 'fixed') stitok('pevnaCena', 'pevná predajná cena', CHIP_NEUTRALNY)
-    if (v.bezCeny) stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
+    if (v.bezCeny) stitok('bezCeny', chybaNakup(v) ? STITOK_CHYBA_NAKUP : 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
     out.push({ druh: 'vKonfiguratore', text: upravy ? 'Upraviť v konfigurátore' : 'Zobraziť v konfigurátore', tlacidlo: true, trieda: v.bezCeny ? TLACIDLO_CENY : TLACIDLO_VAZBY })
     return out
   }
@@ -114,7 +128,8 @@ export function stitkyRiadku(
     tlacidlo('zapocitat', 'započítať do súčtu', TLACIDLO_VAZBY)
   }
   if (v.bezCeny) {
-    stitok('bezCeny', 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
+    // cena zadaná, chýba nákup – pravdivá veta namiesto „bez ceny“ (kolo k23 a-A1)
+    stitok('bezCeny', chybaNakup(v) ? STITOK_CHYBA_NAKUP : 'bez ceny', CHIP + 'bg-warn-soft text-warn-ink')
     tlacidlo('doplnitCenu', 'Doplniť cenu', TLACIDLO_CENY)
   }
   return out
