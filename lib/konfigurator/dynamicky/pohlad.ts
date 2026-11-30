@@ -19,6 +19,7 @@ import {
   jeViditelny,
   katalogCeny,
   kdeVyskytu,
+  maCenu,
   klucAko,
   klucPrepisu,
   kratkyPopis,
@@ -323,6 +324,17 @@ export function stitokCeny(zdroj: ZdrojCeny): StitokCeny {
   return { text: TEXT_ZDROJA[zdroj], ton: zdroj === 'chyba' ? 'upozornenie' : zdroj === 'cennik' ? 'accent' : 'neutral' }
 }
 
+/**
+ * Štítok pôvodu ceny v zákazke (kolo k23 R7 – b-B2): cena „príklad“ zo snímky, ktorú dnešný cenník (`cenyDefinicie`)
+ * už má skutočnú, povie „v cenníku už 638,40 €“ (predaj pri prirážke konfigurátora – to isté dá „Načítať aktuálne ceny“);
+ * inak `stitokCeny`. Čitateľ (bez cien cenníka) vidí „príklad“.
+ */
+export function stitokZdroja(z: Pick<ZakladPohladu, 'cenyDefinicie' | 'prirazka' | 'definicia'>, zdroj: ZdrojCeny, katalog: Uuid | null): StitokCeny {
+  const dnes = zdroj === 'priklad' && katalog !== null && z.cenyDefinicie ? z.cenyDefinicie[katalog] : undefined
+  const predaj = dnes && !dnes.priklad && maCenu(dnes) ? predajKatalogu(katalog, z.cenyDefinicie ?? {}, z.prirazka, zCennika(z)) : null
+  return predaj === null ? stitokCeny(zdroj) : { text: `v cenníku už ${eur(predaj)}`, ton: 'neutral' }
+}
+
 /** Cena v hlavičke dlaždice: „od 42,00 € / m²“, „4,80 € / m²“, „75,00 €“ alebo štítok „bez ceny“. */
 export type CenaHlavicky = {
   text: string
@@ -561,7 +573,7 @@ export function cenaPohladu(z: ZakladPohladu, cena: CenaVyskytu, mj: string): Ce
   return {
     kluc: cena.kluc,
     zdroj: cena.zdroj,
-    stitok: stitokCeny(cena.zdroj),
+    stitok: stitokZdroja(z, cena.zdroj, cena.katalog),
     popis: cena.popis,
     povodne: cena.zdroj === 'upravene' && predajK !== null ? `pôvodne ${eur(predajK)}` : null,
     predajMj,
@@ -606,10 +618,15 @@ export function cenaMjNaObrazovke(predajMj: Cislo): string {
   return `${fpr(cislo(d(predajMj).toDecimalPlaces(4, D.ROUND_HALF_UP)))}${NB}€`
 }
 
+/**
+ * Súčasti výskytu v „Z čoho sa to skladá“: s množstvom alebo upraviteľné. Súčasť s nesplnenou podmienkou (`uplatnena:
+ * false` – tienidlá iba pri svietidle s tienidlami) sa neukáže: nič nevyrobí a jej prepínač by nič nezmenil (kolo k23
+ * a-B1).
+ */
 export function sucastiPohladu(z: ZakladPohladu, sucasti: readonly SucastVyskytu[]): SucastPohladu[] {
   const ceny = cenyOdhadu(z.konfig, z.cenyDefinicie)
   return sucasti
-    .filter((s) => d(s.mnozstvo).gt(0) || s.upravitelna)
+    .filter((s) => s.uplatnena !== false && (d(s.mnozstvo).gt(0) || s.upravitelna))
     .map((s) => {
       const prepis = z.konfig.prepisyCien[s.klucCeny] ?? null
       const r = riadokCeny(s.katalog, prepis, ceny, z.prirazka, { mnozstvo: s.mnozstvo, predajZCennika: zCennika(z) })
@@ -1607,6 +1624,11 @@ export type NoveMiestnosti = { kody: string[]; ciele: CielNovejMiestnosti[] }
  * to bol „celý byt“). Nové miestnosti musia byť v poradí zákazky za všetkými použitými a je ich menej (fáza C k19 – inak
  * je to výber časti bytu, napr. práce iba v Kúpeľni a WC). Úmyselne vynechaná miestnosť (maľba bez kúpeľne – kúpeľňa je v obklade) je v inom výskyte, preto
  * sa nehlási; konfigurátor, ktorý nič nemá, ani výber časti bytu tiež nie. Nič také = null.
+ *
+ * Kolo k23 a-B2: výskyt, ktorého miestnosti sú **presne** výber miestností, s ktorým výskyt tej dlaždice vzniká
+ * (`vyberyVzniku` – predvolené miestnosti dlaždice alebo výber výskytu rýchleho štartu) nad dnešnými miestnosťami
+ * zákazky, nič nezmeškal: nová miestnosť by doň nepatrila, ani keby bola v zákazke od začiatku (dlažba v mokrých
+ * miestnostiach a Chodba). Čas vzniku výskytu ani miestnosti voľby nenesú – rozhoduje tvar definície.
  */
 export function noveMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti'>): NoveMiestnosti | null {
   if (z.miestnosti.length < 3) return null
@@ -1627,12 +1649,31 @@ export function noveMiestnosti(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | '
   const posledna = zoradene.findLastIndex((m) => pouzite.has(m.kod))
   if (zoradene.some((m, i) => i < posledna && !pouzite.has(m.kod)) || kody.length >= ostatne.length) return null
   const ciele: CielNovejMiestnosti[] = []
+  const dnes = new Set(zoradene.map((m) => m.kod))
   for (const x of dlazdiceModulu(z.definicia, z.konfig)) {
     const s = z.konfig.dlazdice[x.dlazdica.id]
     if (x.dlazdica.mnozstvo.druh !== 'miestnosti' || !s?.zapnuta) continue
-    for (const v of s.vyskyty) if (v.vlastne === null && ostatne.every((kod) => v.miestnosti.includes(kod))) ciele.push({ dlazdica: x.dlazdica.id, vyskyt: v.id })
+    const vybery = vyberyVzniku(z.definicia, x.dlazdica, z.miestnosti)
+    for (const v of s.vyskyty) {
+      if (v.vlastne !== null || !ostatne.every((kod) => v.miestnosti.includes(kod))) continue
+      const miestnosti = new Set(v.miestnosti.filter((kod) => dnes.has(kod)))
+      if (vybery.some((vyber) => vyber.size === miestnosti.size && [...vyber].every((kod) => miestnosti.has(kod)))) continue
+      ciele.push({ dlazdica: x.dlazdica.id, vyskyt: v.id })
+    }
   }
   return ciele.length === 0 ? null : { kody, ciele }
+}
+
+/**
+ * Výbery miestností, s ktorými výskyt dlaždice vzniká, nad dnešnými miestnosťami zákazky (kolo k23 a-B2): predvolené
+ * miestnosti dlaždice (zdroj z miestností) a výbery výskytov rýchlych štartov s touto dlaždicou; prázdne výbery nie.
+ */
+export function vyberyVzniku(definicia: DefiniciaKonfiguratora, dl: Dlazdica, miestnosti: readonly Miestnost[]): Set<string>[] {
+  const vybery = [
+    ...(dl.mnozstvo.druh === 'miestnosti' ? [dl.mnozstvo.predvoleneMiestnosti] : []),
+    ...definicia.rychleStarty.flatMap((s) => s.vyskyty.flatMap((vs) => (vs.dlazdica === dl.id && vs.miestnosti !== null ? [vs.miestnosti] : []))),
+  ]
+  return vybery.map((vyber) => new Set(vyberMiestnosti(vyber, miestnosti))).filter((x) => x.size > 0)
 }
 
 /** Pás novej miestnosti: veta, text tlačidla, kódy miestností a výskyty, do ktorých sa pridajú. */
@@ -2562,7 +2603,7 @@ const jednotkaVeliciny = (v: string) => (v === 'obvod' || v === 'obvodBezDveri' 
 export type KartaPohladu = {
   volba: Id
   nazov: string
-  /** „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“; vlastná voľba „vlastná podlaha · zadaná v tejto zákazke“ */
+  /** „EGGER · Dub Lausanne svetlý · 1292 × 193 × 10 mm“; vlastná voľba „vlastná voľba · zadaná v tejto zákazke“ (kolo k23 a-C3) */
   popis: string
   /** „21,71 € / m²“; bez ceny „— / m²“ */
   cena: string
@@ -2616,11 +2657,12 @@ export function kartyVolieb(z: ZakladPohladu, dl: Dlazdica, gen: Pick<VysledokGe
     return {
       volba: v.id,
       nazov: v.nazov,
-      popis: vlastna ? `vlastná ${malym(p.nazov)} · zadaná v tejto zákazke` : udajePolozky(polozka),
+      // „vlastná voľba“ – rod názvu parametra („obklad“, „podlaha“) by chcel slovník (kolo k23 a-C3)
+      popis: vlastna ? 'vlastná voľba · zadaná v tejto zákazke' : udajePolozky(polozka),
       cena: `${c === null ? '—' : eur(vec && kus ? kus.zaokruhlene : c)} / ${mj}`,
       presne: c4 !== null && c4.decimalPlaces() > 2 ? `Presne ${fcislo(vec ? cislo(c4) : (c as Cislo), 2, 4)}${NB}€ / ${mj}` : null,
       // karta veci, ktorej cenu nesú súčasti (voľba bez položky): štítok podľa ceny kusu
-      stitok: vlastna ? { text: 'vlastná', ton: 'neutral' } : stitokCeny(vec && katalog === null ? (kus === null ? 'chyba' : 'cennik') : zdroj),
+      stitok: vlastna ? { text: 'vlastná', ton: 'neutral' } : vec && katalog === null ? stitokCeny(kus === null ? 'chyba' : 'cennik') : stitokZdroja(z, zdroj, katalog),
       obrazok: polozka?.obrazok ?? null,
       vlastna,
       vyskyt: vyskyt?.id ?? null,
