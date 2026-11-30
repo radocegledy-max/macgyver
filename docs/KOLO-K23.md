@@ -116,6 +116,20 @@ Nerobí sa (nápady pre zadávateľa a ďalšie kolá):
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B3
+
+Balík B3 (vetva `k23-b3`): konfigurátory a ceny v zákazke (a-B1, a-B2, a-B9, a-B10, a-C3, b-B2, b-C1, b-C2, b-C3,
+Kontrola z a-A1).
+
+| nález | zadanie | čo je postavené | prečo |
+|---|---|---|---|
+| a-B2 | pás iba pri miestnosti pridanej po výskyte – „podľa času vzniku miestnosti a výskytu alebo podľa poradia zmien“ | dáta čas vzniku výskytu nenesú: výskyt má náhodné UUID a žiadny čas, miestnosť na klientovi nemá `vytvorene` (iba v DB), poradie zmien je iba v AuditLogu po častiach. Rozhoduje preto tvar definície (`vyberyVzniku`): výskyt, ktorého miestnosti sú **presne** výber, s ktorým výskyt tej dlaždice vzniká (predvolené miestnosti dlaždice alebo výber výskytu rýchleho štartu) nad dnešnými miestnosťami, nič nezmeškal – dlažba v mokrých miestnostiach a Chodba bez pásu. Inak pravidlo k19 A5 ako doteraz (celý byt a nová miestnosť na konci; mokrá miestnosť pridaná po štarte „Kúpeľňa“ pás má) | čas by chcel nové pole vo voľbách alebo čítanie AuditLogu pri každej obrazovke; miestnosť zámerne vynechaná zo všetkých prác sa hlási ďalej (ako k19) |
+| a-B10 | závislú kartu naviazať na nový výskyt toho istého kroku a dlaždice v tých istých miestnostiach, inak oznam s odkazom | previazanie (`operaciePreviazania`) vie starý výskyt iba z volieb pred zmenou: v tej istej dávke alebo po „Začať odznova“ v tej istej obrazovke (obrazovka si voľby spred neho pamätá) – štart potom karty 09 naviaže a oznam povie „… sa Dlažba a Obklad rátajú z nových plôch“ (jedna dávka, jedno Vrátiť). Po obnovení stránky sa nepreviaže nič (09 drží iba id zaniknutého výskytu) – oznam štartu aj „Začať odznova“ povie „V konfigurátore … sú bez plôch: …“. Odkaz „Otvoriť konfigurátor …“ je v páse nad krokmi 01 (`PasPlochInde`), ktorý ostáva, kým karty plochy nemajú – oznam má iba jednu akciu (Vrátiť) | výstup existujúcich zákaziek sa nemení: väzba sa mení iba v dávke, ktorú spustí rozpočtár, nikdy pri načítaní; previazanie bez známych miestností starého výskytu by potichu menilo iný konfigurátor |
+| b-B2 | bod „N položiek má v cenníku inú cenu (±X €) · Načítať všetky“ v Kontrole a v paneli Agent | N = riadky zákazky s iným predajom / MJ, X = súčet zmien súm konfigurátorov (engine pred a po načítaní), iba konfigurátory v ponuke a rozpracovaná verzia s úpravami (`cenyCennikaZakazky` – odoslaná null). Cena „príklad“, ktorú cenník potvrdil bez zmeny sumy: „N položiek má v cenníku už skutočnú cenu namiesto „príklad““. Dnešný cenník sa načíta pri otvorení Ponuky. Panel Agent body Kontroly z pohľadu nepreberá (iba obrazovka Ponuka) – bod v paneli nie je | panel Agent je územie B2; doplniť ho je jedno volanie `nalezCien(nacitanieCien(…))` |
+| b-C1 | oznam po načítaní menuje zmeny, bez zmeny „Ceny sú aktuálne – nič sa nezmenilo“ | „Načítať aktuálne ceny“ v ⋯ ide cestou `nacitanieCien` – bez zmeny sa nič neuloží a oznam je bez Vrátiť; „Ceny „príklad“ potvrdil cenník – suma sa nezmenila.“, keď sa zmenil iba príznak príkladu (k7 E2E upravený) | Vrátiť pri nezmenenej zákazke by vracalo nič |
+| b-C3 | História nezapíše pole bez zmeny; nájsť, kde vzniká zápis | zápis vzniká v `lib/data/jadro/ukladanie.ts` (polia položky po `zmenenePolia`); vlastná prirážka riadku s predajom z cenníka sa po novom nákupe naozaj pohne o milióntiny (predaj zaokrúhlený na 4 miesta). AuditLog nezapíše číselné pole **generovaného** riadku, ktoré sa nezmenilo na presnosť Histórie (`hodnotaPola`); riadok sa uloží celý, ručné riadky ako doteraz | súbor mimo územia balíkov – zmena je jedna podmienka pri zápise |
+| a-B9 | tichý bod „Klient má platné IČ DPH … · Zapnúť“ | iba slovenské IČ DPH („SK…“ – `jeSlovenskeIcDph`), firma zákazky platiteľ DPH a bez prenesenia; bod nebrzdí „Ponuka je pripravená“, je pod nálezmi bez bodky upozornenia; Zapnúť = `zmenaPrenesenia` s Vrátiť (hlásenie pri hlavičke) | prenesenie podľa § 69 ods. 12 sa týka tuzemského odberateľa |
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky): `K23/p/NALEZY.md` (a-) a `K23/p2/NALEZY.md` (b-).
