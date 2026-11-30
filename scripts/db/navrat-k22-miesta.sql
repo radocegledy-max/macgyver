@@ -1,4 +1,4 @@
--- Návrat z vydania kola k22 (alebo novšieho) na vydanie spred k22 (napr. 20261129-202411-069432e) – docs/NASADENIE.md
+-- Návrat z vydania kola k22 (alebo novšieho) na vydanie spred k22 (napr. 20261129-202410-069432e) – docs/NASADENIE.md
 -- „Kolo k22“. Skript uložený od k22 nesie v kroku rýchleho štartu pole start.miesta (k22 A1 – kde boli kusy vecí
 -- v pôvodnej zákazke). Staré vydanie má schému krokov strictObject a taký skript neprečíta (skript sa nespustí, Správa
 -- ho ukáže na opravu). Tento skript pole odstráni zo skriptov firmy, z krokov prijatých príkazov AI (podklad

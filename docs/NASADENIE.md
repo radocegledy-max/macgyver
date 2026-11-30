@@ -391,7 +391,7 @@ ponúk (predtým „Ponuka-2026-005-1-v1.pdf“). Zápisy, ktoré k22 robí inak
   počty „Kúpeľňa“, „Mokrá miestnosť“ (nie „kupelna“); cenník na mobile s predajom pod názvom; Zvyklosti povedia, z čoho sa
   učia; AI a kredit s rozpisom nákladu podľa účelu a nadpisom, ktorý mu neprotirečí.
 
-**Návrat na vydanie pred k22 (`20261129-202411-069432e`):** `scripts/navrat.sh 20261129-202411-069432e` **bez obnovy
+**Návrat na vydanie pred k22 (`20261129-202410-069432e`):** `scripts/navrat.sh 20261129-202410-069432e` **bez obnovy
 databázy, ale s jedným krokom nad dátami skriptov**. Staré vydanie má schému krokov skriptu `strictObject` – skript
 uložený od k22 s `start.miesta` neprečíta (overené: schéma krokov zo 069432e nad skriptom uloženým v k22 vráti „neplatný
 dokument“ – skript by sa nespustil a Správa by ho ukázala na opravu; po odstránení poľa ho prečíta). Preto **pred
