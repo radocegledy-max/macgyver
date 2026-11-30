@@ -1328,6 +1328,11 @@ function vecZmeny(cast: string, k: KontextPrikazu): VecZmeny[] {
   return out
 }
 
+/** Dlaždica má parameter s voľbami pre „zmeň … na …“ (vlastná položka ani dlaždica bez parametrov nie). */
+function maVolby(id: string, k: KontextPrikazu): boolean {
+  return (k.zmeny ?? []).some((x) => x.id === id && x.parametre.some((p) => (p.volby?.length ?? 0) > 0))
+}
+
 /** Cieľ zmeny pre vybrané veci: voľba (najsilnejšia zhoda, remízu rozhodne presný názov) alebo číslo. */
 function cieleZmeny(na: string, veci: readonly VecZmeny[], k: KontextPrikazu): CielZmeny[] {
   const cislo = cisloCiela(na)
@@ -1406,8 +1411,20 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
   }
   // dlaždica menovaná názvom má prednosť pred dlaždicou iba s takým parametrom („výkon klimatizácie“)
   const max = Math.max(...zapnute.map((v) => v.skore))
-  const najlepsie = zapnute.filter((v) => v.skore === max)
-  const ciele = cieleZmeny(formatCiela(na.join(' ')), najlepsie, k)
+  let najlepsie = zapnute.filter((v) => v.skore === max)
+  const naCiel = formatCiela(na.join(' '))
+  let ciele = cieleZmeny(naCiel, najlepsie, k)
+  // kolo k23 (a-B4): dlaždica bez parametra s voľbami (vlastná položka „Bidet závesný s batériou“ – slovo z názvu) nie je
+  // cieľ „zmeň … na <voľba>“, keď inú zapnutú dlaždicu príkaz menuje parametrom s takou voľbou („batériu“ = Batéria
+  // umývadla); keď voľbu má viac dlaždíc, ostáva otázka čipmi ako doteraz
+  if (ciele.length === 0 && !najlepsie.some((v) => maVolby(v.id, k))) {
+    const ine = zapnute.filter((v) => !najlepsie.includes(v) && maVolby(v.id, k))
+    const cieleIne = ine.length > 0 ? cieleZmeny(naCiel, ine, k).filter((c) => c.druh === 'volba') : []
+    if (cieleIne.length > 0) {
+      najlepsie = ine.filter((v) => cieleIne.some((c) => c.dlazdica === v.id))
+      ciele = cieleIne
+    }
+  }
   const jeden = ciele.length === 1 ? (ciele[0] as CielZmeny) : null
   return {
     ...zaklad,
