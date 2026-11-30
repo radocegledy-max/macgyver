@@ -122,7 +122,7 @@ describe('AI a generované riadky dynamického konfigurátora', () => {
     expect(obchod.pridajNavrh({ id: navrh.id, zdroj: 'ai', nazov: navrh.nazov, operacie: navrh.operacie })).toEqual({ ok: true })
     expect(obchod.prijmiNavrh(navrh.id)).toEqual({ ok: true })
     await obchod.cakajNaUlozenie()
-    expect(obchod.stav().hlaska).toEqual({ druh: 'zamietnute', text: CHYBA_GENEROVANEHO })
+    expect(obchod.stav().hlaska).toEqual({ druh: 'zamietnute', text: CHYBA_GENEROVANEHO, dovod: 'neplatne' })
     expect(CHYBA_GENEROVANEHO).toBe('Riadok vzniká z voľby konfigurátora – zmeňte voľbu.')
     // obchod sa vrátil na stav servera, v DB nič, návrh ďalej čaká (neprijatý)
     expect(obchod.stav().rozpocet.moduly.find((m) => m.kod === 'stavba-praca')!.polozky.find((p) => p.id === kovanie.id)!.nakupMj).toBeNull()

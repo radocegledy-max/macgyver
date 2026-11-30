@@ -11,6 +11,7 @@ import { TRASY } from '@/lib/moduly'
 import { KruhKroku, ObsahPanela, type BocnyPanelProps } from './BocnyPanel'
 import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, stavKroku, type CisloKroku } from './kroky'
 import { Logo } from './Logo'
+import { UpravovaliAj } from './UpravovaliAj'
 import { usePrvyKonfigurator } from './useKrokyZakazky'
 
 /** Šírka, od ktorej je bočný panel (lg, 1 024 px) – zásuvka sa pri nej zavrie. */
@@ -83,6 +84,8 @@ export function HornaListaMobil(props: BocnyPanelProps) {
             <span className="sr-only">Ponuka</span>
           </button>
         </div>
+        {/* kto zákazku pred chvíľou upravoval (kolo k23 a-A3) – tichý riadok pod názvom zákazky na celú šírku lišty */}
+        {vZakazke && <UpravovaliAj zakazkaId={props.zakazka?.id ?? null} className="-mt-1 px-4 pb-2 text-xs font-semibold leading-[1.35] text-panel-ink-2 md:px-6" />}
         {vZakazke && <PasKrokov />}
       </header>
       {otvorena && (

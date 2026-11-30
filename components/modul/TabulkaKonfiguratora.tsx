@@ -20,6 +20,7 @@ import { oznamCitacke } from './oznamenie'
 import { SectionCard } from './SectionCard'
 import { TRIEDA_NADPISU } from './Skladanie'
 import { ModulBezSekcii, PridatSekciu, useSpravaSekcii } from './SpravaSekcii'
+import { PasUkladaniaSamostatny } from '@/components/ram/PasUkladania'
 import { StavUkladania, TichyStavUkladania } from './StavUkladania'
 import { UpozorneniePrirazky } from './UpozorneniePrirazky'
 import { VymeryBytu } from './VymeraChip'
@@ -226,6 +227,8 @@ export function TabulkaKonfiguratora() {
       ) : (
         <ModulBezSekcii sprava={sprava} upravy={upravy} />
       )}
+      {/* Tabuľka nemá spodnú lištu – stav ukladania a hláška obchodu pri spodku okna (kolo k23 a-A2, a-A3) */}
+      <PasUkladaniaSamostatny className="mt-6" />
     </Stranka>
   )
 }

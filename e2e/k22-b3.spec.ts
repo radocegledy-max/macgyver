@@ -289,13 +289,13 @@ test('C6: číslo na dlaždici kroku 1; kontext „Skladanie · 07 Okná · 6. z
 
   // vypnutý 06: spodná lišta ako ostatné – Späť na 05, Ďalej na 07
   await otvorStranku(page, '/modul/kamenarstvo')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je v zákazke vypnutý')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento konfigurátor je vypnutý')
   const s = spodnaLista(page)
   await expect(s.dalej).toHaveAccessibleName('Ďalej: Okná')
   await expect(s.dalej).toHaveAttribute('href', '/modul/okna')
   await expect(s.spat).toHaveAttribute('href', '/modul/podlaha?krok=posledny')
   // jediné hlavné tlačidlo je Ďalej – Zapnúť je vedľajšie
-  await expect(page.getByRole('button', { name: 'Zapnúť v zákazke' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Zapnúť', exact: true })).toBeVisible()
   await overBezPretecenia(page)
   await s.dalej.click()
   await expect(page).toHaveURL(/\/modul\/okna$/)

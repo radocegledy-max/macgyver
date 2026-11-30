@@ -736,7 +736,7 @@ test('súbeh dvoch okien: jedno zmení miestnosť, druhé má otvorený 05 a ťu
   await expect(ram).toHaveAttribute('data-stav', /^(ulozene|konflikt)$/, { timeout: 20_000 })
   const konflikt = (await ram.getAttribute('data-stav')) === 'konflikt'
   if (konflikt) {
-    await expect(page.locator('[data-rz="ukladanie"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
+    await expect(page.locator('[data-rz="hlaska-ukladania"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
     await cipKam(page, 'm2').click()
   }
   await cakajNaUlozenie(page)

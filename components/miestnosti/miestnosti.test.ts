@@ -7,6 +7,10 @@ import { novyRozpocet } from '@/lib/testy/tvorba'
 import {
   cipySablony,
   dalsiKodMiestnosti,
+  HRANICE_ROZMERU,
+  nezvyclajnyRozmer,
+  opravaRozmeru,
+  vetaRozmeru,
   hodnotaZPola,
   nazovNovejMiestnosti,
   nazovPoOpusteni,
@@ -233,5 +237,31 @@ describe('texty z enginu', () => {
     const iny = textVzorca({ ...V, plochaDveri: '2', plochaOkna: '1.25', vyskaMiestnosti: '2.8' })
     expect(iny).toContain(`dvere × 2${NB}m² − okná × 1,25${NB}m²`)
     expect(iny).toContain(`2,8${NB}m`)
+  })
+})
+
+describe('nezvyčajne veľký rozmer (kolo k23 a-B7)', () => {
+  const m = (dlzka: string | null, sirka: string | null, vyska: string | null = null) => ({ kod: 'm2', dlzka, sirka, vyska })
+  it('hranice: dĺžka a šírka nad 15 m, výška nad 5 m; na hranici a bez rozmeru nič', () => {
+    expect(HRANICE_ROZMERU).toEqual({ dlzka: 15, sirka: 15, vyska: 5 })
+    expect(nezvyclajnyRozmer(m('15', '0.9'), 'dlzka')).toBeNull()
+    expect(nezvyclajnyRozmer(m(null, null), 'sirka')).toBeNull()
+    expect(nezvyclajnyRozmer(m('2', '2', null), 'vyska')).toBeNull()
+    expect(nezvyclajnyRozmer(m('2', '2', '5'), 'vyska')).toBeNull()
+  })
+  it('148 (cm) → 1,48 m; 260 → 2,6 m; 4850 (mm) → 4,85 m; nesedí ani jedno → bez návrhu', () => {
+    const n = nezvyclajnyRozmer(m('148', '0.9'), 'dlzka')
+    expect(n).toEqual({ pole: 'dlzka', hodnota: '148', navrh: '1.48' })
+    expect(vetaRozmeru(n!)).toBe(`148${NB}m – nemysleli ste 1,48${NB}m?`)
+    expect(nezvyclajnyRozmer(m('2', '2', '260'), 'vyska')?.navrh).toBe('2.6')
+    expect(nezvyclajnyRozmer(m('4850', '2'), 'dlzka')?.navrh).toBe('4.85')
+    const velke = nezvyclajnyRozmer(m('148000', '2'), 'dlzka')
+    expect(velke?.navrh).toBeNull()
+    expect(vetaRozmeru(velke!)).toBe(`148${NB}000${NB}m je nezvyčajne veľa – rozmery sú v metroch.`)
+    // 15,5 m: ÷ 100 by dalo 0,155 m – rozumný návrh to nie je, ale ostáva ponuka (rozpočtár rozhodne)
+    expect(nezvyclajnyRozmer(m('15.5', '2'), 'dlzka')?.navrh).toBe('0.155')
+  })
+  it('oprava je jedna zmena miestnosti', () => {
+    expect(opravaRozmeru({ kod: 'm2' }, { pole: 'dlzka', hodnota: '148', navrh: '1.48' })).toEqual({ typ: 'miestnost.uprav', kod: 'm2', zmeny: { dlzka: '1.48' } })
   })
 })

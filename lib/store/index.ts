@@ -4,6 +4,7 @@
  */
 export { aplikujIsto, vytvorObchod } from './obchod'
 export type {
+  CerstvyStav,
   DoplnenieDavky,
   Hlaska,
   MoznostiObchodu,
@@ -16,6 +17,7 @@ export type {
   StavObchodu,
   StavUkladania,
   Ukladanie,
+  VysledokPrevzatia,
   VysledokVykonania,
 } from './obchod'
 
@@ -25,4 +27,5 @@ export type { Vypocitaj } from './vypocet'
 export { plytkoRovnake, vyber } from './vyber'
 export type { PamatVyberu, Rovnake } from './vyber'
 
-export { formatujCas, nazovEntity, textKonfliktu, TEXTY } from './texty'
+export { formatujCas, nazovEntity, stavPriListe, textKonfliktu, textNeulozenych, textObnovy, TEXTY, vetaUpravovali, vetaZamknutia } from './texty'
+export type { OsobaNaZakazke, StavPriListe, ZamknutieVerzie } from './texty'

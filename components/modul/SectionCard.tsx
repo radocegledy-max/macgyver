@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon'
 import { cx } from '@/components/ui/cx'
 import type { Cislo, Polozka, VyhodnoteneVymery, VysledokModulu, VysledokSekcie } from '@/lib/kalkulacia'
 import { eur, plural } from '@/lib/kalkulacia'
-import { jeGenerovany, stitokBezCeny } from '@/lib/konfigurator/riadok'
+import { chybaNakup, jeGenerovany, stitokBezCeny, stitokBezNakupu } from '@/lib/konfigurator/riadok'
 import { ItemRow, MRIEZKA_HLAVICKY } from './ItemRow'
 import { useKonfigurator } from './KonfiguratorKontext'
 import { OvladanieSekcie, type SpravaSekcii } from './SpravaSekcii'
@@ -38,7 +38,7 @@ function Suma({ hodnota, className }: { hodnota: Cislo; className: string }) {
 
 /**
  * Zbaliteľná sekcia Tabuľky v boxe (Vzhľad B: rámik 1 px, polomer 12 px): hlavička s počtom položiek, štítkom „N bez
- * ceny“, predajom a – so zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov (plocha `hlavicka`, štítky
+ * ceny“ (riadky s cenou bez nákupu zvlášť „N bez nákupu“ – kolo k23 a-A1), predajom a – so zapnutými internými údajmi – nákladom; telo s hlavičkou stĺpcov (plocha `hlavicka`, štítky
  * 11 px / 800), riadkami oddelenými linkou `line-2` a pätou „Pridať položku“ (R23) s tlačidlom ⋯ na premenovanie
  * a odstránenie sekcie (R57). Prázdna sekcia hlavičku stĺpcov nemá. Bez animácií.
  *
@@ -62,6 +62,11 @@ export function SectionCard({
 }: SectionCardProps) {
   const { otvorene, prepniSekciu, upravy, pridajPolozku, interne } = useKonfigurator()
   const otvorena = otvorene.has(sekcia.sekciaId)
+  // riadky s cenou bez nákupu nie sú „bez ceny“ (kolo k23 a-A1) – štítok sekcie ich ráta zvlášť
+  const bezNakupu = polozky.filter((p) => {
+    const v = vysledokModulu.polozky[p.id]
+    return v !== undefined && chybaNakup(v)
+  }).length
 
   return (
     <section data-sec={sekcia.sekciaId} className="overflow-hidden rounded-card border border-line bg-card" aria-label={nazovRegionu}>
@@ -77,7 +82,8 @@ export function SectionCard({
           {/* min-w-0 + zalomenie: dlhý ručne zadaný názov (R57) nepretečie pri 390 px */}
           <span className="min-w-0 text-[16px] font-extrabold wrap-break-word">{sekcia.nazov}</span>
           <span className="text-[13px] text-ink-2">{plural(sekcia.pocetPoloziek, 'položka', 'položky', 'položiek')}</span>
-          {sekcia.bezCeny > 0 && <Chip tone="upozornenie">{stitokBezCeny(sekcia.bezCeny)}</Chip>}
+          {sekcia.bezCeny - bezNakupu > 0 && <Chip tone="upozornenie">{stitokBezCeny(sekcia.bezCeny - bezNakupu)}</Chip>}
+          {bezNakupu > 0 && <Chip tone="upozornenie">{stitokBezNakupu(bezNakupu)}</Chip>}
           <span className="ml-auto flex items-center gap-6 text-right">
             {interne && (
               <span className="hidden @tab:block">

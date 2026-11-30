@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StavUkladania } from '@/components/modul/StavUkladania'
+import { PasUkladaniaSamostatny } from '@/components/ram/PasUkladania'
 import { useAdresaKroku } from '@/components/ram/useKrokyZakazky'
 import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
@@ -168,6 +169,9 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   const rozpocet = useRozpocet((s) => s.rozpocet)
   const vysledok = useVysledok((v) => v)
   const menitelna = useRozpocet((s) => s.rezim === 'uprava')
+  // obchod drží inú verziu než stránka (niekto medzitým vytvoril novú – rám sa práve načítava znova, kolo k23 a-B6):
+  // obsah z obchodu by patril inej verzii, než hovorí hlavička
+  const inaVerzia = useRozpocet((s) => s.verziaRozpoctuId !== verzia.id)
   // prenesenie, ktoré sa naozaj uplatní (u neplatiteľa DPH nikdy – kolo k10; uložené na verzii ostáva)
   const prenesenie = useVysledok((v) => v.prenesenieDanovejPovinnosti)
   const obsah = useMemo(() => obsahPonuky(rozpocet, vysledok), [rozpocet, vysledok])
@@ -257,9 +261,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       fokusNa(`[data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] button`)
       setHlasenie({ druh: 'ok', text: `${nazov} je späť v ponuke.` })
     } else {
-      // riadok zanikne – focus na riadok „Vypnuté z ponuky“, kam sa konfigurátor presunul
+      // riadok zanikne – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
       fokusNa('[data-rz="vypnute-z-ponuky"] button')
-      setHlasenie({ druh: 'ok', text: `${nazov} je vypnutý z ponuky – položky ostali v zákazke.`, akcia: { text: 'Vrátiť', onClick: () => zmenVPonuke(r, true) } })
+      // jedno slovo „vypnutý“ ako krok 1 a obrazovka konfigurátora (kolo k23 a-C5)
+      setHlasenie({ druh: 'ok', text: `${nazov} je vypnutý – položky ostávajú uložené.`, akcia: { text: 'Vrátiť', onClick: () => zmenVPonuke(r, true) } })
     }
   }
 
@@ -399,11 +404,16 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         )}
       </div>
       <StavUkladania bezVerzie={verzia.uzamknuta || !verzia.posledna} />
+      {/* oznam s Vrátiť po čine, ktorý server odmietol (verziu medzitým odoslal iný – kolo k23 a-B6), už neplatí */}
       <div data-rz="hlasenie-ponuky">
-        <RiadokStavu hlasenie={hlasenie} />
+        <RiadokStavu hlasenie={hlasenie?.akcia && !menitelna ? null : hlasenie} />
       </div>
 
-      {prazdna ? (
+      {inaVerzia ? (
+        <p role="status" data-rz="nacitava-verziu" className="mt-6 text-sm font-medium text-ink-2">
+          Načítava sa verzia {verzia.cislo}…
+        </p>
+      ) : prazdna ? (
         <>
           <TichyBlok data-rz="prazdna-ponuka" className="mt-6 p-6">
             <p className="text-[15px] font-bold">V ponuke zatiaľ nič nie je.</p>
@@ -568,6 +578,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
       )}
       {dialog?.druh === 'dph' && <DialogDph onZavri={() => setDialog(null)} />}
       {dialog?.druh === 'prirazka' && <DialogPrirazky kod={dialog.kod} onZavri={() => setDialog(null)} />}
+      {/* Ponuka nemá spodnú lištu – stav ukladania a hláška obchodu pri spodku okna (kolo k23 a-A2, a-A3) */}
+      <PasUkladaniaSamostatny className="mt-6" />
     </div>
   )
 }

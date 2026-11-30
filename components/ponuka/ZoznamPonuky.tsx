@@ -54,7 +54,7 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
 /**
  * Konfigurátory ponuky v boxe (Vzhľad B §4.5): tabuľka s hlavičkou – Č., Konfigurátor, Položiek, [Náklad, Zisk,
  * Prirážka – iba so zapnutým „Zobraziť náklad a zisk“], Predaj bez DPH (15 px / 800), Upraviť (→ skladanie
- * konfigurátora) a ⋯ (Vypnúť z ponuky, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
+ * konfigurátora) a ⋯ (Vypnúť, Upraviť v tabuľke, PDF iba tohto konfigurátora). Pod tabuľkou v tom istom boxe
  * vľavo prepínač interných údajov a vpravo súčty: tichý riadok Zaokrúhlenie (iba keď nie je nula – ako Náhľad
  * a PDF, kolo k19 B1), Spolu bez DPH, DPH (tiché „Zmeniť“ – sadzba a prenesenie) a **Spolu
  * s DPH** 26 px / 800 – jediné veľké číslo obrazovky; s internými údajmi „Zisk spolu“ s prirážkou a maržou celku.
@@ -68,7 +68,8 @@ function Prirazka({ r, menitelna, onPrirazka }: { r: RiadokObsahu; menitelna: bo
 export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onPrirazka, onDph, onPdf, firma }: ZoznamPonukyProps) {
   const s = obsah.sucty
   const akcie = (r: RiadokObsahu): PolozkaPonuky[] => [
-    ...(menitelna ? ([{ text: 'Vypnúť z ponuky', onClick: () => onVypni(r), rz: 'vypnut' }] satisfies PolozkaPonuky[]) : []),
+    // jedno slovo „vypnutý / vypnúť“ ako krok 1 a obrazovka konfigurátora (kolo k23 a-C5)
+    ...(menitelna ? ([{ text: 'Vypnúť', onClick: () => onVypni(r), rz: 'vypnut' }] satisfies PolozkaPonuky[]) : []),
     { druh: 'odkaz', text: menitelna ? 'Upraviť v tabuľke' : 'Zobraziť v tabuľke', href: adresaTabulky(r.kod), rz: 'tabulka' },
     { text: 'PDF iba tohto konfigurátora', onClick: () => onPdf(adresaPdf(r.kod)), rz: 'pdf-konfiguratora' },
   ]
@@ -234,10 +235,10 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
 export function Vypnute({ obsah, menitelna, onZapni, className = 'mt-3' }: { obsah: ObsahPonuky; menitelna: boolean; onZapni: (r: RiadokObsahu) => void; className?: string }) {
   if (obsah.vypnute.length === 0) return null
   return (
-    <Rozbalenie nazov={`Vypnuté z ponuky (${obsah.vypnute.length})`} rz="vypnute-z-ponuky" className={className} triedaObsahu="pt-1">
+    <Rozbalenie nazov={`Vypnuté konfigurátory (${obsah.vypnute.length})`} rz="vypnute-z-ponuky" className={className} triedaObsahu="pt-1">
       <div className={TABULKA.box}>
         <p className="border-b border-line bg-hlavicka px-5 py-2.5 text-[13px] font-medium text-ink-2">Položky ostali v zákazke, do ponuky a súčtov nejdú.</p>
-        <ul aria-label="Vypnuté z ponuky">
+        <ul aria-label="Vypnuté konfigurátory">
           {obsah.vypnute.map((r) => (
             <li key={r.kod} data-modul={r.kod} className={cx(TABULKA.riadok, 'flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5')}>
               <span className="w-8 shrink-0 text-[13px] font-extrabold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span>
@@ -247,7 +248,7 @@ export function Vypnute({ obsah, menitelna, onZapni, className = 'mt-3' }: { obs
               </span>
               <span className="font-bold text-ink-2 num">{eur(r.predaj)}</span>
               {menitelna && (
-                <Button variant="secondary" size="sm" onClick={() => onZapni(r)} aria-label={`Zapnúť do ponuky ${r.nazov}`}>
+                <Button variant="secondary" size="sm" onClick={() => onZapni(r)} aria-label={`Zapnúť ${r.nazov}`}>
                   Zapnúť
                 </Button>
               )}

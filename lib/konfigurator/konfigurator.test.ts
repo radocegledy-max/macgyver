@@ -6,13 +6,16 @@ import { fixturaZPrototypu, vzorovaZakazka } from '@/lib/testy/operacie'
 
 import { cielPosunu, kurzorPola, posunMriezky } from './mriezka'
 import {
+  chybaNakup,
   dalsiaBezCeny,
   hodnotyRiadku,
   infoVazby,
   poliaEditora,
   rezimEditora,
+  STITOK_CHYBA_NAKUP,
   stitkyRiadku,
   stitokBezCeny,
+  stitokBezNakupu,
   textBezCeny,
   ukazovateleDetailu,
   vzhladRiadku,
@@ -121,6 +124,26 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
     expect(vz.mnozstvo.endsWith(' bg-card ramik-pola')).toBe(true)
     expect(hodnotyRiadku(p, v).spolu).toBe('—')
     expect(ukazovateleDetailu(v)).toEqual({ prirazka: '—', marza: '—', zisk: '—' })
+  })
+
+  it('cena zadaná, chýba nákup: štítok to povie namiesto „bez ceny“ (kolo k23 a-A1)', () => {
+    const { p, v } = polozka(vzor, 28)
+    const pevna = { ...p, rezim: 'fixed' as const, pevnaCena: '15', nakupMj: null }
+    const vPevna = { ...v, bezCeny: true, predajMj: '15', nakupMj: null }
+    expect(chybaNakup(vPevna)).toBe(true)
+    expect(texty(stitkyRiadku(pevna, vPevna, nazovVymery(vzor), true))).toEqual(['pevná predajná cena', STITOK_CHYBA_NAKUP, '[Doplniť cenu]'])
+    expect(STITOK_CHYBA_NAKUP).toBe('chýba nákup – bez neho sa riadok neráta')
+    expect(stitokBezNakupu(1)).toBe(`1${NB}bez nákupu`)
+    // generovaný riadok s cenou bez nákupu
+    expect(texty(stitkyRiadku({ ...pevna, konfigKluc: 'v1:hlavny' }, vPevna, nazovVymery(vzor), true))).toEqual([
+      'z konfigurátora',
+      'pevná predajná cena',
+      STITOK_CHYBA_NAKUP,
+      '[Upraviť v konfigurátore]',
+    ])
+    // bez predaja ostáva „bez ceny“
+    expect(chybaNakup({ ...vPevna, predajMj: null })).toBe(false)
+    expect(chybaNakup({ ...vPevna, bezCeny: false })).toBe(false)
   })
 
   it('zvýraznený čipom výmery', () => {

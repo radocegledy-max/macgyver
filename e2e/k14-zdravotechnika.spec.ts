@@ -479,8 +479,8 @@ test('súbeh dvoch okien: jedno odoberie miestnosť, druhé má otvorenú vec �
 
   // prvé okno (starý stav) ťukne Kúpeľňu → konflikt: veta, stav servera (bez WC), kus ostal pod „Inde“
   await pridatKus(page, 'Kúpeľňa').click()
-  await expect(page.locator('[data-rz="ukladanie"]')).toContainText('medzitým zmenil')
-  await expect(page.locator('[data-rz="ukladanie"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
+  await expect(page.locator('[data-rz="hlaska-ukladania"]')).toContainText('medzitým zmenil')
+  await expect(page.locator('[data-rz="hlaska-ukladania"]')).toContainText('Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila.')
   await expect(riadok(page, 'wc').kratko).toHaveText('Inde')
   // znova nad stavom servera – uloží sa
   if (!(await editor(page).isVisible())) await riadok(page, 'wc').tlacidlo.click()

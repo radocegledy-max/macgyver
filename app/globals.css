@@ -193,6 +193,45 @@
     color-scheme: dark;
   }
 
+  /* papier: dokument, ktorý dostane klient (Náhľad pre klienta), je vždy svetlý ako PDF – aj v tmavom režime; rám okolo
+     ostáva tmavý (kolo k23 b-C8). Tie isté hodnoty ako svetlé tokeny v @theme. */
+  [data-theme="dark"] [data-papier] {
+    --color-bg: #F6F7FB;
+    --color-card: #FFFFFF;
+    --color-card-2: #F2F3F8;
+    --color-card-3: #E9EBF3;
+    --color-hlavicka: #FAFAFD;
+    --color-pas: #FAFAFD;
+    --color-vybrany: #F5F5FF;
+    --color-ink: #101223;
+    --color-ink-2: #5C6180;
+    --color-ink-3: #61668A;
+    --color-line: #E4E6EF;
+    --color-line-2: #EEF0F6;
+    --color-ramik: #D5D8E6;
+    --color-ramik-2: #B9BED3;
+    --color-zaskrtnutie: #858BA7;
+    --color-accent: #5B5BF0;
+    --color-accent-hover: #4B4BE0;
+    --color-accent-ink: #4338CA;
+    --color-accent-soft: #EEF0FF;
+    --color-accent-2: #E0E3FF;
+    --color-zvyraznenie: #DFE2FF;
+    --color-na-akcente: #FFFFFF;
+    --color-focus: #5B5BF0;
+    --color-profit: #15803D;
+    --color-profit-soft: #DCFCE7;
+    --color-warn: #B45309;
+    --color-warn-ink: #92400E;
+    --color-warn-soft: #FEF3C7;
+    --color-error: #B91C1C;
+    --color-error-soft: #FEE2E2;
+    --color-ai: #5C6180;
+    --color-ai-soft: #F2F3F8;
+    color-scheme: light;
+    color: var(--color-ink);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;

@@ -10,11 +10,12 @@ import { Icon } from '@/components/ui/Icon'
 import { textPoctu } from '@/lib/asistent/pohlad'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
-import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
+import { useObchod, useObchodAkJe, useRozpocet, useVysledok } from '@/lib/store/react'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { jeTrasaZakazky, kontextTrasy, kratkyKontextSkladania, krokPodlaTrasy, predponaKontextuSkladania } from './kroky'
 import { useAgentAkJe } from '@/components/agent/AgentKontext'
 import { useVRame } from './RamKontext'
+import { SynchronizaciaZakazky } from './SynchronizaciaZakazky'
 
 /** Ikonové tlačidlo prvého riadku (predloha `.ob` 44 × 44 px, biele s rámikom). */
 const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
@@ -33,7 +34,7 @@ const IKONOVE = buttonClass({ variant: 'secondary', size: 'icon' })
  * <RiadokRamu kontext={<Link …>‹ Zákazky</Link>} />
  * ```
  */
-export function RiadokRamu({ kontext, className }: { kontext?: ReactNode; className?: string }) {
+export function RiadokRamu({ kontext, className, bezUprav = false }: { kontext?: ReactNode; className?: string; bezUprav?: boolean }) {
   const vRame = useVRame()
   // mimo rámu (404, chyba aplikácie) bez nástrojov, ale rovnako vysoký riadok – nadpis je v tej istej výške ako v ráme
   if (!vRame) return kontext ? <div className={cx('flex min-h-11 items-center text-[13px] font-medium text-ink-2', className)}>{kontext}</div> : null
@@ -45,7 +46,7 @@ export function RiadokRamu({ kontext, className }: { kontext?: ReactNode; classN
       <div data-rz="kontext" className={cx('min-w-0 text-[13px] font-medium text-ink-2', text && 'flex-[1_1_0%]')}>
         {kontext === undefined ? <KontextZTrasy /> : typeof kontext === 'string' ? <TextKontextu text={kontext} /> : kontext}
       </div>
-      <NastrojeRamu />
+      <NastrojeRamu bezUprav={bezUprav} />
     </div>
   )
 }
@@ -65,9 +66,27 @@ function TextKontextu({ text }: { text: string }) {
  * nevzniká – nástroje rámu (Hľadať …) stoja v riadku nadpisu vľavo od akcií obrazovky („Nová zákazka“). Mimo rámu
  * (prihlásenie, 404) iba kontext ako tichý riadok, nadpis a akcie.
  */
-export function HlavickaRamu({ kontext, akcie, className, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; children: ReactNode }) {
+export function HlavickaRamu({
+  kontext,
+  akcie,
+  className,
+  bezUprav = false,
+  children,
+}: {
+  kontext?: ReactNode
+  akcie?: ReactNode
+  className?: string
+  /** obrazovka, ktorú číta klient (Náhľad pre klienta – kolo k23 a-C1): bez Agenta a Vrátiť zmenu, iba Hľadať */
+  bezUprav?: boolean
+  children: ReactNode
+}) {
   const vRame = useVRame()
-  if (vRame) return <HlavickaVRame kontext={kontext} akcie={akcie} className={className}>{children}</HlavickaVRame>
+  if (vRame)
+    return (
+      <HlavickaVRame kontext={kontext} akcie={akcie} className={className} bezUprav={bezUprav}>
+        {children}
+      </HlavickaVRame>
+    )
   return (
     <header className={className}>
       <RiadokRamu kontext={kontext} />
@@ -76,7 +95,7 @@ export function HlavickaRamu({ kontext, akcie, className, children }: { kontext?
   )
 }
 
-function HlavickaVRame({ kontext, akcie, className, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; children: ReactNode }) {
+function HlavickaVRame({ kontext, akcie, className, bezUprav, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; bezUprav: boolean; children: ReactNode }) {
   const cesta = usePathname()
   const bezKontextu = (kontext === undefined || kontext === null || kontext === '') && kontextTrasy(cesta) === ''
   if (bezKontextu)
@@ -85,7 +104,7 @@ function HlavickaVRame({ kontext, akcie, className, children }: { kontext?: Reac
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-3">
           {children}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <NastrojeRamu />
+            <NastrojeRamu bezUprav={bezUprav} />
             {akcie}
           </div>
         </div>
@@ -93,7 +112,7 @@ function HlavickaVRame({ kontext, akcie, className, children }: { kontext?: Reac
     )
   return (
     <header className={className}>
-      <RiadokRamu kontext={kontext ?? undefined} />
+      <RiadokRamu kontext={kontext ?? undefined} bezUprav={bezUprav} />
       <RiadokNadpisu akcie={akcie}>{children}</RiadokNadpisu>
     </header>
   )
@@ -149,16 +168,17 @@ function KontextSkladania({ cesta }: { cesta: string }) {
 
 /**
  * Nástroje rámu vpravo v prvom riadku: Agent (s počtom v Skladaní), Vrátiť zmenu (iba v zákazke) a Hľadať. Pre obrazovku
- * s vlastným rozložením prvého riadku (inak stačí `RiadokRamu`).
+ * s vlastným rozložením prvého riadku (inak stačí `RiadokRamu`). `bezUprav` (Náhľad pre klienta – papier, kolo k23
+ * a-C1): iba Hľadať – klient jedným ťukom ponuku nezmení.
  */
-export function NastrojeRamu({ className }: { className?: string }) {
+export function NastrojeRamu({ className, bezUprav = false }: { className?: string; bezUprav?: boolean }) {
   const cesta = usePathname()
   const { zakazka } = useUdajeShellu()
   const vZakazke = jeTrasaZakazky(cesta) && zakazka !== null
   return (
     <div data-rz="nastroje-ramu" className={cx('flex shrink-0 items-center gap-2', className)}>
-      <TlacidloAgenta />
-      {vZakazke && <VratitZmenu />}
+      {!bezUprav && <TlacidloAgenta />}
+      {vZakazke && !bezUprav && <VratitZmenu />}
       <TlacidloHladat />
     </div>
   )
@@ -167,13 +187,22 @@ export function NastrojeRamu({ className }: { className?: string }) {
 /**
  * Stav ukladania obchodu rozpočtu ako atribút pre testy a ďalšie obrazovky (`[data-rz="ukladanie-ramu"][data-stav]`:
  * `ulozene`, `uklada`, `chyba`, `konflikt`, `zamknute`, `stara`, `iba-citanie`) – nič nekreslí; viditeľný stav
- * ukladania má obrazovka (`StavUkladania`). Rám ho má raz (app/(rozpocet)/layout.tsx), iba v zákazke.
+ * ukladania má obrazovka (`StavUkladania`) a spodná lišta (`PasUkladania`). Rám ho má raz (app/(rozpocet)/layout.tsx),
+ * iba v zákazke. Kým je obchod (aj mimo obrazoviek zákazky – neuložené zmeny sa ukladajú ďalej), beží
+ * `SynchronizaciaZakazky` (kolo k23: samo-uloženie po návrate siete, `beforeunload`, čerstvý stav a „upravoval aj“).
  */
 export function StavUkladaniaRamu() {
   const cesta = usePathname()
   const { zakazka } = useUdajeShellu()
-  if (!jeTrasaZakazky(cesta) || zakazka === null) return null
-  return <StavUkladania />
+  const obchod = useObchodAkJe()
+  if (!obchod) return null
+  const vZakazke = jeTrasaZakazky(cesta) && zakazka !== null
+  return (
+    <>
+      <SynchronizaciaZakazky vZakazke={vZakazke} />
+      {vZakazke && <StavUkladania />}
+    </>
+  )
 }
 
 function StavUkladania() {

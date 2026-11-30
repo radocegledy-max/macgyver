@@ -141,7 +141,7 @@ test('súbežná úprava tej istej položky v dvoch kartách: druhá dostane hl�
   // druhá (so starým stavom) zapíše 4 → konflikt, platí stav servera
   await mnozstvo(riadokPolozky(druha, nazov)).fill('4')
   await mnozstvo(riadokPolozky(druha, nazov)).press('Enter')
-  await expect(druha.locator('[data-rz="ukladanie"]')).toContainText(`medzitým zmenil používateľ ${POUZIVATELIA_E2E.rozpoctar.meno}`)
+  await expect(druha.locator('[data-rz="hlaska-ukladania"]')).toContainText(`medzitým zmenil používateľ ${POUZIVATELIA_E2E.rozpoctar.meno}`)
   await expect(mnozstvo(riadokPolozky(druha, nazov))).toHaveValue('3')
   await druha.close()
 })
@@ -151,7 +151,7 @@ test('vypnutý konfigurátor nejde klientovi: nie je v náhľade pre klienta ani
   const id = await zalozZakazkuPonuky(nazovZakazky(ZAKLAD, testInfo), { konfiguratory: ['stavba-praca', 'okna'] })
   await otvorPonuku(page, id)
   expect(await textPdf(page, '/api/export/pdf')).toContain('Okná')
-  await (await akcieKonfiguratora(page, 'Okná')).getByRole('menuitem', { name: 'Vypnúť z ponuky' }).click()
+  await (await akcieKonfiguratora(page, 'Okná')).getByRole('menuitem', { name: 'Vypnúť' }).click()
   await expect(ponuka(page).riadky).toHaveCount(1)
   await cakajNaUlozenie(page)
   expect(await textPdf(page, '/api/export/pdf')).not.toContain('Okná')
