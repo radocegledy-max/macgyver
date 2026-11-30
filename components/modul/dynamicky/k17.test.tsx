@@ -62,6 +62,8 @@ function hodnota(konfig: KonfigModulu, x: { zdroje?: Record<string, ZdrojPrac>; 
     material: false,
     viditelne: [0, 1, 2, 3],
     zmen: () => true,
+    zacatOdznova: () => true,
+    oznamBezZmeny: nic,
     vykonajSOznamom: () => true,
     oznam: null,
     zmenMiestnosti: nic,

@@ -72,7 +72,7 @@ export function RychleStarty() {
                 // pôvodné položky ostali – oznam to povie (kolo k19 A1)
                 const dovetok = povodne ? ` ${vetaPovodnychOznamu(povodne)}` : ''
                 const oznam = s.nepridane === null ? `Nastavené: ${s.nazov}${povodne ? '.' : ''}${dovetok}` : `Nastavené: ${s.nazov}. ${s.nepridane}.${dovetok}`
-                if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]` })) return
+                if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]`, plochyInde: true })) return
                 otvor(null)
                 // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
                 prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })

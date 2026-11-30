@@ -66,6 +66,8 @@ function hodnota(konfig: KonfigModulu, x: Partial<HodnotaDynamicka> = {}): Hodno
     material: false,
     viditelne: [0, 1],
     zmen: () => true,
+    zacatOdznova: () => true,
+    oznamBezZmeny: nic,
     vykonajSOznamom: () => true,
     oznam: null,
     zmenMiestnosti: nic,

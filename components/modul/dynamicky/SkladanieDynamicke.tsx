@@ -33,6 +33,7 @@ import { PasBezKusov, PasBezMiestnosti } from './PasBezMiestnosti'
 import { PasDoplnenia } from './PasDoplnenia'
 import { PasMiestnosti } from './PasMiestnosti'
 import { PasNovejMiestnosti } from './PasNovejMiestnosti'
+import { PasPlochInde } from './PasPlochInde'
 import { PasPrepojenia } from './PasPrepojenia'
 import { PasPrac } from './PasPrac'
 import { PasZvycajnych } from './PasZvycajnych'
@@ -277,6 +278,8 @@ function Obrazovka() {
             <PasBezMiestnosti />
             {/* práce na kusy s 0 ks po takom skripte, kým má dlaždica návrh („podľa okien: 3“ – kolo k20, fáza C) */}
             <PasBezKusov />
+            {/* karty iného konfigurátora z plôch prác tohto, ktoré plochy stratili (kolo k23 a-B10) */}
+            <PasPlochInde />
             {material && <PasPrac />}
             {/* kým nie je nič pridané – prázdny stĺpec mriežky (04) nie je nič pridané (`nicNiePridane` jadra) */}
             {upravy && nicNiePridane(definicia, konfig) && <RychleStarty />}
