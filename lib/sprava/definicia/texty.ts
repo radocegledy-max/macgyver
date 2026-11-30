@@ -6,6 +6,7 @@
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, mjL, mjMnozne, plural } from '@/lib/kalkulacia/format'
+import { predvolenaHodnota } from '@/lib/kalkulacia/konfigurator/podmienky'
 import type {
   Cena,
   DefiniciaKonfiguratora,
@@ -275,7 +276,8 @@ export function textPodmienkyStavu(def: DefiniciaKonfiguratora, p: PodmienkaStav
       const dl = dlazdice.get(x.dlazdica)
       // „je vybraná Zásuvky (Čo sa robí je Nový vývod)“ – dlaždica pridaná s takou voľbou (§6 bod 5)
       const ak = x.ak && dl ? ` (${textPodmienky(dl, x.ak)})` : ''
-      return `${nie ? 'nie je' : 'je'} vybraná ${dl?.nazov ?? 'dlaždica'}${ak}${x.sMiestnostou ? ' s miestnosťou' : ''}`
+      // „nie je vybraná dlaždica Kontajner na odpad“ – „vybraná“ sa zhoduje s dlaždicou, nie s jej názvom (k23 b-C9)
+      return `${nie ? 'nie je' : 'je'} vybraná ${dl ? `dlaždica ${dl.nazov}` : 'dlaždica'}${ak}${x.sMiestnostou ? ' s miestnosťou' : ''}`
     }
     return `v kroku ${kroky.get(x.krok) ?? ''} ${nie ? 'nie je nič vybrané' : 'je niečo vybrané'}`
   }
@@ -487,4 +489,35 @@ export function vetaPouzitiaPodoby(pouziva: number): string {
 export function vetaNazvuRiadku(dl: Pick<Dlazdica, 'nazov' | 'nazovRiadku'>): string {
   const agent = 'Agent podľa názvu riadku hľadá súvislosti – je dobré, keď sa začína ako položka cenníka („Pokládka dlažby …“).'
   return nazovRiadkuIdeZaDlazdicou(dl) ? `Prvý text ide za názvom dlaždice, kým ho nezmeníte. ${agent}` : agent
+}
+
+/**
+ * Voľba „predvolená“ pri výskyte rýchleho štartu povie, ktorá to v zákazke bude (kolo k23 b-C4): „predvolená (Biela)“,
+ * prepínač „predvolené (nie)“, číslo „predvolené (2,50 m)“; parameter bez predvolenej voľby „nevybraná – vyberie
+ * rozpočtár“. Hodnotu dá jadro (`predvolenaHodnota`) – to isté, čo dostane nový výskyt v zákazke.
+ */
+export function textPredvolenej(p: Parameter): string {
+  const h = predvolenaHodnota(p)
+  if (p.typ === 'prepinac') return `predvolené (${h === true ? 'áno' : 'nie'})`
+  if (p.typ === 'cislo') return `predvolené (${fcislo(p.predvolene, 0, 3)}${p.jednotka.trim() ? ` ${p.jednotka.trim()}` : ''})`
+  if ('volby' in p) {
+    const v = p.volby.find((x) => x.id === h)
+    return v ? `predvolená (${v.nazov})` : 'nevybraná – vyberie rozpočtár'
+  }
+  return 'predvolená'
+}
+
+/** Zástupný text v „Texte tlačidla“ návrhu z iného konfigurátora – v zákazke ho nahradia krátke názvy navrhnutých volieb. */
+export const ZASTUPNY_VOLBY = '{volby}'
+
+/**
+ * Tlačidlo pásu návrhu tak, ako ho uvidí rozpočtár (kolo k23 b-C5): „{volby}“ nahradia krátke názvy volieb, ktoré
+ * návrh navrhne (kratko alebo názov malým, ako zákazka – `pasPrepojenia`), prvé s veľkým písmenom – „Laminát a vinyl do
+ * tých istých miestností“. Bez volieb ostane „Voľby“.
+ */
+export function ukazkaTlacidlaNavrhu(tlacidlo: string, volby: readonly { nazov: string; kratko?: string | null }[]): string {
+  const mena = [...new Set(volby.map((v) => v.kratko ?? v.nazov.charAt(0).toLocaleLowerCase('sk') + v.nazov.slice(1)))]
+  const text = mena.length === 0 ? 'voľby' : mena.length === 1 ? mena[0]! : `${mena.slice(0, -1).join(', ')} a ${mena[mena.length - 1]}`
+  const vysledok = tlacidlo.split(ZASTUPNY_VOLBY).join(text)
+  return vysledok.charAt(0).toLocaleUpperCase('sk') + vysledok.slice(1)
 }

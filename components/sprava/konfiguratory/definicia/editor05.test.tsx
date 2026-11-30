@@ -141,8 +141,9 @@ describe('editor definície 05 Podlaha', () => {
     expect(h).toContain('data-tam="Laminát"')
     expect(h).toContain('Predpokladá, že v konfigurátore Stavba – práca je Plávajúca podlaha (Laminát)')
     expect(h).toContain('Navrhne sa: <strong class="font-bold text-ink">Laminát HOME Classic – Obývačka, Spálňa, Detská izba, Chodba, Komora</strong>')
-    expect(h).toContain('kým nie je pridaná Podložka pod podlahu')
-    expect(h).toContain('Značka podlozka = karty so zaškrtnutím „Ráta sa do Podložka pod podlahu“.')
+    // „dlaždica“ v zhode a značka menom (k23 b-C5)
+    expect(h).toContain('kým nie je pridaná dlaždica Podložka pod podlahu')
+    expect(h).toContain('Značku Podložka majú karty so zaškrtnutím „Ráta sa do Podložka pod podlahu“.')
   })
 
   it('01 – 04: karty, rezerva na prerez, dĺžka kusu, „Riadok nesie dlaždicu“, „okrem“ ani nové odvodené polia sa neukážu', () => {

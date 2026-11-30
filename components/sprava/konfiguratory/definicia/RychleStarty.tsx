@@ -12,11 +12,11 @@ import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { fcislo, plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
-import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import { CHYBA_IKONY_STARTU, CHYBA_NAZVU_STARTU, chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import { kdeMiestnostiStartu, kdeStartu, kusyStartu, nastavAkVyskytu, nastavBezMiesta, nastavKusyStartu, zmenKdeMiestnosti, zmenKdeStartu, type KdeMiestnosti, type KdeStartu } from '@/lib/sprava/definicia/formular'
 import { ineNahladu, miestnostiNahladu, nahladStartu, nahladVyskytuStartu, textPredpokladu, uvodNahladu, zavisiOdPrac, zavisiOdZakazky, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
 import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
-import { textInde, textKamIdePrvyKus, textVyberu } from '@/lib/sprava/definicia/texty'
+import { textInde, textKamIdePrvyKus, textPredvolenej, textVyberu } from '@/lib/sprava/definicia/texty'
 import { bezPoli, maKarty, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maSkupiny } from '@/lib/sprava/definicia/zdroje'
 import { useEditor, useMenoZnacky } from './kontext'
@@ -134,7 +134,7 @@ function ParametreVyskytu({ dl, hodnoty, onZmen, bezParametra }: { dl: Dlazdica;
         if ('volby' in p) {
           return (
             <VyberPola key={p.id} popis={p.nazov} value={typeof h === 'string' ? h : ''} onChange={(e) => nastav(p.id, e.currentTarget.value || undefined)}>
-              <option value="">predvolená</option>
+              <option value="">{textPredvolenej(p)}</option>
               {p.volby.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.nazov}
@@ -146,7 +146,7 @@ function ParametreVyskytu({ dl, hodnoty, onZmen, bezParametra }: { dl: Dlazdica;
         if (p.typ === 'prepinac') {
           return (
             <VyberPola key={p.id} popis={p.nazov} value={h === true ? 'ano' : h === false ? 'nie' : ''} onChange={(e) => nastav(p.id, e.currentTarget.value === '' ? undefined : e.currentTarget.value === 'ano')}>
-              <option value="">predvolené</option>
+              <option value="">{textPredvolenej(p)}</option>
               <option value="ano">áno</option>
               <option value="nie">nie</option>
             </VyberPola>
@@ -157,7 +157,7 @@ function ParametreVyskytu({ dl, hodnoty, onZmen, bezParametra }: { dl: Dlazdica;
           return (
             <div key={p.id} className="sm:col-span-2">
               <Zaskrtni popis={`${p.nazov} = dlhšia strana miestnosti`} checked={zMiestnosti} onZmen={(x) => nastav(p.id, x ? { z: 'dlhsiaStranaMiestnosti' } : undefined)} />
-              {!zMiestnosti && <PoleCisla popis={p.nazov} hodnota={typeof h === 'string' ? h : null} prazdne onZmen={(x) => nastav(p.id, x ?? undefined)} jednotka={p.jednotka} placeholder="predvolené" className="max-w-48" />}
+              {!zMiestnosti && <PoleCisla popis={p.nazov} hodnota={typeof h === 'string' ? h : null} prazdne onZmen={(x) => nastav(p.id, x ?? undefined)} jednotka={p.jednotka} placeholder={textPredvolenej(p)} className="max-w-48" />}
             </div>
           )
         }
@@ -337,7 +337,8 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
   const router = useRouter()
   const { definicia, data, ceny, uloz } = useEditor()
   const existujuci = id ? definicia.rychleStarty.find((r) => r.id === id) : undefined
-  const [povodny, setPovodny] = useState<RychlyStart>(() => existujuci ?? novyRychlyStart(definicia, 'Nový rýchly štart'))
+  // nový štart bez predvoleného názvu a ikony – oboje povinné (k22 R7, k23 b-C4)
+  const [povodny, setPovodny] = useState<RychlyStart>(() => existujuci ?? { ...novyRychlyStart(definicia, ''), ikona: '' })
   const [start, setStart] = useState<RychlyStart>(povodny)
   const [novy, setNovy] = useState(!existujuci)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -427,8 +428,21 @@ export function PanelRychlehoStartu({ id, onZavri }: { id: Id | null; onZavri: (
       </Blok>
       <Blok nadpis="Rýchly štart">
         <div className="grid gap-3">
-          <Pole popis="Názov" value={start.nazov} maxLength={120} onChange={(e) => setStart({ ...start, nazov: e.currentTarget.value })} data-autofocus="" />
-          <VyberIkony ikona={start.ikona} ikony={ikonyNaVyber([...definicia.rychleStarty.map((r) => r.ikona), ...dlazdice.map((x) => x.dlazdica.ikona)])} onZmen={(ikona) => setStart({ ...start, ikona })} />
+          <Pole
+            popis="Názov"
+            value={start.nazov}
+            maxLength={120}
+            onChange={(e) => setStart({ ...start, nazov: e.currentTarget.value })}
+            chyba={start.nazov.trim() === '' ? CHYBA_NAZVU_STARTU : undefined}
+            placeholder="napr. Osvieženie bytu"
+            data-autofocus=""
+          />
+          <VyberIkony
+            ikona={start.ikona}
+            ikony={ikonyNaVyber([...definicia.rychleStarty.map((r) => r.ikona), ...dlazdice.map((x) => x.dlazdica.ikona)])}
+            onZmen={(ikona) => setStart({ ...start, ikona })}
+            chyba={start.ikona === '' ? CHYBA_IKONY_STARTU : undefined}
+          />
           {sVetouBezMiesta && (
             <Pole
               popis="Veta, keď štart nemá kam"

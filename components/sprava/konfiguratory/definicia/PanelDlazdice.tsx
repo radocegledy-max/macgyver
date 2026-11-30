@@ -10,6 +10,7 @@ import { chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia, type C
 import { cenaDlazdice, miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
 import { nahladNazvu, type UkazkaNazvu } from '@/lib/sprava/definicia/sablona'
 import { vetaNazvuRiadku } from '@/lib/sprava/definicia/texty'
+import { parametreBezUcinku, vetaParametraBezUcinku } from '@/lib/sprava/definicia/ucinok'
 import { maKarty, miestoDlazdice, NAZOV_NOVEJ_DLAZDICE, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
@@ -87,7 +88,9 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
         .map(textChyby),
     [novaDef, definicia, zdroje, dl.id],
   )
-  const upozornenia = useMemo(() => upozorneniaDefinicie(novaDef, definicia, zdroje).map(textChyby), [novaDef, definicia, zdroje])
+  // parameter, ktorý po úprave mení iba názov (k23 b-B3) – upozornenie pri úprave aj veta po uložení, neblokuje
+  const bezUcinku = useMemo(() => parametreBezUcinku(nova ? null : povodna, dl).map(vetaParametraBezUcinku), [nova, povodna, dl])
+  const upozornenia = useMemo(() => [...upozorneniaDefinicie(novaDef, definicia, zdroje).map(textChyby), ...bezUcinku], [novaDef, definicia, zdroje, bezUcinku])
   const zmenene = nova || JSON.stringify(dl) !== JSON.stringify(povodna) || krokId !== povodnyKrok
   const krok = novaDef.kroky.find((k) => k.id === krokId)
   const sekcia = dl.sekcia ?? krok?.sekcia ?? ''
@@ -107,7 +110,8 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
     setPovodnyKrok(krokId)
     setNova(false)
     onUlozena(dl.id)
-    setHlasenie({ druh: 'ok', text: v.varovania[0] ?? (v.novaRevizia ? 'Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.' : 'Dlaždica je uložená.') })
+    const zaklad = v.varovania[0] ?? (v.novaRevizia ? 'Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.' : 'Dlaždica je uložená.')
+    setHlasenie({ druh: 'ok', text: [zaklad, ...bezUcinku].join(' ') })
   }
 
   const odstranit = async () => {

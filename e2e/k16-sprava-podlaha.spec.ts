@@ -175,6 +175,8 @@ test.describe('Admin', () => {
     const start = page.locator('[data-rz="panel-startu"]')
     await expect(start.getByRole('heading', { name: 'Nový rýchly štart' })).toBeVisible()
     await start.getByLabel('Názov').fill('Podlaha podľa pokládky')
+    // ikona bez predvoľby – povinná (k23 b-C4)
+    await start.getByTitle('parkety').click()
     await start.locator('[data-rz="pridat-vyskyt"]').selectOption({ label: 'Podlaha' })
     await start.locator('[data-rz="kde-vyskytu-miestnosti"]').selectOption('prepojenie')
     await start.locator('[data-rz="pridat-vyskyt"]').selectOption({ label: 'Podložka pod podlahu' })

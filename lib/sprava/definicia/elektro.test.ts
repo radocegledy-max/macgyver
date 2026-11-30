@@ -234,7 +234,7 @@ describe('odporúčania a rýchle štarty', () => {
     ])
     expect(zJednoduchehoStavu(s)).toEqual(o.podmienka)
     expect(textPodmienkyStavu(def, o.podmienka)).toBe(
-      'je vybraná Zásuvky (Čo sa robí je Nový vývod) alebo je vybraná Vypínače (Čo sa robí je Nový vývod) alebo je vybraná Svetlá alebo je vybraná Internet alebo je vybraná TV zásuvka a nie je vybraná Nový rozvádzač',
+      'je vybraná dlaždica Zásuvky (Čo sa robí je Nový vývod) alebo je vybraná dlaždica Vypínače (Čo sa robí je Nový vývod) alebo je vybraná dlaždica Svetlá alebo je vybraná dlaždica Internet alebo je vybraná dlaždica TV zásuvka a nie je vybraná dlaždica Nový rozvádzač',
     )
   })
 

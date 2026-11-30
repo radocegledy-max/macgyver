@@ -10,6 +10,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { parseNum } from '@/lib/kalkulacia/format'
 import { frazyZTextu, znackaZTextu } from '@/lib/sprava/definicia/upravy'
+import { nazovIkony } from './ikony'
 import { useHlasenieNeplatneho, useMenoZnacky } from './kontext'
 
 /**
@@ -214,21 +215,29 @@ export function ikonyNaVyber(pouzite: readonly string[]): string[] {
   return [...new Set([...zoSady, ...pouzite.filter((n) => (NAZVY_IKON as readonly string[]).includes(n))])]
 }
 
-/** Mriežka ikon (rádiá vo `fieldset`) – vybraná má rámik akcentom. */
-export function VyberIkony({ ikona, ikony, onZmen, popis = 'Ikona' }: { ikona: string; ikony: readonly string[]; onZmen: (i: string) => void; popis?: string }) {
+/**
+ * Mriežka ikon (rádiá vo `fieldset`) – vybraná má rámik akcentom. Prázdna `ikona` = nič vybrané (nový rýchly štart –
+ * kolo k23 b-C4), `chyba` pod mriežkou. Názvy ikon ľudsky pre čítačku aj pri prejdení myšou (`nazovIkony`).
+ */
+export function VyberIkony({ ikona, ikony, onZmen, popis = 'Ikona', chyba }: { ikona: string; ikony: readonly string[]; onZmen: (i: string) => void; popis?: string; chyba?: string }) {
   const id = useId()
-  const zoznam = ikony.includes(ikona) ? ikony : [ikona, ...ikony]
+  const zoznam = ikona === '' || ikony.includes(ikona) ? ikony : [ikona, ...ikony]
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0" aria-describedby={chyba ? `${id}-chyba` : undefined}>
       <legend className={TRIEDA_STITKU}>{popis}</legend>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {zoznam.map((i) => (
-          <label key={i} className="relative grid size-11 cursor-pointer place-items-center rounded-xl bg-card text-ink-2 ramik-pola has-[:checked]:bg-accent-soft has-[:checked]:text-accent-ink has-[:checked]:shadow-[inset_0_0_0_2px_var(--color-accent)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
-            <input type="radio" name={`${id}-ikona`} value={i} checked={i === ikona} onChange={() => onZmen(i)} className="sr-only" aria-label={`Ikona ${i}`} />
+          <label key={i} title={nazovIkony(i)} className="relative grid size-11 cursor-pointer place-items-center rounded-xl bg-card text-ink-2 ramik-pola has-[:checked]:bg-accent-soft has-[:checked]:text-accent-ink has-[:checked]:shadow-[inset_0_0_0_2px_var(--color-accent)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+            <input type="radio" name={`${id}-ikona`} value={i} checked={i === ikona} onChange={() => onZmen(i)} className="sr-only" aria-label={nazovIkony(i)} />
             <IkonaDlazdice ikona={i} size={20} />
           </label>
         ))}
       </div>
+      {chyba && (
+        <p id={`${id}-chyba`} className="mt-1.5 text-sm font-semibold text-error">
+          {chyba}
+        </p>
+      )}
     </fieldset>
   )
 }
