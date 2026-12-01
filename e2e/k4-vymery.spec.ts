@@ -31,7 +31,7 @@ test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené
   await otvorZakazku(page, id, 2)
   await expect(page).toHaveTitle('Výmery – MacGuyver')
   const k = krok2(page)
-  await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú výmery bytu?')
+  await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú miestnosti a výmery?')
   await expect(k).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Ostatné výmery sú nepovinné, množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.')
   // zákazka zo vzoru má 7 miestností vzoru v boxe Miestnosti nad výmerami
   await expect.poll(() => kodyMiestnosti(page)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'])

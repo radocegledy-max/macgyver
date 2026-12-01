@@ -68,7 +68,7 @@ export const VETA_KROKU_2_IBA_MIESTNOSTI = 'Zadajte miestnosti – konfigurátor
 
 /**
  * Krok 2 zákazky – Výmery (Vzhľad B §4.3, Koncept 3 §4.3, docs/KONFIGURATOR-DYNAMICKY.md §6.4) na troch úrovniach:
- * - otázka „Aké sú výmery bytu?“, jedna veta a **box Miestnosti** (`MiestnostiZakazky` – miestnosti zákazky s rozmermi,
+ * - otázka „Aké sú miestnosti a výmery?“, jedna veta a **box Miestnosti** (`MiestnostiZakazky` – miestnosti zákazky s rozmermi,
  *   z ktorých konfigurátory s definíciou počítajú plochy; zmena prepočíta ich riadky, pridanie a odobratie má oznam
  *   s Vrátiť v spodnej lište);
  * - pod ním **box „Ďalšie výmery“** s poľami zadaných výmer zákazky pre konfigurátory bez definície (mriežka 2 – 3
@@ -133,7 +133,7 @@ export function VymeryZakazky({ bezne, sablona }: { bezne: readonly BeznaVymera[
   return (
     <>
       <Stranka data-rz="vymery" data-rezim={rezim}>
-        <HlavickaObrazovky nadpis="Aké sú výmery bytu?" popis={maVymery ? VETA_KROKU_2 : VETA_KROKU_2_IBA_MIESTNOSTI} />
+        <HlavickaObrazovky nadpis="Aké sú miestnosti a výmery?" popis={maVymery ? VETA_KROKU_2 : VETA_KROKU_2_IBA_MIESTNOSTI} />
         {navrat && spatDoKonfiguratora && (
           <button
             type="button"

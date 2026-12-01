@@ -49,7 +49,7 @@ test('nová zákazka iba s 01 Stavba – práca: krok 2 bez „Ďalšie výmery�
   await expect(page).toHaveURL(/\/vymery$/)
   await pockajNaHydrataciu(page)
   const k = krok2(page)
-  await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú výmery bytu?')
+  await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú miestnosti a výmery?')
   await expect(k).toContainText(VETA_IBA_MIESTNOSTI)
   await expect(k).not.toContainText('Ostatné výmery sú nepovinné')
   await expect(boxMiestnosti(page)).toContainText('Zatiaľ žiadne miestnosti.')
