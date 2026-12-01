@@ -8,7 +8,7 @@ import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth
 import { db } from '@/lib/db/klient'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { citajSubor } from '@/lib/testy/data'
-import { naplnSpravu } from '../jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, naplnSpravu } from '../jadro/naplnenie-spravy'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../jadro/seed'
 import { prihlasenyAko } from '../testy/poziadavka'
 
@@ -21,7 +21,7 @@ export async function pripravSpravu(): Promise<{ pouzivatelia: PouzivateliaTestu
   // TRUNCATE … CASCADE vyprázdni aj nastavenia (zmenil_id → pouzivatel) – riadok vráti ako migrácia 0001
   await db().execute(sql`insert into nastavenia (id) values (1) on conflict (id) do nothing`)
   await seedVzorovejZakazky(db(), citajSubor(SUBOR_VZORU))
-  await naplnSpravu(db())
+  await naplnSpravu(db(), BEZ_DOPLNENIA)
   const pouzivatelia = {} as PouzivateliaTestu
   for (const rola of ['admin', 'rozpoctar', 'citatel'] as const) {
     const u = await zalozTestovacieho(rola)

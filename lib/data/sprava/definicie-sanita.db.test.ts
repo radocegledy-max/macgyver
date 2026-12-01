@@ -26,7 +26,7 @@ import { definiciaSanita, KOD_MODULU_09, NOVE_POLOZKY_09, POLOZKY_09 as P, PRIKL
 import { NAPLNENIE_SANITA } from '../jadro/naplnenie/sanita'
 import { popisModulov } from '../jadro/naplnenie/pomocnik'
 import type { OdkazyNaplnenia } from '../jadro/naplnenie/typy'
-import { naplnSpravu, popisNaplnenia } from '../jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, naplnSpravu, popisNaplnenia } from '../jadro/naplnenie-spravy'
 import { nacitajVerziu, type NacitanaVerzia } from '../jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '../jadro/seed'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from '../jadro/zakazky'
@@ -79,7 +79,7 @@ beforeAll(async () => {
   await vycistiDatabazu()
   await db().execute(sql`insert into nastavenia (id) values (1) on conflict (id) do nothing`)
   await seedVzorovejZakazky(db(), citajSubor(SUBOR_VZORU))
-  expect((await naplnSpravu(db(), { register: [] })).moduly).toEqual({})
+  expect((await naplnSpravu(db(), { register: [], ...BEZ_DOPLNENIA })).moduly).toEqual({})
   pred = {
     polozky: await polozky09(),
     ceny: await ceny09(),
@@ -102,7 +102,7 @@ describe('naplnenie 09 (§4)', () => {
   })
 
   it('prvé naplnenie: 11 nových položiek, 9 cien „príklad“, 4 ceny firmy, 36 vlastných prirážok, revízia 1 a ukazovateľ', async () => {
-    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA] })
+    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA], ...BEZ_DOPLNENIA })
     expect(v.moduly).toEqual({ [KOD]: { novePolozky: 11, cenyPrikladu: 9, cenyFirmy: 4, vlastnePrirazky: 36, doplneneMj: 0, znackySablon: 0, chybajucePolozky: [], vynechane: [] } })
     expect(popisModulov(v.moduly)).toEqual([
       'definícia konfigurátora 09 Batérie / sanita / obklad / dlažba / radiátory: revízia 1 (nové položky cenníka: 11, ceny „príklad“: 9, ceny firmy: 4, vlastná prirážka položkám cenníka: 36, doplnené merné jednotky položkám cenníka: 0)',
@@ -211,7 +211,7 @@ describe('naplnenie 09 (§4)', () => {
 
   it('druhé naplnenie nič nezmení', async () => {
     const s = await snimka()
-    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA] })
+    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA], ...BEZ_DOPLNENIA })
     expect(v.moduly).toEqual({})
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
     expect(await snimka()).toEqual(s)
@@ -225,7 +225,7 @@ describe('naplnenie 09 (§4)', () => {
     await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, KOD))
     await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, KOD))
     const cenyPred = await ceny09()
-    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA] })
+    const v = await naplnSpravu(db(), { register: [NAPLNENIE_SANITA], ...BEZ_DOPLNENIA })
     expect(v.moduly[KOD]).toEqual({ novePolozky: 0, cenyPrikladu: 0, cenyFirmy: 0, vlastnePrirazky: 0, doplneneMj: 0, znackySablon: 0, chybajucePolozky: [], vynechane: [] })
     expect(await ceny09()).toEqual(cenyPred)
     expect((await db().select({ p: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(and(eq(katalogPolozka.id, silikon.id))))[0]!.p).toBe('0.5000000000')

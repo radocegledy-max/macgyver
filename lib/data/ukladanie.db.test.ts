@@ -23,7 +23,7 @@ import { CHYBA_GENEROVANEHO } from '@/lib/konfigurator/dynamicky/overenie'
 import { doplnZavisle, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import { zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie } from './jadro/definicie'
-import { naplnSpravu } from './jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, naplnSpravu } from './jadro/naplnenie-spravy'
 
 vi.mock('next/headers', async () => (await import('./testy/poziadavka')).nextHeaders)
 
@@ -280,7 +280,7 @@ describe('ulozDavku – súbežnosť a idempotencia', () => {
 
 describe('ulozDavku – odmietnutie', () => {
   it('ručná úprava generovaného riadku dynamického konfigurátora cez server action → neplatne s hláškou strážcu', async () => {
-    await naplnSpravu(db())
+    await naplnSpravu(db(), BEZ_DOPLNENIA)
     const s = await stav()
     const definiciaId = (await aktivneDefinicieDb(db(), ['stavba-praca']))['stavba-praca'] as string
     const definicia = (await nacitajDefinicie(db(), [definiciaId]))[definiciaId] as DefiniciaKonfiguratora
@@ -298,7 +298,7 @@ describe('ulozDavku – odmietnutie', () => {
   })
 
   it('závislý modul 02: zmena 01 s riadkami 02 prejde, Vrátiť obnoví oboje; zmena zdroja bez riadkov 02 = konflikt modulu 02', async () => {
-    await naplnSpravu(db())
+    await naplnSpravu(db(), BEZ_DOPLNENIA)
     const uuid = () => crypto.randomUUID()
     const aktivne = await aktivneDefinicieDb(db(), ['stavba-praca', 'stavba-material'])
     const ids = [aktivne['stavba-praca'] as string, aktivne['stavba-material'] as string]

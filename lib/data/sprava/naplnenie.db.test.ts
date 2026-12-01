@@ -10,7 +10,7 @@ import { auditLog, katalogPolozka, mernaJednotka, nastavenieModulu, polozka, sab
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { MODULY } from '@/lib/moduly'
 import { citajSubor } from '@/lib/testy/data'
-import { kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti, terminPreNovuZakazku } from '../jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, kodyMiestnosti, naplnSpravu, popisNaplnenia, porovnajKodyMiestnosti, terminPreNovuZakazku } from '../jadro/naplnenie-spravy'
 import { popisModulov } from '../jadro/naplnenie/pomocnik'
 import { REGISTER_NAPLNENI } from '../jadro/naplnenie/register'
 import type { VysledokModulu } from '../jadro/naplnenie/typy'
@@ -66,11 +66,13 @@ describe('naplnenie zo vzorovej zákazky', () => {
   beforeAll(pripravVzor)
 
   it('doplní cenník, šablóny sekcií a miestností, merné jednotky a nastavenia konfigurátorov', async () => {
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     // konfigurátory 06 – 18 z registra: každý riadok registra dostal revíziu 1 (čísla overuje DB test modulu – tu
     // nezávisia od toho, čo pridajú definičné balíky)
-    const { moduly: zRegistra, ...zaklad } = v
+    const { moduly: zRegistra, doplnenie, ...zaklad } = v
     expect(Object.keys(zRegistra).sort()).toEqual(REGISTER_NAPLNENI.map((n) => n.kod).sort())
+    // doplnenie k25 (kolo k25) má vlastné testy – tu vynechané
+    expect(doplnenie).toBeNull()
     expect(zaklad).toEqual({
       vzor: true,
       cennik: { polozky: 349, sekcia: 349, udaje: 123, poradie: 349, predvolenaVazba: 17 },
@@ -249,7 +251,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
 
   it('druhé spustenie nič nezmení', async () => {
     const pred = await snimka()
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v).toMatchObject({ cennik: { polozky: 0 }, odkazy: 0, sablonySekcii: { nove: 0 }, merneJednotky: 0, sablonyMiestnosti: 0, nastaveniaModulov: 0, predvoleneTexty: { moduly: 0 } })
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
     expect(await snimka()).toEqual(pred)
@@ -278,7 +280,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       { entita: 'nastavenie_modulu', entitaId: 'podlaha', pole: 'predvolenyTermin', staraHodnota: null, novaHodnota: null, zdroj: 'rucne' as const },
     ])
 
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
     expect(await katalogPodlaNazvu('Penetrácia hĺbková')).toMatchObject({ sekcia: '', poradie: 0 })
     expect((await db().select().from(sablonaSekcie).where(eq(sablonaSekcie.modulKod, 'stavba-praca'))).map((s) => s.nazov)).toContain('Búranie')
@@ -299,7 +301,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
       .from(polozka)
       .where(eq(polozka.predmet, 'Vložka obojstranná'))
     await db().update(polozka).set({ katalogPolozkaId: null }).where(eq(polozka.id, p!.id))
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v).toMatchObject({ odkazy: 1, odkazyBezZhody: 0 })
     expect(popisNaplnenia(v)).toEqual(['odkazy položiek vzoru na cenník: 1'])
     const [po] = await db().select({ k: polozka.katalogPolozkaId }).from(polozka).where(eq(polozka.id, p!.id))
@@ -309,7 +311,7 @@ describe('naplnenie zo vzorovej zákazky', () => {
 
     // predmet, ktorý v cenníku nie je, sa nespáruje
     await db().update(polozka).set({ katalogPolozkaId: null, predmet: 'Úplne nová vec' }).where(eq(polozka.id, p!.id))
-    const v2 = await naplnSpravu(db())
+    const v2 = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v2).toMatchObject({ odkazy: 0, odkazyBezZhody: 1 })
     expect(popisNaplnenia(v2)).toEqual(['položky vzoru bez odkazu na cenník, ktoré sa nespárovali: 1', 'Nič nebolo treba doplniť.'])
   })
@@ -319,13 +321,13 @@ describe('úvodné zostavy', () => {
   beforeAll(pripravVzor)
 
   it('vložia sa iba raz: zmazaná ani upravená sa nevráti, obsadený názov sa nepoužije, chýbajúca položka sa vynechá', async () => {
-    await naplnSpravu(db())
+    await naplnSpravu(db(), BEZ_DOPLNENIA)
     const [malovanie, podlahy] = UVODNE_ZOSTAVY as [(typeof UVODNE_ZOSTAVY)[number], (typeof UVODNE_ZOSTAVY)[number]]
     // admin zostavu zmazal (AuditLog má jej zmazanie) a inú premenoval
     await db().delete(zostava).where(eq(zostava.id, malovanie.id))
     await db().insert(auditLog).values({ entita: 'zostava', entitaId: malovanie.id, pole: null, staraHodnota: { nazov: malovanie.nazov }, novaHodnota: null, zdroj: 'rucne', operacia: 'zostava.zmaz' })
     await db().update(zostava).set({ nazov: 'Podlahy po svojom' }).where(eq(zostava.id, podlahy.id))
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v.zostavy).toEqual({ nove: 0, vynechanePolozky: 0 })
     expect(popisNaplnenia(v)).toEqual(['Nič nebolo treba doplniť.'])
     expect((await db().select().from(zostava).where(eq(zostava.id, malovanie.id))).length).toBe(0)
@@ -368,7 +370,7 @@ describe('databáza bez vzorovej zákazky', () => {
   })
 
   it('doplní iba merné jednotky z cenníka a nastavenia konfigurátorov (prirážka z Nastavení)', async () => {
-    const v = await naplnSpravu(db())
+    const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v).toMatchObject({ vzor: false, cennik: { polozky: 0 }, sablonySekcii: { nove: 0 }, sablonyMiestnosti: 0, merneJednotky: 16, nastaveniaModulov: 18, predvoleneTexty: { moduly: 0 }, zostavy: { nove: 0 } })
     expect(popisNaplnenia(v)[0]).toBe('Vzorová zákazka v databáze nie je – cenník, šablóny sekcií a miestností sa nedopĺňajú.')
     expect((await db().select().from(nastavenieModulu)).every((m) => m.predvolenaPrirazka === null)).toBe(true)
