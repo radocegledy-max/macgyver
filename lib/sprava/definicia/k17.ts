@@ -12,7 +12,7 @@
 import type { Cislo, VypocetMiestnosti } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, mjL } from '@/lib/kalkulacia/format'
-import { normalizujSlovo, odhadVolieb, plochaMiestnosti, VYCHODZI_VYPOCET_MIESTNOSTI, volbaPodlaPlochy, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
+import { hodnotaPasma, normalizujSlovo, odhadVolieb, VYCHODZI_VYPOCET_MIESTNOSTI, volbaPodlaPlochy, zdrojeDefinicie } from '@/lib/kalkulacia/konfigurator'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -45,6 +45,7 @@ import type {
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { MODULY } from '@/lib/moduly'
 import { mapovaniePodlaNazvu, novePrepojenie, zmenZdrojPrepojenia } from './formular'
+import { hranicaPasma, krokPasma, type VelicinaPasiem } from './k25'
 import { bezPoli, idZNazvu, miestoDlazdice, nastavKarty, nazovKartyZPolozky, novyParameter, vsetkyDlazdice, type MiestoDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
@@ -414,13 +415,14 @@ type ParameterPlochy = ParameterCeny | ParameterInfo
 
 /**
  * „Navrhnúť podľa plochy miestnosti“: zapnuté = pásma „do 25 m² → prvá voľba“ … „väčšia → posledná voľba“ (pri jednej
- * voľbe iba „väčšia“); vypnuté = pole preč.
+ * voľbe iba „väčšia“); vypnuté = pole preč. Kolo k25 (R7): aj podľa objemu (od 30 m³ po 15) alebo potrebného výkonu
+ * miestnosti (od 1 000 W po 500).
  */
-export function zapniPodlaPlochy<P extends ParameterPlochy>(p: P, zapnute: boolean): P {
+export function zapniPodlaPlochy<P extends ParameterPlochy>(p: P, zapnute: boolean, velicina: VelicinaPasiem = 'podlaha'): P {
   if (!zapnute) return bezPoli(p, 'podlaPlochy') as P
   const volby = p.volby
-  const pasma: VolbaPodlaPlochy['pasma'] = volby.length > 1 ? [...volby.slice(0, -1).map((v, i) => ({ do: String(25 + 10 * i), volba: v.id })), { do: null, volba: volby[volby.length - 1]!.id }] : [{ do: null, volba: volby[0]?.id ?? '' }]
-  return { ...p, podlaPlochy: { velicina: 'podlaha', pasma } }
+  const pasma: VolbaPodlaPlochy['pasma'] = volby.length > 1 ? [...volby.slice(0, -1).map((v, i) => ({ do: hranicaPasma(velicina, i), volba: v.id })), { do: null, volba: volby[volby.length - 1]!.id }] : [{ do: null, volba: volby[0]?.id ?? '' }]
+  return { ...p, podlaPlochy: { velicina, pasma } }
 }
 
 /** Zmena pásma (hranica „do“ v m², voľba). Posledné pásmo hranicu nemá („väčšia“). */
@@ -430,13 +432,14 @@ export function nastavPasmo<P extends ParameterPlochy>(p: P, i: number, zmena: {
   return { ...p, podlaPlochy: { ...p.podlaPlochy, pasma } }
 }
 
-/** „+ pásmo“ pred posledné („väčšia“): hranica o 10 m² nad predošlou, voľba ako v poslednom. */
+/** „+ pásmo“ pred posledné („väčšia“): hranica o krok nad predošlou (10 m², 15 m³, 500 W), voľba ako v poslednom. */
 export function pridajPasmo<P extends ParameterPlochy>(p: P): P {
   if (!p.podlaPlochy) return p
   const pasma = p.podlaPlochy.pasma
   const posledne = pasma[pasma.length - 1]
   const predosle = pasma.length > 1 ? pasma[pasma.length - 2]?.do : null
-  const hranica = predosle ? d(predosle).plus(10).toString() : '25'
+  const velicina = p.podlaPlochy.velicina
+  const hranica = predosle ? d(predosle).plus(krokPasma(velicina)).toString() : hranicaPasma(velicina, 0)
   const nove = { do: hranica, volba: posledne?.volba ?? p.volby[0]?.id ?? '' }
   return { ...p, podlaPlochy: { ...p.podlaPlochy, pasma: [...pasma.slice(0, -1), nove, ...(posledne ? [posledne] : [])] } }
 }
@@ -449,18 +452,27 @@ export function odoberPasmo<P extends ParameterPlochy>(p: P, i: number): P {
 
 /**
  * Náhľad pásiem nad šablónami miestností firmy (bez šablón bez názvu – poučenie k15): „Obývačka 20,00 m² → do 2,5 kW“
- * tým istým jadrom ako zákazka (`volbaPodlaPlochy`); šablóna bez rozmeru sa vynechá.
+ * tým istým jadrom ako zákazka (`volbaPodlaPlochy`, `hodnotaPasma`); šablóna bez rozmeru sa vynechá. Kolo k25 (R7):
+ * objem „Obývačka 52 m³ → …“ (výška šablóny je predvolená z Nastavení) a výkon „Obývačka 52 m³ × 40 W = 2 080 W → …“
+ * pri W na m³ konfigurátora (`wNaM3`; bez neho výkon nemá náhľad).
  */
-export function nahladPasiem(p: ParameterPlochy, sablona: readonly SablonaMiestnosti[], vypocet: VypocetMiestnosti): { nazov: string; plocha: string; volba: string }[] {
+export function nahladPasiem(p: ParameterPlochy, sablona: readonly SablonaMiestnosti[], vypocet: VypocetMiestnosti, wNaM3: Cislo | null = null): { nazov: string; plocha: string; volba: string }[] {
   if (!p.podlaPlochy) return []
+  const velicina = p.podlaPlochy.velicina
   const pomenovane = sablona.filter((s) => s.nazov.trim() !== '' && s.dlzka !== null && s.sirka !== null)
   const out: { nazov: string; plocha: string; volba: string }[] = []
   for (const s of pomenovane) {
     const m = { kod: s.kod, nazov: s.nazov, poradie: s.poradie, dlzka: s.dlzka, sirka: s.sirka, vyska: null, dvere: s.dvere, okna: s.okna, znacky: [...s.znacky] }
-    const v = volbaPodlaPlochy(p.podlaPlochy, m, vypocet)
-    const plocha = plochaMiestnosti(m, vypocet)
-    if (v === null || plocha === null) continue
-    out.push({ nazov: s.nazov, plocha: `${fcislo(plocha, 2, 2)} m²`, volba: p.volby.find((x) => x.id === v)?.nazov ?? v })
+    const v = volbaPodlaPlochy(p.podlaPlochy, m, vypocet, wNaM3)
+    const h = hodnotaPasma(velicina, m, vypocet, wNaM3)
+    if (v === null || h === null) continue
+    const text =
+      velicina === 'podlaha'
+        ? `${fcislo(h.hodnota, 2, 2)} m²`
+        : velicina === 'objem'
+          ? `${fcislo(h.hodnota, 0, 2)} m³`
+          : `${fcislo(h.objem as Cislo, 0, 2)} m³ × ${fcislo(h.wNaM3 as Cislo, 0, 3)} W = ${fcislo(h.hodnota, 0, 0)} W`
+    out.push({ nazov: s.nazov, plocha: text, volba: p.volby.find((x) => x.id === v)?.nazov ?? v })
   }
   return out
 }
