@@ -3,18 +3,20 @@
  * druhé uplatnenie nič nezmení, nič nie je predoznačené a čísla zadávateľa sedia v generátore (poter 20 m² × 5 cm →
  * 88 vriec, lepidlo na sieťku 40 m² → 9 vriec, podlahové kúrenie, žľab 80 cm, radiátor bez voľby ako doteraz).
  *
- * Testy, ktoré potrebujú jadro kola k25 (B1: raster, riadok v jednotke spotreby, pásma výkonu), sa spustia samy, keď ho
- * jadro vie (`JADRO`) – po zlúčení s B1 overia skutočné čísla (kontrolný príklad SDK stropu 5 × 4 m z rozboru §3).
+ * Nad jadrom kola k25 (B1): raster SDK stropu 5 × 4 m (kontrolný príklad rozboru §3), riadok v jednotke spotreby,
+ * pásma výkonu radiátora z W na m³.
  */
 import { describe, expect, it } from 'vitest'
 import { generujModul, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator/generuj'
+import { hodnotaPasma, volbaPodlaPlochy, vykonNaM3Modulu } from '@/lib/kalkulacia/konfigurator/kusy'
+import { novyVyskyt } from '@/lib/kalkulacia/konfigurator/volby'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from '@/lib/kalkulacia/konfigurator/miestnosti'
-import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Parameter, Uuid, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Parameter, ParameterCeny, Uuid, VolbaPodlaPlochy, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost, Rozpocet } from '@/lib/kalkulacia/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { suvislostiPoznamok } from '@/lib/konfigurator/dynamicky/suvislosti'
 import { doplnenaK25, doplnenieK25, idPolozkyK25, KODY_K25, odkazyK25, seedK25, snimkaK25 } from '@/lib/testy/doplnenie-k25'
-import { definiciaK25Material, konfigK25, obyvackaK25, vstupK25Material, vyskytK25 } from '@/lib/testy/jadro-k25'
+import { obyvackaK25 } from '@/lib/testy/jadro-k25'
 import { idKatalogu01, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
 import { idKatalogu02, prazdnyKonfig02, vyskyt } from '@/lib/testy/material'
 import { idKatalogu09, ine09, prazdnyKonfig09 } from '@/lib/testy/sanita'
@@ -192,16 +194,7 @@ describe('02 Stavba – materiál z doplnených prác 01', () => {
   })
 })
 
-/** Jadro kola k25 (B1) vie raster, riadok v jednotke spotreby a pásma výkonu – zistí sa na testovacej definícii B1. */
-const JADRO = (() => {
-  const k01 = konfigK25('a2a2a2a2-2501-4501-8501-a2a2a2a2a2a2', { sdk: [vyskytK25('s1', { miestnosti: ['obyv'] })] })
-  const k02 = konfigK25('a2a2a2a2-2502-4502-8502-a2a2a2a2a2a2', { 'mat-sdk': [vyskytK25('g1')] })
-  const g = generujModul(vstupK25Material(k02, k01, [obyvackaK25()], definiciaK25Material()))
-  const q = (id: string) => g.riadky.find((r) => r.konfigKluc === `g1:${id}`)?.mnozstvo ?? '0'
-  return { raster: q('cd-hlavne') !== '0', jednotke: q('ud') === '18' }
-})()
-
-describe.skipIf(!JADRO.raster || !JADRO.jednotke)('SDK strop 5 × 4 m – kontrolný príklad rozboru §3 (po zlúčení s B1)', () => {
+describe('SDK strop 5 × 4 m – kontrolný príklad rozboru §3 (jadro B1: raster, riadok v jednotke spotreby)', () => {
   it('UD 18 bm (6 profilov po 3 m), páska 1 rolka, CD hlavné 9 radov × 5 m → 48 bm, priečne 7 × 4 m → 28 bm, 42 závesov, 10 platní', () => {
     const g = material(konfig01({ sdkStrop: [v01('s1', {})] }), konfig02({ matSdkStrop: [vyskyt('g1')] }))
     expect(g.chyby).toEqual([])
@@ -242,15 +235,21 @@ describe('03 Zdravotechnika – kúrenie', () => {
     expect(termo.riadky.map((r) => r.konfigKluc)).toContain('r1:hlav')
   })
 
-  it('pásma výkonu: 52 m³ × 40 W = 2 080 W → Doskový 22 600 × 1400; novostavba 25 → × 1000, zateplený 35 → × 1400', () => {
-    const pasmo = (w: number) => PASMA_RADIATORA.find((p) => p.do === null || w <= Number(p.do))?.volba
-    expect(pasmo(5 * 4 * 2.6 * 40)).toBe('k25-d22-1400')
-    expect(pasmo(52 * 25)).toBe('k25-d22-1000')
-    expect(pasmo(52 * 35)).toBe('k25-d22-1400')
-    expect(pasmo(52 * 45)).toBe('k25-d22-1400')
-    expect(pasmo(4000)).toBe('k25-d22-2000')
-    expect(dlazdica(D03(), 'radiator').parametre.find((p) => p.id === 'typ')).toMatchObject({ predvolena: 'd21', podlaPlochy: { velicina: 'vykon', pasma: PASMA_RADIATORA } })
-    expect(D03().vykonNaM3).toEqual({ predvolene: '40', navrhy: [{ hodnota: '25', popis: 'novostavba' }, { hodnota: '35', popis: 'zateplený' }, { hodnota: '45', popis: 'nezateplený' }] })
+  it('pásma výkonu (jadro B1): nový radiátor v obývačke 52 m³ × 40 W = 2 080 W → Doskový typ 22, 600 × 1400; 25 W → × 1000', () => {
+    const d = D03()
+    const dl = dlazdica(d, 'radiator')
+    const typ = dl.parametre.find((p) => p.id === 'typ') as ParameterCeny
+    expect(typ).toMatchObject({ predvolena: 'd21', podlaPlochy: { velicina: 'vykon', pasma: PASMA_RADIATORA } })
+    expect(d.vykonNaM3).toEqual({ predvolene: '40', navrhy: [{ hodnota: '25', popis: 'novostavba' }, { hodnota: '35', popis: 'zateplený' }, { hodnota: '45', popis: 'nezateplený' }] })
+    expect(hodnotaPasma('vykon', OBYV(), V, vykonNaM3Modulu(d, null))).toMatchObject({ hodnota: '2080', objem: '52' })
+    // novostavba 25 · zateplený 35 · nezateplený 45 · predvolené 40
+    expect(['25', '35', '40', '45', '80'].map((w) => volbaPodlaPlochy(typ.podlaPlochy as VolbaPodlaPlochy, OBYV(), V, w))).toEqual(['k25-d22-1000', 'k25-d22-1400', 'k25-d22-1400', 'k25-d22-1400', 'k25-d22-2000'])
+    // kladenie kusu: typ podľa výkonu z hodnoty zákazky, inak z definície; miestnosť bez rozmeru = predvolený typ 21
+    const novy = (k: KonfigModulu, m: Miestnost[] = [OBYV()]) => novyVyskyt(d, dl, k, m, V, { id: 'r1', prvy: true }).parametre.typ
+    expect(novy(konfig03({}))).toBe('k25-d22-1400')
+    expect(novy({ ...konfig03({}), vykonNaM3: '25' })).toBe('k25-d22-1000')
+    expect(novy(konfig03({}), [{ ...OBYV(), dlzka: null, sirka: null }])).toBe('d21')
+    expect(PASMA_RADIATORA.at(-1)).toEqual({ do: null, volba: 'k25-d22-2000' })
   })
 
   it('podlahové kúrenie v obývačke 20 m²: montáž, rúra 6,7 m na m² + 10 %, doska + 10 %, páska z obvodu, termostat, 2 lisovania, rozdeľovač', () => {

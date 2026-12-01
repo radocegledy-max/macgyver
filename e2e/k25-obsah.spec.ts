@@ -1,8 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
-import { generujModul } from '../lib/kalkulacia/konfigurator/generuj.ts'
-import { definiciaK25Material, konfigK25, obyvackaK25, vstupK25Material, vyskytK25 } from '../lib/testy/jadro-k25.ts'
 import { cakajNaUlozenie, nazovZakazky, otvorZakazku, upracZakazky } from './priprava/k4'
 import { nastavVolbyModulu, zalozZakazkuSMiestnostami, type MiestnostE2e } from './priprava/k7'
 import { dlazdica, editor, hlavickaDlazdice, krok, otazkaKroku, otvorDynamicky, volba } from './priprava/k7-skladanie'
@@ -14,23 +12,13 @@ import { expect, test } from './priprava/test'
  * Obsah z pripomienok zadávateľa po doplnení k25 (docs/KOLO-K25.md R9) nad testovacou DB – globálna príprava E2E volá
  * naplnenie Správy, ktoré doplnenie spraví samo: Poter s hrúbkou v 01 a jeho materiál v 02, SDK strop 5 × 4 m
  * (kontrolný príklad rozboru §3), radiátor z výkonu so zmenou W na m³, podlahové kúrenie, sprchový žľab 80 cm.
- * Desk 1 440 a mobil 390, axe (WCAG 2.2 AA) bez porušení. SDK strop a radiátor potrebujú jadro kola k25 (B1 – raster,
- * riadok v jednotke spotreby, pásma výkonu): spustia sa, keď ho jadro vie (po zlúčení s B1).
+ * Desk 1 440 a mobil 390, axe (WCAG 2.2 AA + best practice) bez porušení.
  */
 
 const ZAKLAD = 'K25 obsah'
 const OBYVACKA: MiestnostE2e = { nazov: 'Obývačka', dlzka: '5', sirka: '4', vyska: '2.6', dvere: 1, okna: 1, znacky: ['izba', 'obyvacka'] }
 const KUPELNA: MiestnostE2e = { nazov: 'Kúpeľňa', dlzka: '2.4', sirka: '1.8', vyska: null, dvere: 1, okna: 0, znacky: ['mokra', 'kupelna', 'izba'] }
 const K09 = 'baterie-sanita-obklad-dlazba-radiatory'
-
-/** Jadro kola k25 (B1) už ráta raster a riadok v jednotke spotreby – zistí sa na testovacej definícii B1. */
-const JADRO_K25 = (() => {
-  const k01 = konfigK25('a2a2a2a2-2501-4501-8501-a2a2a2a2a2a2', { sdk: [vyskytK25('s1', { miestnosti: ['obyv'] })] })
-  const k02 = konfigK25('a2a2a2a2-2502-4502-8502-a2a2a2a2a2a2', { 'mat-sdk': [vyskytK25('g1')] })
-  const g = generujModul(vstupK25Material(k02, k01, [obyvackaK25()], definiciaK25Material()))
-  const q = (id: string) => g.riadky.find((r) => r.konfigKluc === `g1:${id}`)?.mnozstvo ?? '0'
-  return q('cd-hlavne') !== '0' && q('ud') === '18'
-})()
 
 const chyby: string[] = []
 
@@ -91,7 +79,7 @@ test('Poter: hrúbka číslom v 01 (6 cm) a materiál v 02 – 20 m² × 20 kg �
   await expect(hlavickaDlazdice(page, 'k25-poter')).toHaveAttribute('aria-pressed', 'false')
   await expect(hlavickaDlazdice(page, 'k25-omietka')).toHaveAttribute('aria-pressed', 'false')
   await zapni(page, 'k25-poter')
-  const pole = dlazdica(page, 'k25-poter').getByRole('textbox', { name: 'Hrúbka (cm)' })
+  const pole = dlazdica(page, 'k25-poter').getByRole('textbox', { name: /^Hrúbka \(cm\)/ })
   await expect(pole).toHaveValue(/^5(,0+)?$/)
   await pole.fill('6')
   await pole.press('Enter')
@@ -110,7 +98,6 @@ test('Poter: hrúbka číslom v 01 (6 cm) a materiál v 02 – 20 m² × 20 kg �
 })
 
 test('SDK strop 5 × 4 m: UD 18 bm, páska 1 rolka, CD hlavné 48 bm, priečne 28 bm, 42 závesov, 10 platní', async ({ page }, testInfo) => {
-  test.skip(!JADRO_K25, 'jadro k25 (B1) ešte neráta raster ani riadok v jednotke spotreby – spustí sa po zlúčení s B1')
   const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), [OBYVACKA], ['stavba-praca', 'stavba-material'])
   await nastavVolbyModulu(id, 'stavba-praca', (konfig, { noveId }) => ({
     ...konfig,
@@ -128,23 +115,30 @@ test('SDK strop 5 × 4 m: UD 18 bm, páska 1 rolka, CD hlavné 48 bm, priečne 2
   expect(await axe(page)).toEqual([])
 })
 
-test('Radiátor z výkonu: 52 m³ × 40 W = 2 080 W → Doskový typ 22, 600 × 1400; novostavba 25 W na m³ → 600 × 1000', async ({ page }, testInfo) => {
-  test.skip(!JADRO_K25, 'jadro k25 (B1) ešte nevie pásma výkonu ani W na m³ v zákazke – spustí sa po zlúčení s B1')
+test('Radiátor z výkonu: 52 m³ × 40 W = 2 080 W → Doskový typ 22, 600 × 1400; novostavba 25 W na m³ → „Zmeniť na“ 600 × 1000', async ({ page }, testInfo) => {
   const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), [OBYVACKA], ['zdravotechnika'])
   await otvorZakazku(page, id)
   await otvorDynamicky(page, 1, 'zdravotechnika')
   await naKrok(page, 'Kúrenie', 'Čo sa bude robiť s radiátormi?')
+  // W na m³ z definície (doplnenie): pole 40, čipy návrhov bez predoznačenia
+  const box = page.locator('[data-rz="vykon-na-m3"]')
+  await expect(box.getByRole('textbox', { name: 'Potrebný výkon na m³ vo W' })).toHaveValue('40')
+  await expect(box.locator('[data-rz="navrh-vykonu"]')).toHaveText([/^novostavba 25$/, /^zateplený 35$/, /^nezateplený 45$/])
+  // nový radiátor v obývačke dostane typ podľa výkonu
   await zapni(page, 'radiator')
   await expect(volba(editor(page), 'Doskový typ 22, 600 × 1400').locator('input')).toBeChecked()
+  await expect(editor(page)).toContainText(/Obývačka 52\s?m³ × 40\s?W = 2\s?080\s?W → Doskový typ 22, 600 × 1400/)
   expect((await predmety(id, 'zdravotechnika')).map((r) => r[0])).toContain('Radiátor Doskový typ 22, 600 × 1400 – Obývačka')
   expect(await axe(page)).toEqual([])
-  // W na m³ pre celú zákazku čipom „novostavba 25“ – nový radiátor sa navrhne z nového výkonu (1 300 W)
-  await page.getByRole('button', { name: /novostavba/ }).click()
+  // novostavba 25 W na m³: typ sa nemení sám – veta ponúkne „Zmeniť na …“
+  await box.locator('[data-rz="navrh-vykonu"]').filter({ hasText: 'novostavba' }).click()
   await cakajNaUlozenie(page)
-  await hlavickaDlazdice(page, 'radiator').click()
+  await expect(editor(page)).toContainText(/1\s?300\s?W – zvyčajne sa tam dáva doskový typ 22, 600 × 1000/)
+  await editor(page).getByRole('button', { name: /zmeniť na doskový typ 22, 600 × 1000/i }).click()
   await cakajNaUlozenie(page)
-  await zapni(page, 'radiator')
   await expect(volba(editor(page), 'Doskový typ 22, 600 × 1000').locator('input')).toBeChecked()
+  expect((await predmety(id, 'zdravotechnika')).map((r) => r[0])).toContain('Radiátor Doskový typ 22, 600 × 1000 – Obývačka')
+  expect(await axe(page)).toEqual([])
 })
 
 test('Podlahové kúrenie: nový krok, rúra ALPEX 16 – 20 m² × 6,7 m + 10 % = 147,4 bm, doska, páska z obvodu, termostat, lisovanie, rozdeľovač', async ({ page }, testInfo) => {
