@@ -28,15 +28,49 @@ export type MoznostiDatabazy = {
   limitPrikazuMs?: number
 }
 
+/**
+ * Určí, či pripojenie k PostgreSQL vyžaduje TLS (vzdialený server typu Supabase alebo explicitný `sslmode`).
+ * Lokálne pripojenia (`127.0.0.1`, `localhost`, `::1`) a `sslmode=disable` idú bez TLS.
+ */
+export function vyzadujeSsl(adresa: string): boolean {
+  try {
+    const u = new URL(adresa)
+    const rezim = u.searchParams.get('sslmode')?.toLowerCase()
+    if (rezim === 'disable') return false
+    if (rezim && rezim !== 'prefer') return true
+    const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+    return host !== '127.0.0.1' && host !== 'localhost' && host !== '::1'
+  } catch {
+    return false
+  }
+}
+
+/** Odstráni `sslmode` z URL, aby `pg-connection-string` neprepísal explicitný objekt `ssl` v `pg.Pool`. */
+function adresaPrePool(adresa: string, pouzitSsl: boolean): { connectionString: string; jeTransakcnyPooler: boolean } {
+  try {
+    const u = new URL(adresa)
+    const jeTransakcnyPooler = u.port === '6543'
+    if (pouzitSsl && u.searchParams.has('sslmode')) {
+      u.searchParams.delete('sslmode')
+    }
+    return { connectionString: u.toString(), jeTransakcnyPooler }
+  } catch {
+    return { connectionString: adresa, jeTransakcnyPooler: false }
+  }
+}
+
 /** Vytvorí nový pool a Drizzle nad ním. Volajúci ho musí zatvoriť (`db.$client.end()`). */
 export function vytvorDatabazu(adresa: string, moznosti: MoznostiDatabazy = {}): Databaza {
+  const pouzitSsl = vyzadujeSsl(adresa)
+  const { connectionString, jeTransakcnyPooler } = adresaPrePool(adresa, pouzitSsl)
   const pool = new pg.Pool({
-    connectionString: adresa,
+    connectionString,
+    ...(pouzitSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     max: Math.max(1, Math.min(moznosti.maxSpojeni ?? MAX_SPOJENI, MAX_SPOJENI)),
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
-    // dlhý dotaz nesmie držať spojenie donekonečna (migrácie majú limit vypnutý)
-    statement_timeout: moznosti.limitPrikazuMs ?? 30_000,
+    connectionTimeoutMillis: 10_000,
+    // dlhý dotaz nesmie držať spojenie donekonečna (migrácie majú limit vypnutý; PgBouncer na 6543 startup parameter nepoužíva)
+    ...(jeTransakcnyPooler ? {} : { statement_timeout: moznosti.limitPrikazuMs ?? 30_000 }),
     application_name: moznosti.nazov ?? 'rozpocet',
   })
   // chyba nečinného spojenia (napr. reštart PostgreSQL) nesmie zhodiť proces

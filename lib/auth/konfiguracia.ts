@@ -118,7 +118,9 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
     advanced: {
       cookiePrefix: PREDPONA_COOKIES,
       useSecureCookies: bezpecneCookies,
-      ipAddress: { trustedProxies: DOVERYHODNE_PROXY },
+      ipAddress: process.env.VERCEL
+        ? { ipAddressHeaders: ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for'] }
+        : { trustedProxies: DOVERYHODNE_PROXY },
       // výslovne zapnuté: Better Auth by kontrolu pôvodu pri NODE_ENV=test inak vypol
       disableOriginCheck: false,
       disableCSRFCheck: false,

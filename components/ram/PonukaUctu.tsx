@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
+import { spustitInstalaciuPwa, useStavPwa } from '@/components/shell/PwaRegistracia'
 import { useTema } from '@/components/shell/ThemeProvider'
 import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { NAZVY_ROL, type Rola } from '@/lib/auth/role'
@@ -20,6 +21,7 @@ export type PouzivatelRamu = { meno: string; rola: Rola }
  */
 export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
   const { tema, prepni } = useTema()
+  const { mozeInstalovat } = useStavPwa()
   const [odhlasuje, setOdhlasuje] = useState(false)
   return (
     <PonukaAkcii
@@ -46,6 +48,15 @@ export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
       polozky={[
         { druh: 'odkaz', text: 'Môj účet', href: TRASY.ucet, rz: 'moj-ucet' },
         { druh: 'prepinac', text: 'Tmavý režim', zapnuty: tema === 'dark', onClick: prepni, rz: 'tmavy-rezim' },
+        ...(mozeInstalovat
+          ? [
+              {
+                text: 'Nainštalovať aplikáciu',
+                rz: 'nainstalovat-pwa',
+                onClick: () => void spustitInstalaciuPwa(),
+              },
+            ]
+          : []),
         { druh: 'oddelovac' },
         {
           text: odhlasuje ? 'Odhlasujem…' : 'Odhlásiť sa',

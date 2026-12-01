@@ -139,7 +139,7 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
     </p>
   )
   return (
-    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card">
+    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card pb-[env(safe-area-inset-bottom)]">
       {/* tichý stav ukladania (kolo k23 a-A2) – bez neho prázdny, nezaberá miesto */}
       <div data-rz="ulozenie-listy" className="flex w-full max-w-[80rem] px-4 md:px-6 lg:px-10">
         <RiadokUlozenia />

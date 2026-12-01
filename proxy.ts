@@ -21,6 +21,7 @@ function jeVerejna(cesta: string): boolean {
   return (
     cesta === CESTA_PRIHLASENIA ||
     cesta.startsWith(`${CESTA_PRIHLASENIA}/`) ||
+    cesta === '/offline' ||
     cesta === '/api/zdravie' ||
     cesta === '/api/auth' ||
     cesta.startsWith('/api/auth/')
@@ -68,7 +69,7 @@ export function proxy(poziadavka: NextRequest) {
 export const config = {
   matcher: [
     // všetko okrem interných ciest Next.js (_next/static, _next/image, HMR, vývojové nástroje),
-    // /assets a súborov s príponou (ikony, robots.txt, …)
-    '/((?!_next/|__nextjs|assets/|.*\\.(?:ico|png|svg|webp|jpg|jpeg|gif|txt|xml|webmanifest|glb|woff2?)$).*)',
+    // /assets, PWA Service Workera (/sw.js) a súborov s príponou (ikony, robots.txt, manifest, …)
+    '/((?!_next/|__nextjs|assets/|sw\\.js$|.*\\.(?:ico|png|svg|webp|jpg|jpeg|gif|txt|xml|webmanifest|glb|woff2?)$).*)',
   ],
 }
