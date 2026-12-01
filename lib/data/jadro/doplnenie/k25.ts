@@ -122,11 +122,15 @@ const sDph = (cena: Cislo) => ({ druh: 'cennikSDph' as const, sDph: cena })
 
 const MURARSKE = 'Práce murárske'
 
-/** Nové položky cenníka 01 – cena „príklad“ (nákup = predaj ÷ 1,2 ako seed 01: poter 10 €, omietka 14 €, murivo 26 / 30 €). */
+/**
+ * Nové položky cenníka 01 – cena „príklad“ (nákup = predaj ÷ 1,2 ako seed 01: poter 10 €, omietka 14 €, murivo 26 / 30 €).
+ * Nákup na 4 desatinné miesta, aby predaj pri prirážke 20 % vyšiel presne (8,3333 × 1,2 = 10,00 €, nie 9,9960 € –
+ * fáza C k25).
+ */
 export const POLOZKY_01: readonly PolozkaDoplnenia[] = [
-  { nazov: 'Zhotovenie cementového poteru', mj: 'm2', sekcia: MURARSKE, cena: priklad('8.33') },
-  { nazov: 'Jadrová omietka stien', mj: 'm2', sekcia: MURARSKE, cena: priklad('11.67') },
-  { nazov: 'Murovanie do hrúbky 300 mm', mj: 'm2', sekcia: MURARSKE, cena: priklad('21.67') },
+  { nazov: 'Zhotovenie cementového poteru', mj: 'm2', sekcia: MURARSKE, cena: priklad('8.3333') },
+  { nazov: 'Jadrová omietka stien', mj: 'm2', sekcia: MURARSKE, cena: priklad('11.6667') },
+  { nazov: 'Murovanie do hrúbky 300 mm', mj: 'm2', sekcia: MURARSKE, cena: priklad('21.6667') },
   { nazov: 'Murovanie do hrúbky 375 mm', mj: 'm2', sekcia: MURARSKE, cena: priklad('25') },
 ]
 
@@ -264,7 +268,8 @@ function plan02(k: OdkazyDoplnenia): PlanDoplnenia {
     sucast({
       id: 'estrich',
       nazov: 'Poter',
-      nazovRiadku: MP('poter'),
+      // názov položky už „– poter“ má: v ponuke „Baumit Estrich – poter · 88 vriec“ (D3), nie „… – poter – poter“
+      nazovRiadku: [MAT],
       mj: 'vrece',
       znacky: HMOTA,
       cena: cenaKat(kat('Baumit Estrich – poter')),
@@ -355,7 +360,8 @@ function plan02(k: OdkazyDoplnenia): PlanDoplnenia {
     sucast({
       id: 'k25-cd-hlavne',
       nazov: 'CD profil – hlavný',
-      nazovRiadku: SDK,
+      // dva riadky tej istej položky – v ponuke „CD profil hlavný / priečny – sadrokartónový strop“, nie dvakrát to isté
+      nazovRiadku: [MAT, ' hlavný – sadrokartónový strop'],
       mj: 'bm',
       cena: cenaKat(kat('CD profil')),
       mnozstvo: spotreba({ zaklad: raster('dlhsia', '0.5', 'dlzka'), spotreba: '1', jednotka: 'm', rezerva: false, balenie: '4', riadokV: 'jednotke' }),
@@ -363,7 +369,7 @@ function plan02(k: OdkazyDoplnenia): PlanDoplnenia {
     sucast({
       id: 'k25-cd-priecne',
       nazov: 'CD profil – priečny',
-      nazovRiadku: SDK,
+      nazovRiadku: [MAT, ' priečny – sadrokartónový strop'],
       mj: 'bm',
       cena: cenaKat(kat('CD profil')),
       mnozstvo: spotreba({ zaklad: raster('kratsia', '0.8', 'dlzka'), spotreba: '1', jednotka: 'm', rezerva: false, balenie: '4', riadokV: 'jednotke' }),

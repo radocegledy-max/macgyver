@@ -93,7 +93,7 @@ test('Poter: hrúbka číslom v 01 (6 cm) a materiál v 02 – 20 m² × 20 kg �
   const riadok = riadokMaterialu(dlazdica(page, 'k25-mat-poter'), 'estrich')
   await expect(riadok).toBeVisible()
   expect(await pocetVRiadku(riadok)).toBe(106)
-  expect(await predmety(id, 'stavba-material')).toEqual([['Baumit Estrich – poter – poter', '106']])
+  expect(await predmety(id, 'stavba-material')).toEqual([['Baumit Estrich – poter', '106']])
   expect(await axe(page)).toEqual([])
 })
 

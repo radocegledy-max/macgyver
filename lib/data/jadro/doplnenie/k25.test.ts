@@ -134,7 +134,7 @@ describe('02 Stavba – materiál z doplnených prác 01', () => {
   it('poter 20 m² × 20 kg × 5 cm = 2 000 kg + 10 % → 88 vriec Baumit Estrich; hrúbka 6 cm → 106 vriec', () => {
     const g = material(konfig01({ 'k25-poter': [v01('p1', { parametre: { hrubka: '5' } })] }), konfig02({ 'k25-mat-poter': [vyskyt('g1')] }))
     expect(g.chyby).toEqual([])
-    expect(tabulka(g)).toEqual([['g1:estrich', 'Baumit Estrich – poter – poter', '88', 'vrece', idPolozkyK25(K02, 'Baumit Estrich – poter')]])
+    expect(tabulka(g)).toEqual([['g1:estrich', 'Baumit Estrich – poter', '88', 'vrece', idPolozkyK25(K02, 'Baumit Estrich – poter')]])
     expect(g.vyskyty.g1?.sucasti[0]?.vypocet).toMatchObject({ potreba: '2000', mnozstvo: '88' })
     const sest = material(konfig01({ 'k25-poter': [v01('p1', { parametre: { hrubka: '6' } })] }), konfig02({ 'k25-mat-poter': [vyskyt('g1')] }))
     expect(sest.riadky[0]?.mnozstvo).toBe('106')
