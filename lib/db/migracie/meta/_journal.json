@@ -127,6 +127,13 @@
       "when": 1795728633294,
       "tag": "0017_vlastna_prirazka",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796137135624,
+      "tag": "0018_zadanie_cien_s_dph",
+      "breakpoints": true
     }
   ]
 }
