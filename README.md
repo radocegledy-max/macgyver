@@ -1,4 +1,4 @@
-# MacGuyver
+# MacGyver
 
 Interná webová aplikácia firmy na rekonštrukcie a zariadenie bytov, ktorá nahrádza Excel rozpočet (v repozitári
 historicky „Rozpočet v2“). Rozpočtár založí zákazku a prejde ju ako sprievodcu v štyroch krokoch – **Konfigurátory ·
@@ -40,6 +40,7 @@ z `docs/KONCEPT-2.md`.
 
 | Súbor | Na čo |
 |---|---|
+| `docs/dizajn-manual/MACGYVER_Dizajn_Manual.pdf` | **dizajn manuál značky MACGYVER by SPRÁVCOVIA** (logo Skladací meter M, farby Správcovia, SVG/PNG podklady v `public/brand/`, interaktívna verzia v `macgyver-dizajn-manual.html`) |
 | `docs/PRAVIDLA-VYVOJA.md` | **záväzné pravidlá vývoja** (zdieľaný ostrý server, porty, databázy, pravidlá kódu) |
 | `docs/KONCEPT-3.md` | **záväzné zadanie rozhrania**: sprievodca krok za krokom, obrazovky, rozhodnutia prestavby (vzhľad, rám a výber položiek nahrádza VZHLAD-B) |
 | `docs/VZHLAD-B.md` | **záväzné zadanie vzhľadu**: dizajnový systém B, bočný panel, obrazovky, rozhodnutia pri stavbe (§6) |

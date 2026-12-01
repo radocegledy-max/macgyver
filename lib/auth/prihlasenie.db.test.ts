@@ -386,7 +386,7 @@ describe('dvojstupňové overenie (TOTP)', () => {
     const zapnutie = await poziadavkaAuth('/two-factor/enable', { telo: { password: u.heslo }, cookie })
     expect(zapnutie.status).toBe(200)
     const { totpURI, backupCodes } = (await zapnutie.json()) as { totpURI: string; backupCodes: string[] }
-    expect(totpURI).toMatch(/^otpauth:\/\/totp\/MacGuyver/)
+    expect(totpURI).toMatch(/^otpauth:\/\/totp\/MacGyver/)
     expect(backupCodes).toHaveLength(10)
     const tajomstvo = tajomstvoZUri(totpURI)
 

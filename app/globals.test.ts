@@ -53,23 +53,23 @@ function kontrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05)
 }
 
-/** Hodnoty zo zadania (§2 Farby – obsah, svetlý režim). */
+/** Hodnoty z dizajn manuálu MACGYVER by SPRÁVCOVIA (obsah, svetlý režim). */
 const ZADANIE: Record<string, string> = {
-  '--color-bg': '#F6F7FB',
+  '--color-bg': '#F6F6F9',
   '--color-card': '#FFFFFF',
-  '--color-hlavicka': '#FAFAFD',
-  '--color-line': '#E4E6EF',
-  '--color-line-2': '#EEF0F6',
-  '--color-ramik': '#D5D8E6',
-  '--color-ramik-2': '#B9BED3',
-  '--color-ink': '#101223',
-  '--color-ink-2': '#5C6180',
-  '--color-accent': '#5B5BF0',
-  '--color-accent-ink': '#4338CA',
-  '--color-accent-soft': '#EEF0FF',
-  '--color-vybrany': '#F5F5FF',
+  '--color-hlavicka': '#FAFAFC',
+  '--color-line': '#E2E3EA',
+  '--color-line-2': '#ECECF2',
+  '--color-ramik': '#D2D4DF',
+  '--color-ramik-2': '#B4B8CA',
+  '--color-ink': '#2B2B30',
+  '--color-ink-2': '#54545A',
+  '--color-accent': '#4F65AB',
+  '--color-accent-ink': '#364A8A',
+  '--color-accent-soft': '#EDF0FA',
+  '--color-vybrany': '#F1F3FA',
   '--color-na-akcente': '#FFFFFF',
-  '--color-focus': '#5B5BF0',
+  '--color-focus': '#4F65AB',
   '--color-profit': '#15803D',
   '--color-profit-soft': '#DCFCE7',
   '--color-warn-ink': '#92400E',
@@ -78,29 +78,29 @@ const ZADANIE: Record<string, string> = {
   '--color-error-soft': '#FEE2E2',
 }
 
-/** Hodnoty zo zadania (§2 Tmavý režim obsahu). */
+/** Hodnoty z dizajn manuálu MACGYVER by SPRÁVCOVIA (tmavý režim obsahu). */
 const ZADANIE_TMAVE: Record<string, string> = {
-  '--color-bg': '#0B0D1A',
-  '--color-card': '#14172B',
-  '--color-hlavicka': '#181B33',
-  '--color-line': '#23264A',
-  '--color-ink': '#E8EAF6',
-  '--color-ink-2': '#9BA1C2',
-  '--color-accent': '#7C7CFF',
-  '--color-vybrany': '#1C2040',
+  '--color-bg': '#131418',
+  '--color-card': '#1C1D23',
+  '--color-hlavicka': '#202128',
+  '--color-line': '#2E303B',
+  '--color-ink': '#F0F1F5',
+  '--color-ink-2': '#B2B4C2',
+  '--color-accent': '#95A8DF',
+  '--color-vybrany': '#272B3B',
 }
 
-/** Bočný panel – v oboch režimoch tmavý (§2 Farby – bočný panel); tmavý režim ho nemení. */
+/** Bočný panel – v oboch režimoch tmavý (Správcovia grafitová identita); tmavý režim ho nemení. */
 const PANEL: Record<string, string> = {
-  '--color-panel': '#0E1020',
-  '--color-panel-ink': '#C9CCE0',
-  '--color-panel-ink-2': '#8389A8',
-  '--color-panel-aktivny': '#1C2040',
-  '--color-panel-line': '#23264A',
-  '--color-panel-accent': '#A5B4FC',
-  '--color-panel-buduci': '#3A3F63',
-  '--color-panel-kruh': '#5B5BF0',
-  '--color-logo': '#7C7CFF',
+  '--color-panel': '#2B2C32',
+  '--color-panel-ink': '#ECEDF2',
+  '--color-panel-ink-2': '#B8BAC6',
+  '--color-panel-aktivny': '#3E3F47',
+  '--color-panel-line': '#484952',
+  '--color-panel-accent': '#BAC7EC',
+  '--color-panel-buduci': '#5E606D',
+  '--color-panel-kruh': '#4F65AB',
+  '--color-logo': '#8496CC',
 }
 
 /** Farebné tokeny obsahu, ktoré musí mať každý režim (tie isté úlohy farieb). */

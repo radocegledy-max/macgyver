@@ -96,16 +96,16 @@ test.describe('bez prihlásenia', () => {
     await expect(hornaLista(page)).toHaveCount(0)
     await expect(page.getByRole('link')).toHaveCount(0)
     // od 1 024 px tmavý panel s logom a jednou vetou vľavo; na mobile iba formulár s logom
-    const panel = page.getByRole('complementary', { name: 'MacGuyver' })
+    const panel = page.getByRole('complementary', { name: 'MacGyver' })
     if (jeMobil(page)) {
       await expect(panel).toBeHidden()
-      await expect(page.getByRole('main').getByText('macguyver', { exact: true })).toBeVisible()
+      await expect(page.getByRole('main').getByText('MacGyver', { exact: true })).toBeVisible()
     } else {
       await expect(panel).toBeVisible()
-      await expect(panel).toContainText('macguyver')
+      await expect(panel).toContainText('MacGyver')
       await expect(panel).toContainText('Rozpočty a ponuky rekonštrukcií – od výmer po PDF.')
-      expect(await panel.evaluate((p) => getComputedStyle(p).backgroundColor)).toBe('rgb(14, 16, 32)')
-      await expect(page.getByRole('main').getByText('macguyver', { exact: true })).toBeHidden()
+      expect(await panel.evaluate((p) => getComputedStyle(p).backgroundColor)).toBe('rgb(43, 44, 50)')
+      await expect(page.getByRole('main').getByText('MacGyver', { exact: true })).toBeHidden()
     }
     await expect(page.getByRole('heading', { level: 1, name: 'Prihlásenie' })).toBeVisible()
     await expect(page.getByText('Prihláste sa svojím e-mailom a heslom.')).toBeVisible()
@@ -117,9 +117,9 @@ test.describe('bez prihlásenia', () => {
     expect(tlacidlo?.width).toBeCloseTo(pole?.width ?? 0, 0)
     expect(tlacidlo?.width ?? 0).toBeLessThanOrEqual(400)
     expect(tlacidlo?.height ?? 0).toBeGreaterThanOrEqual(48)
-    // hlavné tlačidlo plným akcentom; plocha stránky #F6F7FB, bez tieňa a kariet; ciele dotyku ≥ 44 px
-    expect(await page.getByRole('button', { name: 'Prihlásiť sa' }).evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(91, 91, 240)')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(246, 247, 251)')
+    // hlavné tlačidlo plným akcentom; plocha stránky #F6F6F9, bez tieňa a kariet; ciele dotyku ≥ 44 px
+    expect(await page.getByRole('button', { name: 'Prihlásiť sa' }).evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(79, 101, 171)')
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(246, 246, 249)')
     expect(await page.getByRole('main').evaluate((m) => [...m.querySelectorAll('*')].filter((e) => !/^none$|inset/.test(getComputedStyle(e).boxShadow)).length)).toBe(0)
     for (const b of await page.getByRole('button').all()) expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await overBezPretecenia(page)
@@ -130,7 +130,7 @@ test.describe('bez prihlásenia', () => {
     await otvorStranku(page, '/prihlasenie')
     await page.getByRole('button', { name: 'Prepnúť na tmavý režim' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 13, 26)')
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(19, 20, 24)')
     await expect(page.getByRole('button', { name: 'Prepnúť na svetlý režim' })).toBeFocused()
     await overBezPretecenia(page)
   })

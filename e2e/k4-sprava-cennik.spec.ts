@@ -476,7 +476,7 @@ test.describe('Admin', () => {
     expect(await stitok.evaluate((el) => [getComputedStyle(el).textTransform, getComputedStyle(el).fontSize, getComputedStyle(el).backgroundColor])).toEqual([
       'uppercase',
       '11px',
-      'rgb(250, 250, 253)',
+      'rgb(250, 250, 252)',
     ])
     await expect(obal.getByRole('navigation', { name: 'Strany cenníka' })).toBeVisible()
     await expect(obal.locator('[data-rz="rozsah-cennika"]')).toHaveText(/^1–50 z/)

@@ -48,7 +48,7 @@ test('tabuľka: hlavička, riadok s názvom, číslom, štítkom stavu a sumou; 
     const th = getComputedStyle(e.querySelector('th') as Element)
     return [s.backgroundColor, th.fontSize, th.fontWeight, th.textTransform]
   })
-  expect(styl).toEqual(['rgb(250, 250, 253)', '11px', '800', 'uppercase'])
+  expect(styl).toEqual(['rgb(250, 250, 252)', '11px', '800', 'uppercase'])
   // box: biela plocha, polomer 12 px
   expect(await tabulka.evaluate((t) => getComputedStyle(t.closest('.rounded-card') as Element).borderRadius)).toBe('12px')
 
@@ -266,7 +266,7 @@ test.describe('bez prihlásenia', () => {
     await expect(page).toHaveURL(/\/prihlasenie\?spat=%2Fzakazky$/)
     await page.goto(`/zakazky/${VZOR}/otvorit`)
     await expect(page).toHaveURL(/\/prihlasenie\?spat=%2Fzakazky%2F.*%2Fotvorit/)
-    await expect(page).toHaveTitle('Prihlásenie – MacGuyver')
+    await expect(page).toHaveTitle('Prihlásenie – MacGyver')
     await page.goto('/prihlasenie')
     await page.getByLabel('E-mail').fill(POUZIVATELIA_E2E.admin.email)
     await page.getByLabel('Heslo', { exact: true }).fill(HESLO_E2E)
