@@ -37,9 +37,9 @@ export function RiadokStavu({ hlasenie, className }: { hlasenie: Hlasenie | null
           <p className={cx(BOX, 'bg-card text-ink-2 ramik')}>
             <span className="min-w-0 flex-1">{hlasenie.text}</span>
             {hlasenie.dalsia ? (
-              // dva činy vedľa seba vpravo (na úzkej obrazovke pod textom): čin oznamu akcentom, potom Vrátiť
-              <span className="ml-auto flex flex-wrap items-center justify-end gap-x-1">
-                <button type="button" onClick={hlasenie.dalsia.onClick} data-rz={hlasenie.dalsia.rz} className={`${AKCIA_V_SKUPINE} text-left text-accent-ink`}>
+              // dva činy v jednom riadku: čin oznamu akcentom (na úzkej obrazovke pod textom, zalomí sa), potom Vrátiť vpravo
+              <span className="ml-auto flex w-full items-center justify-between gap-x-2 sm:w-auto sm:justify-end">
+                <button type="button" onClick={hlasenie.dalsia.onClick} data-rz={hlasenie.dalsia.rz} className={`${AKCIA_V_SKUPINE} min-w-0 text-left text-accent-ink`}>
                   {hlasenie.dalsia.text}
                 </button>
                 <button type="button" onClick={hlasenie.akcia.onClick} className={AKCIA_V_SKUPINE}>

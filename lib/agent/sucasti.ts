@@ -26,11 +26,17 @@ export function sucastiDlazdic(definicia: DefiniciaKonfiguratora, dlazdice: read
   return out
 }
 
+/** Najviac menovaných dlaždíc vo vete súčasti (ďalšie počtom). */
+const NAJVIAC_DLAZDIC = 3
+
 /**
  * „Penetrácia je v dlaždici Materiál na stierkovanie – zmeníte ju tam.“, viac dlaždíc „… je v dlaždiciach Materiál na
- * stierkovanie a Materiál na nivelizáciu – zmeníte ju tam.“ (ako „… je v dlaždici … – pridajte ju tam“ v Zvyčajne aj).
+ * stierkovanie a Materiál na nivelizáciu – zmeníte ju tam.“, od štyroch „… A, B, C a 3 ďalších – …“ (ako „… je v dlaždici …
+ * – pridajte ju tam“ v Zvyčajne aj).
  */
 export function vetaSucasti(s: NonNullable<Extract<Rozpoznanie, { druh: 'zmenit' }>['sucast']>): string {
   const nazvy = [...new Set(s.dlazdice.map((d) => d.nazov))]
-  return `${s.nazov} je v ${nazvy.length === 1 ? 'dlaždici' : 'dlaždiciach'} ${zoznam(nazvy)} – zmeníte ju tam.`
+  const zvysok = nazvy.length - NAJVIAC_DLAZDIC
+  const ktore = zvysok > 0 ? `${nazvy.slice(0, NAJVIAC_DLAZDIC).join(', ')} a ${zvysok === 1 ? '1 ďalšej' : `${zvysok} ďalších`}` : zoznam(nazvy)
+  return `${s.nazov} je v ${nazvy.length === 1 ? 'dlaždici' : 'dlaždiciach'} ${ktore} – zmeníte ju tam.`
 }

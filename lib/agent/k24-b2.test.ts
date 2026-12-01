@@ -70,6 +70,10 @@ describe('a-B7 – „zmeň penetráciu na hĺbkovú“ v 02', () => {
     })
     if (r.druh !== 'zmenit' || !r.sucast) throw new Error('súčasť')
     expect(vetaSucasti(r.sucast)).toBe('Penetrácia je v dlaždiciach Materiál na stierkovanie a Materiál na nivelizáciu – zmeníte ju tam.')
+    // od štyroch dlaždíc ďalšie počtom
+    const d = (n: string) => ({ id: n, nazov: n, krok: 'k' })
+    expect(vetaSucasti({ nazov: 'Penetrácia', dlazdice: ['A', 'B', 'C', 'D'].map(d) })).toBe('Penetrácia je v dlaždiciach A, B, C a 1 ďalšej – zmeníte ju tam.')
+    expect(vetaSucasti({ nazov: 'Penetrácia', dlazdice: ['A', 'B', 'C', 'D', 'E', 'F'].map(d) })).toBe('Penetrácia je v dlaždiciach A, B, C a 3 ďalších – zmeníte ju tam.')
     // zapnutá skupina so súčasťou – iba ona
     const zap = konfig02({ matStierkovanie: [vyskyt('m1')] })
     const r2 = rozpoznajPrikaz('zmeň penetráciu na hĺbkovú', sk02(zap))
