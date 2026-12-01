@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useState, useTransition, type FormEvent } from 'react'
 import { ObrazovkaCennika } from '@/components/sprava/cennik/ObrazovkaCennika'
 import { SekcieModulu } from '@/components/sprava/ciselniky/SekcieModulu'
+import { MarzaPola } from '@/components/sprava/ceny/MarzaPola'
 import { chybyPoli } from '@/components/sprava/ciselniky/spolocne'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
 import { BoxCasti, STLPCE_NASTAVENI, TeloBoxu } from '@/components/nastavenia/spolocne'
@@ -293,7 +294,13 @@ function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: Nastav
                 onChange={zmen('predvolenaPrirazka')}
                 chyba={chyby.predvolenaPrirazka || undefined}
                 placeholder={pct(s.predvolenaPrirazka).replace(/\s?%$/, '')}
-                napoveda={`Dostane ju konfigurátor v novej zákazke. Prázdne = spoločná ${pct(s.predvolenaPrirazka)}.`}
+                napoveda={
+                  <>
+                    {/* k25 R2: marža z predaja naživo (prázdne = marža spoločnej) */}
+                    <MarzaPola text={f.predvolenaPrirazka} zastupna={s.predvolenaPrirazka} />
+                    {`Dostane ju konfigurátor v novej zákazke. Prázdne = spoločná ${pct(s.predvolenaPrirazka)}.`}
+                  </>
+                }
               />
               <Pole
                 popis="Minimálna prirážka"
@@ -303,7 +310,12 @@ function PrirazkaAZobrazenie({ n, detail, vsetky: zoServera, uloz }: { n: Nastav
                 onChange={zmen('minimalnaPrirazka')}
                 chyba={chyby.minimalnaPrirazka || undefined}
                 placeholder={s.minimalnaPrirazka === null ? 'bez kontroly' : pct(s.minimalnaPrirazka).replace(/\s?%$/, '')}
-                napoveda={`Upozornenie „prirážka pod minimom“. Prázdne = ${s.minimalnaPrirazka === null ? 'spoločné minimum (teraz bez kontroly)' : `spoločné ${pct(s.minimalnaPrirazka)}`}.`}
+                napoveda={
+                  <>
+                    <MarzaPola text={f.minimalnaPrirazka} zastupna={s.minimalnaPrirazka} />
+                    {`Upozornenie „prirážka pod minimom“. Prázdne = ${s.minimalnaPrirazka === null ? 'spoločné minimum (teraz bez kontroly)' : `spoločné ${pct(s.minimalnaPrirazka)}`}.`}
+                  </>
+                }
               />
             </div>
             <div className="mt-5 grid gap-1 border-t border-line-2 pt-3">

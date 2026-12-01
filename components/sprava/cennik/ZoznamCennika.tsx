@@ -1,14 +1,16 @@
 'use client'
 
 import type { MouseEvent, ReactNode } from 'react'
+import { textMarze } from '@/components/sprava/ceny/marza'
 import { TABULKA } from '@/components/sprava/prvky'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { NahladObrazka } from '@/components/ui/Obrazok'
+import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL } from '@/lib/kalkulacia/format'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
 import { jeCenaPrikladu } from './formular'
-import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, skupinyStrany, textPredajaSkupiny, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
+import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, prirazkaSkupiny, skupinyStrany, textPredajaSkupiny, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
 
 export type ZoznamCennikaProps = {
   polozky: readonly PolozkaCennika[]
@@ -117,6 +119,17 @@ function Predaj({ p, upravy, onOtvor }: { p: PolozkaCennika; upravy: boolean; on
   )
 }
 
+/** Marža pri hlavičke konfigurátora (k25 R2): „· marža 16,67 %“ – iba keď sa všetky položky predávajú jednou prirážkou. */
+function MarzaSkupiny({ prirazka }: { prirazka: Cislo | null | undefined }) {
+  const marza = prirazka == null ? null : textMarze(prirazka)
+  if (!marza) return null
+  return (
+    <span className="font-medium text-ink-2" data-rz="marza-skupiny">
+      · {marza}
+    </span>
+  )
+}
+
 /** Riadok skupiny (konfigurátor · sekcia · počet) – podfarbený riadok tabuľky; text sa pri posune drží vľavo. */
 function RiadokSkupiny({ stlpcov, children }: { stlpcov: number; children: ReactNode }) {
   return (
@@ -213,6 +226,10 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
               <span className="font-medium text-ink-2 sm:ml-2" data-rz="predaj-skupiny">
                 {textPredajaSkupiny(skupiny.filter((x) => x.modulKod === s.modulKod).flatMap((x) => x.polozky))}
               </span>
+            )}
+            {/* marža z predaja pri tej istej prirážke (k25 R2) */}
+            {s.prvaVModule && !jedenModul && s.polozky[0] && (
+              <MarzaSkupiny prirazka={prirazkaSkupiny(skupiny.filter((x) => x.modulKod === s.modulKod).flatMap((x) => x.polozky))} />
             )}
           </RiadokSkupiny>
           {s.polozky.map((p) => {

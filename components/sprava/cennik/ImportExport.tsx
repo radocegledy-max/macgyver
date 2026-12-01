@@ -7,12 +7,25 @@ import { Icon } from '@/components/ui/Icon'
 import { PonukaAkcii } from '@/components/ui/PonukaAkcii'
 import { VyberSuboru } from '@/components/ui/VyberSuboru'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { mjL, pct, plural } from '@/lib/kalkulacia/format'
+import { delitelDph } from '@/lib/kalkulacia/dph-cennika'
+import { fcislo, mjL, pct, plural } from '@/lib/kalkulacia/format'
 import { exportCennika, nahladImportuCennika, pouziImportCennika, vratZmenuCennika, vzorImportuCennika } from '@/lib/sprava/akcie'
-import type { NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
+import type { DphCennika, NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
-import { noviDodavateliaImportu, poctyNahladuImportu, textBezZmeny, textVratenia, textVysledkuImportu, vetaBuducejCeny, vetaPredajaZoSuboru, vetaRozpracovanych, vetaUkazok } from './formular'
+import { Zaskrtnutie } from '@/components/sprava/prvky'
+import {
+  noviDodavateliaImportu,
+  poctyNahladuImportu,
+  textBezZmeny,
+  textVratenia,
+  textVysledkuImportu,
+  vetaBuducejCeny,
+  vetaDphImportu,
+  vetaPredajaZoSuboru,
+  vetaRozpracovanych,
+  vetaUkazok,
+} from './formular'
 import { NADPIS_BLOKU } from './polia'
 import { cenaMj, nazovModulu, textRabatu } from './stav'
 
@@ -104,8 +117,11 @@ export function PonukaImportuExportu({ filter, pocet, onImport, onHlasenie }: Po
 
 type Krok =
   | { druh: 'vyber' }
-  /** `premenovat` = riadky ponúknutých premenovaní, ktoré Admin ťukol (nič predoznačené – kolo k21 B9) */
-  | { druh: 'nahlad'; subor: File; nahlad: NahladImportuCennika; premenovat: ReadonlySet<number> }
+  /**
+   * `premenovat` = riadky ponúknutých premenovaní, ktoré Admin ťukol (nič predoznačené – kolo k21 B9); `sDph` = voľba
+   * „Ceny v súbore sú s DPH“, s ktorou náhľad vznikol (použitie ju pošle tú istú – k25 R1)
+   */
+  | { druh: 'nahlad'; subor: File; nahlad: NahladImportuCennika; premenovat: ReadonlySet<number>; sDph: boolean }
   /** `vratene` = text po „Vrátiť import“ (kolo k23 b-B4); null = import platí */
   | { druh: 'vysledok'; vysledok: VysledokImportuCennika; vratene: string | null }
 
@@ -209,6 +225,29 @@ function RabatDodavatela({ r }: { r: RabatDodavatelaImportu }) {
 export type ImportCennikaProps = {
   /** po použití importu (obrazovka sa obnoví sama – server volá revalidatePath) */
   onHotovo?: () => void
+  /**
+   * sadzba DPH a nastavenie „Cenníkové ceny dodávateľov zadávam“ (k25 R1) – voľba „Ceny v súbore sú s DPH“, predvolená
+   * podľa neho; null / chýba = bez voľby (ceny v súbore bez DPH ako doteraz)
+   */
+  dph?: DphCennika | null
+}
+
+/**
+ * Voľba „Ceny v súbore sú s DPH“ (k25 R1) – pred výberom súboru aj v náhľade (prepnutie náhľad prepočíta). Klik platí
+ * hneď, nič sa neuloží, kým admin import nepoužije.
+ */
+function VolbaDphImportu({ dph, sDph, onZmena, disabled, className }: { dph: DphCennika; sDph: boolean; onZmena: (x: boolean) => void; disabled?: boolean; className?: string }) {
+  return (
+    <Zaskrtnutie
+      className={className}
+      popis="Ceny v súbore sú s DPH"
+      napoveda={`Nákup aj cenníková cena sa uložia bez DPH (÷\u00a0${fcislo(delitelDph(dph.sadzba), 2, 4)}). Stĺpec „S DPH“ (áno / nie) v súbore má prednosť.`}
+      checked={sDph}
+      onChange={onZmena}
+      disabled={disabled}
+      rz="ceny-s-dph"
+    />
+  )
 }
 
 /**
@@ -216,38 +255,51 @@ export type ImportCennikaProps = {
  * zmenené s rozdielom stará → nová, bez zmeny, chybné s dôvodom pri riadku, noví dodávatelia, rozpoznané
  * a ignorované stĺpce) → potvrdenie → výsledok. Súbor číta server; dlhé zoznamy náhľadu sa ukazujú po častiach.
  */
-export function ImportCennika({ onHotovo }: ImportCennikaProps) {
+export function ImportCennika({ onHotovo, dph = null }: ImportCennikaProps) {
   const id = useId()
   const [krok, setKrok] = useState<Krok>({ druh: 'vyber' })
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [tahanie, setTahanie] = useState(false)
+  // „Ceny v súbore sú s DPH“ – predvolené podľa nastavenia firmy (k25 R1)
+  const [sDph, setSDph] = useState(dph?.sDph ?? false)
   const pracuje = hlasenie?.druh === 'pracuje'
   const vstup = useRef<HTMLInputElement | null>(null)
 
-  const nacitajNahlad = async (subor: File) => {
+  /** Formulár pre server: súbor a voľba s DPH (iba zapnutá – bez nej server ráta bez DPH). */
+  const formularImportu = (subor: File, sDphSuboru: boolean) => {
+    const formular = new FormData()
+    formular.set('subor', subor)
+    if (dph && sDphSuboru) formular.set('sDph', '1')
+    return formular
+  }
+
+  const nacitajNahlad = async (subor: File, sDphSuboru: boolean = sDph) => {
     if (subor.size > MAX_SUBOR_B) return setHlasenie({ druh: 'chyba', text: HLASKA_VELKY_SUBOR })
     if (!/\.(xlsx|csv)$/i.test(subor.name)) return setHlasenie({ druh: 'chyba', text: 'Súbor musí byť Excel (.xlsx) alebo CSV (.csv).' })
     setHlasenie({ druh: 'pracuje', text: `Číta sa ${subor.name} a porovnáva s cenníkom…` })
-    const formular = new FormData()
-    formular.set('subor', subor)
-    const v = await nahladImportuCennika(formular)
+    const v = await nahladImportuCennika(formularImportu(subor, sDphSuboru))
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.sprava })
     setHlasenie(null)
-    setKrok({ druh: 'nahlad', subor, nahlad: v.nahlad, premenovat: new Set() })
+    setKrok({ druh: 'nahlad', subor, nahlad: v.nahlad, premenovat: new Set(), sDph: sDphSuboru })
+  }
+
+  /** Prepnutie „s DPH“ v náhľade: ten istý súbor znova s novou voľbou (voľby premenovaní sa začnú odznova). */
+  const prepniDph = (x: boolean) => {
+    setSDph(x)
+    if (krok.druh === 'nahlad') void nacitajNahlad(krok.subor, x)
   }
 
   const pouzi = async () => {
     if (krok.druh !== 'nahlad') return
     setHlasenie({ druh: 'pracuje', text: 'Import sa zapisuje do cenníka…' })
-    const formular = new FormData()
-    formular.set('subor', krok.subor)
-    const v = await pouziImportCennika(formular, krok.nahlad.odtlacok, [...krok.premenovat])
+    const v = await pouziImportCennika(formularImportu(krok.subor, krok.sDph), krok.nahlad.odtlacok, [...krok.premenovat])
     if (!v.ok) {
       const subor = krok.subor
+      const sDphSuboru = krok.sDph
       return setHlasenie({
         druh: 'chyba',
         text: v.sprava,
-        akcia: v.dovod === 'konflikt' ? { text: 'Nový náhľad', onClick: () => void nacitajNahlad(subor) } : undefined,
+        akcia: v.dovod === 'konflikt' ? { text: 'Nový náhľad', onClick: () => void nacitajNahlad(subor, sDphSuboru) } : undefined,
       })
     }
     setHlasenie(null)
@@ -337,6 +389,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
     }
     const ukazky = vetaUkazok(n.ukazky)
     const predajZoSuboru = vetaPredajaZoSuboru(n.predajZoSuboru)
+    const vetaDph = vetaDphImportu(n.dph)
     const dlazdice: [string, number, string][] = [
       ['Nové', pocty.nove, 'nove'],
       ['Zmenené', pocty.zmenene, 'zmenene'],
@@ -348,6 +401,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
         <p className="text-[13px] font-medium text-ink-2">
           Súbor <span className="font-bold text-ink">{n.nazovSuboru}</span> – nič sa ešte neuložilo. Skontrolujte zmeny a potvrďte ich.
         </p>
+        {dph && <VolbaDphImportu dph={dph} sDph={krok.sDph} onZmena={prepniDph} disabled={pracuje} className="mt-1" />}
         <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {dlazdice.map(([nazov, pocet, kluc]) => (
             <div
@@ -364,6 +418,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
           Rozpoznané stĺpce: {n.stlpce.rozpoznane.join(', ') || '—'}.
           {n.stlpce.ignorovane.length > 0 && <> Ignorované: {n.stlpce.ignorovane.join(', ')}.</>}
         </p>
+        {/* ceny s DPH: obe ceny pri prvých riadkoch (k25 R1) */}
+        {vetaDph && (
+          <p className="mt-2 text-[13px] font-semibold text-ink" data-rz="dph-importu">
+            {vetaDph}
+          </p>
+        )}
         {predajZoSuboru && (
           <p className="mt-2 text-[13px] font-semibold text-warn-ink" data-rz="predaj-zo-suboru">
             {predajZoSuboru}
@@ -476,6 +536,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
 
   return (
     <div data-rz="vyber-importu" aria-busy={pracuje || undefined}>
+      {dph && <VolbaDphImportu dph={dph} sDph={sDph} onZmena={setSDph} disabled={pracuje} className="mb-2" />}
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -525,6 +586,7 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
           staré ceny ostávajú. Predaj / MJ sa neimportuje – počíta sa z nákupu a prirážky.
         </li>
         <li>Cenníková cena bez rabatu dostane predvolený rabat dodávateľa (Správa → Ceny a prirážky), ak ho dodávateľ má.</li>
+        <li>Ceny s DPH sa pri importe prepočítajú a uložia bez DPH – voľba nad súborom alebo stĺpec „S DPH“ (áno / nie). Export z aplikácie je bez DPH.</li>
         <li>Najjednoduchšie: vyexportujte cenník, upravte ho v Exceli a nahrajte späť.</li>
       </ul>
       <div className="mt-4">

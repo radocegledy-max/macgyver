@@ -43,6 +43,12 @@ export const nastavenia = pgTable(
     staraCenaMesiacov: integer('stara_cena_mesiacov'),
     /** Konštanty výpočtu plôch miestností (Správa); pri založení zákazky sa skopírujú do verzie. */
     vypocetMiestnosti: jsonb('vypocet_miestnosti').$type<VypocetMiestnostiJson>().notNull().default(PREDVOLENY_VYPOCET_MIESTNOSTI),
+    /**
+     * „Cenníkové ceny dodávateľov zadávam: bez DPH / s DPH“ (migrácia 0018, kolo k25 R1) – iba predvolený režim formulára
+     * ceny a importu v Správe; cenník ostáva bez DPH (cena s DPH sa pri zadaní prepočíta sadzbou `predvolena_sadzba_dph`).
+     * Predvolené `false` = dnešné správanie. Staršie vydanie stĺpec nečíta.
+     */
+    zadanieCienSDph: boolean('zadanie_cien_s_dph').notNull().default(false),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },

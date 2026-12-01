@@ -111,3 +111,28 @@ dokumentácia, generálka nad kópiou ostrej.
 ## 3. Odchýlky od návrhu
 
 (doplnia balíky)
+
+### B4 – ceny s DPH a marža v Správe
+
+- **Miesto nastavenia:** nový stĺpec `nastavenia.zadanie_cien_s_dph` (`boolean not null default false`, migrácia
+  0018). Iné miesto nebolo: `vypocet_miestnosti` (jsonb) sa kopíruje do verzie zákazky, zastarané `firma_*` /
+  `ponuka_*` číta návrat na k24. Starý kód stĺpec nečíta – návrat k24 bez obnovy DB.
+- **Voľba v Ceny a prirážky sa ukladá s formulárom „Uložiť prirážky a DPH“** (ako sadzba DPH a prirážky) – čipy
+  „bez DPH / s DPH“, hláška povie, čo zmena znamená. „Vrátiť“ po uložení nemajú ani ostatné spoločné pravidlá; História
+  zmien ukáže „Cenníkové ceny dodávateľov zadávam: bez DPH → s DPH“.
+- **Prepočet robí server** sadzbou z Nastavení v čase uloženia (`cenaBezDph`, 4 desatinné miesta); formulár ukazuje tú
+  istú vetu a náhľad predaja sadzbou z načítania stránky. V zozname a detaile ostáva cena bez DPH; zadaná cena s DPH je
+  v hláške po uložení a v AuditLogu („zadané 4,10 € s DPH“ v Histórii zmien). Prepínač DPH vo formulári má iba Admin.
+- **Import:** voľba „Ceny v súbore sú s DPH“ je pred výberom súboru aj v náhľade (prepnutie náhľad prepočíta, použitie
+  pošle tú istú – iná voľba = konflikt odtlačku). Stĺpec „S DPH“ (áno / nie, aj „s DPH“ / „bez DPH“; aliasy „Cena je
+  s DPH“, „Ceny sú s DPH“) má prednosť, prázdna bunka = voľba, iná hodnota = chybný riadok. Export stĺpec „S DPH“ nemá
+  (cenník je bez DPH); súbor s tvarom exportu (stĺpce iba z exportu, napr. „Predaj / MJ“) bez stĺpca „S DPH“ sa ani pri
+  voľbe s DPH neprepočíta – poistka proti dvojitému prepočtu, náhľad to povie.
+- **Zadanie marže namiesto prirážky sa nerobí:** pole prirážky má číselnú klávesnicu (na telefóne by „marža 20“ nešlo
+  napísať), skrytý druhý význam poľa by potreboval vysvetľujúcu vetu pri každom poli a spätný prepočet dáva neokrúhle
+  prirážky (marža 30 % = prirážka 42,857… %). Marža sa ukazuje naživo pri písaní – kto rozmýšľa v marži, vidí ju hneď.
+- **Kde je marža:** pri predvolenej a minimálnej prirážke firmy aj konfigurátora („marža z predaja 20 %“ v nápovede
+  poľa, prázdne pole = marža spoločnej hodnoty), pod poľami tabuľky Prirážky konfigurátorov (aj pod minimom), v zozname
+  Konfigurátory, v súhrne ceny položky, v náhľade predaja a pri vlastnej prirážke položky, v hlavičke konfigurátora
+  zoznamu cenníka (iba pri jednej prirážke). Pri cenníkovej cene (predaj = cenník) marža nie je – prirážka sa neuplatní.
+- Na úzkom paneli položky (432 px) sú prepínače „Nákup / MJ · Cenník a rabat“ a „bez DPH · s DPH“ pod sebou.

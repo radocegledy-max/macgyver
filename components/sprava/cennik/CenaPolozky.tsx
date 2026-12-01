@@ -4,7 +4,8 @@ import { Fragment, useId, useState, type FormEvent } from 'react'
 import type { Cislo } from '@/lib/kalkulacia'
 import { eur, fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { detailPolozkyCennika, novaCenaPolozky, upravPolozkuCennika, vratZmenuCennika } from '@/lib/sprava/akcie'
-import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
+import type { CenaPolozkyCennika, DetailPolozkyCennika, DphCennika, PolozkaCennika } from '@/lib/sprava/typy'
+import { textMarze } from '@/components/sprava/ceny/marza'
 import { BoxTabulky } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
@@ -12,12 +13,15 @@ import { cx } from '@/components/ui/cx'
 import { Segmented } from '@/components/ui/Segmented'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import {
+  cenaSDphFormulara,
   chybaPrirazky,
   chybyCeny,
+  dovetokCenySDph,
   formularPrirazky,
   jeCenaPrikladu,
   maVlastnuPrirazku,
   nahladCeny,
+  obeCeny,
   podielPrirazky,
   poleHlaskyServera,
   prazdnaCena,
@@ -65,16 +69,22 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
       </div>
     )
   }
+  const vlastna = maVlastnuPrirazku(p.cena, p) && p.vlastnaPrirazka != null ? p.vlastnaPrirazka : null
+  // marža z predaja pri prirážke (k25 R2); predaj = cenníková cena prirážku nemá
+  const marza = p.rezim === 'list' ? null : textMarze(vlastna ?? p.prirazka)
   return (
     <div className={cx('rounded-card bg-card px-[18px] py-4 ramik', className)} data-rz="suhrn-ceny">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className="text-[13px] font-medium text-ink-2" data-rz="popis-predaja">
-            {p.rezim === 'list'
-              ? 'Predaj / MJ = cenníková cena'
-              : maVlastnuPrirazku(p.cena, p) && p.vlastnaPrirazka != null
-                ? `Predaj / MJ – vlastná prirážka ${textPrirazky(p.vlastnaPrirazka)}`
-                : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}
+          <p className="text-[13px] font-medium text-ink-2">
+            <span data-rz="popis-predaja">
+              {p.rezim === 'list'
+                ? 'Predaj / MJ = cenníková cena'
+                : vlastna !== null
+                  ? `Predaj / MJ – vlastná prirážka ${textPrirazky(vlastna)}`
+                  : `Predaj / MJ pri prirážke ${textPrirazky(p.prirazka)}`}
+            </span>
+            {marza && <span data-rz="marza-predaja"> · {marza}</span>}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[28px] font-extrabold leading-9 tracking-[-0.01em] num">
             <span>
@@ -139,20 +149,46 @@ export type PoliaCenyProps = {
   bezZdroja?: boolean
   /** predvolený rabat dodávateľa položky (nápoveda pri rabate) */
   rabatDodavatela?: { nazov: string; rabat: Cislo } | null
+  /** sadzba DPH a nastavenie firmy (k25 R1) – prepínač „bez DPH / s DPH“; null / chýba = bez prepínača */
+  dph?: DphCennika | null
 }
 
-/** Polia ceny: druh (nákup / cenník a rabat), suma, rabat, platnosť od, zdroj a náhľad predaja (engine). */
-export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null }: PoliaCenyProps) {
-  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka, vlastnaPrirazka)
+const DPH_VOLBY = [
+  { value: 'bez', label: 'bez DPH' },
+  { value: 's', label: 's DPH' },
+] as const
+
+/**
+ * Polia ceny: druh (nákup / cenník a rabat), pri Admine „bez DPH / s DPH“ (k25 R1 – predvolené podľa Nastavení), suma,
+ * rabat, platnosť od, zdroj a náhľad predaja (engine). Pri cene s DPH veta „4,10 € s DPH = 3,33 € bez DPH …“ – uloží sa
+ * cena bez DPH.
+ */
+export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null, dph = null }: PoliaCenyProps) {
+  const sadzba = dph?.sadzba ?? null
+  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka, vlastnaPrirazka, sadzba)
+  const sDph = dph ? cenaSDphFormulara(f, sadzba) : null
   const naMj = mj.trim() ? mjL(mj) : 'MJ'
+  const zDph = dph && f.sDph ? ' s DPH' : ''
   const zastupny = (x: Cislo | null | undefined) => (x ? cenaMj(x).replace(/\s€$/, '') : '0,00')
+  const marza = nahlad && f.druh === 'nakup' ? textMarze(vlastnaPrirazka ?? prirazka) : null
   return (
     <>
-      <Segmented label="Druh ceny" value={f.druh} onChange={(druh) => zmen({ druh })} options={DRUHY} className="mt-2" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Segmented label="Druh ceny" value={f.druh} onChange={(druh) => zmen({ druh })} options={DRUHY} className="flex-[2_1_16rem]" />
+        {dph && (
+          <Segmented
+            label={f.druh === 'cennik' ? 'Cenníková cena je' : 'Nákup je'}
+            value={f.sDph ? 's' : 'bez'}
+            onChange={(x) => zmen({ sDph: x === 's' })}
+            options={DPH_VOLBY}
+            className="flex-[1_1_11rem]"
+          />
+        )}
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {f.druh === 'nakup' ? (
           <PoleCennika
-            popis={`Nákup / ${naMj}`}
+            popis={`Nákup${zDph} / ${naMj}`}
             jednotka="€"
             inputMode="decimal"
             placeholder={zastupny(predosla?.nakupMj)}
@@ -165,7 +201,7 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null
         ) : (
           <>
             <PoleCennika
-              popis={`Cenníková cena / ${naMj}`}
+              popis={`Cenníková cena${zDph} / ${naMj}`}
               jednotka="€"
               inputMode="decimal"
               placeholder={zastupny(predosla?.cennikovaCena)}
@@ -197,6 +233,12 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null
           />
         )}
       </div>
+      {/* cena s DPH → uloží sa bez DPH (k25 R1) */}
+      {sDph && sadzba !== null && (
+        <p className="mt-2 text-[13px] font-medium text-ink-2" aria-live="polite" data-rz="veta-dph">
+          <span className="font-bold text-ink num">{obeCeny(sDph)}</span> {dovetokCenySDph(sDph, sadzba)}
+        </p>
+      )}
       <p className="mt-2 min-h-5 text-[13px] font-medium text-ink-2" aria-live="polite">
         {nahlad && nahlad.predajMj !== null && prirazka !== null &&
           (f.druh === 'cennik' ? (
@@ -207,7 +249,9 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null
           ) : (
             <>
               Predaj bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span>
-              {vlastnaPrirazka !== null ? ` – vlastná prirážka ${textPrirazky(vlastnaPrirazka)} ostáva.` : ` pri prirážke ${textPrirazky(prirazka)}.`}
+              {vlastnaPrirazka !== null
+                ? ` – vlastná prirážka ${textPrirazky(vlastnaPrirazka)} ostáva.${marza ? ` ${marza.replace(/^marža/, 'Marža z predaja')}.` : ''}`
+                : ` pri prirážke ${textPrirazky(prirazka)}${marza ? ` · ${marza}` : ''}.`}
             </>
           ))}
       </p>
@@ -224,17 +268,20 @@ export type NovaCenaProps = {
   /** focus do poľa ceny pri otvorení panela (klik na cenu v zozname) */
   fokus: boolean
   onUlozena: (p: DetailPolozkyCennika) => void
+  /** sadzba DPH a predvolené „s DPH“ z Nastavení (k25 R1); null / chýba = bez prepínača DPH */
+  dph?: DphCennika | null
 }
 
 /**
- * „Nová cena“ v paneli položky (Admin): nákup / MJ alebo cenníková cena s rabatom, platnosť od (predvolene dnes)
- * a popis zdroja. Pod poľami náhľad predaja pri prirážke konfigurátora (engine). Uloženie = nový záznam histórie
- * cien, staré sa neprepisujú. Enter v poli cenu uloží – zmena ceny zo zoznamu sú dva kliky.
+ * „Nová cena“ v paneli položky (Admin): nákup / MJ alebo cenníková cena s rabatom, bez DPH / s DPH (k25 R1 – predvolené
+ * podľa Nastavení, uloží sa bez DPH), platnosť od (predvolene dnes) a popis zdroja. Pod poľami náhľad predaja pri
+ * prirážke konfigurátora (engine). Uloženie = nový záznam histórie cien, staré sa neprepisujú. Enter v poli cenu uloží –
+ * zmena ceny zo zoznamu sú dva kliky.
  */
-export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: NovaCenaProps) {
+export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null, dph = null }: NovaCenaProps) {
   // rabat: predvolený rabat dodávateľa, inak rabat platnej ceny
   const rabat = (x: PolozkaCennika) => rabatDodavatela?.rabat ?? x.cena?.rabat ?? null
-  const [f, setF] = useState<FormularCeny>(() => prazdnaCena(dnes, p.rezim, rabat(p)))
+  const [f, setF] = useState<FormularCeny>(() => prazdnaCena(dnes, p.rezim, rabat(p), dph?.sDph ?? false))
   const [chyby, setChyby] = useState<ChybyFormulara>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -264,13 +311,15 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
       return
     }
     const od = f.platnostOd || dnes
-    setF(prazdnaCena(dnes, v.polozka.rezim, rabat(v.polozka)))
+    // cena s DPH: obe ceny aj v hláške (k25 R1); ďalšia cena ostane v tom istom režime DPH
+    const sDph = dph ? cenaSDphFormulara(f, dph.sadzba) : null
+    setF(prazdnaCena(dnes, v.polozka.rezim, rabat(v.polozka), f.sDph))
     // koho sa týka a „Vrátiť“ (kolo k23 b-B4)
     const zakazky = vetaRozpracovanych(v.zakazky, true)
     const davka = v.davka
     setHlasenie({
       druh: 'ok',
-      text: `${od > dnes ? `Nová cena je uložená a začne platiť ${fd(od)}.` : `Nová cena je uložená a platí od ${fd(od)}.`}${zakazky ? ` ${zakazky}` : ''}`,
+      text: `${od > dnes ? `Nová cena je uložená a začne platiť ${fd(od)}.` : `Nová cena je uložená a platí od ${fd(od)}.`}${sDph ? ` ${obeCeny(sDph)}.` : ''}${zakazky ? ` ${zakazky}` : ''}`,
       akcia: davka
         ? {
             text: 'Vrátiť',
@@ -279,7 +328,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
               const x = await vratDavku(davka, p.id, 'cena')
               setHlasenie(x.hlasenie)
               if (x.polozka) {
-                setF(prazdnaCena(dnes, x.polozka.rezim, rabat(x.polozka)))
+                setF(prazdnaCena(dnes, x.polozka.rezim, rabat(x.polozka), f.sDph))
                 onUlozena(x.polozka)
               }
             },
@@ -301,6 +350,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null }: 
         fokus={fokus}
         predosla={{ nakupMj: p.nakupMj, cennikovaCena: p.cena?.cennikovaCena ?? null }}
         rabatDodavatela={rabatDodavatela}
+        dph={dph}
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button type="submit" size="md" disabled={pracuje}>
@@ -501,7 +551,12 @@ export function PrirazkaPolozky({ p, onUlozena }: PrirazkaPolozkyProps) {
         ) : nahlad.predajMj !== null ? (
           <>
             Predaj / {mjL(p.mj)} bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span>
-            {f.vlastna ? (podiel !== null ? ` – vlastná prirážka ${textPrirazky(podiel)}.` : '.') : ` – prirážka konfigurátora ${textPrirazky(p.prirazka)}; jej zmena v Správe ho prepočíta.`}
+            {/* marža z predaja pri prirážke naživo (k25 R2) */}
+            {f.vlastna
+              ? podiel !== null
+                ? ` – vlastná prirážka ${textPrirazky(podiel)} · ${textMarze(podiel) ?? ''}.`
+                : '.'
+              : ` – prirážka konfigurátora ${textPrirazky(p.prirazka)} · ${textMarze(p.prirazka) ?? ''}; jej zmena v Správe ho prepočíta.`}
           </>
         ) : null}
       </p>
