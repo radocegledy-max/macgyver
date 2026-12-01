@@ -63,7 +63,7 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
         pod={
           !upravy && (
             <p className="mt-1.5 text-[13px] font-medium text-ink-2" data-rz="iba-citanie">
-              Iba na čítanie – upravuje administrátor.
+              Iba na čítanie – upravuje správca.
             </p>
           )
         }
@@ -116,7 +116,7 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
           text={
             upravy
               ? 'Pridajte firmy, od ktorých nakupujete materiál a služby. Potom ich priradíte k položkám cenníka.'
-              : 'Dodávateľov pridáva administrátor. Keď nejakého pridá, uvidíte ho tu.'
+              : 'Dodávateľov pridáva správca. Keď nejakého pridá, uvidíte ho tu.'
           }
         />
       ) : vybrani.length === 0 ? (

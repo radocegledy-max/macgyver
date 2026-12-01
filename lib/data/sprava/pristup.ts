@@ -17,17 +17,17 @@ import { obnovStranky } from '../spolocne'
 
 export const IBA_ADMIN_SPRAVA: ChybaOdpovede = chyba(
   'pristup',
-  'Nemáte oprávnenie. Cenník, dodávateľov, číselníky a nastavenia konfigurátorov upravuje iba administrátor.',
+  'Nemáte oprávnenie. Cenník, dodávateľov, číselníky a nastavenia konfigurátorov upravuje iba správca.',
 )
 
-export const BEZ_PRISTUPU_SPRAVA: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Správu vidí iba administrátor a rozpočtár.')
+export const BEZ_PRISTUPU_SPRAVA: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Správu vidí iba správca a rozpočtár.')
 
 export const BEZ_PRAVA_ULOZIT_DO_CENNIKA: ChybaOdpovede = chyba(
   'pristup',
   'Máte prístup len na čítanie – položku ani cenu do cenníka uložiť nemôžete.',
 )
 
-export const IBA_ADMIN_CITANIE: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Túto časť Správy vidí iba administrátor.')
+export const IBA_ADMIN_CITANIE: ChybaOdpovede = chyba('pristup', 'Nemáte oprávnenie. Túto časť Správy vidí iba správca.')
 
 async function sRolou<T extends object>(
   kde: string,

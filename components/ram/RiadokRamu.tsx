@@ -11,10 +11,11 @@ import { textPoctu } from '@/lib/asistent/pohlad'
 import { zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { klucZCesty, obrazovkaSpravy, SKUPINY_SPRAVY, type KlucSpravy } from '@/lib/pohlady/sprava'
 import { useObchod, useObchodAkJe, useRozpocet, useVysledok } from '@/lib/store/react'
+import { VETA_VZORU } from '@/lib/data/vzor'
 import { modulPodlaKodu } from '@/lib/moduly'
 import { jeTrasaZakazky, kontextTrasy, kratkyKontextSkladania, krokPodlaTrasy, predponaKontextuSkladania } from './kroky'
 import { useAgentAkJe } from '@/components/agent/AgentKontext'
-import { useVRame } from './RamKontext'
+import { useVRame, useVzorRamu } from './RamKontext'
 import { SynchronizaciaZakazky } from './SynchronizaciaZakazky'
 
 /** Ikonové tlačidlo prvého riadku (predloha `.ob` 44 × 44 px, biele s rámikom). */
@@ -113,8 +114,25 @@ function HlavickaVRame({ kontext, akcie, className, bezUprav, children }: { kont
   return (
     <header className={className}>
       <RiadokRamu kontext={kontext ?? undefined} bezUprav={bezUprav} />
+      {!bezUprav && <PasVzoru />}
       <RiadokNadpisu akcie={akcie}>{children}</RiadokNadpisu>
     </header>
+  )
+}
+
+/**
+ * Tichý pás v otvorenom vzore firmy (kolo k24 a-A2, R5): „Toto je vzor firmy – zmeny pôjdu do každej novej zákazky Zo
+ * vzoru.“ – na každej obrazovke zákazky pod prvým riadkom (nie v náhľade pre klienta). Mimo obrazoviek zákazky nič.
+ */
+function PasVzoru() {
+  const cesta = usePathname()
+  const { zakazka } = useUdajeShellu()
+  const vzor = useVzorRamu()
+  if (!vzor || !jeTrasaZakazky(cesta) || zakazka === null) return null
+  return (
+    <p data-rz="pas-vzoru" className="my-2 rounded-xl bg-card-2 px-3 py-2 text-[13px] font-semibold text-ink-2">
+      {VETA_VZORU}
+    </p>
   )
 }
 

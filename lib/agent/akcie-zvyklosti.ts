@@ -32,7 +32,7 @@ import {
 import { z } from '@/lib/zod'
 import type { KrokSkriptu, VstupSkriptu } from './kroky'
 
-const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Agenta v Správe spravuje iba administrátor.')
+const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Agenta v Správe spravuje iba správca.')
 const ID = z.uuid()
 const NEEXISTUJE = chyba('neexistuje', 'Návrh už neexistuje – načítajte stránku znova.')
 

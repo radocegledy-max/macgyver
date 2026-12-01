@@ -237,7 +237,7 @@ describe('texty', () => {
   it('prázdny výber podľa filtra a roly', () => {
     expect(textPrazdneho({ ...PREDVOLENY_STAV, hladat: 'xyz' }, true).nadpis).toBe('„xyz“ sa v cenníku nenašlo')
     expect(textPrazdneho({ ...PREDVOLENY_STAV, modul: 'okna' }, true)).toMatchObject({ nadpis: 'Okná zatiaľ nemá v cenníku nič' })
-    expect(textPrazdneho({ ...PREDVOLENY_STAV, modul: 'okna' }, false).text).toContain('administrátor')
+    expect(textPrazdneho({ ...PREDVOLENY_STAV, modul: 'okna' }, false).text).toContain('správca')
     expect(textPrazdneho({ ...PREDVOLENY_STAV, zobrazenie: 'archivovane' }, true).nadpis).toBe('Žiadna archivovaná položka')
     expect(textPrazdneho({ ...PREDVOLENY_STAV, zobrazenie: 'bezCeny' }, true).nadpis).toBe('Všetky položky majú cenu')
     expect(textPrazdneho({ ...PREDVOLENY_STAV, dodavatel: 'bez' }, true).nadpis).toBe('Pre tento výber tu nič nie je')

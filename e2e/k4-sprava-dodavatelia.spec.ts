@@ -60,7 +60,7 @@ test.describe('Admin', () => {
     // jediné hlavné tlačidlo obrazovky
     const nove = page.getByRole('button', { name: 'Nový dodávateľ' })
     await expect(nove).toBeVisible()
-    await expect(page.getByText('Iba na čítanie – upravuje administrátor.')).toHaveCount(0)
+    await expect(page.getByText('Iba na čítanie – upravuje správca.')).toHaveCount(0)
 
     // panel: focus v prvom poli, zlé IČO → hláška pri poli a focus naň; opravené → pridané
     await nove.click()
@@ -230,7 +230,7 @@ test.describe('Rozpočtár', () => {
     test.skip(!iba1440(testInfo.project.name), 'funkčný tok nezávisí od šírky okna')
     await otvorSpravu(page, 'dodavatelia')
     await pockajNaHydrataciu(page)
-    await expect(page.getByText('Iba na čítanie – upravuje administrátor.').first()).toBeVisible()
+    await expect(page.getByText('Iba na čítanie – upravuje správca.').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Nový dodávateľ' })).toHaveCount(0)
     await expect(menuSpravy(page).getByRole('link', { name: 'Ceny a prirážky' })).toHaveCount(0)
     await otvor(page, 'SIKO').click()

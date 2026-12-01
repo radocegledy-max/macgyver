@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useDeferredValue, useId, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
@@ -10,8 +10,10 @@ import { TRIEDA_POLA, VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { BoxTabulky, TABULKA, Tabulka, TabulkaHlavicka, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
+import { HESLO_NASTAVENE } from '@/lib/auth/cesty'
 import { aktivujZakazku, archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
+import { jeVzorFirmy } from '@/lib/data/vzor'
 import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
@@ -30,6 +32,8 @@ export type PrehladZakaziekProps = {
   aktivnaId: string | null
   /** rola smie zakladať a meniť (Admin, Rozpočtár) */
   upravy: boolean
+  /** správca – archivovať a obnoviť vzor firmy smie iba on (kolo k24 a-A2) */
+  spravca?: boolean
   /** firmy, ktoré vystavujú ponuku (kolo k9): výber v Novej zákazke, pri viacerých firmách firma v riadku zákazky */
   firmy: readonly FirmaNaVyber[]
   /** aktívne skripty firmy – riadok „Začať skriptom“ v Novej zákazke (kolo k10; bez skriptov riadok nie je) */
@@ -45,8 +49,12 @@ export type PrehladZakaziekProps = {
  * výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky sú schované pod tichým „Archivované zákazky (N)“
  * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav. Pri viacerých firmách (kolo k9) má tabuľka tichý stĺpec
  * Firma (firma, ktorá ponuku vystavuje).
+ *
+ * Kolo k24: vzor firmy má v riadku tichý štítok „vzor firmy“ a archivovať / obnoviť ho smie iba správca (a-A2); po
+ * vynútenej zmene hesla (`?heslo=nastavene`) tichá veta „Heslo je nastavené. Začnite tlačidlom Nová zákazka.“ – iba pri
+ * tomto príchode, parameter sa z adresy hneď odstráni (a-C5).
  */
-export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy, skripty = [] }: PrehladZakaziekProps) {
+export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, spravca = false, firmy, skripty = [] }: PrehladZakaziekProps) {
   const router = useRouter()
   const id = useId()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
@@ -68,7 +76,14 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
     // bez `?nova` v adrese – ďalšie „Nová zákazka“ z palety dialóg znova otvorí
     if (novaZAdresy) router.replace(TRASY.zakazky, { scroll: false })
   }
-  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  // po vynútenej zmene hesla (kolo k24 a-C5): oznam iba pri tomto príchode – parameter z adresy hneď preč
+  const hesloNastavene = parametre.get(HESLO_NASTAVENE.kluc) === HESLO_NASTAVENE.hodnota
+  const [hlasenie, setHlasenie] = useState<Hlasenie | null>(() =>
+    hesloNastavene ? { druh: 'ok', text: upravy ? 'Heslo je nastavené. Začnite tlačidlom Nová zákazka.' : 'Heslo je nastavené.' } : null,
+  )
+  useEffect(() => {
+    if (hesloNastavene) router.replace(TRASY.zakazky, { scroll: false })
+  }, [hesloNastavene, router])
   const [ukazArchiv, setUkazArchiv] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
   const sFirmou = firmy.length > 1
@@ -178,7 +193,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
             Zatiaľ tu nie je žiadna zákazka
           </h2>
           <p className="mt-1 text-ink-2">
-            {upravy ? 'Založte prvú tlačidlom „Nová zákazka“.' : 'Zákazky zakladá Admin alebo Rozpočtár. Keď nejakú založia, uvidíte ju tu.'}
+            {upravy ? 'Založte prvú tlačidlom „Nová zákazka“.' : 'Zákazky zakladá správca alebo rozpočtár. Keď nejakú založia, uvidíte ju tu.'}
           </p>
         </TichyBlok>
       ) : vybrane.length === 0 ? (
@@ -205,6 +220,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
                 key={k.id}
                 karta={k}
                 upravy={upravy}
+                archivovat={upravy && (spravca || !jeVzorFirmy(k.id))}
                 onOtvor={() => void otvor(k)}
                 zaneprazdnena={pracuje}
                 onHlasenie={setHlasenie}
@@ -233,7 +249,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, firmy
                       <span className="block text-[15px] font-bold text-ink-2">{k.nazov}</span>
                       <span className="block text-sm font-medium text-ink-2">{popisRiadkuZakazky(k)}</span>
                     </span>
-                    {upravy && (
+                    {upravy && (spravca || !jeVzorFirmy(k.id)) && (
                       <Button variant="secondary" disabled={pracuje} aria-label={`Obnoviť – ${k.nazov}`} onClick={() => void obnov(k.id, k.nazov)}>
                         Obnoviť
                       </Button>

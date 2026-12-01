@@ -23,6 +23,8 @@ import { TRASY } from '@/lib/moduly'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
 import { useInterneUdaje } from '@/lib/interne-udaje'
 import { zoskupProblemy } from '@/lib/pohlady/zakazky'
+import { vetaPrevzatychKontaktov, type KlientZakazky } from '@/lib/data/klienti'
+import { PoleKlienta } from './PoleKlienta'
 import { ProblemyImportu } from './ProblemyImportu'
 import { predvolenaFirmaId, VyberFirmy } from './VyberFirmy'
 
@@ -148,6 +150,14 @@ function Formular({
   const [interne] = useInterneUdaje()
   const [inySposob, setInySposob] = useState(zdrojNaZaciatku !== 'prazdna')
   const [udaje, setUdaje] = useState({ nazov: nazovNaZaciatku, meno: '', adresa: '' })
+  // klient vybraný z predošlých zákaziek (kolo k24 a-B6) – jeho kontakty pôjdu so zákazkou, kým sa meno nezmení
+  const [vybranyKlient, setVybranyKlient] = useState<KlientZakazky | null>(null)
+  const kontakty = vybranyKlient && vybranyKlient.meno === udaje.meno ? vybranyKlient : null
+  const klient = {
+    meno: udaje.meno,
+    adresa: udaje.adresa,
+    ...(kontakty ? { email: kontakty.email, telefon: kontakty.telefon, ico: kontakty.ico, dic: kontakty.dic, icDph: kontakty.icDph, vies: kontakty.vies } : {}),
+  }
   const [skriptId, setSkriptId] = useState<string | null>(skriptNaZaciatku)
   const vyberFirmy = ukazatVyberFirmy(firmy)
   const [firmaId, setFirmaId] = useState(() => predvolenaFirmaId(firmy))
@@ -168,6 +178,10 @@ function Formular({
     f.set('nazov', udaje.nazov)
     f.set('klientMeno', udaje.meno)
     f.set('klientAdresa', udaje.adresa)
+    if (kontakty) {
+      const { email, telefon, ico, dic, icDph, vies } = kontakty
+      f.set('klientKontakty', JSON.stringify({ email, telefon, ico, dic, icDph, vies }))
+    }
     if (zvolenaFirma) f.set('firmaId', zvolenaFirma)
     return f
   }
@@ -192,7 +206,7 @@ function Formular({
     setHlasenie({ druh: 'pracuje', text: 'Zákazka sa zakladá a skript sa používa…' })
     let v: Awaited<ReturnType<typeof zalozZakazkuSoSkriptom>>
     try {
-      v = await zalozZakazkuSoSkriptom({ nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient: { meno: udaje.meno, adresa: udaje.adresa } }, id)
+      v = await zalozZakazkuSoSkriptom({ nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient }, id)
     } catch {
       return setHlasenie({ druh: 'chyba', text: CHYBA_ODOSLANIA })
     }
@@ -223,7 +237,7 @@ function Formular({
         zdroj === 'excel'
           ? await zalozZakazkuZExcelu(formular())
           : await zalozZakazku(
-              { nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient: { meno: udaje.meno, adresa: udaje.adresa } },
+              { nazov: udaje.nazov, ...(zvolenaFirma ? { firmaId: zvolenaFirma } : {}), klient },
               zdroj === 'vzor' ? 'vzor' : 'prazdna',
             )
     } catch {
@@ -270,8 +284,23 @@ function Formular({
             placeholder="napr. Byt Nováková – kúpeľňa"
             className="md:col-span-2"
           />
-          <Pole popis="Klient (nepovinné)" value={udaje.meno} onChange={(e) => setUdaje({ ...udaje, meno: e.target.value })} placeholder="napr. Ján Novák" />
+          <PoleKlienta
+            popis="Klient (nepovinné)"
+            value={udaje.meno}
+            onChange={(meno) => setUdaje({ ...udaje, meno })}
+            onVyber={(k) => {
+              setUdaje({ ...udaje, meno: k.meno, adresa: k.adresa })
+              setVybranyKlient(k)
+            }}
+            okrem={udaje}
+            placeholder="napr. Ján Novák"
+          />
           <Pole popis="Adresa (nepovinné)" value={udaje.adresa} onChange={(e) => setUdaje({ ...udaje, adresa: e.target.value })} placeholder="napr. Hlavná 1, Bratislava" />
+          {kontakty && vetaPrevzatychKontaktov(kontakty) && (
+            <p data-rz="prevzate-kontakty" className="-mt-1 px-1 text-[13px] font-medium text-ink-2 md:col-span-2">
+              {vetaPrevzatychKontaktov(kontakty)}
+            </p>
+          )}
           {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} className="md:col-span-2" />}
           {zdroj === 'prazdna' && skripty.length > 0 && <ZacatSkriptom skripty={skripty} value={skriptId} onVyber={setSkriptId} />}
           {zdroj === 'excel' && (

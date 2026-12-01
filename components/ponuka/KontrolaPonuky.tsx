@@ -205,7 +205,7 @@ export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [
                   popisCinu={firma || icDph ? cin : `Doplniť ${klient ? 'meno klienta' : 'adresu klienta'}`}
                 >
                   {n.text}
-                  {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
+                  {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} správca v Správe.`)}
                 </Nalez>
               )
             }),

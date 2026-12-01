@@ -198,7 +198,7 @@ export function PanelDodavatela({ dodavatel: d, upravy, nazvy, onZavri, onUlozen
   return (
     <PanelSpravy
       nadpis={novy ? 'Nový dodávateľ' : d.nazov}
-      podnadpis={upravy ? (zmenene ? `Naposledy zmenené ${zmenene}` : undefined) : 'Iba na čítanie – upravuje administrátor.'}
+      podnadpis={upravy ? (zmenene ? `Naposledy zmenené ${zmenene}` : undefined) : 'Iba na čítanie – upravuje správca.'}
       onZavri={onZavri}
       rz="panel-dodavatela"
       paticka={

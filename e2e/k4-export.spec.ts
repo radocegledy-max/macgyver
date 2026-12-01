@@ -156,7 +156,7 @@ test.describe('Len na čítanie', () => {
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-')
     const xlsx = await request.get('/api/export/xlsx')
     expect(xlsx.status()).toBe(403)
-    expect(await xlsx.json()).toEqual({ chyba: 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba Admin alebo Rozpočtár.' })
+    expect(await xlsx.json()).toEqual({ chyba: 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba správca alebo rozpočtár.' })
   })
 })
 

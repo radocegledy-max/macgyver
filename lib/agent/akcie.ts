@@ -44,8 +44,8 @@ import { skriptZoZakazky, type NavrhSkriptuZoZakazky } from './zo-zakazky'
 // ---------------------------------------------------------------------------------------------------------------
 
 const SPUSTAJU: readonly Rola[] = ['admin', 'rozpoctar']
-const BEZ_SKRIPTOV = chyba('pristup', 'Máte prístup len na čítanie – skripty spúšťa a ukladá administrátor a rozpočtár.')
-const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Skripty v Správe upravuje iba administrátor.')
+const BEZ_SKRIPTOV = chyba('pristup', 'Máte prístup len na čítanie – skripty spúšťa a ukladá správca a rozpočtár.')
+const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Skripty v Správe upravuje iba správca.')
 const SKRIPT_NEEXISTUJE = chyba('neexistuje', 'Skript neexistuje – načítajte stránku znova.')
 const BEZ_ZAKAZKY = chyba('neexistuje', 'Najprv otvorte zákazku – skript pracuje v otvorenej zákazke.')
 const ID = z.uuid()

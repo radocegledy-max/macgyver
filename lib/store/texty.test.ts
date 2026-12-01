@@ -135,4 +135,12 @@ describe('stav ukladania pri lište (kolo k23 a-A2)', () => {
     expect(stavPriListe({ stav: 'ulozene', zmeny: 0 }, { ...nic, prave: true })).toEqual({ text: 'Uložené', skusitZnova: false })
     expect(stavPriListe({ stav: 'konflikt', zmeny: 0 }, { bezPripojenia: true, dlho: true, prave: true })).toBeNull()
   })
+
+  it('k24 a-A3: prihlásenie skončilo – veta s „Prihlásiť sa“ (bez „Skúsiť znova“), aj bez pripojenia', () => {
+    const nic = { bezPripojenia: false, dlho: false, prave: false }
+    const veta = { text: 'Prihlásenie skončilo – zmeny sa neuložili', skusitZnova: false, prihlasit: true }
+    expect(stavPriListe({ stav: 'neprihlaseny', zmeny: 2 }, nic)).toEqual(veta)
+    expect(stavPriListe({ stav: 'neprihlaseny', zmeny: 2 }, { bezPripojenia: true, dlho: true, prave: false })).toEqual(veta)
+    expect(TEXTY.prihlasitSa).toBe('Prihlásiť sa')
+  })
 })

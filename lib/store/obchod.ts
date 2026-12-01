@@ -15,6 +15,9 @@
  *   načíta a obchod ho prevezme, iba keď nič nečaká na uloženie a od žiadosti sa nič nezmenilo (`znacka`); kroky
  *   Vrátiť entít, ktoré zmenil niekto iný, zmiznú a hláška to povie.
  * - Oznam s Vrátiť (`ohlas`) pre spodnú lištu ľubovoľnej obrazovky – platí pre krok, ktorý je práve posledný.
+ * - Prihlásenie skončilo (odpoveď `neprihlaseny`, kolo k24 a-A3): nič sa nezahodí – dávka ostane prvá vo fronte, ďalšie
+ *   zmeny sa hromadia za ňou a stav ukladania je `neprihlaseny`, kým server niečo neprijme. Každá ďalšia zmena
+ *   a `zopakujUlozenie` (návrat do karty po prihlásení v inej) ich pošle znova s tým istým id dávky.
  * - Návrhy (AI, príkaz, plán sprievodcu) čakajú s rozdielom voči aktuálnemu stavu; prijatie = jedna dávka, jedno Späť.
  * - Doplnenie dávky (`doplnDavku`, `nastavDoplnenieDavky`): pred aplikovaním dávky bez návrhu ju obchod dá doplniť –
  *   rám ňou pripojí zosúladenie závislých konfigurátorov (materiál z prác, docs/KONFIGURATOR-MATERIAL.md §4.2), keď
@@ -49,7 +52,7 @@ import { vytvorVypocet } from './vypocet'
  */
 export type RezimUprav = 'uprava' | 'zamknute' | 'stara' | 'iba-citanie'
 
-export type StavUkladania = 'ulozene' | 'uklada' | 'chyba' | 'konflikt' | 'zamknute' | 'stara' | 'iba-citanie'
+export type StavUkladania = 'ulozene' | 'uklada' | 'chyba' | 'neprihlaseny' | 'konflikt' | 'zamknute' | 'stara' | 'iba-citanie'
 
 export type Ukladanie = {
   stav: StavUkladania
@@ -178,9 +181,9 @@ export type Obchod = {
   znova(): VysledokVykonania
   /** id kroku navrchu „Späť“ (to isté ako `stav().poslednyKrok`) */
   poslednyKrok(): number | null
-  /** znova pošle dávku, ktorej uloženie zlyhalo (stav „chyba“) */
+  /** znova pošle dávku, ktorej uloženie zlyhalo (stav „chyba“) alebo čaká na prihlásenie (stav „neprihlaseny“) */
   zopakujUlozenie(): void
-  /** počká, kým sa front vyprázdni (aj zamknutím verzie) alebo ukladanie zlyhá na chybe siete */
+  /** počká, kým sa front vyprázdni (aj zamknutím verzie) alebo ukladanie zlyhá na chybe siete či skončenom prihlásení */
   cakajNaUlozenie(): Promise<void>
   pridajNavrh(navrh: NovyNavrh): VysledokVykonania
   /**
@@ -271,6 +274,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   let fronta: Cakajuca[] = []
   let letiaca: Cakajuca | null = null
   let chybaSiete = false
+  /** server povedal, že prihlásenie skončilo – front čaká (kolo k24 a-A3); zhasne pri prvej odpovedi s iným dôvodom */
+  let neprihlaseny = false
   /** text posledného konfliktu, kým používateľ niečo nezmení alebo hlášku nezavrie */
   let konflikt: string | null = null
   let hlaska: Hlaska | null = null
@@ -290,6 +295,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
 
   function stavUkladania(): StavUkladania {
     if (rezim !== 'uprava') return rezim
+    if (neprihlaseny) return 'neprihlaseny'
     if (chybaSiete) return 'chyba'
     if (fronta.length > 0) return 'uklada'
     return konflikt === null ? 'ulozene' : 'konflikt'
@@ -305,6 +311,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
         return TEXTY.ibaCitanie
       case 'chyba':
         return TEXTY.chyba
+      case 'neprihlaseny':
+        return TEXTY.neprihlaseny
       case 'uklada':
         return TEXTY.uklada
       case 'konflikt':
@@ -361,8 +369,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     poradie++
     snimka = vytvorSnimku(snimka)
     for (const p of [...posluchaci]) p()
-    // front sa pri zamknutí vyprázdni, takže stačí prázdny front alebo chyba siete
-    if (letiaca === null && (fronta.length === 0 || chybaSiete)) {
+    // front sa pri zamknutí vyprázdni, takže stačí prázdny front, chyba siete alebo skončené prihlásenie
+    if (letiaca === null && (fronta.length === 0 || chybaSiete || neprihlaseny)) {
       for (const c of cakajuci.splice(0)) c()
     }
   }
@@ -423,7 +431,8 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       if (gen !== generacia) return
       letiaca = null
       spracuj(d, vysledok)
-      odosli()
+      // bez prihlásenia sa ďalšia dávka neposiela – čaká na ďalšiu zmenu alebo `zopakujUlozenie`
+      if (!neprihlaseny) odosli()
       zmena()
     })()
   }
@@ -465,8 +474,9 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
   }
 
   function spracuj(d: Cakajuca, v: VysledokUlozenia): void {
-    fronta.shift()
     if (v.ok) {
+      neprihlaseny = false
+      fronta.shift()
       for (const [k, verzia] of Object.entries(v.verzie)) {
         if (verzia === null) delete verzie[k]
         else verzie[k] = verzia
@@ -474,6 +484,13 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       potvrdeny = aplikujIsto(potvrdeny, d.operacie)
       return
     }
+    // prihlásenie skončilo: server nič neuložil – dávka ostane prvá vo fronte (rovnaké id) a zmeny sa nezahodia
+    if (v.dovod === 'neprihlaseny') {
+      neprihlaseny = true
+      return
+    }
+    neprihlaseny = false
+    fronta.shift()
     if (v.dovod === 'konflikt') {
       spracujKonflikt(d, v)
       return
@@ -618,6 +635,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
     fronta = []
     letiaca = null
     chybaSiete = false
+    neprihlaseny = false
     konflikt = null
     hlaska = null
     navrhy = []
@@ -641,7 +659,7 @@ export function vytvorObchod(pociatocny: PociatocnyStav, moznosti: MoznostiObcho
       zmena()
     },
     cakajNaUlozenie() {
-      if (letiaca === null && (fronta.length === 0 || chybaSiete)) return Promise.resolve()
+      if (letiaca === null && (fronta.length === 0 || chybaSiete || neprihlaseny)) return Promise.resolve()
       return new Promise<void>((resolve) => cakajuci.push(resolve))
     },
     pridajNavrh,

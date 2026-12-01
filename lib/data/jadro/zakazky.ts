@@ -32,9 +32,10 @@ import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from './audit'
 import { hlavickaZRozpoctu, kanonicke, kanonickeN, riadkyZRozpoctu, vypocetZJson, type MoznostiZapisu, type RiadkyNaZapis } from './prevod'
 import { nacitajRiadkyVerzii, vlozRiadky } from './riadky'
 import { vytvorSnimkuPonukyDb } from './snimka-ponuky'
+import { VZOR_ZAKAZKA_ID } from '../vzor'
 
-/** Pevné id vzorovej zákazky – seed ju podľa neho spozná a druhý raz nezaloží. */
-export const VZOR_ZAKAZKA_ID = '5a0e1c2d-7f3b-4c1a-9e2d-000000000001'
+/** Pevné id vzorovej zákazky – seed ju podľa neho spozná a druhý raz nezaloží (`lib/data/vzor.ts` – číta ho aj prehliadač). */
+export { VZOR_ZAKAZKA_ID }
 export const NAZOV_VZORU = 'VZOR – s klimatizáciami'
 
 /**

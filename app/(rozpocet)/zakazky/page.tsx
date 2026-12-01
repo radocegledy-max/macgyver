@@ -29,7 +29,7 @@ export default async function ZakazkyStranka() {
   const skripty = agent.ok ? agent.stav.skripty.map(({ id, nazov, popis }) => ({ id, nazov, popis })) : []
   return (
     <Stranka>
-      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} firmy={firmy.ok ? firmy.firmy : []} skripty={skripty} />
+      <PrehladZakaziek zakazky={zakazky} archivovane={archivovane} aktivnaId={aktivny?.zakazka.id ?? null} upravy={upravy} spravca={pouzivatel.rola === 'admin'} firmy={firmy.ok ? firmy.firmy : []} skripty={skripty} />
     </Stranka>
   )
 }

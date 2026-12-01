@@ -226,7 +226,7 @@ test('B3: termín v súhrne aj po rozbalení = text v PDF; text sa v zákazke ne
   await expect(p.texty.getByRole('button', { name: /^05 Podlaha/ })).not.toContainText('termín dohodou')
   const vPonuke = obsah.locator('[data-rz="termin-v-ponuke"]')
   await expect(vPonuke).toContainText('V ponuke bude: „cca. 5 týždňov“')
-  await expect(vPonuke).toContainText('Text termínu sa v zákazke nedá zmeniť. Predvolený text pre nové zákazky nastavuje administrátor v Správe.')
+  await expect(vPonuke).toContainText('Text termínu sa v zákazke nedá zmeniť. Predvolený text pre nové zákazky nastavuje správca v Správe.')
   await overBezPretecenia(page)
 
   // klient v PDF dostane presne ten text

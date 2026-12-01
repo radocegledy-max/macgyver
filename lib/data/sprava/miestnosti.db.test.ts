@@ -19,7 +19,7 @@ vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')
 
 let pouzivatelia: PouzivateliaTestu
 let ako: (rola: Rola) => void
-const ZAPIS = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+const ZAPIS = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
 const PRISTUP = { ok: false, dovod: 'pristup', sprava: expect.any(String) }
 const VYCHODZI = { plochaDveri: '1,6', plochaOkna: '1,8', sirkaDveri: '0,8', vyskaDveri: '2', vyskaMiestnosti: '2,6' }
 

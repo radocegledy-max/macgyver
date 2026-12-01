@@ -837,3 +837,68 @@ describe('kolo k23 – bez signálu a dvaja naraz', () => {
     expect(pol(o.stav().rozpocet, 'x1')?.mnozstvo).toBe('2')
   })
 })
+
+describe('kolo k24 a-A3 – prihlásenie skončilo', () => {
+  const NEPRIHLASENY = { ok: false as const, dovod: 'neprihlaseny' as const, sprava: 'Prihlásenie skončilo – prihláste sa znova.' }
+
+  it('odpoveď „neprihlaseny“: nič sa nezahodí, stav „neprihlaseny“, ďalšie zmeny sa hromadia a pošle sa znova tá istá dávka', async () => {
+    const t = rucnyTransport()
+    const o = obchod(M, t.ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    t.volania[0]?.vyries(NEPRIHLASENY)
+    await dobehni()
+    expect(o.stav().ukladanie).toEqual({ stav: 'neprihlaseny', cakajuce: 1, zmeny: 1, sprava: TEXTY.neprihlaseny })
+    expect(pol(o.stav().rozpocet, 'p1')?.mnozstvo).toBe('3')
+    expect(o.stav().historia.spat).toBe(1)
+    expect(o.stav().hlaska).toBeNull()
+    // čakanie na uloženie neviazne
+    await o.cakajNaUlozenie()
+    // ďalšia zmena: ostane v obchode a pokus pošle znova prvú dávku (rovnaké id)
+    ok(o.vykonaj(mnozstvo(o, 'x1', '9')))
+    expect(t.volania.map((v) => v.davka.id)).toEqual(['d1', 'd1'])
+    // ani chyba siete počas toho nezmení stav na „bez pripojenia“ – prihlásiť sa treba aj tak
+    t.volania[1]?.zlyhaj(new Error('offline'))
+    await dobehni()
+    expect(o.stav().ukladanie).toMatchObject({ stav: 'neprihlaseny', cakajuce: 2, zmeny: 2 })
+    expect(pol(o.stav().rozpocet, 'x1')?.mnozstvo).toBe('9')
+  })
+
+  it('po prihlásení (zopakujUlozenie pri návrate do karty) sa uloží všetko, čo čakalo, v poradí', async () => {
+    const server = simulovanyServer(M)
+    let prihlaseny = false
+    const ulozit: Ulozit = async (d) => (prihlaseny ? server.ulozit(d) : NEPRIHLASENY)
+    const o = obchod(M, ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    await o.cakajNaUlozenie()
+    ok(o.vykonaj(mnozstvo(o, 'x1', '4')))
+    await o.cakajNaUlozenie()
+    expect(o.stav().ukladanie).toMatchObject({ stav: 'neprihlaseny', cakajuce: 2 })
+    prihlaseny = true
+    o.zopakujUlozenie()
+    await o.cakajNaUlozenie()
+    expect(o.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, zmeny: 0, sprava: TEXTY.ulozene })
+    expect(server.prijate.map((d) => d.id)).toEqual(['d1', 'd2'])
+    expect(pol(server.stav().rozpocet, 'p1')?.mnozstvo).toBe('3')
+    expect(pol(server.stav().rozpocet, 'x1')?.mnozstvo).toBe('4')
+  })
+
+  it('po prihlásení inou rolou (iba na čítanie) platí odpoveď servera; nahradenie stavu „neprihlaseny“ zruší', async () => {
+    const t = rucnyTransport()
+    const o = obchod(M, t.ulozit)
+    ok(o.vykonaj(mnozstvo(o, 'p1', '3')))
+    t.volania[0]?.vyries(NEPRIHLASENY)
+    await dobehni()
+    o.zopakujUlozenie()
+    t.volania[1]?.vyries({ ok: false, dovod: 'pristup', sprava: TEXTY.ibaCitanie })
+    await dobehni()
+    expect(o.stav().ukladanie.stav).toBe('iba-citanie')
+
+    const t2 = rucnyTransport()
+    const o2 = obchod(M, t2.ulozit)
+    ok(o2.vykonaj(mnozstvo(o2, 'p1', '3')))
+    t2.volania[0]?.vyries(NEPRIHLASENY)
+    await dobehni()
+    o2.nahradStav({ rozpocet: M, verziaRozpoctuId: 'v1', verzie: verzieRozpoctu(M) })
+    expect(o2.stav().ukladanie).toEqual({ stav: 'ulozene', cakajuce: 0, zmeny: 0, sprava: TEXTY.ulozene })
+  })
+})

@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prihlas, zalozTestovacieho, type TestovaciPouzivatel } from '@/lib/auth/testy/pomocky'
 import { db, zatvorDb } from '@/lib/db/klient'
-import { auditLog, firma, polozka, zakazka } from '@/lib/db/schema'
+import { auditLog, firma, polozka, zakazka, zakazkaKlient } from '@/lib/db/schema'
 import { vycistiDatabazu } from '@/lib/db/testy/pomocky'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { nacitajShell } from '@/lib/pohlady/shell'
@@ -16,10 +16,12 @@ import { VZOR_ZAKAZKA_ID } from './jadro/zakazky'
 import { nacitajAktivnyRozpocet, nacitajAktivnyRozpocetAkJe } from './rozpocet'
 import { cookiesAplikacie, prihlasenyAko, presmerovanie } from './testy/poziadavka'
 import { ulozDavku } from './ukladanie'
+import { ARCHIVACIA_VZORU } from './vzor'
 import { aktivujVerziu, odosliVerziu, porovnajVerzie, vytvorNovuVerziu, zoznamVerzii } from './verzie'
 import {
   aktivujZakazku,
   archivujZakazku,
+  klientiZakaziek,
   nahladImportu,
   obnovZakazku,
   upravZakazku,
@@ -409,5 +411,43 @@ describe('zákazky, aktívna zákazka v cookie a verzie', () => {
     expect(zoznam.find((x) => x.id === VZOR_ZAKAZKA_ID)?.zmenene.kto).toBeNull()
     const [z] = await db().select().from(zakazka).where(eq(zakazka.id, VZOR_ZAKAZKA_ID))
     expect(z?.archivovanaKedy).toBeNull()
+  })
+
+  it('k24 a-B6: klienti z predošlých zákaziek – meno, adresa a kontakty, rovnaký klient raz, bez vzoru; výber prejde do novej zákazky aj z Excelu', async () => {
+    const a = await zalozZakazku({ nazov: 'Garáž Hrubý', klient: { meno: 'Ján Hrubý', adresa: 'Hlavná 1, Senec', telefon: '0905 111 222' } })
+    const b = await zalozZakazku({ nazov: 'Chata Hrubý', klient: { meno: 'Ján Hrubý', adresa: 'Hlavná 1, Senec', email: 'jan@hruby.sk' } })
+    expect([a.ok, b.ok]).toEqual([true, true])
+    const klienti = await klientiZakaziek()
+    const jan = klienti.filter((k) => k.meno === 'Ján Hrubý')
+    expect(jan).toEqual([{ meno: 'Ján Hrubý', adresa: 'Hlavná 1, Senec', email: 'jan@hruby.sk', telefon: '0905 111 222', ico: '', dic: '', icDph: '', vies: null }])
+    expect(klienti.some((k) => k.meno === 'Ján Novák')).toBe(true)
+    expect(klienti.every((k) => k.meno.trim() !== '')).toBe(true)
+
+    const c = await zalozZakazku({ nazov: 'Dom Hrubý', klient: jan[0] })
+    if (!c.ok) throw new Error(c.sprava)
+    const [kc] = await db().select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, c.zakazkaId))
+    expect(kc).toMatchObject({ meno: 'Ján Hrubý', adresa: 'Hlavná 1, Senec', email: 'jan@hruby.sk', telefon: '0905 111 222' })
+
+    const e = await zalozZakazkuZExcelu(excelFormular({ nazov: 'Import Hrubý', klientMeno: 'Ján Hrubý', klientAdresa: 'Hlavná 1, Senec', klientKontakty: JSON.stringify({ telefon: '0905 111 222', email: 'jan@hruby.sk' }) }))
+    if (!e.ok) throw new Error(e.sprava)
+    const [ke] = await db().select().from(zakazkaKlient).where(eq(zakazkaKlient.zakazkaId, e.zakazkaId))
+    expect(ke).toMatchObject({ meno: 'Ján Hrubý', email: 'jan@hruby.sk', telefon: '0905 111 222' })
+    expect(await zalozZakazkuZExcelu(excelFormular({ nazov: 'Zlé', klientKontakty: '{zle' }))).toEqual({ ok: false, dovod: 'neplatne', sprava: 'Kontakty klienta nie sú platné.' })
+
+    prihlasenyAko(null)
+    expect(await presmerovanie(klientiZakaziek())).toMatch(/^\/prihlasenie/)
+  })
+
+  it('k24 a-A2: vzor firmy archivuje a obnovuje iba správca – rozpočtár dostane „pristup“ s vetou', async () => {
+    expect(await archivujZakazku(VZOR_ZAKAZKA_ID)).toEqual({ ok: false, dovod: 'pristup', sprava: ARCHIVACIA_VZORU })
+    expect((await zoznamZakaziek()).some((x) => x.id === VZOR_ZAKAZKA_ID)).toBe(true)
+    await ako('admin')
+    expect(await archivujZakazku(VZOR_ZAKAZKA_ID)).toEqual({ ok: true })
+    await ako('rozpoctar')
+    expect(await obnovZakazku(VZOR_ZAKAZKA_ID)).toEqual({ ok: false, dovod: 'pristup', sprava: ARCHIVACIA_VZORU })
+    expect((await zoznamZakaziek({ archivovane: true })).map((x) => x.id)).toContain(VZOR_ZAKAZKA_ID)
+    await ako('admin')
+    expect(await obnovZakazku(VZOR_ZAKAZKA_ID)).toEqual({ ok: true })
+    // obyčajnú zákazku archivuje aj rozpočtár ďalej (test „archivácia“ vyššie)
   })
 })

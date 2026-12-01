@@ -73,7 +73,7 @@ export function DialogUlozitZostavu({
       otvoreny
       onZavri={onZavri}
       nadpis="Uložiť výber ako zostavu"
-      popis="Vybrané položky z cenníka sa uložia ako zostava – nabudúce ich pridáte jedným tlačidlom. Upraviť a zmazať ju môže administrátor v Správe."
+      popis="Vybrané položky z cenníka sa uložia ako zostava – nabudúce ich pridáte jedným tlačidlom. Upraviť a zmazať ju môže správca v Správe."
       sirka="siroky"
       rz="panel-ulozit-zostavu"
       paticka={

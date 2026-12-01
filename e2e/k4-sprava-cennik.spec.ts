@@ -526,7 +526,7 @@ test.describe('Rozpočtár', () => {
     await expect(panel(page).getByRole('button', { name: /^(Zmeniť|Doplniť) cenu/ })).toHaveCount(0)
     await panel(page).getByRole('button', { name: /^História cien/ }).click()
     await expect(historia(page).first()).toBeVisible()
-    await expect(panel(page).getByText('Cenník upravuje administrátor.')).toBeVisible()
+    await expect(panel(page).getByText('Cenník upravuje správca.')).toBeVisible()
     await expect(panel(page).getByRole('textbox')).toHaveCount(0)
     await expect(panel(page).getByRole('button', { name: /Uložiť|Duplikovať|Archivovať/ })).toHaveCount(0)
     await page.keyboard.press('Escape')

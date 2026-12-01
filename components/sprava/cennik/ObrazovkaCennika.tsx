@@ -227,7 +227,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
       ) : (
         textPoctuCennika(suhrn.aktivne, suhrn.bezCeny)
       )}
-      {!upravy && <> · iba na čítanie, upravuje administrátor</>}
+      {!upravy && <> · iba na čítanie, upravuje správca</>}
     </p>
   )
 

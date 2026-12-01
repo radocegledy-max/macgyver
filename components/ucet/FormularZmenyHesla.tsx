@@ -8,6 +8,7 @@ import { chybaNovehoHesla, hlaskaChyby } from '@/lib/auth/hlasky'
 import { authKlient, cakatSekund } from '@/lib/auth/klient'
 import { MAX_DLZKA_HESLA, MIN_DLZKA_HESLA } from '@/lib/auth/pravidla'
 import { PoleHesla } from './PoleHesla'
+import { PrihlasenyVNovejKarte } from './PrihlasenyVNovejKarte'
 
 type PoleFormulara = 'sucasne' | 'nove' | 'znova'
 type ChybyPoli = Partial<Record<PoleFormulara, string>>
@@ -26,6 +27,11 @@ export type FormularZmenyHeslaProps = {
   vynutena: boolean
   /** kam pokračovať po vynútenej zmene */
   pokracovat?: string
+  /**
+   * vynútená zmena v novej karte (prihlásenie z pôvodnej karty s neuloženými zmenami – kolo k24 a-A3): po zmene sa
+   * nepokračuje, karta povie „vráťte sa do pôvodnej karty“
+   */
+  novaKarta?: boolean
   /** Môj účet: heslo je zmenené (rodič formulár zbalí a ohlási to) */
   onHotovo?: () => void
   /** Môj účet: Zrušiť (rodič formulár zbalí) */
@@ -36,8 +42,12 @@ export type FormularZmenyHeslaProps = {
  * Zmena hesla: tri polia hesla s Zobraziť / Skryť, chyby overenia pri poli (focus na prvé chybné), chyba servera
  * v riadku stavu pod tlačidlom (focus späť do poľa súčasného hesla). Vynútená zmena má jedno hlavné tlačidlo cez
  * celú šírku; v Mojom účte je formulár v boxe časti – hlavné tlačidlo (iné na stránke nie je) a tiché Zrušiť.
+ *
+ * Vynútená zmena (kolo k24 a-C5): dočasné heslo ostáva povinné (bezpečnosť), pri poli veta „Heslo, ktorým ste sa práve
+ * prihlásili.“; oznam „Heslo je nastavené.“ dajú Zákazky (`pokracovat` s `?heslo=nastavene`).
  */
-export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZrus }: FormularZmenyHeslaProps) {
+export function FormularZmenyHesla({ vynutena, pokracovat = '/', novaKarta = false, onHotovo, onZrus }: FormularZmenyHeslaProps) {
+  const [hotovoVKarte, setHotovoVKarte] = useState(false)
   const [chybyPoli, setChybyPoli] = useState<ChybyPoli>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [odosiela, setOdosiela] = useState(false)
@@ -80,6 +90,10 @@ export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZru
         poleSucasne.current?.select()
         return
       }
+      if (vynutena && novaKarta) {
+        setHotovoVKarte(true)
+        return
+      }
       if (vynutena) {
         window.location.assign(pokracovat)
         return
@@ -92,6 +106,8 @@ export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZru
     }
   }
 
+  if (hotovoVKarte) return <PrihlasenyVNovejKarte zavriet hesloNastavene />
+
   return (
     <form onSubmit={odosli} className="flex flex-col gap-5" aria-busy={odosiela} noValidate>
       <PoleHesla
@@ -100,6 +116,7 @@ export function FormularZmenyHesla({ vynutena, pokracovat = '/', onHotovo, onZru
         name="sucasne"
         autoComplete="current-password"
         required
+        napoveda={vynutena ? 'Heslo, ktorým ste sa práve prihlásili.' : undefined}
         autoFocus
         chyba={chybyPoli.sucasne}
         onChange={() => opravPole('sucasne')}

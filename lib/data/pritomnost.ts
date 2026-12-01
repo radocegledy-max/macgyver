@@ -8,7 +8,7 @@
  * stáleho dopytovania (volá ho rám iba pri prechode a návrate).
  */
 import { cookies } from 'next/headers'
-import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { smieUpravovat, ziskajPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import type { StavVerzie } from '@/lib/db/typy'
 import type { Rozpocet } from '@/lib/kalkulacia'
@@ -43,10 +43,11 @@ export type StavZakazkyZoServera = {
 /**
  * Stav zákazky otvorenej verzie `verziaId` (verzia z obchodu prehliadača). `sObsahom` = aj celý rozpočet (prechod na
  * obrazovku, návrat do karty); bez neho iba verzie a ľudia (prvé načítanie, odpoveď „uzamknutá“). Neznáma verzia → null.
+ * Bez platného prihlásenia tiež null – nič nepresmeruje, neuložené zmeny obchodu ostanú (kolo k24 a-A3).
  */
 export async function nacitajStavZakazky(verziaId: string, { sObsahom = false }: { sObsahom?: boolean } = {}): Promise<StavZakazkyZoServera | null> {
-  const pouzivatel = await vyzadujPouzivatela()
-  if (!jeUuid(verziaId)) return null
+  const pouzivatel = await ziskajPouzivatela()
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo || !jeUuid(verziaId)) return null
   const tx = db()
   const nacitana = await nacitajVerziu(tx, verziaId)
   if (!nacitana) return null

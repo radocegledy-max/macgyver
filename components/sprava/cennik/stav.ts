@@ -375,7 +375,7 @@ export function textPrazdneho(s: StavCennika, upravy: boolean): { nadpis: string
       nadpis: `${nazovModulu(s.modul)} zatiaľ nemá v cenníku nič`,
       text: upravy
         ? 'Pridajte prvú položku alebo naimportujte cenník z Excelu. Konfigurátor ju potom ponúkne pri výbere.'
-        : 'Položky cenníka pridáva administrátor. Kým tu nič nie je, rozpočtár v konfigurátore pridá vlastnú položku.',
+        : 'Položky cenníka pridáva správca. Kým tu nič nie je, rozpočtár v konfigurátore pridá vlastnú položku.',
     }
   }
   return { nadpis: 'Pre tento výber tu nič nie je', text: 'Zmeňte alebo zrušte filtre.' }

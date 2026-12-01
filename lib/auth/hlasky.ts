@@ -5,12 +5,21 @@ import { KOD_MUSI_ZMENIT_HESLO, KOD_ROVNAKE_HESLO, MIN_DLZKA_HESLA, MAX_DLZKA_HE
  * Prihlásenie nikdy neprezradí, či účet existuje (zlé heslo aj neznámy e-mail = rovnaká hláška).
  */
 
+/**
+ * Prihlásenie skončilo (reset hesla, deaktivácia, odhlásenie z iného zariadenia, 7 dní nečinnosti) – prihlásenie s
+ * `?dovod=koniec` a odpoveď server action bez relácie (kolo k24 a-A3).
+ */
+export const KONIEC_PRIHLASENIA = 'Prihlásenie skončilo – prihláste sa znova.'
+
+/** Prihlásenie v novej karte (`karta=nova`) prešlo – neuložené zmeny pôvodnej karty sa uložia pri návrate do nej. */
+export const PRIHLASENY_V_NOVEJ_KARTE = 'Ste prihlásený – vráťte sa do pôvodnej karty, zmeny sa uložia.'
+
 export type ChybaAuth = { code?: string | undefined; status?: number | undefined; message?: string | undefined } | null | undefined
 
 const HLASKY: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: 'Nesprávny e-mail alebo heslo.',
   INVALID_EMAIL: 'Zadajte platný e-mail.',
-  BANNED_USER: 'Účet je deaktivovaný. Obráťte sa na administrátora.',
+  BANNED_USER: 'Účet je deaktivovaný. Obráťte sa na správcu.',
   INVALID_CODE: 'Kód nie je správny. Skúste to znova.',
   INVALID_BACKUP_CODE: 'Záložný kód nie je správny.',
   ACCOUNT_TEMPORARILY_LOCKED: 'Príliš veľa nesprávnych kódov. Overenie je dočasne zablokované, skúste to o 15 minút.',

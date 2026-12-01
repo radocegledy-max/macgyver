@@ -16,7 +16,7 @@ import { aktivujPouzivatelaVSprave, deaktivujPouzivatelaVSprave, resetujHesloPou
 import { TRASY } from '@/lib/moduly'
 import { obrazovkaSpravy, textPoctuPouzivatelov } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
-import { DocasneHeslo, type ZobrazeneHeslo } from './DocasneHeslo'
+import { DocasneHeslo, type AdresaAplikacie, type ZobrazeneHeslo } from './DocasneHeslo'
 import { NovyPouzivatel } from './NovyPouzivatel'
 import { napovedaRoly, popisPouzivatela, spravaPoAkcii, stitkyPouzivatela, textPotvrdenia, textPrihlasenia, type AkciaPouzivatela } from './texty'
 
@@ -30,7 +30,7 @@ type Potvrdzovana = { druh: AkciaPouzivatela; p: PouzivatelVSprave }
  * s kopírovaním a upozornením. Poistky (vlastný účet, posledný admin) stráži server; obrazovka ich vysvetlí vopred –
  * vlastný účet nemá v ponuke reset ani deaktiváciu, ale odkaz na Môj účet. Pod 768 px sú rola a prihlásenie pod menom.
  */
-export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia: PouzivatelVSprave[] }) {
+export function SpravaPouzivatelov({ pouzivatelia: pociatocni, adresa = null }: { pouzivatelia: PouzivatelVSprave[]; adresa?: AdresaAplikacie | null }) {
   const [pouzivatelia, setPouzivatelia] = useState(pociatocni)
   const [novy, setNovy] = useState(false)
   const [heslo, setHeslo] = useState<ZobrazeneHeslo | null>(null)
@@ -96,6 +96,7 @@ export function SpravaPouzivatelov({ pouzivatelia: pociatocni }: { pouzivatelia:
       {heslo && (
         <DocasneHeslo
           udaje={heslo}
+          adresa={adresa}
           onHotovo={() => {
             setHeslo(null)
             // blok s heslom zmizol aj s focusom – späť na hlavný čin obrazovky
