@@ -1176,6 +1176,24 @@ export type VyskytPrace = {
   hodnoty: HodnotyVyskytu
   /** zapnuté súčasti práce */
   sucasti: ReadonlySet<Id>
+  /** číselné parametre výskytu mimo rozsahu `min` / `max` (kolo k25, R5) – iba keď nejaký je */
+  mimoRozsahu?: Id[]
+}
+
+/**
+ * Raster jednej miestnosti (základ `raster`, kolo k25 R6): strana pozdĺž radov (L) a cez rady (S), počet radov, dĺžka
+ * radov (rady × L), body (iba `meria: 'body'`) a hodnota základu; miestnosť bez rozmeru má všetko 0 a `bezRozmeru`.
+ */
+export type RozpisRastra = {
+  kod: string
+  nazov: string
+  bezRozmeru: boolean
+  pozdlz: Cislo
+  cez: Cislo
+  rady: Cislo
+  dlzka: Cislo
+  body: Cislo | null
+  hodnota: Cislo
 }
 
 /** Príspevok jedného výskytu práce do spotreby (výpočet slovami). */
@@ -1186,8 +1204,8 @@ export type PrispevokSpotreby = {
   zaklad: Cislo
   /** „m²“, „m“, „ks“ … */
   jednotkaZakladu: string
-  /** použité násobky („2 strany“, „10 cm“) */
-  nasobky: { hodnota: Cislo; popis: string }[]
+  /** použité násobky („2 strany“, „10 cm“); `mimoRozsahu` = číslo pri práci mimo rozsahu parametra (kolo k25) */
+  nasobky: { hodnota: Cislo; popis: string; mimoRozsahu?: true }[]
   navyse: Cislo | null
   /** potreba výskytu v jednotke pravidla (pred rezervou) */
   potreba: Cislo
@@ -1195,6 +1213,8 @@ export type PrispevokSpotreby = {
   balenia: Cislo | null
   /** prečo je príspevok 0: vlastné množstvo práce, práca bez rozmeru, voľba bez hodnoty násobku */
   poznamka: 'bezMiestnosti' | 'bezRozmeru' | 'bezHodnoty' | null
+  /** iba základ `raster` (kolo k25): rozpis po miestnostiach výskytu práce */
+  raster?: RozpisRastra[]
 }
 
 /** Výpočet spotreby súčasti skupiny (`vypocetSpotreby`) – štruktúra pre výpočet slovami a „Ako sa to ráta“. */
@@ -1220,6 +1240,11 @@ export type VypocetSpotreby = {
   rucne: boolean
   /** spotreba alebo balenie sú upravené v zákazke („Ako sa to ráta“) */
   upravene: boolean
+  /**
+   * iba riadok v jednotke spotreby (`riadokV: 'jednotke'`, kolo k25 R4): počet celých balení – `mnozstvo` je potom
+   * balenia × veľkosť balenia („18 bm = 6 profilov po 3 m“)
+   */
+  balenia?: Cislo
 }
 
 export type VysledokGenerovania = {

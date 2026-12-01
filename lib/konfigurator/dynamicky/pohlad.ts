@@ -61,6 +61,7 @@ import {
   zvycajnyPocet,
   zvysokNavrhu,
   dlazdiceNaDoplnenie,
+  hodnotaPasma,
   jednotkaZakladuSpotreby,
   jeKartaVeci,
   navrhPodlaPlochy,
@@ -76,9 +77,11 @@ import {
   sucetRiadkovVMj,
   textMiestnosti,
   volbaPodlaPlochy,
+  vykonNaM3Modulu,
   zdrojPlochVolieb,
   type HodnotyVyskytu,
   type PraceZdrojov,
+  type RezimCenyDefinicie,
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
 import type {
@@ -93,6 +96,7 @@ import type {
   Krok,
   Odporucanie,
   ParameterCeny,
+  ParameterInfo,
   ParameterRezervy,
   PolozkaDefinicie,
   PravidloSpotreby,
@@ -325,7 +329,7 @@ export function riadokCeny(
   prepis: PrepisCeny | null,
   ceny: Readonly<Record<Uuid, SnimkaCeny>>,
   prirazka: Cislo,
-  { koeficient = '1', mnozstvo = '1', predajZCennika = false }: { koeficient?: Cislo; mnozstvo?: Cislo; predajZCennika?: boolean } = {},
+  { koeficient = '1', mnozstvo = '1', predajZCennika = false }: { koeficient?: Cislo; mnozstvo?: Cislo; predajZCennika?: RezimCenyDefinicie } = {},
 ): VysledokPolozky {
   const polozka: Polozka = polozkaZRiadku(
     {
@@ -351,12 +355,15 @@ export function riadokCeny(
  * Predaj / MJ položky cenníka (bez prepisu, bez príplatku) pri prirážke modulu; pri `predajZCennika` predaj položky
  * s vlastnou prirážkou; bez ceny null.
  */
-export function predajKatalogu(katalog: Uuid | null, ceny: Readonly<Record<Uuid, SnimkaCeny>>, prirazka: Cislo, predajZCennika = false): Cislo | null {
+export function predajKatalogu(katalog: Uuid | null, ceny: Readonly<Record<Uuid, SnimkaCeny>>, prirazka: Cislo, predajZCennika: RezimCenyDefinicie = false): Cislo | null {
   return katalog === null ? null : riadokCeny(katalog, null, ceny, prirazka, { predajZCennika }).predajMj
 }
 
-/** Definícia berie predaj z cenníka (`predajZCennika`, §3.3) – voľba pre `riadokCeny` a `predajKatalogu`. */
-const zCennika = (z: Pick<ZakladPohladu, 'definicia'>) => z.definicia.predajZCennika === true
+/**
+ * Ako definícia ráta cenu položky – predaj z cenníka (`predajZCennika`, §3.3) a cenník ako nákup (`cennikAkoNakup`,
+ * kolo k25) – voľba pre `riadokCeny` a `predajKatalogu`.
+ */
+const zCennika = (z: Pick<ZakladPohladu, 'definicia'>): RezimCenyDefinicie => z.definicia
 
 /** Štítok pôvodu ceny (rozhodnutie 1): text a tón štítku. */
 export type StitokCeny = { text: string; ton: 'accent' | 'neutral' | 'upozornenie' }
@@ -3423,15 +3430,17 @@ export type VetaPodlaPlochy = { text: string; zmenit: { text: string; nazovPrist
  * Veta pod parametrom `podlaPlochy` (U7): voľba zodpovedá plochám „Podľa plochy: Obývačka 21,84 m², Spálňa 13,60 m² –
  * do 2,5 kW.“; nezodpovedá „Obývačka má 32,00 m² – zvyčajne sa tam dáva do 3,5 kW.“ s čipom „Zmeniť na do 3,5 kW“
  * (`zmenPodlaPlochy` – iba pri jednom inom pásme všetkých miestností, K9); miestnosť bez rozmerov „Spálňa nemá rozmery –
- * výkon sa podľa plochy nedá navrhnúť.“ Výskyt bez kusu v miestnosti null.
+ * výkon sa podľa plochy nedá navrhnúť.“ Výskyt bez kusu v miestnosti null. Pásma objemu a výkonu (kolo k25, R7) –
+ * `vetaPodlaObjemu`.
  */
-export function vetaPodlaPlochy(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' | 'vypocet'>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre' | 'rozmiestnenie'>): VetaPodlaPlochy | null {
+export function vetaPodlaPlochy(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' | 'vypocet'> & Partial<Pick<ZakladPohladu, 'definicia'>>, dl: Dlazdica, vyskyt: Pick<Vyskyt, 'parametre' | 'rozmiestnenie'>): VetaPodlaPlochy | null {
   const p = parameterPodlaPlochy(dl)
   if (!p || !p.podlaPlochy) return null
   const pravidlo = p.podlaPlochy
   const k = new Map(kusyVyskytu(vyskyt, z.miestnosti).podla)
   const miestnosti = [...z.miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => d(k.get(m.kod) ?? '0').gt(0))
   if (miestnosti.length === 0) return null
+  if (pravidlo.velicina !== 'podlaha') return vetaPodlaObjemu(z, dl, p, pravidlo, vyskyt, miestnosti)
   const nazov = (id: Id | null) => (id === null ? '' : malym(volbyParametra(z.konfig, dl.id, p).find((v) => v.id === id)?.nazov ?? id))
   const plocha = (m: Miestnost) => `${fcislo(plochaMiestnosti(m, z.vypocet) as Cislo, 2, 2)}${NB}m²`
   const raw = vyskyt.parametre[p.id]
@@ -3448,6 +3457,43 @@ export function vetaPodlaPlochy(z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' |
   const bezText = bez.length > 0 ? ` ${zoznam(bez.map((m) => m.nazov))} ${bez.length === 1 ? 'nemá' : 'nemajú'} rozmery.` : ''
   if (ine.length === 0) return { text: `Podľa plochy: ${zoznam(sRozmerom.map((m) => `${m.nazov} ${plocha(m)}`))} – ${nazov(aktualna)}.${bezText}`, zmenit: null }
   return { text: `${ine.map((m) => `${m.nazov} má ${plocha(m)} – zvyčajne sa tam dáva ${nazov(volbaPodlaPlochy(pravidlo, m, z.vypocet))}.`).join(' ')}${bezText}`, zmenit: null }
+}
+
+/**
+ * Veta pásiem objemu a výkonu (kolo k25, R7) po miestnostiach s kusom: „Obývačka 52 m³ × 40 W = 2 080 W → Doskový 22 600
+ * × 1400.“ (objem „Obývačka 52 m³ → …“); voľba výskytu nezodpovedá jednému inému pásmu všetkých miestností – „… –
+ * zvyčajne sa tam dáva doskový 22 600 × 1400.“ a čip „Zmeniť na …“; miestnosť bez rozmerov „Spálňa nemá rozmery – typ sa
+ * podľa výkonu nedá navrhnúť.“ W na m³ = hodnota zákazky, inak definície (`vykonNaM3Modulu`).
+ */
+function vetaPodlaObjemu(
+  z: Pick<ZakladPohladu, 'konfig' | 'miestnosti' | 'vypocet'> & Partial<Pick<ZakladPohladu, 'definicia'>>,
+  dl: Dlazdica,
+  p: ParameterCeny | ParameterInfo,
+  pravidlo: NonNullable<ParameterCeny['podlaPlochy']>,
+  vyskyt: Pick<Vyskyt, 'parametre' | 'rozmiestnenie'>,
+  miestnosti: readonly Miestnost[],
+): VetaPodlaPlochy {
+  const w = z.definicia ? vykonNaM3Modulu(z.definicia, z.konfig) : null
+  const podla = pravidlo.velicina === 'objem' ? 'podľa objemu' : 'podľa výkonu'
+  const volby = volbyParametra(z.konfig, dl.id, p)
+  const nazov = (id: Id | null) => (id === null ? '' : (volby.find((v) => v.id === id)?.nazov ?? id))
+  const hodnota = (m: Miestnost) => hodnotaPasma(pravidlo.velicina, m, z.vypocet, w)
+  const popis = (m: Miestnost) => {
+    const h = hodnota(m) as NonNullable<ReturnType<typeof hodnota>>
+    const objem = `${fcislo(h.objem as Cislo, 0, 2)}${NB}m³`
+    return h.wNaM3 === null ? `${m.nazov} ${objem}` : `${m.nazov} ${objem} × ${fcislo(h.wNaM3, 0, 2)}${NB}W = ${fcislo(h.hodnota, 0, 0)}${NB}W`
+  }
+  const bez = miestnosti.filter((m) => hodnota(m) === null)
+  const bezText = bez.length > 0 ? `${zoznam(bez.map((m) => m.nazov))} ${bez.length === 1 ? 'nemá' : 'nemajú'} rozmery – ${malym(p.nazov)} sa ${podla} nedá navrhnúť.` : ''
+  const s = miestnosti.filter((m) => hodnota(m) !== null)
+  if (s.length === 0) return { text: bezText, zmenit: null }
+  const navrh = navrhPodlaPlochy(dl, vyskyt, z.miestnosti, z.vypocet, w)
+  const dovetok = bezText ? ` ${bezText}` : ''
+  if (navrh) {
+    const n = nazov(navrh.volba)
+    return { text: `${s.map(popis).join('; ')} – zvyčajne sa tam dáva ${malym(n)}.${dovetok}`, zmenit: { text: `Zmeniť na ${malym(n)}`, nazovPristupny: `${p.nazov}: zmeniť na ${malym(n)} ${podla}` } }
+  }
+  return { text: `${s.map((m) => `${popis(m)} → ${nazov(volbaPodlaPlochy(pravidlo, m, z.vypocet, w) ?? (typeof vyskyt.parametre[p.id] === 'string' ? (vyskyt.parametre[p.id] as Id) : p.predvolena))}`).join('; ')}.${dovetok}`, zmenit: null }
 }
 
 // --- väzba na obsah zákazky (U11, J-N6-1 – J-N6-3) ----------------------------------------------------------------
