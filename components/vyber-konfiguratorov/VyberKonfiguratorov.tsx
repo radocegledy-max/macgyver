@@ -21,6 +21,8 @@ import {
   oznamPlati,
   pohladVyberu,
   prepnutieDlazdice,
+  rozdielPonuky,
+  textOznamuVyberu,
   ukazZrusitVyber,
   vetaIbaNaCitanie,
   vratenieVyberu,
@@ -45,8 +47,11 @@ export type VyberKonfiguratorovProps = {
  */
 const MRIEZKA = 'grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]'
 
-/** Oznam s „Vrátiť“ po vypnutí: dotknuté konfigurátory, text a kam ide focus po Vrátiť (tlačidlo Vrátiť zanikne). */
-type Oznam = { kody: string[]; text: string; navrat: string }
+/**
+ * Oznam s „Vrátiť“ po vypnutí (kolo k24 a-B1 aj po zapnutí – `zapnutie`): dotknuté konfigurátory, text a kam ide focus po
+ * Vrátiť (tlačidlo Vrátiť zanikne).
+ */
+type Oznam = { kody: string[]; text: string; navrat: string; zapnutie: boolean }
 
 const DLAZDICA = (kod: string) => `[data-rz="vyber-konfiguratorov"] [data-kod="${kod}"]`
 const ZRUSIT_VYBER = '[data-rz="zrusit-vyber"]'
@@ -61,8 +66,9 @@ const VRATIT = '[data-rz="oznam-listy"] button'
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
  * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu je
  * okamžité, bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky; pri konfigurátore s položkami to povie
- * oznam nad spodnou lištou („Konfigurátor Podlaha je vypnutý · 4 položky ostávajú uložené“) s **Vrátiť** (doterajší
- * `RiadokStavu`). Od dvoch vybraných je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť
+ * oznam nad spodnou lištou („Konfigurátor Podlaha nepôjde do ponuky ani PDF (-1 234,00 €) · položky ostávajú uložené“,
+ * zapnutie „Konfigurátor Podlaha je znova v ponuke (+1 234,00 €)“ – kolo k24 a-B1) s **Vrátiť** (doterajší `RiadokStavu`). Od dvoch vybraných
+ * je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť
  * zmenu) s oznamom „Výber zrušený · položky ostávajú uložené“. Oznam zmizne pri ďalšom prepnutí, alebo keď už nič
  * z neho nie je vypnuté (Vrátiť zmenu, Ctrl Z). Bez výberu je Ďalej neaktívne a stav v lište vysvetľuje prečo.
  *
@@ -101,14 +107,20 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
     if (prvok || Date.now() > ciel.do) fokusPo.current = null
   })
 
-  /** Vykoná zmenu výberu; oznam s Vrátiť nahradí predošlý (zmena bez oznamu ho zavrie). */
+  /**
+   * Vykoná zmenu výberu; oznam s Vrátiť nahradí predošlý (zmena bez oznamu ho zavrie). Vypnutie aj zapnutie konfigurátora
+   * s položkami povie rozdiel ponuky z enginu (kolo k24, a-B1 – „… nepôjde do ponuky ani PDF (-9 346,59 €)“).
+   */
   const zmen = (z: ZmenaVyberu, navrat: string) => {
-    const pred = obchod.stav().rozpocet.moduly
+    const predStav = obchod.stav()
+    const pred = predStav.rozpocet.moduly
     const v = obchod.vykonaj(z.operacie)
     setChyba(v.ok ? null : v.chyba)
+    const po = obchod.stav()
+    const text = v.ok ? textOznamuVyberu(z, rozdielPonuky(predStav.vysledok, po.vysledok)) : null
     // vypnutie konfigurátora prác: materiál, ktorý sa z neho ráta, zmizol z rozpočtu – oznam to povie
-    const dovetok = v.ok && z.oznam !== null && z.kody.length === 1 ? dovetokZavislych(pred, obchod.stav().rozpocet.moduly, z.kody) : ''
-    setOznam(v.ok && z.oznam !== null ? { kody: z.kody, text: z.oznam + dovetok, navrat } : null)
+    const dovetok = text !== null && z.kody.length === 1 && z.prepnutie?.zapnutie !== true ? dovetokZavislych(pred, po.rozpocet.moduly, z.kody) : ''
+    setOznam(text !== null ? { kody: z.kody, text: text + dovetok, navrat, zapnutie: z.prepnutie?.zapnutie === true } : null)
     return v.ok
   }
   const prepni = (d: DlazdicaKroku) => {
@@ -119,7 +131,7 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
     if (zmen(zrusenieVyberu(vstup), ZRUSIT_VYBER)) fokusPo.current = { selektor: VRATIT, do: Date.now() + 5000 }
   }
   const vrat = (o: Oznam) => {
-    const v = obchod.vykonaj(vratenieVyberu(o.kody, vstup))
+    const v = obchod.vykonaj(vratenieVyberu(o.kody, vstup, o.zapnutie))
     setChyba(v.ok ? null : v.chyba)
     setOznam(null)
     // Vrátiť zanikne – focus späť na dlaždicu alebo na „Zrušiť výber“, odkiaľ čin prišiel
@@ -128,7 +140,7 @@ export function VyberKonfiguratorov({ zobrazenie }: VyberKonfiguratorovProps) {
   const hlasenie: Hlasenie | null =
     chyba !== null
       ? { druh: 'chyba', text: chyba }
-      : oznam && upravy && oznamPlati(oznam.kody, vstup)
+      : oznam && upravy && oznamPlati(oznam.kody, vstup, oznam.zapnutie)
         ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => vrat(oznam) } }
         : null
 

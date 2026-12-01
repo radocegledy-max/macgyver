@@ -776,9 +776,13 @@ export function doplnPodlaZakazky(k: KontextAkcie, konfig: KonfigModulu): { konf
   return { konfig: r.konfig, pridane: r.pridane.map((x) => x.dlazdica) }
 }
 
-/** Začať odznova: bez dlaždíc, vlastných volieb, vlastných prác a prepisov (miestnosti ostávajú, revízia tiež). */
-export function zacatOdznova(konfig: KonfigModulu): KonfigModulu {
-  return prazdnyKonfig(konfig.definiciaId)
+/**
+ * Začať odznova: bez dlaždíc, vlastných volieb, vlastných prác a prepisov (miestnosti ostávajú). Revízia ostáva, iba
+ * s `najnovsia` (kolo k24 b-B3 – upraviteľná verzia, rám pozná aktívnu podobu) prázdny konfigurátor prejde na najnovšiu;
+ * Vrátiť vráti voľby aj pôvodnú podobu.
+ */
+export function zacatOdznova(konfig: KonfigModulu, najnovsia?: Uuid): KonfigModulu {
+  return prazdnyKonfig(najnovsia ?? konfig.definiciaId)
 }
 
 /** Voľby majú niečo, čo by „Začať odznova“ zmazalo. */

@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useId, useState } from 'react'
 import { EditorMiestnosti, SuhrnMiestnosti } from '@/components/miestnosti/EditorMiestnosti'
+import { suhrnMiestnosti } from '@/components/miestnosti/miestnosti'
 import { Button } from '@/components/ui/Button'
+import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { NADPIS_BLOKU } from '@/components/ui/Nadpisy'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
@@ -21,41 +23,80 @@ import { useDynamicky } from './KontextDynamicky'
  * Definícia bez plôch (03 – veci po miestnostiach, docs/KONFIGURATOR-ZDRAVOTECHNIKA.md §10.1 bod 14): „Miestnosti
  * zákazky · 7 miestností · 4 s oknom“, zbalené štítky s ikonou okna; rozbalený je ten istý editor ako v 01. Bez
  * miestností veta, že kusy pôjdu pod „Inde“, a „Pridať miestnosti“ (šablóny zo Správy).
+ *
+ * Kolo k24 (a-B4): pod 768 px je pás so štítkami zbalený na jeden riadok „14 miestností · 131,3 m² · Upraviť“ – štítky
+ * domu so 14 miestnosťami by inak zabrali celú prvú obrazovku každého konfigurátora; „Upraviť“ (to isté tlačidlo ako
+ * „Upraviť miestnosti“, prístupný názov celý) rozbalí editor miestností, Čitateľ má „Ukázať“ (štítky). Pri 1 024 a 1 440 px
+ * bez zmeny (iba CSS, nič sa po hydratácii nemení).
  */
 export function PasMiestnosti({ plochy = true, okna = true }: { plochy?: boolean; okna?: boolean }) {
   const { z, upravy, data, zmenMiestnosti, definicia } = useDynamicky()
   const id = useId()
   const [otvorene, setOtvorene] = useState(false)
+  // pod 768 px zbalený riadok, kým ho Čitateľ nerozbalí (kolo k24 a-B4); s úpravami ho rozbalí editor
+  const [rozbalene, setRozbalene] = useState(false)
   const bez = z.miestnosti.length === 0
   const miestnosti = [...z.miestnosti]
   // definícia bez okien (04 – vec nehľadá miestnosť s oknom): „7 miestností“, štítky bez ikony okna
   const suhrn = suhrnMiestnostiBezPloch(miestnosti, okna)
   const suhrnRef = useZvyraznenie<HTMLSpanElement>('suhrn-miestnosti-veci', suhrn)
   const inde = definicia.texty.inde ?? 'Inde'
+  // zbalený riadok iba na telefóne; bez miestností a s otvoreným editorom nie
+  const zbaleny = !bez && !otvorene && !rozbalene
+  const kratky = zbaleny ? suhrnMiestnosti(miestnosti, z.vypocet) : null
 
   return (
-    <section aria-labelledby={`${id}-n`} className="rounded-card bg-card p-4 ramik" data-rz="pas-miestnosti" data-plochy={plochy || undefined}>
+    <section aria-labelledby={`${id}-n`} className="rounded-card bg-card p-4 ramik" data-rz="pas-miestnosti" data-plochy={plochy || undefined} data-zbaleny={zbaleny || undefined}>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
-        <h2 id={`${id}-n`} className={NADPIS_BLOKU}>
+        <h2 id={`${id}-n`} className={cx(NADPIS_BLOKU, zbaleny && 'max-md:sr-only')}>
           {plochy ? 'Miestnosti' : 'Miestnosti zákazky'}
         </h2>
+        {kratky && (
+          <span className="min-w-0 flex-1 text-[13px] font-medium text-ink-2 num md:hidden [&_strong]:font-bold [&_strong]:text-ink" data-rz="miestnosti-riadok">
+            {kratky.pocet} · <strong>{kratky.podlaha}</strong>
+          </span>
+        )}
         {plochy ? (
-          <SuhrnMiestnosti miestnosti={miestnosti} vypocet={z.vypocet} />
+          <SuhrnMiestnosti miestnosti={miestnosti} vypocet={z.vypocet} className={zbaleny ? 'max-md:hidden' : undefined} />
         ) : (
           suhrn && (
-            <span ref={suhrnRef} className="-mx-1 rounded-md px-1 text-[13px] font-medium text-ink-2 num" data-rz="suhrn-miestnosti">
+            <span ref={suhrnRef} className={cx('-mx-1 rounded-md px-1 text-[13px] font-medium text-ink-2 num', zbaleny && 'max-md:hidden')} data-rz="suhrn-miestnosti">
               {suhrn}
             </span>
           )
         )}
+        {/* Čitateľ: na telefóne „Ukázať“ rozbalí štítky (úpravy nemá) */}
+        {zbaleny && !upravy && (
+          <Button variant="quiet" size="sm" className="-my-1 md:hidden" aria-expanded={false} aria-controls={`${id}-e`} onClick={() => setRozbalene(true)} data-rz="rozbalit-miestnosti">
+            Ukázať
+          </Button>
+        )}
         {upravy && (
-          <Button variant="secondary" size="sm" className="ml-auto max-md:ml-0" aria-expanded={otvorene} aria-controls={`${id}-e`} onClick={() => setOtvorene((o) => !o)} data-rz="upravit-miestnosti">
-            {!plochy && !otvorene && <Icon name="ceruzka" size={16} />}
-            {otvorene ? 'Hotovo' : bez ? 'Pridať miestnosti' : 'Upraviť miestnosti'}
+          <Button
+            variant="secondary"
+            size="sm"
+            // v zbalenom riadku na telefóne vpravo za súhrnom, inak pod nadpisom (max-md) / vpravo (md)
+            className={zbaleny ? 'ml-auto' : 'ml-auto max-md:ml-0'}
+            aria-expanded={otvorene}
+            aria-controls={`${id}-e`}
+            onClick={() => setOtvorene((o) => !o)}
+            data-rz="upravit-miestnosti"
+          >
+            {!plochy && !otvorene && <Icon name="ceruzka" size={16} className={zbaleny ? 'max-md:hidden' : undefined} />}
+            {otvorene ? (
+              'Hotovo'
+            ) : bez ? (
+              'Pridať miestnosti'
+            ) : (
+              <>
+                Upraviť<span className={zbaleny ? 'max-md:sr-only' : undefined}> miestnosti</span>
+              </>
+            )}
           </Button>
         )}
       </div>
-      <div id={`${id}-e`} className="mt-3">
+      {/* zbalený na telefóne: štítky iba pre čítačku (zoznam miestností ostáva v strome prístupnosti) */}
+      <div id={`${id}-e`} className={cx('mt-3', zbaleny && 'max-md:sr-only')}>
         {bez && !otvorene ? (
           plochy ? (
             <p className="text-[13px] text-ink-2" data-rz="bez-miestnosti">

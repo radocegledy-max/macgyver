@@ -57,7 +57,7 @@ async function prikaz(page: Page, text: string): Promise<void> {
 /** Miestnosti ukážky so značkami šablón firmy (Spálňa so značkou spálne – kolo k17) a ručná „Pracovňa“ bez druhu. */
 const SPALNA = MIESTNOSTI_UKAZKY.map((m) => (m.nazov === 'Spálňa' ? { ...m, znacky: [...m.znacky, 'spalna'] } : m))
 const PRACOVNA: MiestnostE2e = { nazov: 'Pracovňa', dlzka: '3.2', sirka: '2.8', vyska: null, dvere: 1, okna: 1, znacky: [] }
-const VETA_PRACOVNE = 'Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím'
+const VETA_PRACOVNE = 'Pracovňa nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách'
 
 // ---------------------------------------------------------------------------------------------------------------
 // B11

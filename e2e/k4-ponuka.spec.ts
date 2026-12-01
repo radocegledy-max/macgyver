@@ -123,7 +123,8 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   await expect(p.riadky).toHaveCount(1)
   await expect(p.spoluSDph).toHaveText(suma(bezOkien.dph.sDph))
   await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(suma(bezOkien.dph.zaklad))
-  await expect(page.getByRole('status').filter({ hasText: '07 Okná je vypnutý – položky ostávajú uložené.' })).toBeVisible()
+  // kolo k24 a-B1: čo sa stalo a o koľko sa zmenila ponuka (tie isté slová ako krok 1)
+  await expect(page.getByRole('status').filter({ hasText: /Konfigurátor Okná nepôjde do ponuky ani PDF \(-[\d\s,]+€\) · položky ostávajú uložené/ })).toBeVisible()
   // riadok zanikol – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
   const vypnute = p.vypnute.getByRole('button', { name: 'Vypnuté konfigurátory (1)' })
   await expect(vypnute).toBeFocused()
@@ -298,8 +299,10 @@ test('kontrola pred odoslaním v dynamickom konfigurátore: generovaný riadok �
   // s upozornením od začiatku)
   const vzor = await zalozVzorSVolbami(nazovZakazky(ZAKLAD, testInfo))
   await otvorPonuku(page, vzor)
-  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 6\spoložiek bez ceny/)
-  await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 6\spoložiek bez ceny/ }).click()
+  // kolo k24 a-B2: v module s pôvodnými položkami sa nové bez ceny povedia menom zvlášť od pôvodných (6 = 2 + 4)
+  const textVzoru = /01 Stavba – práca: 2\snové bez ceny – Osadenie interiérových dverí, Montáž kovania · 4\spôvodné bez ceny/
+  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(textVzoru)
+  await k.getByRole('button', { name: new RegExp(`^Doplniť – ${textVzoru.source}`) }).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka$/)
   // Nákup / MJ v riadku (od 1 024 px), užšie v detaile riadku
   const vzt = await polozkaStavby(vzor, 'Montáž rozvodov - vzduchotechnika', false)

@@ -224,8 +224,8 @@ describe('k21 B11 – „pridaj klimatizáciu do každej izby“ povie vynechan�
     // „do každej kúpeľne“: ručná miestnosť kúpeľňou byť nemôže (značka kúpeľne je iba v jednej šablóne) – veta nie
     expect(bezDruhuNavrhu({ velicina: 'miestnostiSoZnackou', znacka: 'kupelna' }, S, sablony)).toEqual([])
     expect(bezDruhuVyberu({ druh: 'soZnackou', znacky: ['mokra'] }, S, sablony)).toEqual([])
-    expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }])).toBe('Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.')
-    expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }, { kod: 'm9', nazov: 'Pracovňa' }])).toBe('Šatník a Pracovňa nemajú druh miestnosti – vynechal som ich, pridajte ich ťuknutím.')
+    expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }])).toBe('Šatník nemá druh – vynechal som ju. Druh nastavíte vo Výmerách.')
+    expect(vetaBezDruhuAgenta([{ kod: 'm8', nazov: 'Šatník' }, { kod: 'm9', nazov: 'Pracovňa' }])).toBe('Šatník a Pracovňa nemajú druh – vynechal som ich. Druh nastavíte vo Výmerách.')
     expect(vetaBezDruhuAgenta([])).toBeNull()
   })
 
@@ -234,13 +234,13 @@ describe('k21 B11 – „pridaj klimatizáciu do každej izby“ povie vynechan�
     const k = sk('klimatizacie', def, prazdnyKonfig17(), S)
     const r = rozpoznajPrikaz('pridaj klimatizáciu do každej izby', k) as Extract<Rozpoznanie, { druh: 'dlazdice' }>
     expect(r.kusy).toEqual([{ id: 'klima', pocet: null, miestnosti: 'navrh' }])
-    expect(vetaBezDruhuPrikazu(def, r.kusy ?? [], [{ id: 'klima' }], [], S, sablony)).toBe('Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.')
+    expect(vetaBezDruhuPrikazu(def, r.kusy ?? [], [{ id: 'klima' }], [], S, sablony)).toBe('Šatník nemá druh – vynechal som ju. Druh nastavíte vo Výmerách.')
     expect(vetaBezDruhuPrikazu(def, [{ id: 'klima', miestnosti: ['m1'] }], [{ id: 'klima' }], [], S, sablony)).toBeNull()
     expect(vetaBezDruhuPrikazu(def, r.kusy ?? [], [], [], S, sablony)).toBeNull()
     const d05 = definicia05()
     const izby = d05.kroky.flatMap((x) => x.dlazdice).find((x) => x.id === 'podlaha')?.navrhyMiestnosti?.find((n) => n.id === 'izby')
     expect(izby && bezDruhuVyberu(izby.vyber, S, sablony)).toEqual([{ kod: 'm8', nazov: 'Šatník' }])
-    expect(vetaBezDruhuPrikazu(d05, [], [], [{ dlazdica: 'podlaha', naraz: { id: 'izby', text: 'Izby', prepojenie: false, prazdny: false }, pridane: ['m1'], uz: [] }], S, sablony)).toContain('Šatník nemá druh miestnosti')
+    expect(vetaBezDruhuPrikazu(d05, [], [], [{ dlazdica: 'podlaha', naraz: { id: 'izby', text: 'Izby', prepojenie: false, prazdny: false }, pridane: ['m1'], uz: [] }], S, sablony)).toContain('Šatník nemá druh –')
     expect(bezDruhuVyberu({ druh: 'podlaPrepojenia' }, S, sablony)).toEqual([])
   })
 })
