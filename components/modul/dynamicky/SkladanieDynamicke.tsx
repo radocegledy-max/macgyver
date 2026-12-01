@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/Icon'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
+import { vPodobe } from '@/lib/konfigurator/dynamicky/podoba'
 import { dlazdicePrikazu as zoznamDlazdicPrikazu, predvoleneVolbyVyskytu, zapniDlazdice } from '@/lib/konfigurator/dynamicky/prace'
 import { nicNiePridane } from '@/lib/kalkulacia/konfigurator'
 import { detailyViditelne, jeVec, krokDlazdice, pasMiestnosti, ponukaDlazdicu, prazdnyKrokMaterialu, ukazanieZmeny, viditelneKroky, zoznamRozpoctu } from '@/lib/konfigurator/dynamicky/pohlad'
@@ -83,6 +84,8 @@ function Obrazovka() {
     () => zoznamDlazdicPrikazu(definicia, konfigAgenta, prace, akcia.miestnosti, akcia),
     [definicia, konfigAgenta, prace, akcia],
   )
+  // podoba definície obrazovky (kolo k24 b-B3 – prázdny konfigurátor na najnovšej): pravidlá agenta menia voľby v nej
+  const podoba = konfig.definiciaId
   const obsluhaDlazdic = useMemo<ObsluhaDlazdic>(
     () => ({
       kod,
@@ -91,7 +94,7 @@ function Obrazovka() {
       zapni: (ids) => {
         const ulozeny = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
         if (!ulozeny) return null
-        const z = zapniDlazdice(akcia, konfigModulu(ulozeny, data.konfigurator.definiciaId), ids)
+        const z = zapniDlazdice(akcia, vPodobe(konfigModulu(ulozeny, podoba), podoba), ids)
         if (z.zapnute.length === 0) return { zapnute: [], ponechane: [] }
         if (!zmen(z.konfig)) return null
         const zapnute = z.zapnute.flatMap((id) => dlazdicePrikazu.find((d) => d.id === id) ?? [])
@@ -110,12 +113,12 @@ function Obrazovka() {
       },
       // kontrola súvislostí (kolo k12): „Pridať prácu“ – nasucho nad touto definíciou
       definicia,
-      definiciaId: data.konfigurator.definiciaId,
+      definiciaId: podoba,
       // „pridaj 4 radiátory“, „pridaj umývadlo do kúpeľne“ (kolo k14 B3): zmena volieb ako klik, výskyt v jeho kroku
       uprav: (zmena) => {
         const ulozeny = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)
         if (!ulozeny) return 'chyba'
-        const z = zmena(akcia, konfigModulu(ulozeny, data.konfigurator.definiciaId))
+        const z = zmena(akcia, vPodobe(konfigModulu(ulozeny, podoba), podoba))
         if (!z) return 'nic'
         if (!zmen(z.konfig)) return 'chyba'
         const u = z.ukaz
@@ -135,7 +138,7 @@ function Obrazovka() {
       // fráza rýchleho štartu povie to isté, čo karta (čo nepridá pre chýbajúce označenie miestnosti – kolo k18 R3)
       sablony: data.konfigurator.sablonaMiestnosti,
     }),
-    [kod, dlazdicePrikazu, obchod, akcia, data.konfigurator.definiciaId, data.konfigurator.sablonaMiestnosti, zmen, definicia, index, prejdi, otvor, korenRef],
+    [kod, dlazdicePrikazu, obchod, akcia, podoba, data.konfigurator.sablonaMiestnosti, zmen, definicia, index, prejdi, otvor, korenRef],
   )
   useAgentDlazdic(obsluhaDlazdic)
 

@@ -10,6 +10,7 @@ import { generujModul, modulyVazieb, obsahDefinicie, type PraceZdrojov, type Vst
 import { modulyOdporucani, zdrojeDefinicie, zdrojeGenerovania, zdrojeMaterialu } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, KonfigModulu, ObsahZakazky, VysledokGenerovania } from '@/lib/kalkulacia/konfigurator/typy'
 import { konfigModulu, zacatOdznova, type KontextAkcie } from '@/lib/konfigurator/dynamicky/akcie'
+import { podobaKonfiguratora, vPodobe } from '@/lib/konfigurator/dynamicky/podoba'
 import { dovetokPlochInde, maPlochyInde, operaciePreviazania } from '@/lib/konfigurator/dynamicky/plochy-inde'
 import { idPodlaKluca, povodnePolozky, praceZakladu, suhrny, viditelneKroky, zakladSum, type PovodnePolozkyModulu, type Suhrny, type ZakladPohladu, type ZakladSum } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
@@ -37,7 +38,7 @@ export type DataDynamicka = {
 export type SlotUlozenia = (vstup: VstupUlozeniaDoSpravy) => ReactNode
 
 /** Oznam s Vrátiť: krok histórie, ku ktorému patrí (`poslednyKrok` obchodu – kolo k18 R4). */
-type Oznam = { text: string; krok: number | null; fokus: string | null; bezVratit?: true }
+type Oznam = { text: string; krok: number | null; fokus: string | null; bezVratit?: true; cin?: MoznostiZmeny['cin'] }
 
 export type MoznostiZmeny = {
   /** rovnaká značka do 900 ms = jeden krok Vrátiť (písanie do poľa, ťahanie farby) */
@@ -51,6 +52,11 @@ export type MoznostiZmeny = {
    * rýchly štart a „Začať odznova“ (kolo k23 a-B10)
    */
   plochyInde?: true
+  /**
+   * čin v ozname pred Vrátiť (kolo k24 a-A1 – „Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“ po štarte); platí, kým je
+   * krok oznamu posledný
+   */
+  cin?: { text: string; onClick: () => void; rz?: string }
 }
 
 export type HodnotaDynamicka = {
@@ -172,9 +178,13 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
   const vm = useVysledok((v) => v.moduly[kod]) as VysledokModulu
   // krok navrchu histórie: oznam s Vrátiť platí, kým je jeho krok posledný (Vrátiť = krok späť ako Ctrl Z – kolo k18 R4)
   const posledny = useRozpocet((s) => s.poslednyKrok)
-  const { definiciaId, cenyDefinicie } = data.konfigurator
+  const { cenyDefinicie } = data.konfigurator
   const ulozenyKonfig = modul.konfig
-  const konfig = useMemo(() => konfigModulu({ konfig: ulozenyKonfig }, definiciaId), [ulozenyKonfig, definiciaId])
+  // podoba definície (kolo k24 b-B3): konfigurátor bez obsahu z dlaždíc v upraviteľnej verzii ukáže a pri prvej zmene
+  // uloží najnovšiu aktívnu podobu; s obsahom pripnutú (tú istú rozhodne `KonfiguratorModulu` pre `definicia`)
+  const najnovsia = ramu.aktivne[kod]
+  const definiciaId = podobaKonfiguratora(ulozenyKonfig, data.konfigurator.definiciaId, najnovsia, upravy, ramu.definicie)
+  const konfig = useMemo(() => (ulozenyKonfig ? vPodobe(ulozenyKonfig, definiciaId) : konfigModulu({ konfig: null }, definiciaId)), [ulozenyKonfig, definiciaId])
   const definicie = useMemo<Definicie>(() => ({ ...ramu.definicie, [definiciaId]: definicia }), [ramu.definicie, definiciaId, definicia])
   // materiál z prác (02): stav zdrojových konfigurátorov zo zákazky; 01 zdroje nemá (moduly sa vôbec nesledujú)
   const zavisla = useMemo(() => zdrojeDefinicie(definicia).length > 0, [definicia])
@@ -262,7 +272,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
       const dovetok = krok !== null && po !== pred && maPlochyInde(po, definicie, kod) ? dovetokPlochInde(pred, po, definicie, kod, moznosti?.plochyInde === true) : null
       const text = moznosti?.oznam && dovetok ? `${moznosti.oznam}${/[.!?]$/.test(moznosti.oznam) ? '' : '.'} ${dovetok}` : (moznosti?.oznam ?? dovetok ?? '')
       if (text && krok !== null && po !== pred) {
-        setOznam({ text, krok, fokus: moznosti?.fokus ?? null })
+        setOznam({ text, krok, fokus: moznosti?.fokus ?? null, ...(moznosti?.cin ? { cin: moznosti.cin } : {}) })
         oznamCitacke(korenRef.current, text)
       } else setOznam(null)
     },
@@ -296,10 +306,12 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
 
   const zacatOdznovaKontext = useCallback(() => {
     const pred = obchod.stav().rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null
-    if (!zmen(zacatOdznova(konfig), { oznam: 'Všetko odobraté', plochyInde: true })) return false
+    // prázdny konfigurátor prejde na najnovšiu aktívnu podobu (kolo k24 b-B3); Vrátiť vráti aj pôvodnú
+    const nova = upravy && najnovsia !== undefined && ramu.definicie[najnovsia] ? najnovsia : undefined
+    if (!zmen(zacatOdznova(konfig, nova), { oznam: 'Všetko odobraté', plochyInde: true })) return false
     predOdznova.current = pred
     return true
-  }, [obchod, kod, konfig, zmen])
+  }, [obchod, kod, konfig, zmen, upravy, najnovsia, ramu.definicie])
 
   const oznamBezZmeny = useCallback(
     (text: string) => {
@@ -340,6 +352,7 @@ export function DynamickyProvider({ data, definicia, ulozitDoSpravy, children }:
     return {
       druh: 'ok',
       text: oznamStav.text,
+      ...(oznamStav.cin ? { dalsia: oznamStav.cin } : {}),
       akcia: {
         text: 'Vrátiť',
         onClick: () => {

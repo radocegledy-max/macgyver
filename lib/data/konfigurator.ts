@@ -8,6 +8,7 @@ import { db } from '@/lib/db/klient'
 import type { DefiniciaKonfiguratora, PolozkaDefinicie, SablonaMiestnosti, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import type { CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { podobaKonfiguratora } from '@/lib/konfigurator/dynamicky/podoba'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajRevizie, sablonaMiestnostiDb } from './jadro/definicie'
 import { nacitajAktivnyRozpocetAkJe } from './rozpocet'
 
@@ -27,20 +28,27 @@ export type KonfiguratorModulu = {
 
 /**
  * Konfigurátor modulu `kod` aktívnej zákazky: pripnutá revízia (modul už má voľby), inak aktívna revízia zo Správy;
- * null = konfigurátor bez definície (dnešná tabuľka).
+ * null = konfigurátor bez definície (dnešná tabuľka). Kolo k24 (b-B3): konfigurátor bez obsahu z dlaždíc v upraviteľnej
+ * verzii dostane aktívnu revíziu (`podobaKonfiguratora`); pri pripnutej staršej revízii s obsahom aj ceny a položky aktívnej
+ * – „Začať odznova“ prejde na ňu bez načítania stránky.
  */
 export async function nacitajKonfiguratorModulu(kod: string): Promise<KonfiguratorModulu | null> {
   const pouzivatel = await vyzadujPouzivatela()
   const aktivny = await nacitajAktivnyRozpocetAkJe()
-  const pripnuta = aktivny?.rozpocet.moduly.find((m) => m.kod === kod)?.konfig?.definiciaId ?? null
+  const konfig = aktivny?.rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null
+  const upravy = aktivny?.smieUpravovat === true
   return db().transaction(
     async (tx) => {
       const aktivna = (await aktivneDefinicieDb(tx, [kod]))[kod] ?? null
-      const id = pripnuta ?? aktivna
+      const revizie = await nacitajRevizie(tx, [...new Set([konfig?.definiciaId, aktivna].filter((x): x is string => typeof x === 'string'))])
+      const definicie = Object.fromEntries([...revizie].flatMap(([rid, r]) => (r.modulKod === kod ? [[rid, r.definicia] as const] : [])))
+      const id = konfig ? podobaKonfiguratora(konfig, konfig.definiciaId, aktivna ?? undefined, upravy, definicie) : aktivna
       if (!id) return null
-      const revizia = (await nacitajRevizie(tx, [id])).get(id)
+      const revizia = revizie.get(id)
       if (!revizia || revizia.modulKod !== kod) return null
-      const { ceny, polozky } = await cenyKatalogovDb(tx, katalogyDefinicie(revizia.definicia))
+      // pripnutá staršia revízia s obsahom v upraviteľnej verzii: ceny a položky aj aktívnej („Začať odznova“ – b-B3)
+      const ina = upravy && aktivna && aktivna !== id ? revizie.get(aktivna) : undefined
+      const { ceny, polozky } = await cenyKatalogovDb(tx, [...new Set([...katalogyDefinicie(revizia.definicia), ...(ina && ina.modulKod === kod ? katalogyDefinicie(ina.definicia) : [])])])
       return {
         definicia: revizia.definicia,
         definiciaId: id,

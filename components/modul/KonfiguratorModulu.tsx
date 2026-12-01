@@ -5,6 +5,7 @@ import { useKonfiguratoryZakazky } from '@/components/shell/KonfiguratoryZakazky
 import { UlozitDoSpravy } from '@/components/sprava/konfiguratory/definicia/UlozitDoSpravy'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
+import { podobaKonfiguratora } from '@/lib/konfigurator/dynamicky/podoba'
 import { krokyDefinicie } from '@/lib/konfigurator/dynamicky/pohlad'
 import type { VstupUlozeniaDoSpravy } from '@/lib/konfigurator/dynamicky/ulozenie'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
@@ -40,9 +41,12 @@ const bezOdberu = () => () => {}
  * druhého).
  */
 export function KonfiguratorModulu({ kod, vyber, asistent, dynamicky = null }: KonfiguratorModuluProps) {
-  // definícia modulu z rámu (definície zákazky idú na klienta jedinou cestou – layout)
-  const definicie = useKonfiguratoryZakazky().definicie
-  const definicia = dynamicky ? (definicie[dynamicky.konfigurator.definiciaId] ?? null) : null
+  // definícia modulu z rámu (definície zákazky idú na klienta jedinou cestou – layout); podoba podľa volieb (kolo k24 b-B3 –
+  // konfigurátor bez obsahu z dlaždíc v upraviteľnej verzii = najnovšia aktívna, aj hneď po „Začať odznova“)
+  const { definicie, aktivne } = useKonfiguratoryZakazky()
+  const konfig = useRozpocet((s) => s.rozpocet.moduly.find((m) => m.kod === kod)?.konfig ?? null)
+  const upravy = useRozpocet((s) => s.rezim === 'uprava')
+  const definicia = dynamicky ? (definicie[podobaKonfiguratora(konfig, dynamicky.konfigurator.definiciaId, aktivne[kod], upravy, definicie)] ?? null) : null
   const kroky = useMemo(() => (definicia ? krokyDefinicie(definicia) : undefined), [definicia])
   return (
     <DataVyberuProvider data={vyber}>
