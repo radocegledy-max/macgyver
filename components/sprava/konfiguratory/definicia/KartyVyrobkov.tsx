@@ -267,6 +267,7 @@ export function PanelKarty({ dlazdica, volba, polozka = null, onZavri }: { dlazd
           {sBalenim && (
             <PoleCisla
               popis="V balení (nepovinné)"
+              kladne
               hodnota={balenie}
               prazdne
               placeholder="bez balenia"

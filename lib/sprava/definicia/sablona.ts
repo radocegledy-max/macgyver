@@ -173,3 +173,13 @@ export function nazovPolozkyVolby(dl: Dlazdica, texty: TextyDefinicie, parameter
   const nazov = nahladNazvu(dl.nazovRiadku, bezMiestnosti, texty, { [parameter]: volba }, material)
   return nazov || `${dl.nazov} ${v?.nazov ?? ''}`.trim()
 }
+
+/**
+ * Názov riadku súčasti tak, ako bude v ponuke (kolo k24 b-A2): šablóna „Názov riadku v rozpočte“ nad miestnosťami
+ * ukážky; šablóna, ktorá bez voľby dá iba príponu („ – Kúpeľňa“), dostane pred seba názov súčasti.
+ */
+export function nahladRiadkuSucasti(s: Pick<Sucast, 'nazov' | 'nazovRiadku'>, dl: Dlazdica, texty: TextyDefinicie, ukazka?: UkazkaNazvu): string {
+  const n = nahladNazvu(s.nazovRiadku, dl, texty, {}, undefined, ukazka).trim()
+  if (n === '') return s.nazov.trim()
+  return /^[–-]/.test(n) ? `${s.nazov.trim()} ${n}`.trim() : n
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, VyberPola } from '@/components/ui/Pole'
 import { RiadokStavu } from '@/components/ui/RiadokStavu'
@@ -9,10 +9,12 @@ import { mjL } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, Odpocet, PravidloSucasti, Sucast, VelicinaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { cenaPodlaVolby } from '@/lib/kalkulacia/konfigurator'
 import { nastavHlavne, nastavKrat, nastavZnackyRiadku, novePravidloKusov, pravidloRiadku, prepniHmotu, rataZnackyRiadkov, znackyRiadkovDefinicie, type RiadokSpotreby } from '@/lib/sprava/definicia/formular'
-import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, textSucastiVeci, VELICINY } from '@/lib/sprava/definicia/texty'
-import { bezDlazdiceOdpoctu, bezPoli, jeVec, maKarty, maVeci, miestoDlazdice, nahradDlazdicu, nastavHlavnu, novaSpotreba, novaSucast, novyOdpocet, novyRiadokMaterialu, posunVZozname, sucastiSCipom, vsetkyDlazdice, zmenDlazdicuOdpoctu } from '@/lib/sprava/definicia/upravy'
+import { nazovVeliciny, PRAVIDLA_RIADKU_MATERIALU, PRAVIDLA_SUCASTI, textCeny, textPodmienkyPrace, textPravidla, textSucastiVeci, VELICINY, vetaNazvuSucasti } from '@/lib/sprava/definicia/texty'
+import { bezDlazdiceOdpoctu, bezPoli, jeVec, maKarty, maVeci, miestoDlazdice, nahradDlazdicu, nastavHlavnu, novaSpotreba, novaSucast, novyOdpocet, novyRiadokMaterialu, posunVZozname, premenujSucast, sucastiSCipom, vsetkyDlazdice, zmenDlazdicuOdpoctu } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny } from '@/lib/sprava/definicia/zdroje'
-import { CHYBA_DLAZDICE_ODPOCTU } from '@/lib/sprava/definicia/chyby'
+import { CHYBA_DLAZDICE_ODPOCTU, CHYBA_NAZVU_RIADKU, CHYBA_NOVEHO_RIADKU } from '@/lib/sprava/definicia/chyby'
+import { miestnostiNahladu } from '@/lib/sprava/definicia/nahlad'
+import { nahladRiadkuSucasti, type UkazkaNazvu } from '@/lib/sprava/definicia/sablona'
 import { maPoliaK17, nahladZParametra, nastavZParametra, parametreCisla } from '@/lib/sprava/definicia/k17'
 import { CenaEditor } from './CenaEditor'
 import { FormularSpotreby } from './FormularSpotreby'
@@ -55,6 +57,9 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
   const { data, definicia } = useEditor()
   const [otvorena, setOtvorena] = useState<string | null>(prvaOtvorena)
   const [nazov, setNazov] = useState('')
+  // k24 b-A2: „+ Pridať riadok“ bez názvu nepridá nič – pole povie, čo chýba
+  const [bezNazvu, setBezNazvu] = useState(false)
+  const ukazka = useMemo<UkazkaNazvu>(() => ({ miestnosti: miestnostiNahladu(data.sablonaMiestnosti, definicia), def: definicia }), [data.sablonaMiestnosti, definicia])
   const [oznam, setOznam] = useState<{ text: string; vratit: () => void } | null>(null)
   const cleny = dl.mnozstvo.druh === 'miestnosti' ? dl.mnozstvo.cleny : []
   const zmenSucast = (i: number, s: Sucast) => zmen({ ...dl, sucasti: dl.sucasti.map((x, j) => (j === i ? s : x)) })
@@ -117,7 +122,16 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                   }
                 >
                   <div className="grid gap-3">
-                    <Pole popis="Názov (prepínač v zákazke)" value={s.nazov} maxLength={120} onChange={(e) => zmenSucast(i, { ...s, nazov: e.currentTarget.value })} napoveda={bezHlavneho ? 'Ľudský názov v zákazke – napríklad Rohový ventil. V ponuke je názov položky cenníka.' : undefined} />
+                    {/* k24 b-A2: názov riadku v rozpočte ide za názvom, kým ho Admin neprepíše; nápoveda povie, čo bude v ponuke */}
+                    <Pole
+                      popis="Názov (prepínač v zákazke)"
+                      value={s.nazov}
+                      maxLength={120}
+                      onChange={(e) => zmenSucast(i, premenujSucast(s, e.currentTarget.value))}
+                      napoveda={vetaNazvuSucasti(s, nahladRiadkuSucasti(s, dl, definicia.texty, ukazka))}
+                      chyba={s.nazov.trim() === '' ? CHYBA_NAZVU_RIADKU : undefined}
+                      data-rz="nazov-sucasti"
+                    />
                     <div className="grid gap-3 sm:grid-cols-2">
                       <VyberPola popis="Jednotka" value={s.mj ?? ''} onChange={(e) => zmenSucast(i, { ...s, mj: e.currentTarget.value || null })}>
                         <option value="">ako dlaždica ({mjL(dl.mj)})</option>
@@ -160,6 +174,7 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                     {s.mnozstvo.druh === 'hlavne' && ((veci && naKusy) || s.mnozstvo.krat !== undefined) && (
                       <PoleCisla
                         popis={naKusy ? 'Počet na kus' : vypinac && veci ? 'Množstvo' : 'Násobok hlavného množstva'}
+                        kladne
                         hodnota={s.mnozstvo.krat ?? '1'}
                         onZmen={(x) => x !== null && s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavKrat(s.mnozstvo, x) })}
                         napoveda={
@@ -345,16 +360,30 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
         </ol>
         <RiadokStavu hlasenie={oznam ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => (oznam.vratit(), setOznam(null)) } } : null} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Pole popis={bezHlavneho ? 'Nový riadok' : 'Nová súčasť'} value={nazov} maxLength={120} placeholder={bezHlavneho ? 'napr. Rohový ventil' : 'napr. Špárovanie'} onChange={(e) => setNazov(e.currentTarget.value)} className="min-w-0 flex-1 basis-40" data-rz="nova-sucast" />
+          <Pole
+            popis={bezHlavneho ? 'Nový riadok' : 'Nová súčasť'}
+            value={nazov}
+            maxLength={120}
+            placeholder={bezHlavneho ? 'napr. Rohový ventil' : 'napr. Špárovanie'}
+            onChange={(e) => {
+              setNazov(e.currentTarget.value)
+              if (e.currentTarget.value.trim() !== '') setBezNazvu(false)
+            }}
+            chyba={bezNazvu ? CHYBA_NOVEHO_RIADKU : undefined}
+            className="min-w-0 flex-1 basis-40"
+            data-rz="nova-sucast"
+          />
           <Button
             variant="pridat"
             size="md"
             onClick={() => {
-              const s = novaSucast(dl, nazov.trim() || (bezHlavneho ? 'Riadok' : 'Súčasť'))
+              if (nazov.trim() === '') return setBezNazvu(true)
+              const s = novaSucast(dl, nazov.trim())
               zmen({ ...dl, sucasti: [...dl.sucasti, s] })
               setOtvorena(s.id)
               setNazov('')
             }}
+            data-rz="pridat-sucast"
           >
             {bezHlavneho ? '+ Pridať riadok' : '+ Pridať súčasť'}
           </Button>
@@ -384,6 +413,7 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
   }
   const [otvorena, setOtvorena] = useState<string | null>(null)
   const [nazov, setNazov] = useState('')
+  const [bezNazvu, setBezNazvu] = useState(false)
   const [oznam, setOznam] = useState<{ text: string; vratit: () => void } | null>(null)
   const praca = dl.mnozstvo.druh === 'zPrace' ? (pracaSkupiny(data.zdroje, dl.mnozstvo)?.dlazdica ?? null) : null
   const zmenSucast = (i: number, s: Sucast) => zmen({ ...dl, sucasti: dl.sucasti.map((x, j) => (j === i ? s : x)) })
@@ -429,7 +459,14 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
               >
                 <div className="grid gap-4">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Pole popis="Názov riadku" value={s.nazov} maxLength={120} onChange={(e) => zmenSucast(i, { ...s, nazov: e.currentTarget.value })} napoveda="V zákazke pri prepínači – napríklad Lepidlo na obklad." />
+                    <Pole
+                      popis="Názov riadku"
+                      value={s.nazov}
+                      maxLength={120}
+                      onChange={(e) => zmenSucast(i, { ...s, nazov: e.currentTarget.value })}
+                      napoveda="V zákazke pri prepínači – napríklad Lepidlo na obklad."
+                      chyba={s.nazov.trim() === '' ? CHYBA_NAZVU_RIADKU : undefined}
+                    />
                     <VyberPola popis="Sekcia v rozpočte" value={s.sekcia ?? ''} onChange={(e) => zmenSucast(i, { ...s, sekcia: e.currentTarget.value || null })}>
                       <option value="">ako materiál</option>
                       {data.sekcie.map((x) => (
@@ -496,12 +533,25 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
         </ol>
         <RiadokStavu hlasenie={oznam ? { druh: 'ok', text: oznam.text, akcia: { text: 'Vrátiť', onClick: () => (oznam.vratit(), setOznam(null)) } } : null} />
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Pole popis="Nový riadok materiálu" value={nazov} maxLength={120} placeholder="napr. Penetrácia" onChange={(e) => setNazov(e.currentTarget.value)} className="min-w-0 flex-1 basis-40" data-rz="novy-riadok" />
+          <Pole
+            popis="Nový riadok materiálu"
+            value={nazov}
+            maxLength={120}
+            placeholder="napr. Penetrácia"
+            onChange={(e) => {
+              setNazov(e.currentTarget.value)
+              if (e.currentTarget.value.trim() !== '') setBezNazvu(false)
+            }}
+            chyba={bezNazvu ? CHYBA_NOVEHO_RIADKU : undefined}
+            className="min-w-0 flex-1 basis-40"
+            data-rz="novy-riadok"
+          />
           <Button
             variant="pridat"
             size="md"
             onClick={() => {
-              const s = novyRiadokMaterialu(dl, nazov.trim() || 'Materiál', praca)
+              if (nazov.trim() === '') return setBezNazvu(true)
+              const s = novyRiadokMaterialu(dl, nazov.trim(), praca)
               zmen({ ...dl, sucasti: [...dl.sucasti, s] })
               setOtvorena(s.id)
               setNazov('')
@@ -694,6 +744,7 @@ function RezervaADlzka({
         />
         <PoleCisla
           popis="Jeden kus na"
+          kladne
           hodnota={p.delitel ?? null}
           prazdne
           placeholder="bez delenia"

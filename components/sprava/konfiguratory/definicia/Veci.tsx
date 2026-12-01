@@ -7,11 +7,13 @@ import { Segmented } from '@/components/ui/Segmented'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { miestoKusu } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, Dlazdica, MiestoKusu, PravidloSucasti, SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
-import { dalsieMiesto, druhMiesta, duplicitneMiesta, miestoDruhu, nastavDelitel, nastavPlochuDlazdic, nastavTvaryVeci, nastavZRiadkov, sucastiSoZnackouRiadku, znackyRiadkovDefinicie, type DruhMiesta } from '@/lib/sprava/definicia/formular'
+import { bezZnackyMiesta, dalsieMiesto, druhMiesta, duplicitneMiesta, miestoDruhu, nastavDelitel, nastavPlochuDlazdic, nastavTvaryVeci, nastavZRiadkov, sucastiSoZnackouRiadku, znackyRiadkovDefinicie, type DruhMiesta } from '@/lib/sprava/definicia/formular'
 import { nastavOkremMiesta } from '@/lib/sprava/definicia/k17'
-import { MIESTA_KUSU, textMiestaKusu } from '@/lib/sprava/definicia/texty'
+import { CHYBA_ZNACKY_MIESTA } from '@/lib/sprava/definicia/chyby'
+import { MIESTA_KUSU, textMiestaKusu, textZnackyMiesta } from '@/lib/sprava/definicia/texty'
 import { dlazdiceSoZnackou, posunVZozname, znackyDlazdic } from '@/lib/sprava/definicia/upravy'
 import { mjL } from '@/lib/kalkulacia/format'
+import { useMenoZnacky } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
 import { PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku } from './prvky'
 
@@ -20,11 +22,6 @@ import { PoleCisla, PoleZnaciek, RIADOK_PANELA, TlacidlaRiadku } from './prvky'
  * na šablóne miestností), značky dlaždice a pravidlo „Počet kusov dlaždíc so značkou“ s rozpisom, čo sa ráta.
  */
 
-/** Značka miestnosti s miestnosťami šablóny, ktoré ju majú („wc · WC“, „mokra · Kúpeľňa, WC“). */
-function popisZnacky(znacka: string, sablona: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[]): string {
-  const mena = sablona.filter((s) => s.znacky.includes(znacka)).map((s) => s.nazov)
-  return mena.length > 0 ? `${znacka} · ${mena.slice(0, 3).join(', ')}${mena.length > 3 ? ' …' : ''}` : `${znacka} · v šablóne ju nemá žiadna miestnosť`
-}
 
 /**
  * Základ → „Kam ide prvý kus“ (zdroj Kusy po miestnostiach): zoradený zoznam kritérií – miestnosť so značkou, miestnosť
@@ -48,6 +45,7 @@ export function KamIdePrvyKus({
   /** pri značke aj „okrem miestností so značkou …“ (k17, J-N2-3 = J-N5-2); ukáže sa aj vtedy, keď ho miesto už má */
   sOkrem?: boolean
 }) {
+  const meno = useMenoZnacky()
   const dalsie = dalsieMiesto(predvolene, znacky)
   const dvakrat = duplicitneMiesta(predvolene)
   const kam = useMemo(() => {
@@ -65,16 +63,17 @@ export function KamIdePrvyKus({
       <ol className="mt-2 grid gap-2" aria-label="Kam ide prvý kus – poradie">
         {predvolene.map((k, i) => {
           const druh = druhMiesta(k)
-          const zoznam = 'znacka' in k && !znacky.includes(k.znacka) ? [k.znacka, ...znacky] : znacky
+          const zoznam = 'znacka' in k && k.znacka !== '' && !znacky.includes(k.znacka) ? [k.znacka, ...znacky] : znacky
+          const bez = bezZnackyMiesta(k)
           return (
             <li key={i} className={RIADOK_PANELA} data-rz="miesto-kusu">
               <div className="flex flex-wrap items-end gap-2">
                 <VyberPola
                   popis={i === 0 ? '1. Najprv' : `${i + 1}. Potom`}
                   value={druh}
-                  onChange={(e) => zmen(i, miestoDruhu(e.currentTarget.value as DruhMiesta, k, znacky))}
+                  onChange={(e) => zmen(i, miestoDruhu(e.currentTarget.value as DruhMiesta, k))}
                   className="min-w-0 flex-1 basis-44"
-                  chyba={dvakrat.has(i) ? 'Toto miesto už v zozname je.' : undefined}
+                  chyba={dvakrat.has(i) && !bez ? 'Toto miesto už v zozname je.' : undefined}
                 >
                   {MIESTA_KUSU.map((x) => (
                     <option key={x.druh} value={x.druh}>
@@ -82,11 +81,20 @@ export function KamIdePrvyKus({
                     </option>
                   ))}
                 </VyberPola>
+                {/* k24 b-B2: značka bez predvoľby, ľudsky (nazovZnacky) s miestnosťami šablóny, ktoré ju majú */}
                 {'znacka' in k && (
-                  <VyberPola popis="Značka miestnosti" value={k.znacka} onChange={(e) => zmen(i, nastavOkremMiesta({ znacka: e.currentTarget.value }, k.okrem ?? []))} className="min-w-0 flex-1 basis-44">
+                  <VyberPola
+                    popis="Značka miestnosti"
+                    value={k.znacka}
+                    onChange={(e) => e.currentTarget.value !== '' && zmen(i, nastavOkremMiesta({ znacka: e.currentTarget.value }, k.okrem ?? []))}
+                    chyba={bez ? CHYBA_ZNACKY_MIESTA : undefined}
+                    className="min-w-0 flex-1 basis-44"
+                    data-rz="znacka-miesta"
+                  >
+                    {bez && <option value="">— vyberte —</option>}
                     {zoznam.map((z) => (
                       <option key={z} value={z}>
-                        {popisZnacky(z, sablona)}
+                        {textZnackyMiesta(z, sablona, meno)}
                       </option>
                     ))}
                   </VyberPola>
@@ -98,7 +106,7 @@ export function KamIdePrvyKus({
                       znacky={k.okrem ?? []}
                       navrhy={zoznam.filter((z) => z !== k.znacka)}
                       onZmen={(z) => zmen(i, nastavOkremMiesta(k, z))}
-                      napoveda="Napríklad šatník do izby, ale nie do obývačky: izba okrem obyvacka."
+                      napoveda={`Napríklad šatník do izby, ale nie do obývačky: „${meno('izba')}“ okrem „${meno('obyvacka')}“.`}
                       rz="okrem-miesta"
                     />
                   </div>
@@ -129,7 +137,7 @@ export function KamIdePrvyKus({
       {kam !== null && (
         <p className="mt-2 rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-miesta">
           V miestnostiach zo šablóny pôjde prvý kus do: <strong className="font-bold text-ink">{kam}</strong>
-          {predvolene.length > 0 && ` (${predvolene.map((x) => textMiestaKusu(x, sablona)).join(' → ')})`}
+          {predvolene.length > 0 && ` (${predvolene.map((x) => textMiestaKusu(x, sablona, meno)).join(' → ')})`}
         </p>
       )}
     </fieldset>

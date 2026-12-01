@@ -106,15 +106,19 @@ export function obsadeneId(def: DefiniciaKonfiguratora): Set<string> {
 // Kroky
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Otázka kroku zložená z názvu („Bidet?“); bez názvu prázdna (kolo k24 b-C1 – nie „?“). */
+const otazkaZNazvu = (nazov: string) => (nazov.trim() === '' ? '' : `${nazov.trim()}?`)
+
 /**
  * Nový krok. Editor ho zakladá bez sekcie (`sekcia` = '' – kolo k22 C5, nič predoznačené): sekciu Admin vyberie sám,
- * kým ju nevyberie, `chybyDefinicie` povie ľudsky, že bez nej sa krok neuloží.
+ * kým ju nevyberie, `chybyDefinicie` povie ľudsky, že bez nej sa krok neuloží. Od kola k24 (b-C1) aj bez názvu
+ * (`nazov` = ''): otázka je vtedy prázdna a skladá sa z názvu, až keď ho Admin napíše (`premenujKrok`).
  */
 export function novyKrok(def: DefiniciaKonfiguratora, nazov: string, sekcia: string): Krok {
   return {
     id: idZNazvu(nazov, obsadeneId(def), 'k'),
     nazov,
-    otazka: `${nazov}?`,
+    otazka: otazkaZNazvu(nazov),
     sekcia,
     dlazdice: [],
     detaily: null,
@@ -131,11 +135,14 @@ function nahradJadro(povodny: string, novy: string): string {
 
 /**
  * Premenovanie kroku (kolo k22, R7): otázka ide za názvom, kým ju Admin sám neprepísal – rovná sa „<doterajší
- * názov>?“ (tak ju zakladá `novyKrok`). Inak sa otázka nemení.
+ * názov>?“ (tak ju zakladá `novyKrok`), pri kroku bez názvu je prázdna (k24 b-C1). Inak sa otázka nemení. Prázdny
+ * názov dá prázdnu otázku (nie „?“).
  */
 export function premenujKrok(krok: Krok, nazov: string): Krok {
-  const ide = krok.otazka.trim() === `${krok.nazov.trim()}?`
-  return { ...krok, nazov, ...(ide ? { otazka: nahradJadro(krok.otazka, `${nazov.trim()}?`) } : {}) }
+  const ide = krok.otazka.trim() === otazkaZNazvu(krok.nazov)
+  if (!ide) return { ...krok, nazov }
+  const otazka = otazkaZNazvu(nazov)
+  return { ...krok, nazov, otazka: otazka === '' || krok.otazka.trim() === '' ? otazka : nahradJadro(krok.otazka, otazka) }
 }
 
 export function pridajKrok(def: DefiniciaKonfiguratora, krok: Krok): DefiniciaKonfiguratora {
@@ -392,6 +399,10 @@ export function najdiVolbu(dl: Dlazdica, parameter: Id, volba: Id): { parameter:
 // Súčasti, odporúčania, rýchle štarty
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * Nová súčasť (riadok) s názvom, ktorý Admin napísal – bez názvu ju editor nepridá (kolo k24 b-A2). Prvý text šablóny
+ * názvu riadku je ten istý názov a ide zaň, kým ho Admin sám neprepíše (`premenujSucast`).
+ */
 export function novaSucast(dl: Dlazdica, nazov: string): Sucast {
   return {
     id: idZNazvu(nazov, dl.sucasti.map((s) => s.id), 's'),
@@ -404,6 +415,25 @@ export function novaSucast(dl: Dlazdica, nazov: string): Sucast {
     zapnuta: true,
     upravitelna: false,
   }
+}
+
+/**
+ * Prvý text šablóny názvu riadku súčasti ide za jej názvom (kolo k24 b-A2, ako `nazovRiadkuIdeZaDlazdicou`): je to
+ * text a Admin ho sám neprepísal – rovná sa doterajšiemu názvu súčasti (bez medzier na okrajoch).
+ */
+export function nazovRiadkuIdeZaSucastou(s: Pick<Sucast, 'nazov' | 'nazovRiadku'>): boolean {
+  const prvy = s.nazovRiadku[0]
+  return typeof prvy === 'string' && prvy.trim() === s.nazov.trim()
+}
+
+/**
+ * Premenovanie súčasti (kolo k24 b-A2): kým Admin prvý text názvu riadku sám nezmenil, zmení sa s názvom – „Riadok –
+ * WC“ nejde do ponuky pod prepínačom „Montáž bidetu“. Ostatné časti šablóny (miestnosti, voľby) ostávajú.
+ */
+export function premenujSucast(s: Sucast, nazov: string): Sucast {
+  if (!nazovRiadkuIdeZaSucastou(s)) return { ...s, nazov }
+  const [prvy, ...zvysok] = s.nazovRiadku
+  return { ...s, nazov, nazovRiadku: [(prvy as string).trim() === '' ? nazov.trim() : nahradJadro(prvy as string, nazov), ...zvysok] }
 }
 
 /** Popis odpočtu v rozpise podľa odpočítanej dlaždice: jej názov malým začiatočným písmenom („− 4,32 stará omietka“). */

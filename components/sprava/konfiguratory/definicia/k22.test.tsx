@@ -4,7 +4,7 @@ import { SABLONY_MIESTNOSTI_01, ZNACKY_MIESTNOSTI } from '@/lib/data/jadro/defin
 import type { DataDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny } from '@/lib/kalkulacia/konfigurator/typy'
-import { CHYBA_DLAZDICE_ODPOCTU, CHYBA_SEKCIE_KROKU } from '@/lib/sprava/definicia/chyby'
+import { CHYBA_DLAZDICE_ODPOCTU, CHYBA_NAZVU_DLAZDICE, CHYBA_NAZVU_KROKU, CHYBA_SEKCIE_KROKU } from '@/lib/sprava/definicia/chyby'
 import { miestoDlazdice, novyOdpocet, novyParameter, zmenDlazdicuOdpoctu } from '@/lib/sprava/definicia/upravy'
 import { definicia01, snimka01 } from '@/lib/testy/konfigurator'
 import { definicia04, miestnostiSablony04 } from '@/lib/testy/elektroinstalacia'
@@ -44,7 +44,7 @@ function kontext(def: DefiniciaKonfiguratora = definicia01(), sablona: DataDefin
     zdroje: [],
     ine: [],
   }
-  return { kod: def.modulKod, nazovModulu: 'Stavba – práca', data, definicia: def, polozky: {}, ceny: data.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false }) }
+  return { kod: def.modulKod, nazovModulu: 'Stavba – práca', data, definicia: def, polozky: {}, ceny: data.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false, podoba: null }) }
 }
 
 const html = (x: React.ReactNode, k: KontextEditora = kontext()) => renderToStaticMarkup(<PoskytovatelEditora hodnota={k}>{x}</PoskytovatelEditora>)
@@ -53,10 +53,12 @@ const def = definicia01()
 const dl = (id: string) => miestoDlazdice(def, id)?.dlazdica as Dlazdica
 
 describe('A4 – nová dlaždica a záložka Názov', () => {
-  it('nová dlaždica: hlavička „Riadok v rozpočte: Nová práca“ (pred premenovaním), Názov s pravdivou vetou', () => {
+  it('nová dlaždica: hlavička „Riadok v rozpočte“ bez predvoleného textu (pred pomenovaním), Názov povinný (k24 b-C1)', () => {
     const krok = def.kroky[0]!.id
     const h = html(<PanelDlazdice ciel={{ druh: 'nova', krokId: krok, kde: 'dlazdice' }} onZavri={() => undefined} onUlozena={() => undefined} />)
-    expect(h).toMatch(/Riadok v rozpočte: <strong[^>]*>Nová práca<\/strong>/)
+    expect(h).toMatch(/Riadok v rozpočte: <strong[^>]*>—<\/strong>/)
+    expect(h).not.toContain('Nová práca')
+    expect(h).toContain(CHYBA_NAZVU_DLAZDICE)
   })
 
   it('záložka Názov: veta podľa toho, či text ide za názvom dlaždice; stará veta o položke cenníka nie je', () => {
@@ -76,7 +78,11 @@ describe('C5 – nový krok bez sekcie', () => {
     // nič predvyplnené zo zoznamu sekcií
     expect(h).not.toMatch(/<option value="Práce búracie" selected/)
     expect(h).toMatch(/aria-disabled="true"[^>]*>Pridať krok</)
-    expect(h).toContain('Nový krok?')
+    // k24 b-C1: bez predvoleného „Nový krok“ – názov povinný, otázka prázdna, kým ho Admin nenapíše
+    expect(h).not.toContain('Nový krok?')
+    expect(h).toMatch(/data-rz="nazov-kroku"[^>]*value=""/)
+    expect(h).toMatch(/data-rz="otazka-kroku"[^>]*value=""/)
+    expect(h).toContain(CHYBA_NAZVU_KROKU)
   })
   it('existujúci krok svoju sekciu ukazuje ako doteraz, bez prázdnej voľby', () => {
     const k = def.kroky[0]!
