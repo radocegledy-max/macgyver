@@ -123,7 +123,7 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     const hmota = dlazdicaDef(d02, 'matNivelizacia').sucasti.find((s) => s.id === 'hmota')!.mnozstvo as PravidloSpotreby
     expect(hmota.nasobky[0]).toEqual({ druh: 'cisloPrace', parameter: hrubka.id, jednotka: 'mm' })
 
-    // zákazka: Nivelizácia má pole hrúbky s predvolenou hodnotou zo Správy
+    // zákazka: Nivelizácia má pole hrúbky s predvolenou hodnotou, rozsahom a návrhom zo Správy (obrazovka B1)
     const id = await zalozZakazkuSMiestnostami(`${PREDPONA} hrúbka`)
     await otvorZakazku(page, id)
     await otvorDynamicky(page, 2)
@@ -133,7 +133,12 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     if ((await riadok.getAttribute('aria-expanded')) !== 'true') await riadok.click()
     const pole = editor(page).locator(`[data-rz="parameter-${hrubka.id}"]`)
     await expect(pole).toBeVisible()
-    await expect(pole.locator('input')).toHaveValue('3,00')
+    await expect(pole.locator('input')).toHaveValue('3')
+    await expect(pole.locator('[data-rz="rozsah-cisla"]')).toHaveText(/^1 – 10\smm$/)
+    await expect(pole.locator('[data-rz="navrh-cisla"]')).toHaveText('tenká 2')
+    // návrh nie je predoznačený – klik vloží číslo
+    await pole.locator('[data-rz="navrh-cisla"]').click()
+    await expect(pole.locator('input')).toHaveValue('2')
     expect(chyby).toEqual([])
   })
 
@@ -257,6 +262,7 @@ test.describe('Admin – obrazovky editora k25 pri každej šírke, svetlý aj t
       const panel = await otvorDlazdicu(page, 'Materiál na sadrokartónový strop')
       const r = await otvorRiadokMaterialu(panel, 'Nosné profily')
       await r.getByLabel('Počíta sa z').selectOption('r:dlzka')
+      await r.getByLabel('Spotreba na 1 m', { exact: true }).fill('1')
       await r.getByLabel('V rozpočte', { exact: true }).selectOption('jednotke')
       await expect(r.locator('[data-rz="raster-spotreby"]')).toBeVisible()
       await expect(r.locator('[data-rz="veta-vypoctu"]')).toContainText('Miestnosť 5 × 4')
