@@ -153,7 +153,8 @@ describe('hlavička a riadky skupiny', () => {
     expect(Object.fromEntries(Object.entries(lep.variant?.ceny ?? {}).map(([k, v]) => [k, s(v)]))).toEqual({ stan: '6,93 €', flex: '13,86 €' })
     expect(lep.variant?.odporucane).toEqual([{ volba: 'flex', text: 'odporúčané pre veľký formát' }])
     expect(lep.ako).toMatchObject({ kluc: 'flex', variant: 'flex', spotreba: '5.5', predvolene: { spotreba: '5.5', balenie: '25' }, jednotka: 'kg', jednotkaSpotreby: 'kg na m²', jednotkaBalenia: 'kg vo vreci', upravene: false })
-    expect(text(lep.vypocet ?? [])).toBe('20,24 m² × 5,5 kg = 111,32 kg + 10 % rezerva → **5 vriec** po 25 kg')
+    // kolo k25: „vychádza X € na m²“ = suma riadku ÷ základ (5 vriec × predaj ÷ 20,24 m²)
+    expect(text(lep.vypocet ?? [])).toBe('20,24 m² × 5,5 kg = 111,32 kg + 10 % rezerva → **5 vriec** po 25 kg · vychádza 3,42 € na m²')
     expect(lep.cena).toMatchObject({ kluc: 'matObklad.lepidlo.flex', zdroj: 'priklad' })
     expect(s(lep.mnozstvoText)).toBe('5 vriec')
     // penetrácia bez variantu, balenie v kanistri
@@ -196,7 +197,7 @@ describe('hlavička a riadky skupiny', () => {
     const g = generujModul(vstup02(k02, k01))
     const sk = skupinaPohladu(zaklad(k02, k01), dl('matPriecky'), k02.dlazdice.matPriecky!.vyskyty[0]!, g.vyskyty.g!)
     expect(text(sk.riadky.find((r) => r.id === 'cd')?.vypocet ?? [])).toBe('3,5 m ÷ 0,6 m + 1 = 6,83 ks → **7 ks** · bez rezervy')
-    expect(text(sk.riadky.find((r) => r.id === 'platne')?.vypocet ?? [])).toBe('9,1 m² × 1 m² × 2 strany = 18,2 m² + 10 % rezerva → **9 platní** po 2,4 m²')
+    expect(text(sk.riadky.find((r) => r.id === 'platne')?.vypocet ?? [])).toBe('9,1 m² × 1 m² × 2 strany = 18,2 m² + 10 % rezerva → **9 platní** po 2,4 m² · vychádza 7,07 € na m²')
     const zk = skupinaPohladu(zaklad(k02, k01), dl('matZakryvanie'), k02.dlazdice.matZakryvanie!.vyskyty[0]!, g.vyskyty.zk!)
     expect(zk.rezerva).toBeNull()
     expect(text(zk.riadky[0]?.vypocet ?? [])).toBe('1 ks × 6 ks = **6 ks**')

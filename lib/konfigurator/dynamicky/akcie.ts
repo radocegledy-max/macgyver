@@ -231,6 +231,18 @@ export function najdiVyskyt(konfig: Pick<KonfigModulu, 'dlazdice'>, vyskyt: stri
   return null
 }
 
+/**
+ * Potrebný výkon na m³ pre celý konfigurátor (kolo k25, R7 – pole a čipy „novostavba 25“): kladné číslo do volieb,
+ * null = späť na predvolené z definície (pole zanikne). Typ už pridaných radiátorov sa nemení – veta pri radiátore
+ * ponúkne „Zmeniť na …“.
+ */
+export function nastavVykonNaM3(konfig: KonfigModulu, hodnota: Cislo | null): KonfigModulu {
+  if (hodnota !== null) return { ...konfig, vykonNaM3: hodnota }
+  const bez = { ...konfig }
+  delete bez.vykonNaM3
+  return bez
+}
+
 /** Voľba parametra (rádio, prepínač „aj stropy“, číslo, text, farba). */
 export function zvolParameter(konfig: KonfigModulu, id: Id, vyskyt: string, parameter: Id, hodnota: HodnotaParametra): KonfigModulu {
   return zmenVyskyt(konfig, id, vyskyt, (v) => ({ ...v, parametre: { ...v.parametre, [parameter]: hodnota } }))

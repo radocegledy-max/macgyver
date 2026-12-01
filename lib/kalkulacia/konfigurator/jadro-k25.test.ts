@@ -26,7 +26,7 @@ import { cenaZCennika, nasaCena, poliaCeny } from './ceny'
 import { hodnotaPasma, navrhPodlaPlochy, skupinyPodlaPlochy, volbaPodlaPlochy, vykonNaM3Modulu } from './kusy'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V, velicinyMiestnosti } from './miestnosti'
 import { generujModul, polozkaZRiadku } from './generuj'
-import { rasterMiestnosti, sumaNaJednotku, vypocetSpotreby, zakladSpotreby } from './praca'
+import { rasterMiestnosti, sumaNaJednotku, sumaSkupinyNaJednotku, vypocetSpotreby, zakladSpotreby } from './praca'
 import { cislaMimoRozsahu, mimoRozsahu } from './rozsah'
 import { hodnotyVyskytu } from './podmienky'
 import { d } from '../desatinne'
@@ -125,9 +125,9 @@ describe('SDK strop: raster a riadok v jednotke spotreby (R4, R6)', () => {
     const s = (id: string) => g.vyskyty.g3!.sucasti.find((x) => x.id === id)!.vypocet!
     expect([s('ud').balenia, s('ud').mnozstvo, s('cd-hlavne').balenia, s('cd-priecne').balenia]).toEqual(['6', '18', '12', '7'])
     expect('balenia' in s('paska')).toBe(false)
-    expect(s('cd-hlavne').prispevky[0]!.raster).toEqual([{ kod: 'obyv', nazov: 'Obývačka', bezRozmeru: false, pozdlz: '5', cez: '4', rady: '9', dlzka: '45', body: null, hodnota: '45' }])
+    expect(s('cd-hlavne').prispevky[0]!.raster).toEqual([{ kod: 'obyv', nazov: 'Obývačka', bezRozmeru: false, pozdlz: '5', cez: '4', rady: '9', dlzka: '45', naRad: null, body: null, hodnota: '45' }])
     expect(s('cd-priecne').prispevky[0]!.raster![0]).toMatchObject({ pozdlz: '4', cez: '5', rady: '7', dlzka: '28' })
-    expect(s('zavesy').prispevky[0]!).toMatchObject({ zaklad: '42', jednotkaZakladu: 'ks', raster: [{ rady: '7', body: '42', hodnota: '42' }] })
+    expect(s('zavesy').prispevky[0]!).toMatchObject({ zaklad: '42', jednotkaZakladu: 'ks', raster: [{ rady: '7', naRad: '6', body: '42', hodnota: '42' }] })
     expect('raster' in s('ud').prispevky[0]!).toBe(false)
   })
 
@@ -237,6 +237,9 @@ describe('vychádza X € na m²', () => {
     expect(sumaNaJednotku(engine(riadok(g.riadky, 'g1:estrich')).predaj as string, zakladSpotreby(v))).toBe('14.52')
     expect(sumaNaJednotku('98.4961', '42.8')).toBe(d('98.4961').div('42.8').toString())
     expect(sumaNaJednotku('10', '0')).toBeNull()
+    // skupina: 57,9513 + 40,5448 = 98,4961 ÷ 42,8 m²
+    expect(sumaSkupinyNaJednotku(['57.9513', '40.5448'], '42.8')).toBe(sumaNaJednotku('98.4961', '42.8'))
+    expect(sumaSkupinyNaJednotku([], '42.8')).toBeNull()
     expect(zakladSpotreby({ prispevky: [] })).toBe('0')
   })
 })

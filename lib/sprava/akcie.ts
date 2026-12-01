@@ -60,7 +60,7 @@ import {
   zoznamDodavatelovDb,
 } from '@/lib/data/sprava/dodavatelia'
 import { filtreHistorieDb, historiaZmienDb } from '@/lib/data/sprava/historia'
-import { cenyAPrirazkyDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
+import { cenyAPrirazkyDb, dphCennikaDb, ulozPravidlaCienDb } from '@/lib/data/sprava/ceny'
 import { citajSuborCennika, exportCennikaDb, MAX_RIADKOV_IMPORTU, naplanujImport, pouziPlanImportu, vzorImportuCennikaDb } from '@/lib/data/sprava/import'
 import { premenujSekciuVDefiniciiDb } from '@/lib/data/sprava/definicie'
 import {
@@ -91,6 +91,7 @@ import type {
   DetailKonfiguratora,
   DetailPolozkyCennika,
   Dodavatel,
+  DphCennika,
   FiltreHistorie,
   MernaJednotka,
   NahladImportuCennika,
@@ -373,13 +374,19 @@ async function suborCennika(formular: FormData): Promise<{ data: Uint8Array; naz
   return { data: new Uint8Array(await subor.arrayBuffer()), nazov }
 }
 
-/** Náhľad importu cenníka (formulár: `subor` .xlsx / .csv): nové, zmenené s rozdielom, bez zmeny, chybné. Nič neuloží – Admin. */
+/** Voľba „Ceny v súbore sú s DPH“ z formulára importu (`sDph` = „1“); chýba = bez DPH ako doteraz (kolo k25 R1). */
+const sDphImportu = (formular: FormData): boolean => formular.get('sDph') === '1'
+
+/**
+ * Náhľad importu cenníka (formulár: `subor` .xlsx / .csv, voliteľne `sDph` = „1“ – ceny v súbore sú s DPH): nové,
+ * zmenené s rozdielom, bez zmeny, chybné. Nič neuloží – Admin.
+ */
 export async function nahladImportuCennika(formular: FormData): Promise<Odpoved<{ nahlad: NahladImportuCennika }>> {
   return zapisSpravy('nahladImportuCennika', async () => {
     const subor = await suborCennika(formular)
     if (typeof subor === 'string') return chyba('neplatne', subor)
     const tabulka = await citajSuborCennika(subor.data, subor.nazov)
-    const plan = await db().transaction((tx) => naplanujImport(tx, tabulka), { isolationLevel: 'repeatable read', accessMode: 'read only' })
+    const plan = await db().transaction((tx) => naplanujImport(tx, tabulka, undefined, { sDph: sDphImportu(formular) }), { isolationLevel: 'repeatable read', accessMode: 'read only' })
     return { ok: true, nahlad: { nazovSuboru: subor.nazov, ...plan.nahlad, odtlacok: plan.odtlacok } }
   })
 }
@@ -388,7 +395,7 @@ export async function nahladImportuCennika(formular: FormData): Promise<Odpoved<
 const riadkyPremenovaniaSchema = z.array(z.number().int().positive()).max(MAX_RIADKOV_IMPORTU)
 
 /**
- * Použije import cenníka (ten istý súbor ako v náhľade + `odtlacok` z náhľadu) v jednej transakcii. Ak sa cenník
+ * Použije import cenníka (ten istý súbor a voľba `sDph` ako v náhľade + `odtlacok` z náhľadu) v jednej transakcii. Ak sa cenník
  * od náhľadu zmenil, odmietne (`konflikt`) – treba nový náhľad. Chybné riadky sa preskočia – Admin. `premenovat` =
  * riadky ponúknutých premenovaní, ktoré Admin zvolil (bez voľby nová položka ako doteraz – kolo k21 B9).
  */
@@ -400,7 +407,7 @@ export async function pouziImportCennika(formular: FormData, odtlacok: string, p
     if (typeof subor === 'string') return chyba('neplatne', subor)
     const tabulka = await citajSuborCennika(subor.data, subor.nazov)
     return db().transaction(async (tx) => {
-      const plan = await naplanujImport(tx, tabulka)
+      const plan = await naplanujImport(tx, tabulka, undefined, { sDph: sDphImportu(formular) })
       const zmena = chyba('konflikt', 'Cenník alebo súbor sa od náhľadu zmenil. Pozrite si náhľad importu znova.')
       if (plan.odtlacok !== odtlacok) return zmena
       const zvolene = new Set(riadky.data)
@@ -895,6 +902,14 @@ export async function cenyAPrirazky(): Promise<Odpoved<CenyAPrirazky>> {
     ok: true,
     ...(await db().transaction((tx) => cenyAPrirazkyDb(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' })),
   }))
+}
+
+/**
+ * Sadzba DPH a predvolený režim zadania cenníkových cien (s DPH / bez) pre formulár ceny položky a import cenníka
+ * (kolo k25 R1) – Admin, Rozpočtár (ako cenník).
+ */
+export async function dphCennika(): Promise<Odpoved<{ dph: DphCennika }>> {
+  return citanieSpravy('dphCennika', async () => ({ ok: true, dph: await dphCennikaDb(db()) }))
 }
 
 /**

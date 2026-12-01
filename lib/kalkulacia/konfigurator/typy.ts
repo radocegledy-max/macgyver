@@ -1192,6 +1192,8 @@ export type RozpisRastra = {
   cez: Cislo
   rady: Cislo
   dlzka: Cislo
+  /** body v jednom rade (iba `meria: 'body'`) – „7 radov × 6 ks“ */
+  naRad: Cislo | null
   body: Cislo | null
   hodnota: Cislo
 }

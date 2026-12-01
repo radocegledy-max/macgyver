@@ -8,7 +8,7 @@ import { eur, type Suma } from '@/lib/kalkulacia'
 import { hodnotyVyskytu } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, Vyskyt, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu } from '@/lib/konfigurator/dynamicky/akcie'
-import { adresaPrace, skupinaPohladu, sumaKlucov, vetaStisenejSkupiny } from '@/lib/konfigurator/dynamicky/pohlad'
+import { adresaPrace, skupinaPohladu, sumaKlucov, vetaStisenejSkupiny, vychadzaSkupiny } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useDynamicky } from './KontextDynamicky'
 import { ParameterVolby } from './ParameterVolby'
 import { EsteSaHodi } from './EsteSaHodi'
@@ -40,6 +40,8 @@ export function SkupinaMaterialu({ dl, vyskyt, vysledok }: { dl: Dlazdica; vysky
   const sumaRef = useZvyraznenie<HTMLSpanElement>(`sks:${dl.id}`, suma?.zaokruhlene ?? '')
   const hodnoty = hodnotyVyskytu(konfig, dl, vyskyt)
   const krok = vysledok.krok
+  // „· vychádza 2,30 € na m²“ (kolo k25) – suma skupiny ÷ množstvo práce
+  const vychadza = vychadzaSkupiny(suma?.presne ?? null, vysledok.praca)
   return (
     <>
       <div className="flex flex-col" data-rz="riadky-materialu">
@@ -58,7 +60,15 @@ export function SkupinaMaterialu({ dl, vyskyt, vysledok }: { dl: Dlazdica; vysky
         </div>
       )}
       <div className="flex items-baseline justify-between gap-2.5 border-t border-dashed border-line pt-2.5">
-        <span className="text-[13px] text-ink-2">Spolu za {dl.nazov.charAt(0).toLowerCase() + dl.nazov.slice(1)}</span>
+        <span className="text-[13px] text-ink-2">
+          Spolu za {dl.nazov.charAt(0).toLowerCase() + dl.nazov.slice(1)}
+          {vychadza && (
+            <span className="num" data-rz="vychadza-skupiny">
+              {' · '}
+              {vychadza}
+            </span>
+          )}
+        </span>
         <span ref={sumaRef} className="-mr-1 rounded-md px-1 text-[19px] font-extrabold tracking-[-0.01em] num" data-rz="spolu-skupiny">
           {eur(suma?.zaokruhlene ?? '0')}
         </span>

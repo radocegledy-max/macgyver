@@ -365,7 +365,8 @@ export function jednotkaZakladuSpotreby(z: ZakladSpotreby, mjPrace: string): str
 export function rasterMiestnosti(z: Extract<ZakladSpotreby, { druh: 'raster' }>, kod: string, k: Pick<KontextSpotreby, 'miestnosti' | 'veliciny'>): RozpisRastra {
   const m = k.miestnosti?.get(kod)
   const nazov = m?.nazov ?? k.veliciny.get(kod)?.nazov ?? kod
-  if (!m || m.dlzka === null || m.sirka === null) return { kod, nazov, bezRozmeru: true, pozdlz: '0', cez: '0', rady: '0', dlzka: '0', body: z.meria === 'body' ? '0' : null, hodnota: '0' }
+  const nula = z.meria === 'body' ? '0' : null
+  if (!m || m.dlzka === null || m.sirka === null) return { kod, nazov, bezRozmeru: true, pozdlz: '0', cez: '0', rady: '0', dlzka: '0', naRad: nula, body: nula, hodnota: '0' }
   const a = d(m.dlzka)
   const b = d(m.sirka)
   const pozdlz = z.smer === 'dlhsia' ? D.max(a, b) : D.min(a, b)
@@ -373,9 +374,11 @@ export function rasterMiestnosti(z: Extract<ZakladSpotreby, { druh: 'raster' }>,
   const od = d(z.odSteny).times(2)
   const rady = D.max(JEDNA, ceil6(cez.minus(od).div(d(z.rozostup))).plus(JEDNA))
   const dlzka = rady.times(pozdlz)
-  const body = z.meria === 'body' ? rady.times(D.max(JEDNA, ceil6(pozdlz.minus(od).div(d(z.rozostupBodov as Cislo))).plus(JEDNA))) : null
+  const naRad = z.meria === 'body' ? D.max(JEDNA, ceil6(pozdlz.minus(od).div(d(z.rozostupBodov as Cislo))).plus(JEDNA)) : null
+  const body = naRad === null ? null : rady.times(naRad)
   const hodnota = z.meria === 'dlzka' ? dlzka : z.meria === 'rady' ? rady : (body as Desatinne)
-  return { kod, nazov, bezRozmeru: false, pozdlz: cislo(pozdlz), cez: cislo(cez), rady: cislo(rady), dlzka: cislo(dlzka), body: body === null ? null : cislo(body), hodnota: cislo(hodnota) }
+  const n = (x: Desatinne | null) => (x === null ? null : cislo(x))
+  return { kod, nazov, bezRozmeru: false, pozdlz: cislo(pozdlz), cez: cislo(cez), rady: cislo(rady), dlzka: cislo(dlzka), naRad: n(naRad), body: n(body), hodnota: cislo(hodnota) }
 }
 
 /** Základ výskytu práce: hodnota, jednotka a poznámka, prečo je 0 (pri rastri aj rozpis po miestnostiach). */
@@ -511,6 +514,15 @@ export function vypocetSpotreby(pravidlo: PravidloSpotreby, prace: readonly Vysk
   }
   if (balenia !== null) out.balenia = cislo(balenia)
   return out
+}
+
+/**
+ * „Spolu · vychádza X € na m²“ skupiny materiálu (kolo k25): súčet presných súm riadkov ÷ množstvo práce; bez riadkov
+ * alebo pri množstve 0 null.
+ */
+export function sumaSkupinyNaJednotku(sumy: readonly Cislo[], zaklad: Cislo): Cislo | null {
+  if (sumy.length === 0) return null
+  return sumaNaJednotku(cislo(sumy.reduce((s, x) => s.plus(d(x)), NULA)), zaklad)
 }
 
 /** Súčet základu výpočtu spotreby (m², m, ks) – menovateľ „vychádza X € na m²“ (kolo k25). */

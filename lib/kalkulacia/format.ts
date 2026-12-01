@@ -47,6 +47,14 @@ export function pct2(x: CisloVstup | null): string {
   return x === null ? POMLCKA : fcislo(d(x).times(STO), 2, 2) + NB + '%'
 }
 
+/**
+ * Percentá s 0 – 2 desatinnými miestami: 0.1 → „10 %“, 0.090909… → „9,09 %“ (prirážka a marža vedľa seba – kolo k25,
+ * R2). null (marža pri prirážke −100 %) → „—“.
+ */
+export function pctKratko(x: CisloVstup | null): string {
+  return x === null ? POMLCKA : fcislo(d(x).times(STO), 0, 2) + NB + '%'
+}
+
 /** Prirážka v editovateľnom poli (0–2 desatinné miesta, bez znaku %): 0.2 → „20“, 0.266 → „26,6“. */
 export function prirazkaVPoli(x: CisloVstup): string {
   return fcislo(d(x).times(STO), 0, 2)

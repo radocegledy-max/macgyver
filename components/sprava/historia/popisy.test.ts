@@ -578,3 +578,22 @@ describe('agent – skripty a pravidlá „zvyčajne aj“ (kolo k10)', () => {
     expect(predmetZaznamu({ entita: 'agent_skript', entitaId: 's1', pole: null, stara: null, nova: { nazov: 'Kúpeľňa štandard', kroky: [] } })).toBe('Kúpeľňa štandard')
   })
 })
+
+describe('kolo k25 R1 – ceny s DPH v Histórii zmien', () => {
+  it('nastavenie „Cenníkové ceny dodávateľov zadávam“ ľudsky: s DPH / bez DPH', () => {
+    expect(popisPola('nastavenia', 'zadanieCienSDph')).toBe('Cenníkové ceny dodávateľov zadávam')
+    expect(hodnotaHistorie('nastavenia', 'zadanieCienSDph', true)).toBe('s DPH')
+    expect(hodnotaHistorie('nastavenia', 'zadanieCienSDph', false)).toBe('bez DPH')
+  })
+  it('cena zadaná s DPH: uložená bez DPH a „zadané 4,10 € s DPH“', () => {
+    const sDph = { sadzba: '0.23', nakupMj: null, cennikovaCena: '4.1' }
+    expect(t(hodnotaHistorie('katalog_polozka', 'cena', { platnostOd: '2026-12-01', nakupMj: null, cennikovaCena: '3.3333', rabat: null, sDph }))).toBe(
+      'cenník 3,3333 € · zadané 4,10 € s DPH · od 1. 12. 2026',
+    )
+    expect(t(hodnotaHistorie('katalog_polozka', 'cena', { platnostOd: '2026-12-01', nakupMj: '10', cennikovaCena: null, rabat: null, sDph: { sadzba: '0.23', nakupMj: '12.3', cennikovaCena: null } }))).toBe(
+      'nákup 10,00 € · zadané 12,30 € s DPH · od 1. 12. 2026',
+    )
+    // bez dátumu aj bez zadanej ceny ako doteraz
+    expect(t(hodnotaHistorie('katalog_polozka', 'cena', { nakupMj: '10', cennikovaCena: null, rabat: null, sDph: 'nie' }))).toBe('nákup 10,00 €')
+  })
+})

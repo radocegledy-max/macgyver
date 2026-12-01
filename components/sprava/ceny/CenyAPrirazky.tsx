@@ -13,6 +13,7 @@ import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Volba } from '@/components/ui/Volba'
 import type { Cislo } from '@/lib/kalkulacia'
 import { pct, plural } from '@/lib/kalkulacia/format'
 import { cisloNaDveMiesta } from '@/lib/moduly'
@@ -22,7 +23,22 @@ import type { CenyAPrirazky as Data, Dodavatel, NastavenieKonfiguratora, Pravidl
 import { MAX_MESIACOV_STAREJ_CENY, pravidlaCienSchema, type VstupPravidielCien } from '@/lib/sprava/vstupy'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../useStavZoServera'
-import { pocetStarych, poliaSpolocnych, textRabatov, textSpolocnych, textStarychCien, textVlastnych, vPoli, zmenySpolocnych, type PoliaSpolocnych } from './texty'
+import { marzaVRiadku } from './marza'
+import { MarzaPola } from './MarzaPola'
+import {
+  pocetStarych,
+  poliaSpolocnych,
+  textRabatov,
+  textSpolocnych,
+  textStarychCien,
+  textUlozeniaSpolocnych,
+  textVlastnych,
+  vetaZadaniaCien,
+  vPoli,
+  zmenaZadaniaCien,
+  zmenySpolocnych,
+  type PoliaSpolocnych,
+} from './texty'
 
 const OBRAZOVKA = obrazovkaSpravy('ceny')
 
@@ -34,7 +50,8 @@ const STLPEC = 'max-w-3xl'
 
 /**
  * Správa · Ceny a prirážky (Vzhľad B §4.7, iba Admin): jedna stránka v štyroch častiach pod nadpismi 18 px, všetko
- * v boxoch v jednom stĺpci do 768 px – Spoločné prirážky a DPH (formulár v boxe, tri polia vedľa seba), Prirážky
+ * v boxoch v jednom stĺpci do 768 px – Spoločné prirážky a DPH (formulár v boxe, tri polia vedľa seba, pod nimi od k25
+ * „Cenníkové ceny dodávateľov zadávam: bez DPH / s DPH“ a pri prirážkach marža z predaja), Prirážky
  * konfigurátorov (tabuľka v boxe, 18 riadkov, ukladá sa v riadku), Rabaty dodávateľov (tabuľka za jedným klikom,
  * ukladá sa v riadku) a Stará cena (formulár v boxe s počtom dotknutých cien a odkazom do Položiek a cien). Spoločné
  * pravidlá sú v riadku nastavení (verzia riadku spoločná so Správou → AI).
@@ -98,14 +115,19 @@ function useUlozeniePravidiel({ pravidla, onPravidla }: PropsPravidiel) {
 
 function CastSpolocnych(props: PropsPravidiel) {
   const { pravidla } = props
+  const id = useId()
   const [polia, setPolia] = useState<PoliaSpolocnych>(() => poliaSpolocnych(pravidla))
+  const [sDph, setSDph] = useState(pravidla.zadanieCienSDph)
   const { uloz, chyby, zrusChybu, hlasenie, obal } = useUlozeniePravidiel(props)
-  const zmeny = zmenySpolocnych(polia, pravidla)
+  const zmeny = { ...zmenySpolocnych(polia, pravidla), ...zmenaZadaniaCien(sDph, pravidla) }
 
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const p = await uloz(zmeny, 'Spoločné prirážky a DPH sú uložené.')
-    if (p) setPolia(poliaSpolocnych(p))
+    const p = await uloz(zmeny, textUlozeniaSpolocnych(zmeny))
+    if (p) {
+      setPolia(poliaSpolocnych(p))
+      setSDph(p.zadanieCienSDph)
+    }
   }
   const zmen = (k: keyof PoliaSpolocnych) => (e: { currentTarget: { value: string } }) => {
     const x = e.currentTarget.value
@@ -124,7 +146,12 @@ function CastSpolocnych(props: PropsPravidiel) {
             value={polia.predvolenaPrirazka}
             onChange={zmen('predvolenaPrirazka')}
             chyba={chyby.predvolenaPrirazka}
-            napoveda="Dostane ju každý konfigurátor, ktorý nemá vlastnú."
+            napoveda={
+              <>
+                <MarzaPola text={polia.predvolenaPrirazka} />
+                Dostane ju každý konfigurátor, ktorý nemá vlastnú.
+              </>
+            }
           />
           <Pole
             popis="Minimálna prirážka"
@@ -134,7 +161,12 @@ function CastSpolocnych(props: PropsPravidiel) {
             value={polia.minimalnaPrirazka}
             onChange={zmen('minimalnaPrirazka')}
             chyba={chyby.minimalnaPrirazka}
-            napoveda="Pod ňou zákazka upozorní „prirážka pod minimom“ – nič sa nemení. Prázdne = bez kontroly."
+            napoveda={
+              <>
+                <MarzaPola text={polia.minimalnaPrirazka} />
+                Pod ňou zákazka upozorní „prirážka pod minimom“ – nič sa nemení. Prázdne = bez kontroly.
+              </>
+            }
           />
           <Pole
             popis="Sadzba DPH"
@@ -146,6 +178,21 @@ function CastSpolocnych(props: PropsPravidiel) {
             napoveda="Prenesenie daňovej povinnosti sa nastavuje v zákazke."
           />
         </div>
+        {/* k25 R1: predvolený režim formulára ceny a importu – cenník ostáva bez DPH */}
+        <fieldset className="mt-5 border-t border-line-2 pt-4" data-rz="zadanie-cien" aria-describedby={`${id}-dph`}>
+          <legend className="float-left w-full text-sm font-bold text-ink">Cenníkové ceny dodávateľov zadávam</legend>
+          <div className="clear-both flex flex-wrap gap-2 pt-2.5">
+            <Volba name={`${id}-zadanie`} value="bez" checked={!sDph} onVyber={() => setSDph(false)} rz="zadanie-bez-dph">
+              bez DPH
+            </Volba>
+            <Volba name={`${id}-zadanie`} value="s" checked={sDph} onVyber={() => setSDph(true)} rz="zadanie-s-dph">
+              s DPH
+            </Volba>
+          </div>
+          <p id={`${id}-dph`} className="mt-2 text-sm font-medium text-ink-2">
+            {vetaZadaniaCien(pravidla.sadzbaDph)}
+          </p>
+        </fieldset>
         <PataFormulara tlacidlo="Uložiť prirážky a DPH" hlasenie={hlasenie} zmenene={Object.keys(zmeny).length > 0} />
       </FormularSpravy>
     </CastSpravy>
@@ -223,6 +270,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
                       hodnota={m.predvolenaPrirazka}
                       zastupny={vPoli(pravidla.predvolenaPrirazka)}
                       onUloz={(t) => uloz(m, 'predvolenaPrirazka', t)}
+                      marza={{ zastupna: pravidla.predvolenaPrirazka }}
                     />
                   </td>
                   <td className={TABULKA.bunkaOvladaca}>
@@ -231,6 +279,7 @@ function CastKonfiguratorov({ pravidla, konfiguratory: pociatocne }: { pravidla:
                       hodnota={m.minimalnaPrirazka}
                       zastupny={vPoli(pravidla.minimalnaPrirazka)}
                       onUloz={(t) => uloz(m, 'minimalnaPrirazka', t)}
+                      marza={{ zastupna: pravidla.minimalnaPrirazka }}
                     />
                   </td>
                 </tr>
@@ -251,9 +300,22 @@ const POLE_V_RIADKU =
 /**
  * Pole percent v riadku tabuľky: uloží sa pri odchode z poľa alebo Enter, Esc vráti uloženú hodnotu; chyba pri poli.
  * Prázdne = spoločná hodnota (zástupný text). Štítok pre čítačky je celý názov („Minimálna prirážka – Podlaha“),
- * viditeľne ho nesie hlavička stĺpca.
+ * viditeľne ho nesie hlavička stĺpca. Pri prirážke (`marza`) je pod poľom naživo marža z predaja (k25 R2) – prázdne
+ * pole = marža zástupnej (spoločnej) hodnoty.
  */
-function PolePercentaVRiadku({ popis, hodnota, zastupny, onUloz }: { popis: string; hodnota: Cislo | null; zastupny: string; onUloz: (text: string) => Promise<string | null> }) {
+function PolePercentaVRiadku({
+  popis,
+  hodnota,
+  zastupny,
+  onUloz,
+  marza,
+}: {
+  popis: string
+  hodnota: Cislo | null
+  zastupny: string
+  onUloz: (text: string) => Promise<string | null>
+  marza?: { zastupna: Cislo | null }
+}) {
   const id = useId()
   const ulozena = vPoli(hodnota)
   const [text, setText] = useState(ulozena)
@@ -264,6 +326,7 @@ function PolePercentaVRiadku({ popis, hodnota, zastupny, onUloz }: { popis: stri
     setPoslednaUlozena(ulozena)
     setText(ulozena)
   }
+  const textMarzeRiadku = marza && !chyba ? marzaVRiadku(text, marza.zastupna) : null
   const potvrd = async () => {
     if (pracuje || text.trim() === ulozena) return setChyba(null)
     setPracuje(true)
@@ -282,7 +345,7 @@ function PolePercentaVRiadku({ popis, hodnota, zastupny, onUloz }: { popis: stri
           value={text}
           placeholder={zastupny}
           aria-invalid={chyba ? true : undefined}
-          aria-describedby={chyba ? `${id}-c` : undefined}
+          aria-describedby={chyba ? `${id}-c` : textMarzeRiadku ? `${id}-m` : undefined}
           aria-busy={pracuje || undefined}
           onChange={(e) => {
             setText(e.currentTarget.value)
@@ -309,6 +372,11 @@ function PolePercentaVRiadku({ popis, hodnota, zastupny, onUloz }: { popis: stri
       {chyba && (
         <span id={`${id}-c`} className="mt-1 block w-48 max-w-[60vw] text-left text-sm font-medium text-error">
           {chyba}
+        </span>
+      )}
+      {textMarzeRiadku && (
+        <span id={`${id}-m`} className="mt-0.5 block whitespace-nowrap text-right text-xs font-semibold text-ink-2 num" data-rz="marza-v-riadku">
+          {textMarzeRiadku}
         </span>
       )}
     </div>

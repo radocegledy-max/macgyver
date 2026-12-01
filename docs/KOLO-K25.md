@@ -111,3 +111,56 @@ dokumentácia, generálka nad kópiou ostrej.
 ## 3. Odchýlky od návrhu
 
 (doplnia balíky)
+
+### B4 – ceny s DPH a marža v Správe
+
+- **Miesto nastavenia:** nový stĺpec `nastavenia.zadanie_cien_s_dph` (`boolean not null default false`, migrácia
+  0018). Iné miesto nebolo: `vypocet_miestnosti` (jsonb) sa kopíruje do verzie zákazky, zastarané `firma_*` /
+  `ponuka_*` číta návrat na k24. Starý kód stĺpec nečíta – návrat k24 bez obnovy DB.
+- **Voľba v Ceny a prirážky sa ukladá s formulárom „Uložiť prirážky a DPH“** (ako sadzba DPH a prirážky) – čipy
+  „bez DPH / s DPH“, hláška povie, čo zmena znamená. „Vrátiť“ po uložení nemajú ani ostatné spoločné pravidlá; História
+  zmien ukáže „Cenníkové ceny dodávateľov zadávam: bez DPH → s DPH“.
+- **Prepočet robí server** sadzbou z Nastavení v čase uloženia (`cenaBezDph`, 4 desatinné miesta); formulár ukazuje tú
+  istú vetu a náhľad predaja sadzbou z načítania stránky. V zozname a detaile ostáva cena bez DPH; zadaná cena s DPH je
+  v hláške po uložení a v AuditLogu („zadané 4,10 € s DPH“ v Histórii zmien). Prepínač DPH vo formulári má iba Admin.
+- **Import:** voľba „Ceny v súbore sú s DPH“ je pred výberom súboru aj v náhľade (prepnutie náhľad prepočíta, použitie
+  pošle tú istú – iná voľba = konflikt odtlačku). Stĺpec „S DPH“ (áno / nie, aj „s DPH“ / „bez DPH“; aliasy „Cena je
+  s DPH“, „Ceny sú s DPH“) má prednosť, prázdna bunka = voľba, iná hodnota = chybný riadok. Export stĺpec „S DPH“ nemá
+  (cenník je bez DPH); súbor s tvarom exportu (stĺpce iba z exportu, napr. „Predaj / MJ“) bez stĺpca „S DPH“ sa ani pri
+  voľbe s DPH neprepočíta – poistka proti dvojitému prepočtu, náhľad to povie.
+- **Zadanie marže namiesto prirážky sa nerobí:** pole prirážky má číselnú klávesnicu (na telefóne by „marža 20“ nešlo
+  napísať), skrytý druhý význam poľa by potreboval vysvetľujúcu vetu pri každom poli a spätný prepočet dáva neokrúhle
+  prirážky (marža 30 % = prirážka 42,857… %). Marža sa ukazuje naživo pri písaní – kto rozmýšľa v marži, vidí ju hneď.
+- **Kde je marža:** pri predvolenej a minimálnej prirážke firmy aj konfigurátora („marža z predaja 20 %“ v nápovede
+  poľa, prázdne pole = marža spoločnej hodnoty), pod poľami tabuľky Prirážky konfigurátorov (aj pod minimom), v zozname
+  Konfigurátory, v súhrne ceny položky, v náhľade predaja a pri vlastnej prirážke položky, v hlavičke konfigurátora
+  zoznamu cenníka (iba pri jednej prirážke). Pri cenníkovej cene (predaj = cenník) marža nie je – prirážka sa neuplatní.
+- Na úzkom paneli položky (432 px) sú prepínače „Nákup / MJ · Cenník a rabat“ a „bez DPH · s DPH“ pod sebou.
+
+### B1 – jadro spotreby a ceny, obrazovka zákazky
+
+- **Kontrakt** (commit „k25 B1 kontrakt“, 5f5ba5e) je presne podľa zadania; rozmery rastra sú v **m** (`rozostup`,
+  `odSteny`, `rozostupBodov` – editor ich smie ukazovať v mm). `odSteny` musí byť > 0 (podľa zadania) – prvý rad pri
+  stene sa zadá napr. 0,001 m. `riadokV` neoveruje, že MJ riadku = jednotka spotreby (UD: jednotka „m“, MJ „bm“).
+- **W na m³ zákazky** je `KonfigModulu.vykonNaM3` (operácia `konfig.nastav`, kanonický tvar iba keď je zadaný). Starý
+  kód ho pri načítaní zahodí (`normalizujKonfig`) – návrat na k24 bez obnovy DB. Zmena W na m³ nemení typ už
+  pridaných radiátorov; veta pri radiátore ponúkne „Zmeniť na …“ (ako plocha pri klimatizácii k17).
+- **Riadok v jednotke spotreby** hovorí „45 m → 12 ks po 4 m = 48 bm“, nie „12 profilov“ – definícia názov balenia
+  nemá (kontrakt má iba `riadokV`).
+- **„vychádza X € na m²“** je iba pri základe v m² (plochy) – riadok z obvodu, dĺžky alebo rastra ju nemá („€ na m“
+  priečky či „€ na ks“ by nič nepovedali). Je pri každom riadku spotreby v m² aj v doterajších definíciách 02 (iba
+  obrazovka, výstup sa nemení – dva testy `pohlad-material` dostali dovetok). Skupina: „Spolu za … · vychádza X € na
+  m²“ zo sumy skupiny (aj s vlastným materiálom) ÷ množstvo práce v m².
+- **Číslo mimo rozsahu** je v Kontrole pred odoslaním aj v paneli Agent cez `suvislostiModulu` (`suvislostiRozsahu`,
+  kľúč `…:mimoRozsahu`) – ako ostatné súvislosti stíši „Ponuka je pripravená“, súhrn pri odoslaní povie „čísla mimo
+  rozsahu“. Nič neblokuje.
+- **Cena z cenníka ako nákup:** riadok ide `inherit` bez `cennikovaCena` a `rabat` (do položky nejdú); obrazovka berie
+  cenník a rabat zo snímky ceny. `poliaCeny` má piaty argument `RezimCenyDefinicie` (boolean alebo definícia) – Správa
+  (náhľad) ho volá s booleanom, pri `cennikAkoNakup` treba predať definíciu.
+- **Marža:** posuvník „marža z predaja 9,09 %“ (naživo, rovnaké percentá ako Správa B4). V spodnej lište ostáva
+  „prirážka 10,0 %“ (1 desatinné miesto – E2E k4) s dovetkom „· marža 9,09 %“; detail riadku a editor režimu ceny majú
+  percentá ako Správa („20 % · 16,67 %“).
+- Číselné pole s rozsahom ukazuje číslo bez zbytočných núl („Hrúbka [5] cm“), ostatné čísla ako doteraz („4,00“).
+- Mimo územia (nutné kvôli kontraktu): `lib/sprava/definicia/texty.ts` – `jednotkaZakladu` volá spoločnú
+  `jednotkaZakladuSpotreby` jadra (aj raster); `components/sprava/konfiguratory/definicia/FormularSpotreby.tsx` – násobok
+  „číslo pri práci“ sa zatiaľ nekreslí (editor doplní B2).

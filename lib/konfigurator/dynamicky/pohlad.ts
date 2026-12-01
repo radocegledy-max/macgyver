@@ -6,7 +6,7 @@
  */
 import { sucetRiadkov, vypocitajModul, vypocitajPolozku } from '@/lib/kalkulacia'
 import { cislo, cisloN, d, D } from '@/lib/kalkulacia/desatinne'
-import { eur, fcislo, fpr, mjL, NB, plural, tvarBalenia } from '@/lib/kalkulacia/format'
+import { eur, fcislo, fpr, mjL, NB, pctKratko, plural, tvarBalenia } from '@/lib/kalkulacia/format'
 import type { Cislo, Miestnost, Polozka, Suma, VypocetMiestnosti, VysledokModulu, VysledokPolozky } from '@/lib/kalkulacia/typy'
 import {
   BEZ_KUSOV,
@@ -60,6 +60,7 @@ import {
   zvolenaVolba,
   zvycajnyPocet,
   zvysokNavrhu,
+  cenaZCennika,
   dlazdiceNaDoplnenie,
   hodnotaPasma,
   jednotkaZakladuSpotreby,
@@ -81,9 +82,13 @@ import {
   zdrojPlochVolieb,
   type HodnotyVyskytu,
   type PraceZdrojov,
+  sumaNaJednotku,
+  sumaSkupinyNaJednotku,
+  zakladSpotreby,
   type RezimCenyDefinicie,
   type VstupGenerovania,
 } from '@/lib/kalkulacia/konfigurator'
+import { vetaMimoVMateriali } from './rozsah'
 import type {
   ObsahZakazky,
   CastRiadku,
@@ -96,11 +101,13 @@ import type {
   Krok,
   Odporucanie,
   ParameterCeny,
+  NavrhCisla,
   ParameterInfo,
   ParameterRezervy,
   PolozkaDefinicie,
   PravidloSpotreby,
   PrepisCeny,
+  RozpisRastra,
   RychlyStart,
   SablonaMiestnosti,
   SnimkaCeny,
@@ -617,6 +624,11 @@ export type CenaPohladu = {
   /** „57,50 € / m²“ – cena po príplatkoch; null bez príplatkov alebo bez ceny */
   poPriplatku: string | null
   mj: string
+  /**
+   * cena z cenníka dodávateľa ako nákup (kolo k25, R3 – interné údaje): „cenník 4,10 € · rabat 10 % → naša 3,69 € ·
+   * predaj 4,06 € (+ 10 %)“; chýba pri definícii bez `cennikAkoNakup`, pri prepise a pri položke bez cenníkovej ceny
+   */
+  zCennika?: string
 }
 
 export function cenaPohladu(z: ZakladPohladu, cena: CenaVyskytu, mj: string): CenaPohladu {
@@ -627,6 +639,8 @@ export function cenaPohladu(z: ZakladPohladu, cena: CenaVyskytu, mj: string): Ce
   const nakup = cena.prepis?.nakupMj ?? cisloN(nakupZoSnimky(snimka))
   const priplatky = cena.priplatky.map((p) => `+ ${fcislo(p.percento, 0, 2)}${NB}% ${p.nazov.toLowerCase()}`)
   const po = priplatky.length > 0 && predajMj !== null ? riadokCeny(cena.katalog, cena.prepis, ceny, z.prirazka, { koeficient: cena.koeficient, predajZCennika: zCennika(z) }).predajMj : null
+  const zc = cenaZCennika(snimka, cena.prepis, z.definicia)
+  const zCennikaText = zc ? textCenyZCennika(zc, predajMj, z.prirazka) : null
   return {
     kluc: cena.kluc,
     zdroj: cena.zdroj,
@@ -640,7 +654,14 @@ export function cenaPohladu(z: ZakladPohladu, cena: CenaVyskytu, mj: string): Ce
     priplatky,
     poPriplatku: po === null ? null : `${eur(po)} / ${mjL(mj)}`,
     mj: mjL(mj),
+    ...(zCennikaText ? { zCennika: zCennikaText } : {}),
   }
+}
+
+/** „cenník 4,10 € · rabat 10 % → naša 3,69 € · predaj 4,06 € (+ 10 %)“ (kolo k25, R3); ceny na 2 – 4 desatinné miesta. */
+export function textCenyZCennika(c: { cennik: Cislo; rabat: Cislo; nasa: Cislo }, predajMj: Cislo | null, prirazka: Cislo): string {
+  const predaj = predajMj === null ? '' : ` · predaj ${cenaMjNaObrazovke(predajMj)} (+${NB}${pctKratko(prirazka)})`
+  return `cenník ${cenaMjNaObrazovke(c.cennik)} · rabat ${pctKratko(c.rabat)} → naša ${cenaMjNaObrazovke(c.nasa)}${predaj}`
 }
 
 /** Súčasť výskytu v editore (prepínač, množstvo × cena, suma alebo „+ 139,20 €“ pri vypnutej). */
@@ -1466,6 +1487,16 @@ export type MoznostiRiadkov = {
 export type SkupinaPohladu = { riadky: RiadokMaterialuPohladu[]; esteSaHodi: EsteSaHodiPohladu[]; rezerva: ParameterRezervy | null }
 
 /**
+ * „vychádza 2,30 € na m²“ pri „Spolu za materiál …“ (kolo k25, R4): presná suma skupiny (aj s vlastným materiálom) ÷
+ * množstvo práce v m²; dlaždica, ktorá nie je skupina materiálu, práca v inej MJ, bez sumy alebo s prácou 0 – null.
+ */
+export function vychadzaSkupiny(suma: Cislo | null, praca: VysledokVyskytu['praca']): string | null {
+  // iba práca v m² (plocha) – „na m“ priečky či „na ks“ by nič nepovedalo
+  const na = suma === null || !praca || mjL(praca.mj) !== 'm²' ? null : sumaSkupinyNaJednotku([suma], praca.mnozstvo)
+  return na === null ? null : `vychádza ${eur(na)} na m²`
+}
+
+/**
  * Skupina materiálu (§6 `SkupinaMaterialu`): uplatnené súčasti (neuplatnené sa nekreslia) – riadky (súčasť, ktorú
  * definícia pridáva, alebo zapnutá „navyše“) a čipy „Ešte sa hodí“ (súčasť, ktorú definícia nepridáva, a je vypnutá).
  * Čísla sú z generátora a enginu (`riadokCeny`), tu sa iba vyberajú a formátujú.
@@ -1515,6 +1546,7 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
     const volbaCeny = parameterCeny === null ? null : zvolenaVolba(hodnoty, parameterCeny)
     const cenaV: CenaVyskytu = { kluc: s.klucCeny, zdroj: s.zdrojCeny, popis: '', katalog: s.katalog, prepis, priplatky: [], koeficient: '1' }
     let ako: AkoPohladu | null = null
+    let naJednotku: string | undefined
     if (pravidlo) {
       const kluc = klucAko(volbaVariantu)
       const stav = vyskyt.sucasti[s.id]?.ako?.[kluc] ?? null
@@ -1532,6 +1564,11 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
         jednotkaSpotreby: pravidlo.delit ? `${jz} na ${pravidlo.jednotka}` : `${pravidlo.jednotka} na ${jz}${zPrace.join('')}`,
         jednotkaBalenia: predvolene.balenie === null || d(predvolene.balenie).eq(1) ? null : `${pravidlo.jednotka} ${V_BALENI[s.mj] ?? 'v balení'}`,
         upravene: pouzite.upravene,
+      }
+      // „vychádza 14,52 € na m²“ (kolo k25, R4): suma riadku (s rezervou a celými baleniami) ÷ základ v m² (plochy)
+      if (s.zapnuta && r.predaj !== null && s.vypocet && jz === 'm²') {
+        const na = sumaNaJednotku(r.predaj, zakladSpotreby(s.vypocet))
+        if (na !== null) naJednotku = `vychádza ${eur(na)} na ${jz}`
       }
     }
     const cip = def.cip === undefined ? null : dl.sucasti.filter((x) => x.cip === def.cip).map((x) => x.id)
@@ -1562,7 +1599,9 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
       cena: cenaPohladu(z, cenaV, s.mj),
       suma: r.predaj === null ? '' : s.zapnuta ? eur(r.predaj) : `+${NB}${eur(r.predaj)}`,
       bezCeny: r.bezCeny,
-      vypocet: s.vypocet ? textVypoctu(s.vypocet, { bezRezervy: !!pravidlo && !pravidlo.rezerva && rezervaParam !== null && d(rezervaPct).gt(0), praca: nazovPrace, zaklad: pravidlo?.zaklad ?? null }) : null,
+      vypocet: s.vypocet
+        ? textVypoctu(s.vypocet, { bezRezervy: !!pravidlo && !pravidlo.rezerva && rezervaParam !== null && d(rezervaPct).gt(0), praca: nazovPrace, zaklad: pravidlo?.zaklad ?? null, ...(naJednotku ? { naJednotku } : {}) })
+        : null,
       variant,
       ako,
     })
@@ -1581,45 +1620,86 @@ export function skupinaPohladu(z: ZakladPohladu, dl: Dlazdica, vyskyt: Vyskyt, v
 
 const VELICINY_TEXT: Readonly<Record<string, string>> = { podlaha: 'podlahu', strop: 'strop', obvod: 'obvod', steny: 'steny', obvodBezDveri: 'obvod' }
 
+/** Voľby vety výpočtu: rezerva, práca, základ pravidla; kolo k25 – „vychádza X € na m²“ (hotový text) na koniec vety. */
+export type MoznostiVypoctu = { bezRezervy: boolean; praca: string; zaklad: ZakladSpotreby | null; naJednotku?: string }
+
 /**
  * Výpočet slovami (§3.4) zo štruktúry generátora: „38,2 m² × 5,5 kg = 210,1 kg + 10 % rezerva → **10 vriec** po
  * 25 kg“, delenie a navyše „3,5 m ÷ 0,6 m + 1 = 6,83 ks → **7 ks**“, viac výskytov s popisom („Kúpeľňa, WC 5,67 m² ×
  * 1,6 kg × 3 mm + Obývačka …“), „· bez rezervy“ pri riadku bez rezervy v skupine s rezervou, poznámka pri výskyte,
  * ktorý sa nedá zrátať, a ručne upravený počet. Komponent iba vykreslí časti. Tú istú vetu skladá aj náhľad v Správe
  * (`nahladSpotreby` – vzorové množstvo); spotreba a balenie na 3 desatinné miesta (presnosť definície).
+ *
+ * Kolo k25: raster po miestnostiach „Obývačka 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m“ (závesy „7 radov × 6 ks po
+ * 0,8 m = 42 ks“), riadok v jednotke spotreby „45 m → 12 ks po 4 m = **48 bm**“, číslo pri práci mimo rozsahu
+ * („· 10 cm je mimo rozsahu práce Poter – overte.“) a „· vychádza 14,52 € na m²“.
  */
-export function textVypoctu(v: VypocetSpotreby, o: { bezRezervy: boolean; praca: string; zaklad: ZakladSpotreby | null }): CastTextu[] {
+export function textVypoctu(v: VypocetSpotreby, o: MoznostiVypoctu): CastTextu[] {
   const c = (x: Cislo) => fcislo(x, 0, 2)
   const c3 = (x: Cislo) => fcislo(x, 0, 3)
   const j = mjL(v.jednotka)
   const viac = v.prispevky.length > 1
+  const raster = o.zaklad?.druh === 'raster' ? o.zaklad : null
+  // raster s jednoduchým pravidlom (1 m na m, bez násobkov): vzorec sú miestnosti
+  const sRozmerom = v.prispevky.flatMap((p) => (p.raster ?? []).filter((x) => !x.bezRozmeru))
+  const poMiestnostiach = raster !== null && sRozmerom.length > 0 && !v.delit && d(v.spotreba).eq(1) && v.prispevky.every((p) => p.nasobky.length === 0 && p.navyse === null)
   const casti = v.prispevky.map((p) => {
+    if (poMiestnostiach && raster && (p.raster ?? []).some((x) => !x.bezRozmeru)) return (p.raster ?? []).filter((x) => !x.bezRozmeru).map((x) => textRastra(x, raster)).join('; ')
     const nasobky = p.nasobky.map((n) => ` × ${c(n.hodnota)}${n.popis ? `${NB}${n.popis}` : ''}`).join('')
     const spotreba = v.delit ? ` ÷ ${c3(v.spotreba)}${NB}${mjL(p.jednotkaZakladu)}` : ` × ${c3(v.spotreba)}${NB}${j}`
     const navyse = p.navyse !== null && d(p.zaklad).gt(0) ? ` + ${c(p.navyse)}` : ''
     return `${viac ? `${p.kde} ` : ''}${c(p.zaklad)}${NB}${mjL(p.jednotkaZakladu)}${v.delit ? `${nasobky}${spotreba}` : `${spotreba}${nasobky}`}${navyse}`
   })
-  const vzorec = casti.join(' + ')
+  const vzorec = casti.join(poMiestnostiach ? '; ' : ' + ')
+  // vzorec rastra už končí „= 45 m“ – medzisúčet iba pri viac miestnostiach
+  const jedenRad = poMiestnostiach && sRozmerom.length === 1
+  const medzisucet = poMiestnostiach ? (jedenRad ? '' : ` · spolu ${c(v.potreba)}${NB}${j}`) : ` = ${c(v.potreba)}${NB}${j}`
   const vysledok = textMnozstvaRiadku(v.mnozstvo, v.mj)
   const out: CastTextu[] = []
   if (v.rucne) {
-    out.push(t(`Upravené ručne na `), t(vysledok, true), t(` · podľa práce ${vzorec} = ${c(v.potreba)}${NB}${j}`))
+    out.push(t(`Upravené ručne na `), t(vysledok, true), t(` · podľa práce ${vzorec}${poMiestnostiach ? medzisucet : ` = ${c(v.potreba)}${NB}${j}`}`))
   } else {
     const rovnake = v.rezerva === null && (v.balenie === null || d(v.balenie).eq(1)) && d(v.potreba).eq(d(v.mnozstvo))
     const rezerva = v.rezerva !== null ? ` + ${c(v.rezerva)}${NB}% rezerva` : ''
-    if (rovnake) out.push(t(`${vzorec} = `), t(vysledok, true))
-    else out.push(t(`${vzorec} = ${c(v.potreba)}${NB}${j}${rezerva} → `), t(vysledok, true))
-    if (v.balenie !== null && !d(v.balenie).eq(1)) out.push(t(` po ${c3(v.balenie)}${NB}${j}`))
+    // riadok v jednotke spotreby (R4): „→ 12 ks po 4 m = 48 bm“
+    const vJednotke = v.balenia !== undefined && v.balenie !== null ? `${textMnozstva(v.balenia, 'ks')} po ${c3(v.balenie)}${NB}${j} = ` : null
+    if (rovnake && poMiestnostiach) {
+      out.push(t(vzorec))
+      if (!jedenRad) out.push(t(' · spolu '), t(vysledok, true))
+    } else if (rovnake) out.push(t(`${vzorec} = `), t(vysledok, true))
+    else out.push(t(`${vzorec}${medzisucet}${rezerva} → ${vJednotke ?? ''}`), t(vysledok, true))
+    if (vJednotke === null && v.balenie !== null && !d(v.balenie).eq(1)) out.push(t(` po ${c3(v.balenie)}${NB}${j}`))
     if (o.bezRezervy) out.push(t(' · bez rezervy'))
   }
+  if (o.naJednotku) out.push(t(` · ${o.naJednotku}`))
+  // číslo pri práci mimo rozsahu (R5) – ráta sa so zadaným, iba upozornenie
+  const mimo = new Set<string>()
+  for (const p of v.prispevky) for (const n of p.nasobky) if (n.mimoRozsahu) mimo.add(vetaMimoVMateriali(n.hodnota, n.popis, o.praca))
+  for (const veta of mimo) out.push(t(` · ${veta}`))
   for (const p of v.prispevky) {
-    if (p.poznamka === 'bezMiestnosti') {
+    const bez = (p.raster ?? []).filter((x) => x.bezRozmeru).map((x) => x.nazov)
+    if (bez.length > 0) out.push(t(` · ${zoznam(bez)} ${bez.length === 1 ? 'nemá' : 'nemajú'} rozmery – ${bez.length === 1 ? 'v nej' : 'v nich'} sa nič neráta.`))
+    else if (p.poznamka === 'bezMiestnosti') {
       const velicina = o.zaklad?.druh === 'miestnosti' ? `${VELICINY_TEXT[o.zaklad.velicina] ?? 'plochu'} ${o.zaklad.vyber?.druh === 'soZnackou' ? 'vybraných ' : ''}miestností` : 'plochu miestností'
       out.push(t(` · ${viac ? `${p.kde}: ` : ''}${o.praca} má zadané vlastné množstvo – ${velicina} nevieme zistiť.`))
     } else if (p.poznamka === 'bezRozmeru') out.push(t(` · ${viac ? `${p.kde}: ` : ''}${o.praca} nemá rozmer – dĺžku nevieme zistiť.`))
     else if (p.poznamka === 'bezHodnoty') out.push(t(` · ${p.kde ? `„${p.kde}“` : 'Voľba práce'} nemá v Správe spotrebu – materiál sa zaň neráta.`))
   }
   return out
+}
+
+/**
+ * Raster jednej miestnosti slovami (kolo k25, R6): „Obývačka 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m“ (dĺžka), „… 9 radov
+ * po 0,5 m“ (rady), „… 7 radov × 6 ks po 0,8 m = 42 ks“ (body); rozmery miestnosti dlhšia × kratšia.
+ */
+function textRastra(x: RozpisRastra, z: Extract<ZakladSpotreby, { druh: 'raster' }>): string {
+  const c = (n: Cislo) => fcislo(n, 0, 2)
+  const [a, b] = d(x.pozdlz).gte(d(x.cez)) ? [x.pozdlz, x.cez] : [x.cez, x.pozdlz]
+  const rady = plural(Number(x.rady), 'rad', 'rady', 'radov')
+  const uvod = `${x.nazov} ${c(a)} × ${c(b)}${NB}m: `
+  if (z.meria === 'body') return `${uvod}${rady} × ${textMnozstva(x.naRad as Cislo, 'ks')} po ${c(z.rozostupBodov as Cislo)}${NB}m = ${textMnozstva(x.hodnota, 'ks')}`
+  if (z.meria === 'rady') return `${uvod}${rady} po ${c(z.rozostup)}${NB}m`
+  return `${uvod}${rady} po ${c(z.rozostup)}${NB}m × ${c(x.pozdlz)}${NB}m = ${c(x.dlzka)}${NB}m`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -3493,7 +3573,30 @@ function vetaPodlaObjemu(
     const n = nazov(navrh.volba)
     return { text: `${s.map(popis).join('; ')} – zvyčajne sa tam dáva ${malym(n)}.${dovetok}`, zmenit: { text: `Zmeniť na ${malym(n)}`, nazovPristupny: `${p.nazov}: zmeniť na ${malym(n)} ${podla}` } }
   }
-  return { text: `${s.map((m) => `${popis(m)} → ${nazov(volbaPodlaPlochy(pravidlo, m, z.vypocet, w) ?? (typeof vyskyt.parametre[p.id] === 'string' ? (vyskyt.parametre[p.id] as Id) : p.predvolena))}`).join('; ')}.${dovetok}`, zmenit: null }
+  // bez čipu (miestnosti z rôznych pásiem alebo miestnosť bez rozmeru): pri každej miestnosti zvolený typ, alebo čo sa tam dáva
+  const raw = vyskyt.parametre[p.id]
+  const aktualna = typeof raw === 'string' ? raw : p.predvolena
+  const veta = (m: Miestnost) => {
+    const v = volbaPodlaPlochy(pravidlo, m, z.vypocet, w) ?? aktualna
+    return v === aktualna ? `${popis(m)} → ${nazov(aktualna)}` : `${popis(m)} – zvyčajne sa tam dáva ${malym(nazov(v))}`
+  }
+  return { text: `${s.map(veta).join('; ')}.${dovetok}`, zmenit: null }
+}
+
+/** Pole „Potrebný výkon na m³“ (kolo k25, R7): hodnota zákazky alebo predvolená, či je upravená a čipy návrhov. */
+export type VykonPohladu = { hodnota: Cislo; predvolene: Cislo; upravene: boolean; navrhy: readonly NavrhCisla[] }
+
+/**
+ * Pole „Potrebný výkon na m³“ raz pre celý konfigurátor – pri kroku, ktorý má vec s pásmami výkonu (definícia s W na
+ * m³); inak null. Hodnota z definície je v poli predvolená, žiadny čip nie je zvolený.
+ */
+export function vykonKroku(z: Pick<ZakladPohladu, 'definicia' | 'konfig'>, krok: Pick<Krok, 'dlazdice' | 'detaily'>): VykonPohladu | null {
+  const def = z.definicia.vykonNaM3
+  if (!def) return null
+  const dlazdice = [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]
+  if (!dlazdice.some((dl) => parameterPodlaPlochy(dl)?.podlaPlochy?.velicina === 'vykon')) return null
+  const hodnota = vykonNaM3Modulu(z.definicia, z.konfig) as Cislo
+  return { hodnota, predvolene: def.predvolene, upravene: !d(hodnota).eq(d(def.predvolene)), navrhy: def.navrhy ?? [] }
 }
 
 // --- väzba na obsah zákazky (U11, J-N6-1 – J-N6-3) ----------------------------------------------------------------
