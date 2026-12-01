@@ -4,7 +4,7 @@
  * Verzie rozpočtu zákazky: zoznam, odoslanie (= uzamknutie), nová verzia (hlboká kópia poslednej), aktivovanie
  * a porovnanie dvoch verzií. Každá funkcia overí prihlásenie, zápis aj právo upravovať.
  */
-import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic } from '@/lib/auth/straz'
 import { eq } from 'drizzle-orm'
 import { after } from 'next/server'
 import { db } from '@/lib/db/klient'
@@ -21,12 +21,13 @@ import { prepocitajZvyklostiPoOdoslani } from './agent/zvyklosti'
 import { sumyZVysledku } from './import'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import { porovnajRozpocty, type PorovnanieVerzii } from './porovnanie'
-import { nastavAktivnu, zapis } from './spolocne'
+import { nastavAktivnu, pouzivatelAkcie, zapis } from './spolocne'
 import type { PrehladVerzie } from './typy'
 
 /** Verzie zákazky (najnovšia prvá) so súčtami z enginu, uzamknutím (kto, kedy) a autorom. */
 export async function zoznamVerzii(zakazkaId: string): Promise<PrehladVerzie[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   if (!jeUuid(zakazkaId)) return []
   return db().transaction(
     async (tx) => {
@@ -101,7 +102,9 @@ export async function vytvorNovuVerziu(zakazkaId: string): Promise<Odpoved<{ ver
 
 /** Aktivuje konkrétnu verziu zákazky (napr. na prezretie staršej, odoslanej). Smie každý prihlásený. */
 export async function aktivujVerziu(verziaId: string): Promise<Odpoved<{ zakazkaId: string; verziaId: string }>> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const prihlaseny = await pouzivatelAkcie()
+  if ('ok' in prihlaseny) return prihlaseny
   if (!jeUuid(verziaId)) return chyba('neexistuje', 'Verzia rozpočtu neexistuje.')
   try {
     const r = await db().query.verziaRozpoctu.findFirst({ columns: { zakazkaId: true }, where: (v, { eq }) => eq(v.id, verziaId) })
@@ -120,7 +123,9 @@ export async function aktivujVerziu(verziaId: string): Promise<Odpoved<{ zakazka
  * sekcie, výmery, zmeny modulov a rozdiel súm modulov a zákazky. Položky sa párujú stabilným kľúčom (`kluc`).
  */
 export async function porovnajVerzie(staraId: string, novaId: string): Promise<Odpoved<{ porovnanie: PorovnanieVerzii }>> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const prihlaseny = await pouzivatelAkcie()
+  if ('ok' in prihlaseny) return prihlaseny
   if (!jeUuid(staraId) || !jeUuid(novaId)) return chyba('neexistuje', 'Verzia rozpočtu neexistuje.')
   try {
     return await db().transaction(

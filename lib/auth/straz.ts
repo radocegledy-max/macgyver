@@ -118,6 +118,20 @@ export async function vyzadujPouzivatela(moznosti: { povolitZmenuHesla?: boolean
   redirect(CESTA_ZMENY_HESLA)
 }
 
+/**
+ * Stráž akcie, ktorá vracia dáta bez `Odpoved` (zoznam, detail): stránka a route handler presmerujú ako
+ * {@link vyzadujPouzivatela}, server action pri skončenom prihlásení vráti `null` a volajúci vráti prázdny výsledok –
+ * výnimka by v prehliadači skončila odpoveďou HTTP 500 (fáza C k24).
+ */
+export async function pouzivatelAleboNic(): Promise<PrihlasenyPouzivatel | null> {
+  try {
+    return await vyzadujPouzivatela()
+  } catch (e) {
+    if (e instanceof ChybaPrihlasenia) return null
+    throw e
+  }
+}
+
 /** Vyžaduje jednu z rol; inak {@link ChybaPristupu}. */
 export async function vyzadujRolu(...roly: [Rola, ...Rola[]]): Promise<PrihlasenyPouzivatel> {
   const pouzivatel = await vyzadujPouzivatela()

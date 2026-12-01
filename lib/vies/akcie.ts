@@ -6,7 +6,8 @@
  * (`lib/vies/obmedzenie.ts`: tabuľka `obmedzenie_pokusov`, kľúč `vies|<id používateľa>`, zdieľajú ju obe inštancie).
  * Do VIES ide iba overované IČ DPH. Výsledok sa tu neukladá – uloží ho formulár spolu so záznamom.
  */
-import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { smieUpravovat } from '@/lib/auth/straz'
+import { pouzivatelAkcie } from '@/lib/data/spolocne'
 import { BEZ_PRAVA, jeVynimkaNext, type Odpoved } from '@/lib/data/odpovede'
 import { db } from '@/lib/db/klient'
 import { zmestiSaOverenie } from './obmedzenie'
@@ -15,7 +16,9 @@ import { HLASKA_LIMIT, HLASKA_NEDOSTUPNE, type VysledokVies } from './typy'
 
 /** Overí IČ DPH vo VIES (platné / neplatné / nedostupné / zlý tvar / limit). */
 export async function overIcDph(icDph: string): Promise<Odpoved<{ vysledok: VysledokVies }>> {
-  const pouzivatel = await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const pouzivatel = await pouzivatelAkcie()
+  if ('ok' in pouzivatel) return pouzivatel
   if (!(await smieUpravovat(pouzivatel))) return BEZ_PRAVA
   if (typeof icDph !== 'string' || icDph.length > 40) return { ok: true, vysledok: { stav: 'zly-tvar', sprava: 'IČ DPH nemá správny tvar – skontrolujte ho.' } }
   try {

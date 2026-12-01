@@ -9,7 +9,7 @@
  */
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { z } from '@/lib/zod'
-import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { stavZakazky, zakazka, zakazkaKlient } from '@/lib/db/schema'
 import { chybaUlozenia, type PrehladHarku, type ProblemImportu } from '@/lib/import'
@@ -29,7 +29,7 @@ import {
   zalozZakazkuZoVzoruDb,
 } from './jadro/zakazky'
 import { importujSubor, klientSchema, novaZakazkaSchema, prvaChyba, sumyZVysledku, type VstupNovejZakazky } from './import'
-import { nastavAktivnu, zapis } from './spolocne'
+import { nastavAktivnu, pouzivatelAkcie, zapis } from './spolocne'
 import { firmyNaVyberDb } from './sprava/firmy'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import type { PrehladZakazky, SumyZakazky } from './typy'
@@ -55,7 +55,8 @@ const zmenyZakazkySchema = z.strictObject({
  * `{ archivovane: true }` = iba archivované zákazky (obnovenie v Prehľade zákaziek).
  */
 export async function zoznamZakaziek({ archivovane = false }: { archivovane?: boolean } = {}): Promise<PrehladZakazky[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   return db().transaction(
     async (tx) => {
       const zakazky = await aktivneZakazky(tx, { archivovane })
@@ -111,7 +112,8 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
  * (`zakazka_klient`, bez migrácie); smie každý prihlásený.
  */
 export async function klientiZakaziek(): Promise<KlientZakazky[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   const riadky = await db()
     .select({
       meno: zakazkaKlient.meno,
@@ -143,7 +145,9 @@ export async function aktivujZakazku(
   zakazkaId: string,
   verziaId: string | null = null,
 ): Promise<Odpoved<{ zakazkaId: string; verziaId: string | null }>> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const prihlaseny = await pouzivatelAkcie()
+  if ('ok' in prihlaseny) return prihlaseny
   if (!jeUuid(zakazkaId) || (verziaId !== null && !jeUuid(verziaId))) {
     return chyba('neexistuje', 'Zákazka neexistuje alebo je archivovaná.')
   }

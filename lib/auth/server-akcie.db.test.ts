@@ -8,7 +8,6 @@ import { relacia } from '../db/schema/index.ts'
 import { vycistiDatabazu } from '../db/testy/pomocky.ts'
 import { HLAVICKA_CESTY, HLAVICKA_SERVER_ACTION } from './cesty.ts'
 import { KONIEC_PRIHLASENIA } from './hlasky.ts'
-import { ChybaPrihlasenia } from './straz.ts'
 import { novaIp, prihlas, zalozTestovacieho } from './testy/pomocky.ts'
 
 /**
@@ -20,9 +19,9 @@ import { novaIp, prihlas, zalozTestovacieho } from './testy/pomocky.ts'
  * ako server action bez platného prihlásenia:
  *
  * - bez cookie, s neplatnou cookie, s cookie zmazanej relácie a s dočasným heslom;
- * - funkcia musí vyhodiť `ChybaPrihlasenia` alebo vrátiť odmietnutie (`ok: false` / `stav: 'chyba'` s vetou
- *   „Prihlásenie skončilo – prihláste sa znova.“, `null`, prázdny zoznam) – nikdy dáta, nikdy presmerovanie ani inú
- *   výnimku;
+ * - funkcia musí vrátiť odmietnutie (`ok: false` / `stav: 'chyba'` s vetou „Prihlásenie skončilo – prihláste sa
+ *   znova.“, `null`, prázdny zoznam) – nikdy dáta, nikdy presmerovanie ani výnimku (výnimka server action = HTTP 500
+ *   v prehliadači; aj `ChybaPrihlasenia` sa má premeniť na odpoveď – `pouzivatelAkcie`, `pouzivatelAleboNic`);
  * - prvý dotaz do DB nesmie prísť pred stráží (stráž číta hlavičky požiadavky – `next/headers`);
  * - po všetkých volaniach je obsah každej tabuľky rovnaký ako pred nimi.
  */
@@ -121,7 +120,7 @@ function akoServerAction(cookie: string | null) {
   if (cookie) stav.hlavicky.set('cookie', cookie)
 }
 
-/** `sprava` = veta odpovede (`Odpoved` / `ChybaAi`), `null` = výnimka `ChybaPrihlasenia` alebo odpoveď bez vety. */
+/** `sprava` = veta odpovede (`Odpoved` / `ChybaAi` / `StavAi`), `null` = odpoveď bez vety (`null`, prázdny zoznam). */
 type Vysledok = { odmietnute: boolean; popis: string; sprava: string | null; strazPrva: boolean; straz: boolean }
 
 /** Zavolá akciu a zhodnotí: odmietla ju stráž skôr, než siahla do DB? */
@@ -138,11 +137,12 @@ async function zavolaj(a: Akcia, vstup: unknown[]): Promise<Vysledok> {
       r === null ||
       r === undefined ||
       (Array.isArray(r) && r.length === 0) ||
-      (typeof o === 'object' && o !== null && (o.ok === false || o.stav === 'chyba'))
+      (typeof o === 'object' && o !== null && (o.ok === false || o.stav === 'chyba' || o.sprava === KONIEC_PRIHLASENIA))
     popis = JSON.stringify(r)?.slice(0, 200) ?? String(r)
     if (typeof o === 'object' && o !== null && typeof o.sprava === 'string') sprava = o.sprava
   } catch (e) {
-    odmietnute = e instanceof ChybaPrihlasenia
+    // výnimka (aj ChybaPrihlasenia) = HTTP 500 v prehliadači – nie je odmietnutie
+    odmietnute = false
     popis = `${(e as Error)?.name}: ${(e as { digest?: string })?.digest ?? (e as Error)?.message}`.slice(0, 200)
   } finally {
     stav.sledovat = false

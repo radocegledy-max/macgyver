@@ -6,7 +6,7 @@
  * Osobné údaje klienta sú iba v `zakazka.klient` (do AuditLogu sa nezapisujú, AI ich nedostane).
  */
 import { eq, sql } from 'drizzle-orm'
-import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { auditLog, firma, pouzivatel, zakazka, zakazkaKlient } from '@/lib/db/schema'
 import { nazovFirmy } from '@/lib/firmy/vstupy'
@@ -137,7 +137,8 @@ async function zmenyZakazkyDb(zakazkaId: string, limit: number): Promise<ZmenaZa
 
 /** Detail zákazky (aj archivovanej); null = neexistuje. */
 export async function detailZakazky(zakazkaId: string, moznosti: { zmien?: number } = {}): Promise<DetailZakazky | null> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return null
   if (!jeUuid(zakazkaId)) return null
   const [riadok] = await db()
     .select({ zakazka, klient: zakazkaKlient, zmenilMeno: pouzivatel.name, firmaNazov: firma.nazov })

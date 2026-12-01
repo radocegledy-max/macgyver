@@ -4,7 +4,7 @@
  * História zmien z AuditLogu (kto, kedy, pole, stará → nová hodnota, zdroj ručne / AI / import, dávka, AI návrh).
  * Smie každý prihlásený.
  */
-import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { historiaModuluDb, historiaPolozkyDb, type ZmenaVHistorii } from './jadro/audit'
 import { jeUuid } from './jadro/prevod'
@@ -14,7 +14,8 @@ export async function historiaPolozky(
   polozkaId: string,
   moznosti: { vsetkyVerzie?: boolean; limit?: number } = {},
 ): Promise<ZmenaVHistorii[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   if (!jeUuid(polozkaId)) return []
   return historiaPolozkyDb(db(), polozkaId, { vsetkyVerzie: moznosti.vsetkyVerzie, limit: obmedz(moznosti.limit) })
 }
@@ -25,7 +26,8 @@ export async function historiaModulu(
   kod: string,
   moznosti: { ajPolozky?: boolean; limit?: number } = {},
 ): Promise<ZmenaVHistorii[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   if (!jeUuid(verziaId) || !/^[a-z0-9-]{1,80}$/.test(kod)) return []
   return historiaModuluDb(db(), verziaId, kod, { ajPolozky: moznosti.ajPolozky, limit: obmedz(moznosti.limit) })
 }
