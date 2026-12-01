@@ -10,11 +10,12 @@ import { describe, expect, it } from 'vitest'
 import { generujModul, type VstupGenerovania } from '@/lib/kalkulacia/konfigurator/generuj'
 import { VYCHODZI_VYPOCET_MIESTNOSTI as V } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, Parameter, Uuid, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
-import type { Miestnost } from '@/lib/kalkulacia/typy'
+import type { Miestnost, Rozpocet } from '@/lib/kalkulacia/typy'
 import { overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
+import { suvislostiPoznamok } from '@/lib/konfigurator/dynamicky/suvislosti'
 import { doplnenaK25, doplnenieK25, idPolozkyK25, KODY_K25, odkazyK25, seedK25, snimkaK25 } from '@/lib/testy/doplnenie-k25'
 import { definiciaK25Material, konfigK25, obyvackaK25, vstupK25Material, vyskytK25 } from '@/lib/testy/jadro-k25'
-import { idKatalogu01, prazdnyKonfig } from '@/lib/testy/konfigurator'
+import { idKatalogu01, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurator'
 import { idKatalogu02, prazdnyKonfig02, vyskyt } from '@/lib/testy/material'
 import { idKatalogu09, ine09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { idKatalogu03, prazdnyKonfig03 } from '@/lib/testy/zdravotechnika'
@@ -276,6 +277,27 @@ describe('03 Zdravotechnika – kúrenie', () => {
     ])
     expect(dlazdica(D03(), 'k25-zalozny').poznamky).toEqual([{ text: expect.stringContaining('Elektroinštalácii') as string, odkaz: { modul: 'elektroinstalacia', text: 'Otvoriť' } }])
     expect(D03().kroky.map((k) => k.id)).toEqual(['rozvody', 'kupelna', 'kuchyna', 'kurenie', 'k25-podlahove', 'zaver'])
+  })
+})
+
+describe('súvislosť na Elektroinštaláciu („elektrika!“)', () => {
+  it('podlahové kúrenie a záložný zdroj bez prívodu v 04: súvislosť s „Otvoriť konfigurátor Elektroinštalácia“; s prívodom mlčí', () => {
+    const d03 = doplnenaK25(K03)
+    const k03 = konfig03({ 'k25-podlahove-kurenie': [vyskyt('p1', { miestnosti: ['m1'] })], 'k25-zalozny': [vyskyt('z1')] })
+    const r = rozpocet01(null)
+    const zaklad = r.moduly[0] as Rozpocet['moduly'][number]
+    const m04 = (polozky: Rozpocet['moduly'][number]['polozky']) => ({ ...zaklad, kod: 'elektroinstalacia', poradie: 4, nazov: 'Elektroinštalácia', konfig: null, polozky })
+    const rozpocet = (polozky: Rozpocet['moduly'][number]['polozky']): Rozpocet => ({ ...r, moduly: [{ ...zaklad, kod: K03, poradie: 3, nazov: 'Zdravotechnika', konfig: k03 }, m04(polozky)] })
+    const s = suvislostiPoznamok(rozpocet([]), { [k03.definiciaId]: d03 }, K03)
+    expect(s.map((x) => [x.text, x.cin])).toEqual([
+      [
+        'V miestnosti Obývačka sú záložný zdroj ku kotlu a podlahové kúrenie, ale v konfigurátore Elektroinštalácia sa elektrický prívod neráta.',
+        { druh: 'odkaz', href: '/modul/elektroinstalacia', text: 'Otvoriť konfigurátor Elektroinštalácia' },
+      ],
+    ])
+    const privod = (predmet: string) => ({ id: predmet, predmet, zapocitana: true }) as unknown as Rozpocet['moduly'][number]['polozky'][number]
+    const s2 = suvislostiPoznamok(rozpocet([privod('Prívod pre podlahové kúrenie'), privod('Zásuvka pre záložný zdroj kotla')]), { [k03.definiciaId]: d03 }, K03)
+    expect(s2).toEqual([])
   })
 })
 

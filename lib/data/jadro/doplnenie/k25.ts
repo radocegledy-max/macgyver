@@ -522,7 +522,10 @@ export const POLOZKY_03: readonly PolozkaDoplnenia[] = [
   ...tvarovky(),
 ]
 
-/** Odkaz na Elektroinštaláciu („elektrika!“) – tichá veta s „Otvoriť“. */
+/**
+ * Odkaz na Elektroinštaláciu („elektrika!“): tichá veta s „Otvoriť“; slovo „prívod“ spustí súvislosť v paneli Agent
+ * a v Kontrole pred odoslaním, kým v Elektroinštalácii nie je prívod pre túto vec (`POTREBY_POZNAMOK`, kolo k22 B6).
+ */
 const ELEKTRIKA = { modul: 'elektroinstalacia', text: 'Otvoriť' }
 
 function plan03(k: OdkazyDoplnenia): PlanDoplnenia {
@@ -563,7 +566,7 @@ function plan03(k: OdkazyDoplnenia): PlanDoplnenia {
     kusova('k25-spustenie', 'Spustenie a napustenie stupačky', 'vodovaha', 'Spustenie a napustenie stupačky', ['Spustenie a napustenie stupačky']),
     kusova('k25-merace', 'Osadenie meračov tepla', 'merac', 'Osadenie pomerového merača tepla', ['Osadenie pomerového merača tepla']),
     kusova('k25-zalozny', 'Záložný zdroj ku kotlu', 'zasuvka', 'Záložný zdroj pre obehové čerpadlo kotla', ['Záložný zdroj pre obehové čerpadlo kotla'], {
-      poznamky: [{ text: 'Záložný zdroj sa zapája do zásuvky pri kotle – elektrinu pridáte v Elektroinštalácii.', odkaz: ELEKTRIKA }],
+      poznamky: [{ text: 'Záložný zdroj potrebuje elektrický prívod (zásuvku pri kotle) – pridáte ho v Elektroinštalácii.', odkaz: ELEKTRIKA }],
     }),
   ]
 
@@ -609,7 +612,7 @@ function plan03(k: OdkazyDoplnenia): PlanDoplnenia {
       }),
     ],
     nazovRiadku: ['Montáž podlahového kúrenia', M],
-    poznamky: [{ text: 'Termoregulácia a termostaty potrebujú elektrinu – prívod k rozdeľovaču pridáte v Elektroinštalácii.', odkaz: ELEKTRIKA }],
+    poznamky: [{ text: 'Termoregulácia a termostaty potrebujú elektrický prívod k rozdeľovaču – pridáte ho v Elektroinštalácii.', odkaz: ELEKTRIKA }],
   })
   const krokPodlahove: Krok = {
     id: 'k25-podlahove',
