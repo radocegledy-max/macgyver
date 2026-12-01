@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { mesiacovZTextu, pocetStarych, poliaSpolocnych, textRabatov, textSpolocnych, textStarychCien, textVlastnych, vPoli, zmenySpolocnych } from './texty'
+import {
+  mesiacovZTextu,
+  pocetStarych,
+  poliaSpolocnych,
+  textRabatov,
+  textSpolocnych,
+  textStarychCien,
+  textUlozeniaSpolocnych,
+  textVlastnych,
+  vetaZadaniaCien,
+  vPoli,
+  zmenaZadaniaCien,
+  zmenySpolocnych,
+} from './texty'
 
 const NB = ' '
 const PRAVIDLA = { predvolenaPrirazka: '0.2', minimalnaPrirazka: null, sadzbaDph: '0.23' }
@@ -56,5 +69,28 @@ describe('Stará cena', () => {
     expect(textStarychCien('', null, 10)).toBe('Upozornenie je vypnuté.')
     expect(textStarychCien('0', null, 10)).toBe('Zadajte počet mesiacov.')
     expect(textStarychCien('6', 1, 640)).toBe(`Dnes by sa to týkalo 1${NB}položky z 640${NB}položiek s cenou.`)
+  })
+})
+
+describe('Cenníkové ceny dodávateľov zadávam (k25 R1)', () => {
+  it('na server ide iba zmenená voľba', () => {
+    expect(zmenaZadaniaCien(false, { zadanieCienSDph: false })).toEqual({})
+    expect(zmenaZadaniaCien(true, { zadanieCienSDph: true })).toEqual({})
+    expect(zmenaZadaniaCien(true, { zadanieCienSDph: false })).toEqual({ zadanieCienSDph: true })
+    expect(zmenaZadaniaCien(false, { zadanieCienSDph: true })).toEqual({ zadanieCienSDph: false })
+  })
+  it('hláška po uložení povie, čo zmena znamená', () => {
+    expect(textUlozeniaSpolocnych({ sadzbaDph: '20' })).toBe('Spoločné prirážky a DPH sú uložené.')
+    expect(textUlozeniaSpolocnych({ zadanieCienSDph: true })).toBe(
+      'Spoločné prirážky a DPH sú uložené. Cenníkové ceny zadávate s DPH – nová cena položky a import ich prepočítajú na ceny bez DPH.',
+    )
+    expect(textUlozeniaSpolocnych({ zadanieCienSDph: false })).toBe('Spoločné prirážky a DPH sú uložené. Cenníkové ceny zadávate bez DPH.')
+  })
+  it('veta pod voľbou s deliteľom uloženej sadzby', () => {
+    expect(vetaZadaniaCien('0.23')).toBe(
+      `Predvolený režim pre novú cenu položky a import – pri každej sa dá prepnúť. Cenník ostáva bez DPH: cenu s DPH aplikácia prepočíta (÷${NB}1,23) a uloží bez DPH. Existujúce ceny sa nemenia.`,
+    )
+    expect(vetaZadaniaCien('0.2')).toContain(`(÷${NB}1,20)`)
+    expect(vetaZadaniaCien('0')).toContain(`(÷${NB}1,00)`)
   })
 })

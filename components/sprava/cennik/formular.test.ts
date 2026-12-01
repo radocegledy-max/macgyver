@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { NahladImportuCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import {
+  cenaSDphFormulara,
+  dovetokCenySDph,
+  obeCeny,
   vetaBuducejCeny,
+  vetaCenySDph,
+  vetaDphImportu,
   zoznamZakaziek,
   chybaPrirazky,
   chybyCeny,
@@ -299,3 +304,62 @@ describe('kolo k24 b-B5 – nová položka s budúcim „Platí od“', () => {
   })
 })
 
+
+describe('kolo k25 R1 – cena s DPH', () => {
+  const f = prazdnaCena('2026-12-01')
+  const nb = (t: string | null) => (t === null ? null : t.replace(/[\u00a0\u202f]/g, ' '))
+
+  it('prázdna cena: „s DPH“ podľa nastavenia (predvolené bez DPH ako doteraz)', () => {
+    expect(f.sDph).toBe(false)
+    expect(prazdnaCena('2026-12-01', 'list', null, true)).toMatchObject({ druh: 'cennik', sDph: true })
+  })
+
+  it('na server ide „s DPH“ iba zapnuté – bez neho vstup ako doteraz', () => {
+    expect(vstupCeny({ ...f, nakupMj: '4,10' })).toEqual({ platnostOd: '2026-12-01', zdrojPopis: '', nakupMj: '4,10' })
+    expect(vstupCeny({ ...f, nakupMj: '4,10', sDph: true })).toEqual({ platnostOd: '2026-12-01', zdrojPopis: '', nakupMj: '4,10', sDph: true })
+    expect(vstupCeny({ ...f, druh: 'cennik', cennikovaCena: '4,10', rabat: '10', sDph: true })).toEqual({ platnostOd: '2026-12-01', zdrojPopis: '', cennikovaCena: '4,10', rabat: '10', sDph: true })
+  })
+
+  it('obe ceny z rozpísaného formulára: 4,10 € s DPH pri 23 % = 3,3333 € bez DPH', () => {
+    expect(cenaSDphFormulara({ ...f, nakupMj: '4,10', sDph: true }, '0.23')).toEqual({ sDph: '4.1', bezDph: '3.3333' })
+    expect(cenaSDphFormulara({ ...f, druh: 'cennik', cennikovaCena: '14,19', sDph: true }, '0.23')).toEqual({ sDph: '14.19', bezDph: '11.5366' })
+    // bez „s DPH“, bez sadzby, bez čísla alebo s nezmyslom nič
+    expect(cenaSDphFormulara({ ...f, nakupMj: '4,10' }, '0.23')).toBeNull()
+    expect(cenaSDphFormulara({ ...f, nakupMj: '4,10', sDph: true }, null)).toBeNull()
+    expect(cenaSDphFormulara({ ...f, sDph: true }, '0.23')).toBeNull()
+    expect(cenaSDphFormulara({ ...f, nakupMj: 'abc', sDph: true }, '0.23')).toBeNull()
+  })
+
+  it('veta „4,10 € s DPH = 3,33 € bez DPH (sadzba 23 % …, uloží sa 3,3333 €)“; presná cena na centy bez „uloží sa“', () => {
+    expect(nb(obeCeny({ sDph: '4.1', bezDph: '3.3333' }))).toBe('4,10 € s DPH = 3,33 € bez DPH')
+    expect(nb(vetaCenySDph({ sDph: '4.1', bezDph: '3.3333' }, '0.23'))).toBe(
+      '4,10 € s DPH = 3,33 € bez DPH (sadzba 23 % z Nastavení firmy, uloží sa 3,3333 €). Ďalej sa ráta s cenou bez DPH.',
+    )
+    expect(nb(dovetokCenySDph({ bezDph: '10' }, '0.23'))).toBe('(sadzba 23 % z Nastavení firmy). Ďalej sa ráta s cenou bez DPH.')
+    expect(nb(dovetokCenySDph({ bezDph: '100' }, '0.2'))).toBe('(sadzba 20 % z Nastavení firmy). Ďalej sa ráta s cenou bez DPH.')
+  })
+
+  it('náhľad predaja ráta s cenou bez DPH (nákup aj cenník); bez sadzby ako doteraz', () => {
+    expect(nahladCeny({ ...f, nakupMj: '12,30', sDph: true }, '0.2', null, '0.23')).toMatchObject({ nakupMj: '10', predajMj: '12' })
+    expect(nahladCeny({ ...f, druh: 'cennik', cennikovaCena: '12,30', rabat: '10', sDph: true }, '0.2', null, '0.23')).toMatchObject({ rezim: 'list', nakupMj: '9', predajMj: '10' })
+    expect(nahladCeny({ ...f, nakupMj: '12,30', sDph: true }, '0.2')).toMatchObject({ nakupMj: '12.3' })
+    expect(nahladCeny({ ...f, nakupMj: '12,30' }, '0.2', null, '0.23')).toMatchObject({ nakupMj: '12.3' })
+  })
+
+  it('náhľad importu: obe ceny pri prvých riadkoch, ďalšie počtom; export z aplikácie; bez riadkov s DPH nič', () => {
+    expect(vetaDphImportu(undefined)).toBeNull()
+    expect(vetaDphImportu({ sadzba: '0.23', pocet: 0, priklady: [], zExportu: false })).toBeNull()
+    expect(vetaDphImportu({ sadzba: '0.23', pocet: 0, priklady: [], zExportu: true })).toBe('Súbor je export z aplikácie – ceny v ňom sú bez DPH a neprepočítajú sa.')
+    const priklady = [
+      { riadok: 2, nazov: 'Baumit Estrich', sDph: '4.1', bezDph: '3.3333' },
+      { riadok: 3, nazov: 'Nivelák', sDph: '14.19', bezDph: '11.5366' },
+    ]
+    expect(nb(vetaDphImportu({ sadzba: '0.23', pocet: 2, priklady, zExportu: false }))).toBe(
+      '2 riadky majú ceny s DPH – uložia sa bez DPH (÷ 1,23): Baumit Estrich: 4,10 € s DPH = 3,33 € bez DPH; Nivelák: 14,19 € s DPH = 11,54 € bez DPH.',
+    )
+    expect(nb(vetaDphImportu({ sadzba: '0.2', pocet: 7, priklady: priklady.slice(0, 1), zExportu: false }))).toBe(
+      '7 riadkov má ceny s DPH – uložia sa bez DPH (÷ 1,20): Baumit Estrich: 4,10 € s DPH = 3,33 € bez DPH a 6 ďalších riadkov.',
+    )
+    expect(nb(vetaDphImportu({ sadzba: '0.23', pocet: 1, priklady: priklady.slice(0, 1), zExportu: false }))).toMatch(/^1 riadok má ceny s DPH/)
+  })
+})

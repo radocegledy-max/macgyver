@@ -6,10 +6,11 @@
 import { cenaZmenenaOPercento, POLIA_UDAJOV_CENNIKA, predajCennika, type PoleUdajaCennika, type PredajCennika, type RezimCennika, type ZakladCeny } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { cenaBezDph, delitelDph } from '@/lib/kalkulacia/dph-cennika'
 import { eur, fcislo, fd, fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { upravitelnePolia } from '@/lib/konfigurator/udaje'
-import type { NahladImportuCennika, PolozkaCennika, PredajZoSuboruImportu, RiadokImportuNovy, RozpracovanaZakazka, VysledokImportuCennika, VysledokVrateniaCennika } from '@/lib/sprava/typy'
+import type { DphImportu, NahladImportuCennika, PolozkaCennika, PredajZoSuboruImportu, RiadokImportuNovy, RozpracovanaZakazka, VysledokImportuCennika, VysledokVrateniaCennika } from '@/lib/sprava/typy'
 import {
   cisloZTextu,
   novaCenaSchema,
@@ -207,11 +208,16 @@ export type FormularCeny = {
   /** `YYYY-MM-DD` (pole dátumu) */
   platnostOd: string
   zdrojPopis: string
+  /** zadaná cena (nákup aj cenníková) je s DPH – uloží sa bez DPH (kolo k25 R1); predvolené podľa Nastavení */
+  sDph: boolean
 }
 
-/** Prázdna nová cena s platnosťou od dnes; druh podľa doterajšieho režimu (cenník s rabatom ostane cenníkom). */
-export function prazdnaCena(dnes: string, rezim: RezimCennika = 'inherit', rabat: Cislo | null = null): FormularCeny {
-  return { druh: rezim === 'list' ? 'cennik' : 'nakup', nakupMj: '', cennikovaCena: '', rabat: rabat === null ? '' : prirazkaVPoli(rabat), platnostOd: dnes, zdrojPopis: '' }
+/**
+ * Prázdna nová cena s platnosťou od dnes; druh podľa doterajšieho režimu (cenník s rabatom ostane cenníkom), „s DPH“
+ * podľa nastavenia „Cenníkové ceny dodávateľov zadávam“ (kolo k25 R1).
+ */
+export function prazdnaCena(dnes: string, rezim: RezimCennika = 'inherit', rabat: Cislo | null = null, sDph = false): FormularCeny {
+  return { druh: rezim === 'list' ? 'cennik' : 'nakup', nakupMj: '', cennikovaCena: '', rabat: rabat === null ? '' : prirazkaVPoli(rabat), platnostOd: dnes, zdrojPopis: '', sDph }
 }
 
 /**
@@ -233,7 +239,8 @@ export function maCenu(f: FormularCeny): boolean {
 }
 
 export function vstupCeny(f: FormularCeny): VstupNovejCeny {
-  const spolocne = { platnostOd: f.platnostOd, zdrojPopis: f.zdrojPopis }
+  // „s DPH“ ide na server iba zapnuté – server cenu prepočíta sadzbou z Nastavení (k25 R1)
+  const spolocne = { platnostOd: f.platnostOd, zdrojPopis: f.zdrojPopis, ...(f.sDph ? { sDph: true } : {}) }
   return f.druh === 'nakup' ? { ...spolocne, nakupMj: f.nakupMj } : { ...spolocne, cennikovaCena: f.cennikovaCena, rabat: f.rabat }
 }
 
@@ -251,19 +258,51 @@ export function chybyCeny(f: FormularCeny): ChybyFormulara {
 }
 
 /**
- * Predaj a nákup / MJ z rozpísanej ceny pri prirážke konfigurátora (počíta engine); pri položke s vlastnou prirážkou
- * (`vlastna`) nákup × (1 + vlastná) – nová nákupná cena ju zachová; neúplná cena → null.
+ * Cena zadaná s DPH v rozpísanom formulári (kolo k25 R1): zadaná suma a cena bez DPH, ktorá sa uloží (sadzba DPH
+ * z Nastavení, `cenaBezDph` – presnosť cenníka). Bez „s DPH“, bez sadzby alebo neplatné číslo → null.
  */
-export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | null = null): PredajCennika | null {
+export function cenaSDphFormulara(f: FormularCeny, sadzba: Cislo | null): { sDph: Cislo; bezDph: Cislo } | null {
+  if (!f.sDph || sadzba === null) return null
+  const v = cisloZTextu(f.druh === 'nakup' ? f.nakupMj : f.cennikovaCena, 'cena')
+  if (!v.ok || v.hodnota === null) return null
+  return { sDph: v.hodnota, bezDph: cenaBezDph(v.hodnota, sadzba) }
+}
+
+/** Obe ceny (kolo k25 R1): „4,10 € s DPH = 3,33 € bez DPH“. */
+export function obeCeny(c: { sDph: Cislo; bezDph: Cislo }): string {
+  return `${eur(c.sDph)} s DPH = ${eur(c.bezDph)} bez DPH`
+}
+
+/**
+ * Dovetok vety pri cene s DPH (kolo k25 R1, ukážka): „(sadzba 23 % z Nastavení firmy, uloží sa 3,3333 €). Ďalej sa
+ * ráta s cenou bez DPH.“ – „uloží sa“ iba keď sa cena na 4 miesta líši od zobrazenej na centy.
+ */
+export function dovetokCenySDph(c: { bezDph: Cislo }, sadzba: Cislo): string {
+  const presna = fpr(c.bezDph) === fcislo(c.bezDph, 2, 2) ? '' : `, uloží sa ${fpr(c.bezDph)}${NB}€`
+  return `(sadzba ${prirazkaVPoli(sadzba)}${NB}% z Nastavení firmy${presna}). Ďalej sa ráta s cenou bez DPH.`
+}
+
+/** Celá veta pri cene s DPH: „4,10 € s DPH = 3,33 € bez DPH (sadzba 23 % z Nastavení firmy, uloží sa 3,3333 €). …“ */
+export function vetaCenySDph(c: { sDph: Cislo; bezDph: Cislo }, sadzba: Cislo): string {
+  return `${obeCeny(c)} ${dovetokCenySDph(c, sadzba)}`
+}
+
+/**
+ * Predaj a nákup / MJ z rozpísanej ceny pri prirážke konfigurátora (počíta engine); pri položke s vlastnou prirážkou
+ * (`vlastna`) nákup × (1 + vlastná) – nová nákupná cena ju zachová; cena s DPH (k25 R1) sa najprv prepočíta na cenu
+ * bez DPH (`sadzba` z Nastavení); neúplná cena → null.
+ */
+export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | null = null, sadzba: Cislo | null = null): PredajCennika | null {
+  const bezDph = (x: Cislo) => (f.sDph && sadzba !== null ? cenaBezDph(x, sadzba) : x)
   if (f.druh === 'nakup') {
     const n = cisloZTextu(f.nakupMj, 'cena')
     if (!n.ok || n.hodnota === null) return null
-    return predajPolozkyCennika({ nakupMj: n.hodnota, cennikovaCena: null, rabat: null }, { prirazka, vlastnaPrirazka: vlastna })
+    return predajPolozkyCennika({ nakupMj: bezDph(n.hodnota), cennikovaCena: null, rabat: null }, { prirazka, vlastnaPrirazka: vlastna })
   }
   const c = cisloZTextu(f.cennikovaCena, 'cena')
   const r = podielZPercent(f.rabat, 100)
   if (!c.ok || c.hodnota === null || !r.ok) return null
-  return predajCennika({ nakupMj: null, cennikovaCena: c.hodnota, rabat: r.hodnota }, prirazka)
+  return predajCennika({ nakupMj: null, cennikovaCena: bezDph(c.hodnota), rabat: r.hodnota }, prirazka)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -415,6 +454,20 @@ export function vetaPredajaZoSuboru(riadky: readonly PredajZoSuboruImportu[] | u
   const priklady = riadky.slice(0, MAX).map((r) => `${r.nazov}: v súbore ${eurImportu(r.vSubore)}, bude ${r.bude === null ? 'bez ceny' : eurImportu(r.bude)}`)
   const dalsie = riadky.length > MAX ? ` a ${plural(riadky.length - MAX, 'ďalší riadok', 'ďalšie riadky', 'ďalších riadkov')}` : ''
   return `Predaj sa počíta z nákupu a prirážky – stĺpec Predaj / MJ sa neimportuje (${priklady.join('; ')}${dalsie}).`
+}
+
+/**
+ * Ceny s DPH v náhľade importu (kolo k25 R1): „2 riadky majú ceny s DPH – uložia sa bez DPH (÷ 1,23): Baumit Estrich:
+ * 4,10 € s DPH = 3,33 € bez DPH; …“ – obe ceny pri prvých riadkoch, ďalšie počtom. Export z aplikácie (voľba „s DPH“ sa
+ * neuplatní) to povie; bez riadkov s DPH → null.
+ */
+export function vetaDphImportu(dph: DphImportu | undefined): string | null {
+  if (!dph) return null
+  if (dph.zExportu) return 'Súbor je export z aplikácie – ceny v ňom sú bez DPH a neprepočítajú sa.'
+  if (dph.pocet === 0) return null
+  const priklady = dph.priklady.map((p) => `${p.nazov}: ${eur(p.sDph)} s DPH = ${eur(p.bezDph)} bez DPH`)
+  const dalsie = dph.pocet > dph.priklady.length ? ` a ${plural(dph.pocet - dph.priklady.length, 'ďalší riadok', 'ďalšie riadky', 'ďalších riadkov')}` : ''
+  return `${plural(dph.pocet, 'riadok má', 'riadky majú', 'riadkov má')} ceny s DPH – uložia sa bez DPH (÷${NB}${fcislo(delitelDph(dph.sadzba), 2, 4)}): ${priklady.join('; ')}${dalsie}.`
 }
 
 /**

@@ -25,7 +25,11 @@
  *   (`premenovania`), bez voľby ostáva nová položka; pri použití s voľbou (`premenovat` = čísla riadkov) sa existujúca
  *   položka premenuje a zmeny riadku (cena …) sa zapíšu k nej – dlaždice, ktoré ju používajú, ju používajú ďalej;
  * - riadok s cenníkovou cenou bez rabatu (stĺpec chýba alebo je prázdny) dostane **predvolený rabat dodávateľa**
- *   (dodávateľ zo stĺpca, inak dodávateľ položky), ak ho dodávateľ má – náhľad to pri riadku vypíše.
+ *   (dodávateľ zo stĺpca, inak dodávateľ položky), ak ho dodávateľ má – náhľad to pri riadku vypíše;
+ * - **ceny s DPH** (kolo k25 R1): pri voľbe „Ceny v súbore sú s DPH“ (`moznosti.sDph`) alebo „áno“ v stĺpci „S DPH“
+ *   (má prednosť, prázdna bunka = podľa voľby) sa nákup aj cenníková cena riadku prepočítajú sadzbou DPH z Nastavení
+ *   na cenu bez DPH (`cenaBezDph`) – cenník je bez DPH; export z aplikácie (stĺpce iba z exportu) bez stĺpca „S DPH“
+ *   je bez DPH. Náhľad ukáže obe ceny pri prvých riadkoch (`dph`).
  *
  * Náhľad (nové / zmenené s rozdielom / bez zmeny / chybné s dôvodom) nič neukladá; použitie prepočíta plán, porovná
  * odtlačok s náhľadom a zapíše všetko v jednej transakcii volajúceho. Bez kontroly oprávnení.
@@ -37,13 +41,15 @@ import { aktualnaCena, dnesnyDatum, predajCennika, rovnakaCena, rovnakaMj, type 
 import { POLIA_UDAJOV_CENNIKA } from '@/lib/cennik/polozka'
 import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
-import { dodavatel, katalogCena, katalogPolozka, mernaJednotka, sablonaSekcie } from '@/lib/db/schema'
+import { dodavatel, katalogCena, katalogPolozka, mernaJednotka, nastavenia, sablonaSekcie } from '@/lib/db/schema'
 import type { Cislo } from '@/lib/kalkulacia'
 import { fcislo, fd, fpr, norm, pct, plural } from '@/lib/kalkulacia/format'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
+import { cenaBezDphN } from '@/lib/kalkulacia/dph-cennika'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
 import type {
+  DphImportu,
   NahladImportuCennika,
   PolozkaCennika,
   PredajZoSuboruImportu,
@@ -56,7 +62,7 @@ import type {
 } from '@/lib/sprava/typy'
 import { cisloZTextu, datumZTextu, podielZPercent, type FilterCennika, type ZmenyPolozkyCennika } from '@/lib/sprava/vstupy'
 import { ChybaDat } from '../jadro/zakazky'
-import { archivujPolozkyCennikaDb, modulySPredajomZCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZaznamCeny } from './cennik'
+import { archivujPolozkyCennikaDb, modulySPredajomZCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZadanaSDph, type ZaznamCeny } from './cennik'
 import { zalozDodavatelaDb } from './dodavatelia'
 import { kanon, prirazkyModulov } from './spolocne'
 import { casDavkyDb, rozpracovaneZakazkyDb } from './vratenie'
@@ -123,8 +129,17 @@ const jeUkazka = (kod: string | null) => kod !== null && kod.toUpperCase().start
 
 const klucHlavicky = (text: string) => norm(text).replace(/[^a-z0-9]+/g, ' ').trim()
 
-const HLAVICKY = new Map<string, KlucStlpca>(
-  STLPCE_CENNIKA.flatMap((s) => [s.hlavicka, ...(s.aliasy ?? [])].map((h) => [klucHlavicky(h), s.kluc] as const)),
+/** Stĺpce, ktoré import spozná: stĺpce exportu a stĺpec „S DPH“ (iba import – cenník aj export sú bez DPH). */
+type KlucImportu = KlucStlpca | 'sDph'
+
+/**
+ * Stĺpec „S DPH“ (áno / nie) – ceny v riadku sú s DPH a uložia sa bez DPH (kolo k25 R1). Má prednosť pred voľbou
+ * „Ceny v súbore sú s DPH“; prázdna bunka = podľa voľby. Export ho nemá (ceny cenníka sú bez DPH).
+ */
+export const STLPEC_S_DPH = { kluc: 'sDph', hlavicka: 'S DPH', aliasy: ['Cena je s DPH', 'Ceny sú s DPH'] } as const
+
+const HLAVICKY = new Map<string, KlucImportu>(
+  [...STLPCE_CENNIKA, STLPEC_S_DPH].flatMap((s) => [s.hlavicka, ...(s.aliasy ?? [])].map((h) => [klucHlavicky(h), s.kluc] as const)),
 )
 const IBA_EXPORT = new Set(STLPCE_IBA_EXPORT.map(klucHlavicky))
 
@@ -360,6 +375,12 @@ type KandidatPremenovania = { riadok: number; modulKod: string; sekcia: string; 
 
 const PRAVDA = new Set(['ano', 'a', 'true', '1', 'x', 'yes', 'aktivna', 'aktivny'])
 const NEPRAVDA = new Set(['nie', 'n', 'false', '0', 'no', 'archivovana', 'neaktivna'])
+/** Stĺpec „S DPH“: áno / nie, aj „s DPH“ / „bez DPH“ (kolo k25 R1). */
+const S_DPH = new Set([...PRAVDA, 's dph'])
+const BEZ_DPH = new Set([...NEPRAVDA, 'bez dph'])
+
+/** Koľko riadkov s cenou s DPH ukáže náhľad s oboma cenami (zvyšok počtom). */
+const PRIKLADOV_DPH = 3
 
 /** Názov dodávateľa na párovanie: orezaný, jedna medzera, malými písmenami. */
 const klucDodavatela = (nazov: string) => nazov.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -383,10 +404,14 @@ export function chybaCisla(stlpec: string, text: string, druh: 'cena' | 'mnozstv
   return druh === 'cena' ? `${stlpec}: „${text}“ nie je cena – napíšte číslo, napríklad 12,50.` : `${stlpec}: „${text}“ nie je množstvo – napíšte číslo, napríklad 2.`
 }
 
-/** Plán importu nad aktuálnym stavom cenníka (nič nezapisuje). */
-export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, datum: string = dnesnyDatum()): Promise<PlanImportu> {
+/**
+ * Plán importu nad aktuálnym stavom cenníka (nič nezapisuje). `moznosti.sDph` = voľba „Ceny v súbore sú s DPH“ (kolo
+ * k25 R1): ceny riadkov (nákup aj cenníková) sa prepočítajú sadzbou DPH z Nastavení na ceny bez DPH; stĺpec „S DPH“
+ * má prednosť, export z aplikácie bez neho je bez DPH.
+ */
+export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, datum: string = dnesnyDatum(), moznosti: { sDph?: boolean } = {}): Promise<PlanImportu> {
   // stĺpce
-  const indexy = new Map<KlucStlpca, number>()
+  const indexy = new Map<KlucImportu, number>()
   const rozpoznane: string[] = []
   const ignorovane: string[] = []
   t.hlavicka.forEach((h, i) => {
@@ -397,8 +422,15 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       rozpoznane.push(h)
     } else if (!IBA_EXPORT.has(klucHlavicky(h))) ignorovane.push(h)
   })
-  const ma = (k: KlucStlpca) => indexy.has(k)
-  const bunka = (r: RiadokSuboru, k: KlucStlpca) => (indexy.has(k) ? (r.bunky[indexy.get(k) as number] ?? '').trim() : '')
+  const ma = (k: KlucImportu) => indexy.has(k)
+  const bunka = (r: RiadokSuboru, k: KlucImportu) => (indexy.has(k) ? (r.bunky[indexy.get(k) as number] ?? '').trim() : '')
+  // ceny s DPH (k25 R1): stĺpec „S DPH“ má prednosť pred voľbou; export z aplikácie (má stĺpce iba z exportu, napr.
+  // „Predaj / MJ“) bez neho je bez DPH – opätovný import exportu ceny neprepočíta
+  const zExportu = !ma('sDph') && t.hlavicka.some((h) => IBA_EXPORT.has(klucHlavicky(h)))
+  const sDphVolba = moznosti.sDph === true && !zExportu
+  const sadzbaDph = moznosti.sDph === true || ma('sDph') ? await sadzbaDphDb(tx) : null
+  const prikladyDph: DphImportu['priklady'] = []
+  let pocetSDph = 0
   // „Predaj / MJ“ zo súboru sa neimportuje – náhľad ho iba porovná s predajom, ktorý vznikne (k23 b-B1)
   const iPredaja = t.hlavicka.findIndex((h) => klucHlavicky(h) === klucHlavicky('Predaj / MJ'))
   const predajZoSuboru = (r: RiadokSuboru): Cislo | null => {
@@ -530,8 +562,12 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       if (!v.ok) problemy.push(chybaCisla(POPIS_POLA[k] ?? k, bunka(r, k), k === 'predvoleneMnozstvo' ? 'mnozstvo' : 'cena'))
       return v.ok ? v.hodnota : null
     }
-    const nakupMj = cislo('nakupMj')
-    const cennikovaCena = cislo('cennikovaCena')
+    // ceny tak, ako sú v súbore (pri „s DPH“ sa nižšie prepočítajú na ceny bez DPH)
+    const nakupZoSuboru = cislo('nakupMj')
+    const cennikZoSuboru = cislo('cennikovaCena')
+    const textSDph = norm(bunka(r, 'sDph')).trim()
+    const sDph = !ma('sDph') || textSDph === '' ? sDphVolba : S_DPH.has(textSDph) ? true : BEZ_DPH.has(textSDph) ? false : undefined
+    if (sDph === undefined) problemy.push(`S DPH „${bunka(r, 'sDph')}“ – napíšte áno alebo nie (či sú ceny v riadku s DPH).`)
     const predvoleneMnozstvo = cislo('predvoleneMnozstvo')
     if (predvoleneMnozstvo !== null && d(predvoleneMnozstvo).isZero()) problemy.push('Predvolené množstvo musí byť väčšie ako 0 (prázdne = 1).')
     const rabatV = podielZPercent(bunka(r, 'rabat'), 100)
@@ -582,6 +618,17 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       nd.pocetRiadkov += 1
       noviDodavatelia.set(novyDodavatel, nd)
     }
+    // ceny s DPH → bez DPH sadzbou z Nastavení (k25 R1); do auditu ide aj cena zo súboru a sadzba
+    const zadanaSDph: ZadanaSDph | undefined =
+      sDph === true && sadzbaDph !== null && (nakupZoSuboru !== null || cennikZoSuboru !== null) ? { sadzba: sadzbaDph, nakupMj: nakupZoSuboru, cennikovaCena: cennikZoSuboru } : undefined
+    const nakupMj = zadanaSDph ? cenaBezDphN(nakupZoSuboru, zadanaSDph.sadzba) : nakupZoSuboru
+    const cennikovaCena = zadanaSDph ? cenaBezDphN(cennikZoSuboru, zadanaSDph.sadzba) : cennikZoSuboru
+    if (zadanaSDph) {
+      pocetSDph += 1
+      if (prikladyDph.length < PRIKLADOV_DPH) {
+        prikladyDph.push({ riadok: r.riadok, nazov, sDph: (cennikZoSuboru ?? nakupZoSuboru) as Cislo, bezDph: (cennikovaCena ?? nakupMj) as Cislo })
+      }
+    }
     if (ma('mj') && mjText !== '' && !mj.some((x) => rovnakaMj(x, mjText))) upozornenia.push(`MJ „${mjText}“ nie je v číselníku merných jednotiek.`)
     const cielModul = modulKod ?? polozka?.modulKod ?? null
     if (ma('sekcia') && sekcia !== '' && cielModul && !sablonaPodla.has(`${cielModul}\u0000${klucSekcie(sekcia)}`)) {
@@ -630,6 +677,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         platnostOd: platiOd,
         zdrojPopis: '',
         dodavatelId,
+        ...(zadanaSDph ? { sDph: zadanaSDph } : {}),
       })
 
       if (!polozka) {
@@ -772,9 +820,17 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       noviDodavatelia: novi.map((d) => ({ nazov: d.nazov, pocetRiadkov: d.pocetRiadkov })).sort((a, b) => a.nazov.localeCompare(b.nazov, 'sk')),
       ukazky,
       predajZoSuboru: predajeZoSuboru,
+      ...(sadzbaDph !== null ? { dph: { sadzba: sadzbaDph, pocet: pocetSDph, priklady: prikladyDph, zExportu: zExportu && moznosti.sDph === true } } : {}),
     },
     odtlacok,
   }
+}
+
+/** Sadzba DPH z Nastavení (podiel) – prepočet cien s DPH v importe (k25 R1). */
+async function sadzbaDphDb(tx: DbAleboTransakcia): Promise<Cislo> {
+  const [n] = await tx.select({ sadzba: nastavenia.predvolenaSadzbaDph }).from(nastavenia).where(eq(nastavenia.id, 1))
+  if (!n) throw new ChybaDat('neexistuje', 'Nastavenia chýbajú. Spustite migrácie databázy.')
+  return kanon(n.sadzba) as Cislo
 }
 
 /**

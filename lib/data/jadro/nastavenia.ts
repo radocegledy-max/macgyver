@@ -21,7 +21,10 @@ type RiadokNastaveni = typeof nastavenia.$inferSelect
 
 /** Polia, ktoré obrazovky Správy (Ceny a prirážky, AI) v Nastaveniach menia. */
 export type ZmenyNastaveni = Partial<
-  Pick<RiadokNastaveni, 'predvolenaSadzbaDph' | 'predvolenaPrirazka' | 'minimalnaPrirazka' | 'aiZapnute' | 'aiDennyLimitTokenov' | 'aiDennyLimitNakladovUsd' | 'staraCenaMesiacov'>
+  Pick<
+    RiadokNastaveni,
+    'predvolenaSadzbaDph' | 'predvolenaPrirazka' | 'minimalnaPrirazka' | 'aiZapnute' | 'aiDennyLimitTokenov' | 'aiDennyLimitNakladovUsd' | 'staraCenaMesiacov' | 'zadanieCienSDph'
+  >
 >
 
 const CISELNE = new Set(['predvolenaSadzbaDph', 'predvolenaPrirazka', 'minimalnaPrirazka', 'aiDennyLimitNakladovUsd'])
