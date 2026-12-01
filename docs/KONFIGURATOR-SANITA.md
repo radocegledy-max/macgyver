@@ -649,3 +649,9 @@ Definičný balík D1 (kolo k17, vetva `k17-d1`): definícia `lib/data/jadro/def
 
 Postavené a zlúčené v kole k17 (28. 11. 2026) – definícia, naplnenie, obrazovka, Správa a agent podľa tohto návrhu
 s odchýlkami vyššie a v `docs/KOLO-K17.md`; zhrnutie kola, čo je odložené (K9) a merania: `docs/ODCHYLKY.md` „Kolo k17“.
+
+## § Kolo k25 – dĺžka žľabu
+
+Doplnenie k25 (`docs/KOLO-K25.md` R9) pridá pri sprchovom kúte parameter **Dĺžka žľabu 70 / 80 / 90 cm** (bez predvolenej
+voľby) a riadky Podlahový žľab a Rošt podľa dĺžky (cena „príklad“ 125 / 140 / 155 € a 31 / 35 / 39 €); bez zvolenej dĺžky
+ostávajú dnešné riadky žľabu a roštu. Nová revízia 09 je pre staré vydanie (k24) čitateľná – návrat ju nevracia.

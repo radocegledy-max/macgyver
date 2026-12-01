@@ -7,12 +7,82 @@ k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skri
 (Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21, štvrtý prechod očami (celá zákazka
 od nuly – skripty v inej zákazke, verzie, editor bez predoznačenia, klimatizácia) kolo k22, piaty prechod očami (mimo
 stola a za správcu – bez signálu, dvaja naraz, ceny v zákazke, Vrátiť v Správe) kolo k23, šiesty prechod očami (nový
-človek a správca do hĺbky – koniec prihlásenia, vzor firmy, dve kúpeľne, editor bez predvolieb, sekcie) kolo k24.** Inak
+človek a správca do hĺbky – koniec prihlásenia, vzor firmy, dve kúpeľne, editor bez predvolieb, sekcie) kolo k24,
+materiál zo spotreby, ceny dodávateľa s DPH a kúrenie z výkonu (pripomienky zadávateľa) kolo k25.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k25 – materiál zo spotreby, ceny dodávateľa a kúrenie (pripomienky zadávateľa, 1. 12. 2026)
+
+**Prečo:** zadávateľ 1. 12. 2026 poslal pripomienky „Stavebné práce a inštalácie“ – ako ráta rozpočtár suché zmesi zo
+spotreby na celé vrecia s cenníkovou a „našou“ cenou a maržou, priečky Ytong / Porfix, SDK strop rastrom, radiátor
+z výkonu, podlahové kúrenie a sprchový žľab. Rozhodnutia R1 – R10, balíky B1 (jadro a obrazovka zákazky), B2 (editor),
+B3 (doplnenie obsahu), B4 (ceny s DPH a marža v Správe), ich odchýlky a fáza C: `docs/KOLO-K25.md`.
+
+**Čo platí teraz:**
+
+- **Ceny s DPH (R1, B4):** cenník ostáva bez DPH; nastavenie „Cenníkové ceny dodávateľov zadávam: bez / s DPH“ (migrácia
+  0018, predvolené bez DPH), prepínač pri cene položky a voľba / stĺpec „S DPH“ pri importe prepočítajú sadzbou
+  z Nastavení na 4 desatinné miesta („4,10 € s DPH = 3,33 € bez DPH …“); História zmien „zadané 4,10 € s DPH“.
+- **Marža (R2):** pri každej prirážke (Správa, posuvník v zákazke, lišta, detail riadku) aj marža z predaja („prirážka
+  25 % · marža 20 %“); zadávanie marže namiesto prirážky sa nerobí.
+- **Jadro a zákazka (R3 – R7, B1):** cena z cenníka ako nákup (`cennikAkoNakup` – „cenník 3,3333 € · rabat 10 % → naša
+  3,00 € · predaj 3,30 € (+ 10 %)“), riadok v jednotke spotreby z celých balení (`riadokV`), číslo pri práci s rozsahom
+  a návrhmi (mimo rozsahu veta a bod v Kontrole, nič neblokuje), raster SDK z rozmerov miestnosti, pásma objemu a výkonu
+  s „Potrebný výkon na m³“ v zákazke a „Zmeniť na …“, „vychádza X € na m²“.
+- **Editor (B2, R8):** všetky nové polia, „Ďalšie možnosti“ pri každej dlaždici (kde ich jadro ráta), náhľad vety jadrom
+  (raster na miestnosti 5 × 4 m), box „Cena z cenníka dodávateľa“ a „Potrebný výkon na m³“.
+- **Doplnenie (R9, B3):** `db:napln-spravu` doplní do aktívnej revízie 01 / 02 / 03 / 09 obsah z pripomienok (iba pridá,
+  hodnoty zo zoznamu iba kým sa rovnajú seedu, zmazané správcom nevráti); revízia, ktorú používa zákazka, sa nemení.
+- **Šev (fáza C):** cenník v Správe pri 02 s cenou z cenníka ako nákupom ráta predaj a maržu ako zákazka; „Doplnenie
+  podľa pripomienok (k25) – …“ v Histórii; agent „odober omietku“ medzi tým, čo v rozpočte je, a „pridaj 4 radiátory“
+  bez zopakovaných predvolených volieb; Kontrola „V miestnosti WC je WC“ (nie „wC“); príklad 01 a názvy riadkov
+  (Estrich, CD hlavný / priečny) v ponuke bez zdvojenia; `scripts/db/navrat-k25.sql` pre návrat na k24.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K25.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| R1 import | prepínač pri importe | voľba aj stĺpec „S DPH“ (prednosť stĺpca); súbor v tvare exportu sa neprepočíta | poistka proti dvojitému prepočtu |
+| R2 | zadať aj maržu | marža sa ukazuje naživo, zadáva sa prirážka | číselná klávesnica, neokrúhle prirážky |
+| R3 | cena z cenníka ako nákup | iba riadky z dlaždíc; vlastná položka z cenníka v 02 ostáva „predaj = cenníková“ | kontrakt (`poliaCeny`) – vlastná položka ide cez `cenyPolozky` |
+| R4 | „13 profilov“ | „→ 12 ks po 4 m = 48 bm“ | definícia názov balenia nemá |
+| R5 / B1 | „vychádza X € na m²“ | iba pri základe v m² | „€ na m“ / „€ na ks“ by nič nepovedali |
+| R7 | zmena W na m³ | typ už pridaného radiátora sa nemení – „Zmeniť na …“ | ako plocha pri klimatizácii k17 |
+| R8 | polia všade | balenie voľby a rezerva výskytu iba pri kartách (05 / 09) | rozhodnutie koordinátora – hranica kola |
+| R9 | revízia 2 | na novej inštalácii (revízia bez zákazky) doplnenie upraví revíziu 1 na mieste | copy-on-write iba pri použitej revízii |
+| R9 ceny | ceny zadávateľa | StarContact 7,20 € a Vertex 1,07 €/m² brané s DPH (ako ukážka) | **na overenie u zadávateľa** |
+| R10 / návrat | návrat k24 bez obnovy DB | s `scripts/db/navrat-k25.sql` (aktívna revízia 01 – 03 späť) | schéma definície k24 je `strictObject` |
+
+**Známe hranice:** marža má v Ponuke („Zisk spolu – prirážka 16,5 % · marža 14,1 %“) jedno desatinné miesto a v lište
+„prirážka 10,0 % · marža 9,09 %“ (E2E k4); cena MJ s cenníkom na 4 miesta („cenník 3,3333 €“ – pravidlo cien MJ);
+„pridaj poter 6 cm do obývačky“ ide na AI (bez AI agent poter pridá, hrúbku nie); riadok SDK pre mokré miestnosti pri
+0 m² ukáže „0 platní“; zákazky s obsahom na revízii k25 staré vydanie (k24) ukáže ako tabuľku položiek.
+
+**Dáta:** **migrácia 0018** (`nastavenia.zadanie_cien_s_dph`), doplnenie obsahu do definícií 01 / 02 / 03 / 09 (nová
+revízia, 126 nových položiek cenníka vrátane 73 tvaroviek bez ceny), bez novej závislosti a premennej `.env`; seed
+definície v kóde, snímky výstupu a zlaté sady 01 – 18 bez úpravy očakávaní; PDF a XLSX existujúcich zákaziek sa nemenia
+(VZOR overený textom PDF a hodnotami XLSX). Návrat na 00d21e4 so `scripts/db/navrat-k25.sql` (`docs/NASADENIE.md`).
+
+**Merania** (fáza C): brány nad zlúčeným stavom 9b33206 – typecheck a lint 0 / 0, `db:generate` bez novej migrácie,
+Vitest s pokrytím 370 súborov / 3 862 testov, build; po opravách fázy C Vitest s pokrytím **372 súborov / 3 870 testov**,
+prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,48 / 87,86 / 95,13 / 96,64 %); snímky
+výstupu 01 – 18 a zlaté sady bez úpravy očakávaní. **Doplnenie a návrat** nad testovacou DB v stave ostrej k24: prvý beh
+„revízia 1 → 2“ pri 01 / 02 / 03 / 09, druhý „nič nebolo treba doplniť“; VZOR a zákazky k24 – text PDF a hodnoty XLSX
+bez rozdielu; kód k24 (00d21e4) revíziu 2 01 – 03 neprečíta → `scripts/db/navrat-k25.sql`, po ňom k24 beží.
+**E2E celá sada** (čerstvá DB pri každom projekte, doplnenie v globálnej príprave ako ostrá; prešlo / preskočené /
+zlyhalo): desk-1440 **583 / 7 / 0** (26,3 min), lap-1024 **259 / 331 / 0** (12,0 min), mobil-390 **377 / 213 / 0**
+(16,9 min), nestály test žiadny; specy, ktoré zlyhali iba kvôli novému obsahu, overujú to isté s novými číslami, specy
+správania vecí k14 bežia na 03 v tvare k14 (`zdravotechnikaVTvareK14`), únik testovacích definícií `pripravDefinicieK25`
+opravený. **axe** (WCAG 2.2 AA + best-practice) na obrazovkách fázy C 10 behov (1 440 svetlý, 390 tmavý) 0 porušení.
+`db:napln-spravu` nad testovacou DB po sade E2E: „Nič nebolo treba doplniť.“ / „doplnenie k25: nič nebolo treba
+doplniť“.
+
+**Neoverené:** kópia ostrých dát (generálka koordinátora – skript `K25/c/skripty/novinky-k25.mjs`); skutočné AI (mock –
+„pridaj poter 6 cm do obývačky“); skutočný telefón a Safari; čítačka obrazovky naživo.
 
 ## Kolo k24 – šiesty prechod očami: nový človek a správca do hĺbky (1. 12. 2026)
 
