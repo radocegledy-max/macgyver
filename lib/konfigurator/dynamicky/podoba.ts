@@ -4,19 +4,30 @@
  * (nikdy nezačatý, po „Začať odznova“, alebo iba s pôvodnými položkami) ukáže a pri prvej zmene uloží najnovšiu aktívnu
  * podobu – nie je v ňom nič, čo by sa zmenilo. Uzamknutá verzia sa nemení nikdy (iba úpravy).
  *
- * Jedno pravidlo pre stránku (server – `nacitajKonfiguratorModulu`), obrazovku konfigurátora (klient), „Začať odznova“
- * a strážcu na serveri (`chybaStrazcu` – prechod na inú podobu iba pri konfigurátore bez obsahu z dlaždíc). Čisté funkcie.
+ * Jedno pravidlo pre stránku (server – `nacitajKonfiguratorModulu`), obrazovku konfigurátora (klient), „Začať odznova“,
+ * strážcu na serveri (`chybaStrazcu` – prechod na inú podobu iba pri konfigurátore bez obsahu z dlaždíc), skript agenta
+ * na serveri (`lib/agent/spustenie.ts` – fáza C k24) a vetu editora (`zakazkyNaStarejPodobeDb`). Čisté funkcie.
  */
 import type { DefiniciaKonfiguratora, KonfigModulu, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 
 /**
- * Konfigurátor nemá obsah z dlaždíc: žiadna zapnutá dlaždica a žiadna vlastná dlaždica (práca, materiál, položka).
- * Pôvodné položky (riadky bez dlaždice) sa nerátajú – podoba ich nemení. **To isté pravidlo ako strana editora**
- * (`maObsahZDlazdic` v `lib/sprava/definicia/podoba.ts`, balík B3) – veta editora „Starú podobu si nechá zákazka …“
- * tak menuje presne zákazky, ktoré tu ostanú na starej podobe.
+ * Voľby konfigurátora majú obsah z dlaždíc: zapnutá dlaždica alebo vlastná dlaždica (práca, materiál, vlastná položka).
+ * Pôvodné položky (riadky bez dlaždice) sa nerátajú – podoba ich nemení. **Jediný zdroj pravidla** (fáza C k24): strana
+ * zákazky (`bezObsahuZDlazdic`) aj editor (`lib/sprava/definicia/podoba.ts` ho vyváža pre `zakazkyNaStarejPodobeDb`
+ * nad jsonb `modul.volby`) – veta editora „Starú podobu si nechá zákazka …“ tak menuje presne zákazky, ktoré na starej
+ * podobe ostanú. Neznámy tvar (staré alebo poškodené voľby) = bez obsahu.
  */
+export function maObsahZDlazdic(volby: unknown): boolean {
+  if (volby === null || typeof volby !== 'object') return false
+  const v = volby as { dlazdice?: unknown; vlastneDlazdice?: unknown }
+  const dlazdice = v.dlazdice !== null && typeof v.dlazdice === 'object' ? Object.values(v.dlazdice as Record<string, unknown>) : []
+  if (dlazdice.some((d) => d !== null && typeof d === 'object' && (d as { zapnuta?: unknown }).zapnuta === true)) return true
+  return Array.isArray(v.vlastneDlazdice) && v.vlastneDlazdice.length > 0
+}
+
+/** Konfigurátor nemá obsah z dlaždíc (opak {@link maObsahZDlazdic}). */
 export function bezObsahuZDlazdic(konfig: Pick<KonfigModulu, 'dlazdice' | 'vlastneDlazdice'>): boolean {
-  return !Object.values(konfig.dlazdice).some((s) => s.zapnuta === true) && konfig.vlastneDlazdice.length === 0
+  return !maObsahZDlazdic(konfig)
 }
 
 /**

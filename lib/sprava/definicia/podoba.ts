@@ -4,22 +4,16 @@
  * odznova“) berie najnovšiu podobu. Uzamknutá (odoslaná) verzia sa nemení nikdy. Editor po uložení menuje rozpracované
  * zákazky, ktoré starú podobu majú ďalej, a povie, že prázdne konfigurátory dostanú novú.
  *
- * Kritérium „niečo z dlaždíc“ musí sedieť so stranou zákazky (balík B2 kola k24): zapnutá dlaždica alebo vlastná
- * dlaždica (práca) v konfigurátore. Pôvodné položky (riadky bez dlaždice) sa nerátajú – podoba ich nemení.
+ * Kritérium „niečo z dlaždíc“ je to isté ako na strane zákazky – jediný zdroj `maObsahZDlazdic`
+ * v `lib/konfigurator/dynamicky/podoba.ts` (fáza C k24): zapnutá dlaždica alebo vlastná dlaždica (práca, materiál,
+ * vlastná položka). Pôvodné položky (riadky bez dlaždice) sa nerátajú – podoba ich nemení.
  */
 import { plural } from '@/lib/kalkulacia/format'
 
+export { maObsahZDlazdic } from '@/lib/konfigurator/dynamicky/podoba'
+
 /** Rozpracovaná zákazka menom a číslom rozpracovanej verzie (ako „koho sa týka“ pri cenníku – k23 b-B4). */
 export type ZakazkaNaPodobe = { nazov: string; verzia: number }
-
-/** Voľby modulu (jsonb `modul.volby`) majú obsah z dlaždíc: zapnutá dlaždica alebo vlastná dlaždica. */
-export function maObsahZDlazdic(volby: unknown): boolean {
-  if (volby === null || typeof volby !== 'object') return false
-  const v = volby as { dlazdice?: unknown; vlastneDlazdice?: unknown }
-  const dlazdice = v.dlazdice !== null && typeof v.dlazdice === 'object' ? Object.values(v.dlazdice as Record<string, unknown>) : []
-  if (dlazdice.some((d) => d !== null && typeof d === 'object' && (d as { zapnuta?: unknown }).zapnuta === true)) return true
-  return Array.isArray(v.vlastneDlazdice) && v.vlastneDlazdice.length > 0
-}
 
 /** „P6b R“, druhá a ďalšia rozpracovaná verzia s číslom („P6b O v2“). */
 export const nazovZakazkyNaPodobe = (z: ZakazkaNaPodobe) => (z.verzia > 1 ? `${z.nazov} v${z.verzia}` : z.nazov)
