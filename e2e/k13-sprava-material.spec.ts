@@ -79,7 +79,7 @@ test.describe('Admin', () => {
     await expect(lep.locator('[data-rz="veta-vypoctu"]').nth(1)).toHaveText(veta('Flexibilné: Pri 10 m²: 10 m² × 6 kg = 60 kg + 10 % rezerva → 4 vrecia po 20 kg'))
     await overBezPretecenia(page)
     await panel.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
-    await expect(panel.getByText('Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(panel.getByText(/^Dlaždica je uložená\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
 
     // nová revízia so zmenou; stará zákazka a jej revízia bez zmeny
     const aktivna = await aktivnaDefinicia(KOD_02)

@@ -7,7 +7,7 @@ import { Pole, VyberPola } from '@/components/ui/Pole'
 import { type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Segmented } from '@/components/ui/Segmented'
 import type { DefiniciaKonfiguratora, Id, Krok, Odporucanie } from '@/lib/kalkulacia/konfigurator/typy'
-import { CHYBA_SEKCIE_KROKU, chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
+import { CHYBA_NAZVU_KROKU, CHYBA_OTAZKY_KROKU, CHYBA_SEKCIE_KROKU, chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import {
   nastavSuhrnRiadkov,
   nastavTlacidlo,
@@ -42,8 +42,8 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
   const router = useRouter()
   const { definicia, data, uloz } = useEditor()
   const existujuci = ciel.druh === 'existujuci' ? definicia.kroky.find((k) => k.id === ciel.id) : undefined
-  // k22 C5: nový krok bez predvolenej sekcie – Admin ju vyberie sám (bez nej sa neuloží)
-  const [povodny, setPovodny] = useState<Krok>(() => existujuci ?? novyKrok(definicia, 'Nový krok', ''))
+  // k22 C5: nový krok bez predvolenej sekcie – Admin ju vyberie sám (bez nej sa neuloží); k24 b-C1 aj bez názvu
+  const [povodny, setPovodny] = useState<Krok>(() => existujuci ?? novyKrok(definicia, '', ''))
   const [krok, setKrok] = useState<Krok>(povodny)
   const [novy, setNovy] = useState(ciel.druh === 'novy')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
@@ -79,7 +79,7 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
     if (zavriet) return onZavri()
     setPovodny(krok)
     setNovy(false)
-    setHlasenie({ druh: 'ok', text: v.novaRevizia ? 'Krok je uložený. Existujúce zákazky si nechali pôvodnú podobu.' : 'Krok je uložený.' })
+    setHlasenie({ druh: 'ok', text: ['Krok je uložený.', v.podoba].filter(Boolean).join(' ') })
   }
 
   const odstranit = async () => {
@@ -117,9 +117,25 @@ export function PanelKroku({ ciel, onZavri }: { ciel: CielKroku; onZavri: () => 
     >
       <Blok nadpis="Krok">
         <div className="grid gap-3">
-          {/* k22: otázka ide za názvom, kým ju Admin sám neprepísal */}
-          <Pole popis="Názov v páse krokov" value={krok.nazov} maxLength={120} onChange={(e) => setKrok(premenujKrok(krok, e.currentTarget.value))} data-autofocus="" />
-          <Pole popis="Otázka (nadpis kroku)" value={krok.otazka} maxLength={200} onChange={(e) => setKrok({ ...krok, otazka: e.currentTarget.value })} napoveda="Napríklad „Aké podlahy sa budú klásť?“" />
+          {/* k22: otázka ide za názvom, kým ju Admin sám neprepísal; k24 b-C1: nový krok bez názvu – povinný */}
+          <Pole
+            popis="Názov v páse krokov"
+            value={krok.nazov}
+            maxLength={120}
+            onChange={(e) => setKrok(premenujKrok(krok, e.currentTarget.value))}
+            chyba={krok.nazov.trim() === '' ? CHYBA_NAZVU_KROKU : undefined}
+            data-autofocus=""
+            data-rz="nazov-kroku"
+          />
+          <Pole
+            popis="Otázka (nadpis kroku)"
+            value={krok.otazka}
+            maxLength={200}
+            onChange={(e) => setKrok({ ...krok, otazka: e.currentTarget.value })}
+            napoveda={krok.nazov.trim() === '' ? 'Zloží sa z názvu („Bidet?“), keď ho napíšete – potom ju môžete prepísať, napríklad „Aké podlahy sa budú klásť?“' : 'Napríklad „Aké podlahy sa budú klásť?“'}
+            chyba={krok.nazov.trim() !== '' && krok.otazka.trim() === '' ? CHYBA_OTAZKY_KROKU : undefined}
+            data-rz="otazka-kroku"
+          />
           <VyberPola
             popis="Sekcia v rozpočte"
             value={krok.sekcia}

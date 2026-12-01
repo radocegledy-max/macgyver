@@ -144,6 +144,38 @@ function bezId(sprava: string, mena: ReadonlyMap<string, string>): string {
   return text
 }
 
+/** Číselné polia, ktoré musia byť viac ako 0 (kolo k24 b-C2) – ľudský názov poľa v pätke editora. */
+const KLADNE_POLIA: Record<string, string> = { krat: 'počet na kus', balenie: 'v balení', spotreba: 'spotreba', delitel: 'jeden kus na' }
+
+/** Hodnota v definícii na ceste overenia („kroky.0.dlazdice.1.sucasti.0.mnozstvo.krat“); neznáma = undefined. */
+function hodnotaNaCeste(def: unknown, casti: readonly string[]): unknown {
+  let x: unknown = def
+  for (const c of casti) {
+    if (x === null || typeof x !== 'object') return undefined
+    x = (x as Record<string, unknown>)[c]
+  }
+  return x
+}
+
+/**
+ * Nula v čísle, ktoré musí byť viac ako 0 (kolo k24 b-C2): pole (počet na kus, v balení, spotreba, jeden kus na) a miesto
+ * ľudsky – pri karte výrobku „karta Dlažba 30 × 60“, pri voľbe „parameter Typ › voľba Laminát“, pri súčasti jej názov.
+ * Iné chyby = null.
+ */
+function nulaVCisle(c: ChybaDefinicie, def: DefiniciaKonfiguratora, dl: Dlazdica | null, zvysok: readonly string[]): { miesto: string | null; sprava: string } | null {
+  const pole = KLADNE_POLIA[zvysok[zvysok.length - 1] ?? '']
+  if (!pole || !dl) return null
+  const hodnota = hodnotaNaCeste(def, c.cesta.split('.'))
+  if (typeof hodnota !== 'string' || !/^0(?:\.0+)?$/.test(hodnota)) return null
+  const sprava = `${pole} 0 – musí byť viac ako 0.`
+  if (zvysok[0] === 'parametre' && zvysok[2] === 'volby') {
+    const p = dl.parametre[Number(zvysok[1])]
+    const v = p && 'volby' in p ? (p.volby as readonly { nazov: string }[])[Number(zvysok[3])] : undefined
+    if (p && v) return { miesto: dl.kartyVolieb?.parameter === p.id ? `karta ${v.nazov}` : `parameter ${p.nazov} › voľba ${v.nazov}`, sprava }
+  }
+  return { miesto: null, sprava }
+}
+
 /** Časti skupiny materiálu majú v editore iné názvy (záložky „Varianty a rezerva“, „Riadky materiálu“). */
 const CASTI_SKUPINY: Record<string, string> = { parametre: 'varianty a rezerva', sucasti: 'riadky materiálu', mnozstvo: 'práca' }
 
@@ -156,6 +188,7 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
   const out: ChybaEditora = { miesto: '', sprava: c.sprava, krok: null, dlazdica: null, cast: null, rychlyStart: null }
   const miesto: string[] = []
   let dl: Dlazdica | null = null
+  let nula: ReturnType<typeof nulaVCisle> = null
   if (casti[0] === 'kroky' && casti[1] !== undefined) {
     const krok = def.kroky[Number(casti[1])]
     if (krok) {
@@ -170,12 +203,14 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
           miesto.push(dl.nazov)
           const zvysok = casti.slice(casti[2] === 'detaily' ? 5 : 4)
           const cast = zvysok[0] ? CASTI[zvysok[0]] : undefined
+          nula = nulaVCisle(c, def, dl, zvysok)
           if (cast) {
             out.cast = cast.cast
             const p = zvysok[0] === 'parametre' && zvysok[1] !== undefined ? dl.parametre[Number(zvysok[1])] : undefined
             const s = zvysok[0] === 'sucasti' && zvysok[1] !== undefined ? dl.sucasti[Number(zvysok[1])] : undefined
             const skupina = dl.mnozstvo.druh === 'zPrace'
-            miesto.push(p ? `${skupina ? (p.typ === 'rezerva' ? 'rezerva' : 'variant') : 'parameter'} ${p.nazov}` : s ? `${skupina ? 'riadok' : 'súčasť'} ${s.nazov}` : skupina ? (CASTI_SKUPINY[zvysok[0]!] ?? cast.text) : cast.text)
+            if (nula?.miesto) miesto.push(nula.miesto)
+            else miesto.push(p ? `${skupina ? (p.typ === 'rezerva' ? 'rezerva' : 'variant') : 'parameter'} ${p.nazov}` : s ? `${skupina ? 'riadok' : 'súčasť'} ${s.nazov}` : skupina ? (CASTI_SKUPINY[zvysok[0]!] ?? cast.text) : cast.text)
           } else if (zvysok.length === 0 || zvysok[0] === 'nazov' || zvysok[0] === 'mj' || zvysok[0] === 'ikona') {
             out.cast = 'zaklad'
           }
@@ -210,6 +245,7 @@ export function chybaEditora(c: ChybaDefinicie, def: DefiniciaKonfiguratora, pov
     miesto.push(z ? `porovnanie ${z.nazov}` : 'porovnanie počtov')
   }
   out.miesto = miesto.join(' › ')
+  if (nula) return { ...out, sprava: nula.sprava }
   const veta = VETY_VECI.find(([re]) => re.test(c.sprava))
   out.sprava = bezId(veta ? c.sprava.replace(veta[0], veta[1]) : c.sprava, nazvy([def, povodna], dl, zdroje))
   return out
@@ -292,32 +328,86 @@ export const CHYBA_DLAZDICE_ODPOCTU = 'Vyberte dlaždicu, ktorej plochu odpočet
 export const CHYBA_NAZVU_STARTU = 'Napíšte názov – rozpočtár ho uvidí na karte štartu v zákazke.'
 /** Chyba pri ikone nového rýchleho štartu, kým ju Admin nevyberie (kolo k23 b-C4 – bez predvoľby). */
 export const CHYBA_IKONY_STARTU = 'Vyberte ikonu karty štartu.'
+/** Chyba pri názve nového kroku, kým ho Admin nenapíše (kolo k24 b-C1 – bez predvoleného „Nový krok“). */
+export const CHYBA_NAZVU_KROKU = 'Napíšte názov kroku – rozpočtár ho uvidí v páse krokov a otázka sa z neho zloží.'
+/** Chyba pri otázke kroku, ktorú Admin vymazal (kolo k24 b-C1). */
+export const CHYBA_OTAZKY_KROKU = 'Napíšte otázku – je to nadpis kroku v zákazke.'
+/** Chyba pri názve novej dlaždice, kým ho Admin nenapíše (kolo k24 b-C1 – bez predvolenej „Nová práca“). */
+export const CHYBA_NAZVU_DLAZDICE = 'Napíšte názov dlaždice – rozpočtár ho uvidí na karte v zákazke.'
+/** Chyba pri názve riadku (súčasti), ktorý Admin vymazal (kolo k24 b-A2, b-C1 – bez predvoleného „Riadok“). */
+export const CHYBA_NAZVU_RIADKU = 'Napíšte názov riadku – rozpočtár ho uvidí pri prepínači v zákazke.'
+/** „+ Pridať riadok“ bez napísaného názvu (kolo k24 b-A2) – nepridá nič. */
+export const CHYBA_NOVEHO_RIADKU = 'Napíšte názov – bez neho sa riadok nepridá.'
+/** Návrh z iného konfigurátora bez vybraného konfigurátora (kolo k24 b-A1 – bez predvoľby). */
+export const CHYBA_KONFIGURATORA_NAVRHU = 'Vyberte konfigurátor, podľa ktorého sa má navrhovať.'
+/** Návrh z iného konfigurátora bez vybranej veci (práce) tam (kolo k24 b-A1). */
+export const chybaVeciNavrhu = (vec: boolean) => (vec ? 'Vyberte vec v tom konfigurátore, podľa ktorej sa má navrhovať.' : 'Vyberte prácu v tom konfigurátore, podľa ktorej sa má navrhovať.')
+/** Návrh z iného konfigurátora s vymazanou vetou pásu (kolo k24 b-A1). */
+export const CHYBA_VETY_NAVRHU = 'Napíšte vetu pásu návrhu – rozpočtár ju uvidí v zákazke.'
+/** Miesto prvého kusu „Miestnosť so značkou“ bez značky (kolo k24 b-B2 – bez predvoľby). */
+export const CHYBA_ZNACKY_MIESTA = 'Vyberte značku miestnosti, kam ide prvý kus – bez nej sa dlaždica neuloží.'
+/** Nová veličina bez výberu (kolo k24 b-C5 – bez predvoľby). */
+export const CHYBA_VELICINY = 'Vyberte, čo sa v miestnostiach počíta – bez toho sa dlaždica neuloží.'
 
 /**
  * Povinné voľby, ktoré editor nechá prázdne (kolo k22 C5 – nič predoznačené): sekcia nového kroku a dlaždica nového
- * odpočtu; od kola k23 (b-C4) aj názov a ikona nového rýchleho štartu. Overenie by o nich hovorilo technicky („Text nesmie byť prázdny.“, tvar id) – editor ich povie ľudsky; jeho
+ * odpočtu; od kola k23 (b-C4) aj názov a ikona nového rýchleho štartu; od kola k24 (R7) názov nového kroku, dlaždice
+ * a riadku, konfigurátor a vec návrhu z iného konfigurátora, značka miesta prvého kusu a nová veličina. Overenie by o nich hovorilo technicky („Text nesmie byť prázdny.“, tvar id) – editor ich povie ľudsky; jeho
  * hlášky na tých cestách (aj pod nimi) sa vynechajú.
  */
 function nevybrane(def: DefiniciaKonfiguratora): { chyby: ChybaEditora[]; cesty: string[] } {
   const chyby: ChybaEditora[] = []
   const cesty: string[] = []
   def.kroky.forEach((krok, i) => {
+    // k24 b-C1: nový krok bez názvu (otázka je vtedy prázdna – jedna veta), otázka vymazaná pri názve
+    if (krok.nazov.trim() === '') {
+      cesty.push(`kroky.${i}.nazov`)
+      if (krok.otazka.trim() === '') cesty.push(`kroky.${i}.otazka`)
+      chyby.push({ miesto: 'nový krok', sprava: CHYBA_NAZVU_KROKU, krok: krok.id, dlazdica: null, cast: null, rychlyStart: null })
+    } else if (krok.otazka.trim() === '') {
+      cesty.push(`kroky.${i}.otazka`)
+      chyby.push({ miesto: krok.nazov, sprava: CHYBA_OTAZKY_KROKU, krok: krok.id, dlazdica: null, cast: null, rychlyStart: null })
+    }
     if (krok.sekcia.trim() === '') {
       cesty.push(`kroky.${i}.sekcia`)
-      chyby.push({ miesto: krok.nazov, sprava: CHYBA_SEKCIE_KROKU, krok: krok.id, dlazdica: null, cast: null, rychlyStart: null })
+      chyby.push({ miesto: krok.nazov || 'nový krok', sprava: CHYBA_SEKCIE_KROKU, krok: krok.id, dlazdica: null, cast: null, rychlyStart: null })
     }
     const zoznamy: [string, readonly Dlazdica[]][] = [
       [`kroky.${i}.dlazdice`, krok.dlazdice],
       [`kroky.${i}.detaily.dlazdice`, krok.detaily?.dlazdice ?? []],
     ]
     for (const [cesta, dlazdice] of zoznamy) {
-      dlazdice.forEach((dl, j) =>
+      dlazdice.forEach((dl, j) => {
+        const c = `${cesta}.${j}`
+        const miestoDl = (...x: string[]) => [krok.nazov || 'nový krok', dl.nazov || 'nová dlaždica', ...x].join(' › ')
+        const daj = (cesta: string, sprava: string, cast: CastDlazdice, ...x: string[]) => {
+          cesty.push(cesta)
+          chyby.push({ miesto: miestoDl(...x), sprava, krok: krok.id, dlazdica: dl.id, cast, rychlyStart: null })
+        }
+        // k24 b-C1: nová dlaždica bez názvu
+        if (dl.nazov.trim() === '') daj(`${c}.nazov`, CHYBA_NAZVU_DLAZDICE, 'zaklad')
         dl.odpocty.forEach((o, k) => {
-          if (o.odcitaj.dlazdica !== '') return
-          cesty.push(`${cesta}.${j}.odpocty.${k}.odcitaj`)
-          chyby.push({ miesto: [krok.nazov, dl.nazov, 'odpočty'].join(' › '), sprava: CHYBA_DLAZDICE_ODPOCTU, krok: krok.id, dlazdica: dl.id, cast: 'odpocty', rychlyStart: null })
-        }),
-      )
+          if (o.odcitaj.dlazdica === '') daj(`${c}.odpocty.${k}.odcitaj`, CHYBA_DLAZDICE_ODPOCTU, 'odpocty', 'odpočty')
+        })
+        // k24 b-A2, b-C1: riadok (súčasť) bez názvu
+        dl.sucasti.forEach((s, k) => {
+          if (s.nazov.trim() === '') daj(`${c}.sucasti.${k}.nazov`, CHYBA_NAZVU_RIADKU, 'sucasti', dl.bezHlavnehoRiadku || dl.mnozstvo.druh === 'zPrace' ? 'riadok bez názvu' : 'súčasť bez názvu')
+        })
+        // k24 b-A1: návrh z iného konfigurátora bez konfigurátora alebo veci tam
+        const pr = dl.prepojenie
+        if (pr && (pr.modul === '' || pr.dlazdica === '')) {
+          daj(`${c}.prepojenie`, pr.modul === '' ? CHYBA_KONFIGURATORA_NAVRHU : chybaVeciNavrhu(dl.mnozstvo.druh === 'kusyVMiestnostiach'), 'navrhy', 'návrh z iného konfigurátora')
+        } else if (pr && pr.veta.trim() === '') daj(`${c}.prepojenie.veta`, CHYBA_VETY_NAVRHU, 'navrhy', 'návrh z iného konfigurátora')
+        const m = dl.mnozstvo
+        // k24 b-B2: miesto prvého kusu so značkou bez značky (aj „dvakrát“ dvoch prázdnych)
+        if (m.druh === 'kusyVMiestnostiach' && m.predvolene.some((x) => 'znacka' in x && x.znacka === '')) daj(`${c}.mnozstvo.predvolene`, CHYBA_ZNACKY_MIESTA, 'zaklad', 'kam ide prvý kus')
+        // k24 b-C5: nová veličina bez výberu
+        if (m.druh === 'miestnosti') {
+          m.cleny.forEach((x, k) => {
+            if ((x.velicina as string) === '') daj(`${c}.mnozstvo.cleny.${k}`, CHYBA_VELICINY, 'zaklad', `${k + 1}. veličina`)
+          })
+        }
+      })
     }
   })
   // nový rýchly štart bez názvu a ikony (k23 b-C4) – ľudsky namiesto „Text nesmie byť prázdny.“

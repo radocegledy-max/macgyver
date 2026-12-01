@@ -125,6 +125,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
               <PoleJednotky id={`${id}-jednotky`} hodnota={p.jednotka} onZmen={(j) => zmen(zmenJednotku(s, j))} />
               <PoleCisla
                 popis={`1 ${mjL(p.jednotka)} vystačí na`}
+                kladne
                 hodnota={p.spotreba}
                 onZmen={(x) => x !== null && zmen(zmenPravidlo(s, { spotreba: x }))}
                 jednotka={jz}
@@ -136,6 +137,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
             <>
               <PoleCisla
                 popis={`Spotreba na 1 ${jz}`}
+                kladne
                 hodnota={p.spotreba}
                 onZmen={(x) => x !== null && zmen(zmenPravidlo(s, { spotreba: x }))}
                 jednotka={mjL(p.jednotka)}
@@ -292,7 +294,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
         />
         {p.balenie !== null ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <PoleCisla popis="Veľkosť balenia" hodnota={p.balenie} onZmen={(x) => x !== null && zmen(zmenBalenie(s, x, s.mj ?? undefined))} jednotka={mjL(p.jednotka)} rz="velkost-balenia" />
+            <PoleCisla popis="Veľkosť balenia" kladne hodnota={p.balenie} onZmen={(x) => x !== null && zmen(zmenBalenie(s, x, s.mj ?? undefined))} jednotka={mjL(p.jednotka)} rz="velkost-balenia" />
             <VyberPola popis="Jednotka riadku" value={s.mj ?? ''} onChange={(e) => zmen(zmenBalenie(s, p.balenie, e.currentTarget.value))} napoveda="V rozpočte: „10 vriec × 13,90 €“." data-rz="mj-riadku">
               {s.mj !== null && !ciselnik.has(s.mj) && <option value={s.mj}>{s.mj} (nie je v číselníku)</option>}
               {data.jednotky

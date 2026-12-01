@@ -95,7 +95,7 @@ test.describe('Admin', () => {
     await expect(v90.getByRole('link', { name: 'Upraviť v cenníku – Pokládka dlažby – formát do 90 cm' })).toBeVisible()
     await expect(panel.locator('[data-rz="neulozene"]')).toBeVisible()
     await panel.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
-    await expect(panel.getByText('Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(panel.getByText(/^Dlaždica je uložená\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
     await expect(panel.locator('[data-rz="neulozene"]')).toHaveCount(0)
 
     // aktívna je nová revízia so zmenou; stará zákazka ostala na pôvodnej (bez 90 × 90, diagonálne 15 %)

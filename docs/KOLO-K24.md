@@ -144,6 +144,43 @@ Mimo územia (najmenej, ako sa dalo): `lib/sprava/typy.ts` (`PouzitieSekcie`, `S
 podklady editora), `lib/data/firmy.ts` (`ulozUdajeFirmy` vráti `zakazky`), texty v existujúcich E2E
 `k4-sprava-jednotky` („ju“) a `k4-sprava-firma` (formáty loga).
 
+### Odchýlky pri stavbe – B3
+
+- **b-C5 – nová veličina je prázdna** (nie „prvá, ktorú dlaždica ešte nemá“): R7 menuje novú veličinu medzi tým, čo
+  editor nepredoznačí. Výber „— vyberte, čo sa počíta —“ s vetou pri poli, kým ju Admin nevyberie, dlaždica sa neuloží.
+  „Počíta sa: Vždy“ ostáva (podmienka chýba = vždy, nie je to výber). Dve rovnaké veličiny (aj parameter) majú vetu pri
+  neskoršej, uloženiu nebránia.
+- **b-B3 – kto si nechá starú podobu:** rozpracované zákazky (bez vzoru firmy a archivovaných – ako „koho sa týka“
+  pri cenníku, k23 b-B4) s modulom na inej revízii než aktívnej a s **obsahom z dlaždíc = zapnutá dlaždica alebo
+  vlastná dlaždica (práca)**; pôvodné položky sa nerátajú. Kritérium musí sedieť so stranou zákazky (B2) – pri šve
+  porovnať. Čítanie je nový súbor `lib/data/sprava/podoba-zakaziek.ts` (adresár B4, nič existujúce sa nemení) a nová
+  server action `zakazkyNaStarejPodobe` v `lib/sprava/akcie-definicie.ts`; editor ju volá po uložení (druhá požiadavka),
+  `ulozDefiniciuDb` sa nemení.
+- **b-B3 / b-B6 – jedna veta pre krok, dlaždicu, kartu aj voľby cien:** „Existujúce zákazky si nechali pôvodnú podobu.“
+  nahradila veta `vetaStarejPodoby` – „Starú podobu si nechá zákazka P6b R – v konfigurátore už niečo má. Zákazky
+  s prázdnym konfigurátorom dostanú novú podobu.“; bez takých zákaziek pri novej revízii „Zákazky s prázdnym
+  konfigurátorom dostanú novú podobu, odoslané ponuky sa nemenia.“ Veta sa ukáže po každej zmene, keď nejaká
+  zákazka starú podobu má – aj pri úprave novej, ešte nepoužitej revízie (odstránenie kroku po odstránení dlaždice,
+  b-B6). Očakávania existujúcich E2E (k7, k13 ×2, k14, k15 ×2, k16, k21-b1, k22-b2) som upravil na novú vetu.
+- **b-A1 – po výbere konfigurátora sa vyberá aj vec** (bez predvoľby). Parameter tu, „Podľa voľby tam“ a tabuľka
+  volieb sa po výbere veci predvyplnia ako doteraz (podľa názvov) – zadanie menuje konfigurátor a vec. Ostatné polia
+  návrhu (voľby, veta, tlačidlo, frázy, náhľad) sa ukážu až po výbere veci (jedna vec naraz). Text tlačidla nového
+  návrhu ostáva predvolený (nie je to výber); rada o „{volby}“ sa pri ňom ukáže iba pri parametri s voľbami (b-C3).
+- **b-A2 – aj Riadky materiálu:** „+ Pridať riadok materiálu“ bez názvu tiež nepridá nič (predtým „Materiál“).
+  Nápoveda pri názve súčasti („V ponuke bude riadok „…“ – ide za týmto názvom …“) je pri každej súčasti, nie iba pri
+  dlaždici bez hlavného riadku.
+- **b-B2 – „+ Ďalšie miesto“** pridá „Miestnosť so značkou“ bez značky (predtým prvú nepoužitú značku). Prvé miesto po
+  prepnutí zdroja na „Kusy po miestnostiach“ ostáva „ktorákoľvek miestnosť“. Rada pri „okrem“ ľudsky.
+- **b-C1 – iba názvy:** nová dlaždica v kroku s materiálom k práci má ďalej meno vybranej práce (nie predvolený text);
+  „Hlavný riadok medzi súčasťami: Práca“, zdroj „Kusy“ a predvolené množstvo 1 novej dlaždice ostávajú.
+- **b-C2 – nula ide do definície:** pole ju označí vetou („V balení musí byť viac ako 0 m²“), ale nepočíta ju medzi
+  nečitateľné čísla – uloženie zastaví overenie s ľudskou vetou v pätke („… › karta Dlažba 30 × 60: v balení 0 – musí
+  byť viac ako 0.“). Kladné polia: Počet na kus, V balení (karta aj voľba), Spotreba / Vystačí na, Veľkosť balenia,
+  Jeden kus na, spotreba a balenie variantu. Množstvo v kroku skriptu (Správa → Agent) je územie B4.
+- **b-B1 – cena „tu“** dá server (`polozkyPreDefiniciu` – prirážka a predaj z cenníka tohto konfigurátora) druhou
+  požiadavkou po hľadaní; kým nepríde, riadok položky iného konfigurátora je bez ceny. Položky tohto konfigurátora
+  navrchu radil už server, editor to drží aj sám.
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo človek vidí, príčina `súbor:riadok`, snímky): `K24/p/NALEZY.md` (a-) a `K24/p2/NALEZY.md` (b-).

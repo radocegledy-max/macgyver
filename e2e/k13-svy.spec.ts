@@ -384,7 +384,7 @@ test.describe('Admin: zákazka ↔ Správa', () => {
     await novy.getByLabel('Veľkosť balenia').fill('5')
     await novy.getByLabel('Jednotka riadku').selectOption('vrece')
     await p.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
-    await expect(p.getByText('Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(p.getByText(/^Dlaždica je uložená\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
     const aktivna = await aktivnaDefinicia(KOD_02)
     expect(aktivna.id).not.toBe(revizia1)
     expect(spotrebaRiadku(aktivna.definicia, 'matObklad', 'Škárovacia hmota')).toMatchObject({ spotreba: '0.3', balenie: '5' })

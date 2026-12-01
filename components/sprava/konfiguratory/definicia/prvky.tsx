@@ -9,6 +9,7 @@ import { Pole, TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
 import type { Cislo } from '@/lib/kalkulacia'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { parseNum } from '@/lib/kalkulacia/format'
+import { vetaNuly } from '@/lib/sprava/definicia/texty'
 import { frazyZTextu, znackaZTextu } from '@/lib/sprava/definicia/upravy'
 import { nazovIkony } from './ikony'
 import { useHlasenieNeplatneho, useMenoZnacky } from './kontext'
@@ -37,11 +38,16 @@ export type PoleCislaProps = {
   className?: string
   /** najviac desatinných miest (predvolene 3) */
   miest?: number
+  /**
+   * číslo musí byť viac ako 0 (počet na kus, v balení, spotreba – kolo k24 b-C2): nula je pri poli označená vetou
+   * („V balení musí byť viac ako 0 m²“) a ide do definície – uloženie zastaví overenie s ľudskou vetou v pätke
+   */
+  kladne?: boolean
   rz?: string
 }
 
 /** Číslo s desatinnou čiarkou („1,2“); kanonický tvar ide von, kým je text platný. */
-export function PoleCisla({ popis, hodnota, onZmen, prazdne = false, jednotka, napoveda, placeholder, className, miest = 3, rz }: PoleCislaProps) {
+export function PoleCisla({ popis, hodnota, onZmen, prazdne = false, jednotka, napoveda, placeholder, className, miest = 3, kladne = false, rz }: PoleCislaProps) {
   const id = useId()
   const [text, setText] = useState(naText(hodnota))
   const [posledna, setPosledna] = useState(hodnota)
@@ -52,18 +58,21 @@ export function PoleCisla({ popis, hodnota, onZmen, prazdne = false, jednotka, n
     const t = parseNum(text)
     if (!(t !== null && hodnota !== null && d(t).eq(d(hodnota))) && !(text.trim() === '' && hodnota === null)) setText(naText(hodnota))
   }
+  const zadane = text.trim() === '' ? null : parseNum(text)
+  // nula v kladnom poli ide do definície (pätka ju povie ľudsky – k24 b-C2), panel ju nepočíta medzi nečitateľné čísla
+  const nula = kladne && zadane !== null && d(zadane).isZero()
   const chyba = (() => {
     if (text.trim() === '') return prazdne ? null : 'Doplňte číslo.'
-    const c = parseNum(text)
-    if (c === null) return 'Zadajte číslo, napríklad 1,5.'
-    if (d(c).isNeg()) return 'Číslo nesmie byť záporné.'
-    if (d(c).decimalPlaces() > miest) return `Najviac ${miest} desatinné miesta.`
+    if (zadane === null) return 'Zadajte číslo, napríklad 1,5.'
+    if (d(zadane).isNeg()) return 'Číslo nesmie byť záporné.'
+    if (d(zadane).decimalPlaces() > miest) return `Najviac ${miest} desatinné miesta.`
+    if (nula) return vetaNuly(typeof popis === 'string' ? popis : 'Číslo', typeof jednotka === 'string' ? jednotka : undefined)
     return null
   })()
   useEffect(() => {
-    hlas(id, chyba !== null)
+    hlas(id, chyba !== null && !nula)
     return () => hlas(id, false)
-  }, [hlas, id, chyba])
+  }, [hlas, id, chyba, nula])
   return (
     <Pole
       popis={popis}

@@ -15,6 +15,7 @@ import type { PolozkaDefinicieSpravy } from '@/lib/data/sprava/definicie'
 import { trasaKonfiguratora, trasaSpravy } from '@/lib/pohlady/sprava'
 import { hladajVCenniku, zalozPolozkuCennika } from '@/lib/sprava/akcie'
 import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
+import { jeZInehoKonfiguratora, popisVysledku, zoradVysledky } from '@/lib/sprava/definicia/hladanie'
 import { vetaInejMj } from '@/lib/sprava/definicia/texty'
 import type { PolozkaKonfiguratora } from '@/lib/sprava/typy'
 import { PoskytovatelNeplatnych, useEditor, useHlasenieNeplatneho, useNeplatnePolia, usePanelEditora } from './kontext'
@@ -91,6 +92,8 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
   const [hlada, setHlada] = useState(otvorene)
   const [dotaz, setDotaz] = useState('')
   const [vysledky, setVysledky] = useState<PolozkaKonfiguratora[] | null>(null)
+  // k24 b-B1: predaj / MJ položiek iného konfigurátora tak, ako ich ráta tento (server – prirážka tohto konfigurátora)
+  const [tu, setTu] = useState<Record<string, Cislo | null>>({})
   const [novaOtvorena, setNovaOtvorena] = useState(false)
   const p = hodnota ? polozky[hodnota] : undefined
   const inaMj = p && mjRiadku !== undefined ? vetaInejMj(p.mj, mjRiadku) : null
@@ -100,7 +103,13 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
     let zrusene = false
     const t = setTimeout(async () => {
       const v = await hladajVCenniku(dotaz, { modulKod: kod, limit: 8 })
-      if (!zrusene) setVysledky(v.ok ? v.polozky : [])
+      if (zrusene) return
+      const najdene = v.ok ? zoradVysledky(v.polozky, kod) : []
+      setVysledky(najdene)
+      const ine = najdene.filter((x) => jeZInehoKonfiguratora(x, kod)).map((x) => x.id)
+      if (ine.length === 0) return
+      const c = await polozkyPreDefiniciu(kod, ine)
+      if (!zrusene && c.ok) setTu((x) => ({ ...x, ...Object.fromEntries(ine.map((id) => [id, c.polozky[id]?.predajMj ?? null])) }))
     }, 250)
     return () => {
       zrusene = true
@@ -175,8 +184,8 @@ export function VyberPolozky({ popis, hodnota, onZmen, nova, bezPolozky = true, 
                 <li key={x.id} className="flex items-center gap-2 border-t border-line-2 py-1.5 first:border-t-0">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold [overflow-wrap:anywhere]">{x.nazov}</span>
-                    <span className="block text-[13px] font-medium text-ink-2 num">
-                      {[x.sekcia || 'nezaradené', x.predajMj === null ? 'bez ceny' : `${eur(x.predajMj)} / ${mjL(x.mj)}`].join(' · ')}
+                    <span className="block text-[13px] font-medium text-ink-2 num" data-rz="popis-vysledku">
+                      {popisVysledku(x, kod, Object.hasOwn(tu, x.id) ? tu[x.id] : undefined)}
                     </span>
                   </span>
                   <Button variant="secondary" size="sm" onClick={() => void vyber(x)} className="shrink-0">

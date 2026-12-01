@@ -122,12 +122,14 @@ describe('upravy – tvar vecí', () => {
 describe('formular – kam ide prvý kus, počet na kus, počet kusov dlaždíc, „Kde“, odporúčanie', () => {
   it('kritériá miesta: druh, zmena druhu (značka ostane), ďalšie miesto, duplicity', () => {
     expect([{ znacka: 'wc' }, { okno: true }, { kazda: true }].map((k) => druhMiesta(k as never))).toEqual(['znacka', 'okno', 'kazda'])
-    expect(miestoDruhu('znacka', { znacka: 'wc' }, ['kupelna'])).toEqual({ znacka: 'wc' })
-    expect(miestoDruhu('znacka', { okno: true }, ['kupelna'])).toEqual({ znacka: 'kupelna' })
-    expect(miestoDruhu('znacka', null, [])).toEqual({ znacka: 'kupelna' })
-    expect(miestoDruhu('okno', { znacka: 'wc' }, [])).toEqual({ okno: true })
-    expect(miestoDruhu('kazda', null, [])).toEqual({ kazda: true })
-    expect(dalsieMiesto([{ znacka: 'wc' }], ['wc', 'kupelna'])).toEqual({ znacka: 'kupelna' })
+    expect(miestoDruhu('znacka', { znacka: 'wc' })).toEqual({ znacka: 'wc' })
+    // k24 b-B2: nová značka bez predvoľby – Admin ju vyberie sám
+    expect(miestoDruhu('znacka', { okno: true })).toEqual({ znacka: '' })
+    expect(miestoDruhu('znacka', null)).toEqual({ znacka: '' })
+    expect(miestoDruhu('okno', { znacka: 'wc' })).toEqual({ okno: true })
+    expect(miestoDruhu('kazda', null)).toEqual({ kazda: true })
+    expect(dalsieMiesto([{ znacka: 'wc' }], ['wc', 'kupelna'])).toEqual({ znacka: '' })
+    expect(dalsieMiesto([{ znacka: 'wc' }, { znacka: '' }], ['wc', 'kupelna'])).toEqual({ okno: true })
     expect(dalsieMiesto([{ znacka: 'wc' }], ['wc'])).toEqual({ okno: true })
     expect(dalsieMiesto([{ okno: true }], [])).toEqual({ kazda: true })
     expect(dalsieMiesto([{ okno: true }, { kazda: true }], [])).toBeNull()

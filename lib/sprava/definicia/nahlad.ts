@@ -497,6 +497,20 @@ export function predpokladPrepojenia(predpoklady: readonly PredpokladPrepojenia[
   return pr ? (predpoklady.find((p) => p.modul === pr.modul && p.dlazdicaId === pr.dlazdica) ?? null) : null
 }
 
+/**
+ * Predpoklady jedného rýchleho štartu (kolo k24 b-C4): pri každom jeho výskyte „podľa prepojenia“ predpoklad
+ * prepojenia tej dlaždice – bez opakovania, v poradí výskytov. Karta štartu ich vymenuje pod sebou celými vetami.
+ */
+export function predpokladyStartu(def: DefiniciaKonfiguratora, start: Pick<RychlyStart, 'vyskyty'>, predpoklady: readonly PredpokladPrepojenia[]): PredpokladPrepojenia[] {
+  const out: PredpokladPrepojenia[] = []
+  for (const v of start.vyskyty) {
+    if (!v.podlaPrepojenia) continue
+    const p = predpokladPrepojenia(predpoklady, miestoDlazdice(def, v.dlazdica)?.dlazdica.prepojenie)
+    if (p && !out.includes(p)) out.push(p)
+  }
+  return out
+}
+
 /** Náhľad návrhu „Naraz:“ nad miestnosťami náhľadu: kódy, mená a veta („Izby · 3: Obývačka, Spálňa, Detská izba“). */
 export type NahladNavrhu = { kody: string[]; nazvy: string[]; text: string }
 

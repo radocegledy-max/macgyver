@@ -39,7 +39,7 @@ function kontext(def: DefiniciaKonfiguratora = definicia01()): KontextEditora {
     zdroje: [],
     ine: [],
   }
-  return { kod: def.modulKod, nazovModulu: 'Stavba – práca', data, definicia: def, polozky: {}, ceny: data.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false }) }
+  return { kod: def.modulKod, nazovModulu: 'Stavba – práca', data, definicia: def, polozky: {}, ceny: data.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false, podoba: null }) }
 }
 
 const html = (x: React.ReactNode, k: KontextEditora = kontext()) => renderToStaticMarkup(<PoskytovatelEditora hodnota={k}>{x}</PoskytovatelEditora>)

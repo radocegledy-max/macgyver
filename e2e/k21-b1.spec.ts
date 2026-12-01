@@ -188,7 +188,8 @@ test.describe('Admin', () => {
     const oznam = page.getByText('Dlaždica „Zakrývanie“ je skrytá – nové zákazky ju neponúknu, existujúce si ju nechajú.')
     await expect(oznam).toBeVisible()
     await expect(oznam).toHaveText('Dlaždica „Zakrývanie“ je skrytá – nové zákazky ju neponúknu, existujúce si ju nechajú. Rýchle štarty „Kompletná rekonštrukcia bytu“ a „Maľovanie a podlahy“ ju prestanú pridávať.')
-    await expect(page.getByText('Existujúce zákazky si nechali pôvodnú podobu.')).toHaveCount(0)
+    // skrytie povie dopad samo – bez vety o zákazkách na starej podobe (k24 b-B3)
+    await expect(page.getByText(/Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu/)).toHaveCount(0)
     // nová revízia – zákazky si nechali svoju
     await expect(naposledy).toContainText('Zmena platí pre nové zákazky.')
     // karty štartov: o položku menej

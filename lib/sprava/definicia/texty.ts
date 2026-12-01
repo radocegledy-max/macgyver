@@ -26,7 +26,7 @@ import type {
   ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import type { TypParametra } from './upravy'
-import { bezPoli, nazovRiadkuIdeZaDlazdicou, vsetkyDlazdice } from './upravy'
+import { bezPoli, nazovRiadkuIdeZaDlazdicou, nazovRiadkuIdeZaSucastou, vsetkyDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
 /**
@@ -144,10 +144,24 @@ export function textMiestaKusu(k: MiestoKusu, sablona: readonly { nazov: string;
   if ('kazda' in k) return 'ktorákoľvek miestnosť'
   // k17 (J-N2-3 = J-N5-2): „miestnosť so značkou izba okrem mokra, kuchyna“
   const okrem = k.okrem?.length ? ` okrem ${k.okrem.map(meno).join(', ')}` : ''
+  if (k.znacka === '') return 'miestnosť so značkou, ktorá ešte nie je vybraná'
   const s = sablona.filter((x) => x.znacky.includes(k.znacka) && !(k.okrem ?? []).some((z) => x.znacky.includes(z)))
   if (s.length !== 1) return `miestnosť so značkou ${meno(k.znacka)}${okrem}`
   const n = s[0]!.nazov.trim()
   return n.length > 1 && n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1)
+}
+
+/**
+ * Značka vo výbere „Kam ide prvý kus“ ľudsky (kolo k24 b-B2): meno značky (`nazovZnacky`) a miestnosti šablóny, ktoré
+ * ju majú – „Kúpeľňa“, „Mokrá miestnosť – Kúpeľňa, WC“; bez miestnosti „Chodba – v šablóne ju nemá žiadna miestnosť“.
+ */
+export function textZnackyMiesta(znacka: string, sablona: readonly { nazov: string; znacky: readonly string[] }[], meno: MenoZnacky = TAK_AKO_JE): string {
+  const m = meno(znacka).trim() || znacka
+  const nazov = m.charAt(0).toLocaleUpperCase('sk') + m.slice(1)
+  const mena = sablona.filter((x) => x.znacky.includes(znacka)).map((x) => x.nazov.trim())
+  if (mena.length === 0) return `${nazov} – v šablóne ju nemá žiadna miestnosť`
+  if (mena.length === 1 && mena[0]!.toLocaleLowerCase('sk') === nazov.toLocaleLowerCase('sk')) return nazov
+  return `${nazov} – ${mena.slice(0, 3).join(', ')}${mena.length > 3 ? ' …' : ''}`
 }
 
 /** „najprv WC, potom kúpeľňa, inak Inde“ – kam ide prvý kus (prázdne kritériá = „vždy Inde“). */
@@ -158,7 +172,8 @@ export function textKamIdePrvyKus(predvolene: readonly MiestoKusu[], inde = 'Ind
 }
 
 export const nazovZdroja = (druh: ZdrojMnozstva['druh']) => ZDROJE_MNOZSTVA.find((z) => z.druh === druh)?.nazov ?? druh
-export const nazovVeliciny = (v: VelicinaMiestnosti) => VELICINY.find((x) => x.velicina === v)?.nazov ?? v
+/** Veličina slovom; nevybraná (nový člen – k24 b-C5) „nevybraná veličina“. */
+export const nazovVeliciny = (v: VelicinaMiestnosti) => VELICINY.find((x) => x.velicina === v)?.nazov ?? ((v as string) === '' ? 'nevybraná veličina' : v)
 export const nazovTypu = (t: TypParametra) => TYPY_PARAMETROV.find((x) => x.typ === t)?.nazov ?? t
 
 /** „mokra, kupelna“; s `meno` ľudsky „mokrá miestnosť, kúpeľňa“ (kolo k21 C7 – editor definície). */
@@ -489,6 +504,27 @@ export function vetaPouzitiaPodoby(pouziva: number): string {
 export function vetaNazvuRiadku(dl: Pick<Dlazdica, 'nazov' | 'nazovRiadku'>): string {
   const agent = 'Agent podľa názvu riadku hľadá súvislosti – je dobré, keď sa začína ako položka cenníka („Pokládka dlažby …“).'
   return nazovRiadkuIdeZaDlazdicou(dl) ? `Prvý text ide za názvom dlaždice, kým ho nezmeníte. ${agent}` : agent
+}
+
+/**
+ * Nula v čísle, ktoré musí byť viac ako 0 (kolo k24 b-C2), tou istou vetou pri poli ako záporné číslo: „V balení musí
+ * byť viac ako 0 m².“, „Počet na kus musí byť viac ako 0.“ – názov poľa bez „(nepovinné)“.
+ */
+export function vetaNuly(popis: string, jednotka?: string): string {
+  const pole = popis.replace(/\s*\(nepovinné\)\s*$/, '').trim() || 'Číslo'
+  const j = jednotka?.trim()
+  return `${pole} musí byť viac ako 0${j ? ` ${j}` : ''}.`
+}
+
+/**
+ * Nápoveda pri názve súčasti (kolo k24 b-A2) – pravda o tom, čo bude v ponuke: „V ponuke bude riadok „Montáž bidetu –
+ * WC“ – názov riadku v rozpočte ide za týmto názvom, kým ho nezmeníte (Názov riadku v rozpočte nižšie).“ Keď ho Admin
+ * zmenil, veta povie, že ponuka berie ten. `vPonuke` = `nahladRiadkuSucasti`.
+ */
+export function vetaNazvuSucasti(s: Pick<Sucast, 'nazov' | 'nazovRiadku'>, vPonuke: string): string {
+  const zaNazvom = nazovRiadkuIdeZaSucastou(s)
+  const riadok = vPonuke.trim() ? `V ponuke bude riadok „${vPonuke.trim()}“` : 'Riadok v ponuke zatiaľ nemá názov'
+  return zaNazvom ? `${riadok} – ide za týmto názvom, kým ho nezmeníte v „Názov riadku v rozpočte“ nižšie.` : `${riadok} – podľa „Názov riadku v rozpočte“ nižšie, tento názov je iba pri prepínači.`
 }
 
 /**
