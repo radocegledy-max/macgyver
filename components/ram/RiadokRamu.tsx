@@ -130,7 +130,7 @@ function PasVzoru() {
   const vzor = useVzorRamu()
   if (!vzor || !jeTrasaZakazky(cesta) || zakazka === null) return null
   return (
-    <p data-rz="pas-vzoru" className="mt-2 rounded-xl bg-card-2 px-3 py-2 text-[13px] font-semibold text-ink-2">
+    <p data-rz="pas-vzoru" className="my-2 rounded-xl bg-card-2 px-3 py-2 text-[13px] font-semibold text-ink-2">
       {VETA_VZORU}
     </p>
   )

@@ -19,7 +19,7 @@ export function PrihlasenyVNovejKarte({ zavriet = false, hesloNastavene = false 
   }, [zavriet])
   return (
     <>
-      <HlavickaObrazovky nadpis="Ste prihlásený" popis={<span data-rz="prihlaseny-v-novej-karte">{hesloNastavene ? `Heslo je nastavené. ${PRIHLASENY_V_NOVEJ_KARTE}` : PRIHLASENY_V_NOVEJ_KARTE}</span>} />
+      <HlavickaObrazovky nadpis="Prihlásenie" popis={<span data-rz="prihlaseny-v-novej-karte">{hesloNastavene ? `Heslo je nastavené. ${PRIHLASENY_V_NOVEJ_KARTE}` : PRIHLASENY_V_NOVEJ_KARTE}</span>} />
       <p className="mt-6 text-sm font-medium text-ink-2">Túto kartu potom môžete zavrieť.</p>
       <ButtonLink href={TRASY.zakazky} variant="link" size="tight" className="-ml-2 mt-3">
         Pokračovať v tejto karte

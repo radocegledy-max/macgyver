@@ -21,7 +21,7 @@ type PoleKlientaProps = Omit<ComponentProps<typeof Pole>, 'value' | 'onChange' |
  * Pole Klient s našepkávaním klientov z predošlých zákaziek firmy (kolo k24 a-B6): zoznam (`klientiZakaziek`) sa načíta
  * pri zobrazení poľa; od 2 znakov sú pod poľom najviac 5 návrhov (meno, adresa a telefón) ako tlačidlá – rovnako ako
  * návrhy z cenníka pri vlastnej položke. Nič sa nepredvyplní bez výberu; po výbere návrhy zmiznú, kým človek meno
- * nezmení. Počet návrhov povie čítačke tichý stav.
+ * nezmení. Počet návrhov povie čítačke tichá živá oblasť (`aria-live`, nie druhý `role=status` v dialógu).
  */
 export function PoleKlienta({ popis, value, onChange, onVyber, okrem = null, className, ...pole }: PoleKlientaProps) {
   const id = useId()
@@ -44,7 +44,8 @@ export function PoleKlienta({ popis, value, onChange, onVyber, okrem = null, cla
   return (
     <div className={cx('flex min-w-0 flex-col gap-2', className)}>
       <Pole popis={popis} value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-describedby={`${id}-stav`} {...pole} />
-      <p id={`${id}-stav`} role="status" className="sr-only">
+      {/* živá oblasť bez roly status – riadok stavu dialógu (role=status) ostáva jediný */}
+      <p id={`${id}-stav`} aria-live="polite" aria-atomic="true" className="sr-only">
         {navrhy.length > 0 ? `${plural(navrhy.length, 'klient', 'klienti', 'klientov')} z predošlých zákaziek pod poľom` : ''}
       </p>
       {navrhy.length > 0 && (
