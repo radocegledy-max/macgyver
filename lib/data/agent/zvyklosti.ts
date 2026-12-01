@@ -22,7 +22,7 @@ import type { Zmenene } from '@/lib/sprava/typy'
 import type { BeznaVymera, PravidloMnozstva } from '@/lib/zostavy/typy'
 import { krokySkriptuSchema, novySkriptSchema, pravidloKrokuSchema, type KrokSkriptu, type VstupSkriptu } from '@/lib/agent/kroky'
 import { druhDlazdice } from '@/lib/agent/texty'
-import { rozborZvyklosti, textDokazu, vetaMalaPonuk, type Dokaz, type DruhNavrhu, type KontextRozboru, type ModulPonuky, type ObsahNavrhu, type PonukaNaRozbor } from '@/lib/agent/zvyklosti'
+import { katalogyDlazdicDefinicie, rozborZvyklosti, textDokazu, vetaMalaPonuk, type Dokaz, type DruhNavrhu, type KontextRozboru, type ModulPonuky, type ObsahNavrhu, type PonukaNaRozbor } from '@/lib/agent/zvyklosti'
 import { zapisAudit } from '../jadro/audit'
 import { aktivneDefinicieDb, nacitajDefinicie, sablonaMiestnostiDb } from '../jadro/definicie'
 import { kanonicke, kanonickeN } from '../jadro/prevod'
@@ -125,17 +125,32 @@ export async function ponukyNaRozborDb(tx: DbAleboTransakcia): Promise<PonukaNaR
   }))
 }
 
-/** Kontext rozboru: predvolené hodnoty konfigurátorov, názvy v poradí čísel, aktívny cenník a príkazy prijaté s AI. */
+/**
+ * Položky cenníka, ktoré dávajú dlaždice aktívnych definícií, po konfigurátoroch (kód → id; kolo k24 b-A5) – rozbor
+ * z nich nenavrhne skript a Správa pri skripte zo zvyklosti povie, že ich v novej zákazke nepridá.
+ */
+export async function katalogyDlazdicDb(tx: DbAleboTransakcia): Promise<Record<string, string[]>> {
+  const aktivne = await aktivneDefinicieDb(tx)
+  const definicie = await nacitajDefinicie(tx, Object.values(aktivne))
+  return Object.fromEntries(Object.entries(aktivne).flatMap(([kod, id]) => (definicie[id] ? [[kod, katalogyDlazdicDefinicie(definicie[id])] as const] : [])))
+}
+
+/**
+ * Kontext rozboru: predvolené hodnoty konfigurátorov, názvy v poradí čísel, aktívny cenník, príkazy prijaté s AI
+ * a položky cenníka dlaždíc (kolo k24 b-A5).
+ */
 export async function kontextRozboruDb(tx: DbAleboTransakcia): Promise<KontextRozboru> {
   // za sebou – v transakcii je jedno spojenie (súbežné dotazy na ňom pg nepodporuje)
   const predvolene = await predvoleneKonfiguratorovDb(tx)
   const cennik = await tx.select({ id: katalogPolozka.id, nazov: katalogPolozka.nazov, modulKod: katalogPolozka.modulKod }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true))
   const prikazy = await prijatePrikazyDb(tx)
+  const katalogyDlazdic = await katalogyDlazdicDb(tx)
   return {
     predvolene,
     nazvyKonfiguratorov: Object.fromEntries(MODULY.map((m) => [m.kod, m.nazov])),
     cennik: new Map(cennik.flatMap((c) => (c.modulKod ? [[c.id, { nazov: c.nazov, modulKod: c.modulKod }] as const] : []))),
     prikazy,
+    katalogyDlazdic,
   }
 }
 
@@ -279,6 +294,11 @@ export type StavZvyklosti = {
   veci: Record<string, string[]>
   /** dlaždice-položky (materiál, výrobky – `druhDlazdice`) aktívnych definícií po konfigurátoroch – nie „práce“ (kolo k21 C12) */
   polozkyDlazdic?: Record<string, string[]>
+  /**
+   * položky cenníka, ktoré dávajú dlaždice aktívnych definícií (kód → id; kolo k24 b-A5) – návrh skriptu spred k24
+   * s takou položkou povie, že ju skript v novej zákazke nepridá
+   */
+  katalogyDlazdic?: Record<string, string[]>
 }
 
 const PORADIE_DRUHOV: Record<DruhNavrhu, number> = { skript: 0, zvycajne: 1, prirazka: 2, texty: 3, prikaz: 4 }
@@ -353,6 +373,7 @@ export async function stavZvyklostiDb(tx: DbAleboTransakcia): Promise<StavZvyklo
     bezneVymery,
     veci: await veciKonfiguratorovDb(tx),
     polozkyDlazdic: await polozkyKonfiguratorovDb(tx),
+    katalogyDlazdic: await katalogyDlazdicDb(tx),
   }
 }
 
@@ -574,6 +595,11 @@ export type KonfiguratorEditora = {
   veci: string[]
   /** id dlaždíc, ktoré sú materiál či výrobok (`druhDlazdice`) – „Zvoliť 10 položiek v Stavbe – materiál“ (kolo k21 C12) */
   polozky?: string[]
+  /**
+   * položky cenníka, ktoré dávajú dlaždice (`katalogyDlazdicDefinicie`, kolo k24 b-A5) – skript zo zvyklosti ich v novej
+   * zákazke nepridá, karta kroku to povie
+   */
+  katalogyDlazdic?: string[]
 }
 
 export type PodkladyEditora = {
@@ -667,6 +693,7 @@ export async function podkladyEditoraDb(tx: DbAleboTransakcia, kroky: readonly (
         textyMiestnosti: def ? { vsetky: def.texty.vsetkyMiestnosti, ziadne: def.texty.bezMiestnosti } : null,
         veci: veciDefinicie(def),
         polozky: polozkyDefinicie(def),
+        katalogyDlazdic: def ? katalogyDlazdicDefinicie(def) : [],
       }
     }),
     bezneVymery,

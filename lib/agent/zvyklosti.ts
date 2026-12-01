@@ -8,12 +8,14 @@
  */
 import type { Cislo, Platba, Termin } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import { plural } from '@/lib/kalkulacia/format'
 import { pravidlaModulu, zodpoveda } from '@/lib/ai/suvislosti'
 import type { PravidloMnozstva } from '@/lib/zostavy/typy'
 import type { KrokSkriptu, PolozkaKroku } from './kroky'
 import type { PredvoleneKonfiguratora } from './zo-zakazky'
 import { percenta, vKonfiguratore } from './texty'
+import { katalogyDlazdic } from './upravy'
 import { zZo } from '@/lib/konfigurator/skladanie'
 
 /** Prahy rozboru – jediné miesto (zadanie: aspoň 3 zákazky a 60 %; zvyčajne aj aspoň 3 výskyty a 80 %). */
@@ -70,6 +72,11 @@ export type KontextRozboru = {
   /** aktívne položky cenníka: id → názov a konfigurátor (archivované sa nenavrhujú) */
   cennik: ReadonlyMap<string, { nazov: string; modulKod: string }>
   prikazy: readonly PrijatyPrikaz[]
+  /**
+   * položky cenníka, ktoré dávajú dlaždice aktívnej definície konfigurátora (kód → id; `katalogyDlazdicDefinicie`,
+   * kolo k24 b-A5) – skript zo zvyklosti ich v novej zákazke nepridá, návrh skriptu ich preto nezahŕňa; chýba = žiadne
+   */
+  katalogyDlazdic?: Readonly<Record<string, readonly string[]>>
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -144,6 +151,23 @@ function ponukySKonfiguratorom(ponuky: readonly PonukaNaRozbor[], kod: string): 
 
 const dostatok = (pocet: number, z: number, podiel: string) => pocet >= 1 && d(String(pocet)).gte(d(String(z)).times(podiel))
 
+/**
+ * Položky cenníka, ktoré v konfigurátore dáva niektorá dlaždica aktívnej definície (kolo k24 b-A5) – tá istá množina,
+ * ktorú skript zo zvyklosti v novej zákazke preskočí (`dlazdicePoloziek` v lib/agent/spustenie.ts: `katalogyDlazdic` so
+ * všetkými súčasťami; skrytá dlaždica a materiál z prác iného konfigurátora sa nerátajú – nová zákazka ich nemá).
+ */
+export function katalogyDlazdicDefinicie(def: DefiniciaKonfiguratora): string[] {
+  const katalogy = katalogyDlazdic(def, { vsetkySucasti: true })
+  const out = new Set<string>()
+  for (const krok of def.kroky) {
+    for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
+      if (dl.skryta || dl.mnozstvo.druh === 'zPrace') continue
+      for (const id of katalogy[dl.id] ?? []) out.add(id)
+    }
+  }
+  return [...out]
+}
+
 /** Položky cenníka v module (každá raz, iba aktívne položky tohto konfigurátora, bez generovaných riadkov). */
 function polozkyCennika(m: ModulPonuky, k: KontextRozboru): Map<string, PolozkaPonuky[]> {
   const out = new Map<string, PolozkaPonuky[]>()
@@ -184,8 +208,12 @@ function statistikaKonfiguratora(ponuky: readonly PonukaNaRozbor[], kod: string,
  * Skript zo zvyklosti: položky, ktoré sú aspoň v 60 % ponúk s konfigurátorom (aspoň 2 položky). Dôkaz („v 4 zo 6
  * ponúk“ aj zoznam pod ním) tvoria ponuky, v ktorých sú **všetky** položky skriptu spolu; keď sú spolu v menej ako
  * 3 ponukách, návrh nevznikne – veta „dávate do ponuky spolu“ by nebola pravda.
+ *
+ * Kolo k24 b-A5 (R7): položky, ktoré dávajú dlaždice (`KontextRozboru.katalogyDlazdic`), v návrhu nie sú – skript by
+ * ich v novej zákazke nepridal. Keď po nich ostane menej ako `PRAHY.polozkySkriptu`, návrh sa neukáže (`navrh` null).
+ * `polozky` (časté položky pre „zvyčajne aj“) ostávajú ako pred kolom k24 – iné návrhy sa nemenia.
  */
-function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti; polozky: Set<string> } | null {
+function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti | null; polozky: Set<string> } | null {
   const z = s.ponuky.length
   if (z < PRAHY.ponuk) return null
   const pocty = new Map<string, number>()
@@ -196,7 +224,11 @@ function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti
   const poradie = new Map<string, number>()
   s.ponuky.forEach((p, i) => [...p.polozky.keys()].forEach((id, j) => !poradie.has(id) && poradie.set(id, i * 10_000 + j)))
   casté.sort((a, b) => b[1] - a[1] || (poradie.get(a[0]) as number) - (poradie.get(b[0]) as number))
-  const ids = casté.map(([id]) => id)
+  const vsetky = casté.map(([id]) => id)
+  if (s.ponuky.filter((p) => vsetky.every((id) => p.polozky.has(id))).length < PRAHY.ponuk) return null
+  const zDlazdic = new Set(k.katalogyDlazdic?.[s.kod] ?? [])
+  const ids = vsetky.filter((id) => !zDlazdic.has(id))
+  if (ids.length < PRAHY.polozkySkriptu) return { navrh: null, polozky: new Set(vsetky) }
   const polozky: PolozkaKroku[] = ids.map((id) => ({
     katalogPolozkaId: id,
     nazov: k.cennik.get(id)?.nazov ?? '',
@@ -208,13 +240,13 @@ function navrhSkriptu(s: Statistika, k: KontextRozboru): { navrh: NavrhZvyklosti
     { druh: 'konfiguratory', kody: [s.kod] },
     { druh: 'polozky', modul: s.kod, polozky },
   ]
-  // dôkaz = ponuky so všetkými položkami spolu (počet aj zoznam sú tie isté ponuky)
+  // dôkaz = ponuky so všetkými položkami návrhu spolu (počet aj zoznam sú tie isté ponuky; bez položiek dlaždíc ich je
+  // aspoň toľko ako so všetkými častými)
   const spolu = s.ponuky.filter((p) => ids.every((id) => p.polozky.has(id)))
-  if (spolu.length < PRAHY.ponuk) return null
   const pocet = spolu.length
   const zakazky = spolu.map((p) => zakazkaDokazu(p.ponuka))
   return {
-    polozky: new Set(ids),
+    polozky: new Set(vsetky),
     navrh: {
       druh: 'skript',
       odtlacok: odtlacok('skript', s.kod, [...ids].sort()),
@@ -367,7 +399,7 @@ export function rozborZvyklosti(ponuky: readonly PonukaNaRozbor[], k: KontextRoz
     for (const kod of kody) {
       const s = statistikaKonfiguratora(ponuky, kod, k)
       const skript = navrhSkriptu(s, k)
-      if (skript) skripty.push(skript.navrh)
+      if (skript?.navrh) skripty.push(skript.navrh)
       zvycajne.push(...navrhyZvycajne(s, skript?.polozky ?? new Set(), k))
       predvolene.push(...navrhyPredvolenych(s, k))
     }

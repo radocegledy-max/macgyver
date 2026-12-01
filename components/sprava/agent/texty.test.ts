@@ -4,6 +4,7 @@ import type { VyskytStartu } from '@/lib/kalkulacia/konfigurator'
 import { NB } from '@/lib/kalkulacia/format'
 import {
   datum,
+  vetaPoloziekDlazdic,
   hlaskaPrijatia,
   hodnotyTextov,
   nadpisNavrhu,
@@ -216,3 +217,18 @@ describe('práce kroku „Zvoliť N prác“ (kolo k20 C3)', () => {
     expect(textMiestnostiStartu({ druh: 'bezZnaciek', znacky: ['izba', 'vonkajsia'] }, texty, sablona)).toBe('okrem: izba, vonkajšia')
   })
 })
+
+describe('kolo k24 b-A5 – položky skriptu zo zvyklosti, ktoré dávajú dlaždice', () => {
+  const p = (id: string, nazov: string) => ({ katalogPolozkaId: id, nazov })
+  const kroky = [p('a', 'HÁČIKY'), p('b', 'Zrkadlo'), p('c', 'RÁM')]
+  it('všetky, časť menom, jedna, žiadna', () => {
+    expect(vetaPoloziekDlazdic(kroky, ['a', 'b', 'c', 'x'])).toBe('Tieto položky dávajú dlaždice – v nových zákazkách ich skript nepridá.')
+    expect(vetaPoloziekDlazdic([p('a', 'HÁČIKY')], ['a'])).toBe('Túto položku dáva dlaždica – v nových zákazkách ju skript nepridá.')
+    expect(vetaPoloziekDlazdic(kroky, ['a', 'b'])).toBe('Položky „HÁČIKY“ a „Zrkadlo“ dávajú dlaždice – v nových zákazkách ich skript nepridá.')
+    expect(vetaPoloziekDlazdic(kroky, ['c'])).toBe('Položku „RÁM“ dáva dlaždica – v nových zákazkách ju skript nepridá.')
+    expect(vetaPoloziekDlazdic(kroky, ['x'])).toBeNull()
+    expect(vetaPoloziekDlazdic(kroky, undefined)).toBeNull()
+    expect(vetaPoloziekDlazdic([p('a', ''), p('b', 'B')], ['a'])).toBe('Položku „Položka bez názvu“ dáva dlaždica – v nových zákazkách ju skript nepridá.')
+  })
+})
+
