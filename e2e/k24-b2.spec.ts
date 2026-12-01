@@ -4,8 +4,7 @@ import { overTestovaciuDatabazu, vytvorDatabazu } from '../lib/db/klient.ts'
 import { konfiguratorDefinicia, nastavenieModulu } from '../lib/db/schema/index.ts'
 import { vypocitajZakazku } from '../lib/kalkulacia/index.ts'
 import type { DefiniciaKonfiguratora } from '../lib/kalkulacia/konfigurator/typy.ts'
-import { rozdielPonuky } from '../lib/pohlady/vyber.ts'
-import { rozdielEur } from '../lib/pohlady/zakazky.ts'
+import { rozdielOznamu, rozdielPonuky } from '../lib/pohlady/vyber.ts'
 import { otvorStranku } from './priprava/hydratacia'
 import { cakajNaUlozenie, nastrojeRamu, nazovZakazky, otvorZakazku, upracZakazky, zalozZakazku } from './priprava/k4'
 import { akcieKonfiguratora, otvorPonuku, ponuka, vysledokZakazky } from './priprava/k4-ponuka'
@@ -162,8 +161,8 @@ test('a-B1: vypnutie a zapnutie 01 povie, čo urobilo, s rozdielom ponuky – kr
   const { rozpocet } = await vysledokZakazky(id)
   const zap = vypocitajZakazku(rozpocet)
   const vyp = vypocitajZakazku({ ...rozpocet, moduly: rozpocet.moduly.map((m) => (m.kod === 'stavba-praca' ? { ...m, zapnuty: false } : m)) })
-  const minus = rozdielEur(rozdielPonuky(zap, vyp))
-  const plus = rozdielEur(rozdielPonuky(vyp, zap))
+  const minus = rozdielOznamu(rozdielPonuky(zap, vyp))
+  const plus = rozdielOznamu(rozdielPonuky(vyp, zap))
 
   await otvorZakazku(page, id)
   const p01 = page.locator('[data-rz="vyber-konfiguratorov"] [data-kod="stavba-praca"]')
