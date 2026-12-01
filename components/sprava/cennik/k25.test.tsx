@@ -104,9 +104,9 @@ describe('R1 – formulár ceny s DPH', () => {
     expect(polia({ ...prazdnaCena('2026-12-01'), nakupMj: '4,10' })).not.toContain('data-rz="veta-dph"')
   })
 
-  it('vlastná prirážka položky ostáva – s maržou v zátvorke', () => {
+  it('vlastná prirážka položky ostáva – marža z predaja ďalšou vetou', () => {
     const h = polia({ ...prazdnaCena('2026-12-01'), nakupMj: '1' }, DPH, '0.38')
-    expect(h).toMatch(/– vlastná prirážka 38 % ostáva \(marža 27,54 %\)\./)
+    expect(h).toMatch(/– vlastná prirážka 38 % ostáva\. Marža z predaja 27,54 %\./)
   })
 
   it('nová cena existujúcej položky: „s DPH“ predvolené podľa Nastavení', () => {

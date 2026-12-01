@@ -241,7 +241,7 @@ function VolbaDphImportu({ dph, sDph, onZmena, disabled, className }: { dph: Dph
     <Zaskrtnutie
       className={className}
       popis="Ceny v súbore sú s DPH"
-      napoveda={`Nákup aj cenníková cena sa uložia bez DPH (÷ ${fcislo(delitelDph(dph.sadzba), 2, 4)}). Stĺpec „S DPH“ (áno / nie) v súbore má prednosť.`}
+      napoveda={`Nákup aj cenníková cena sa uložia bez DPH (÷\u00a0${fcislo(delitelDph(dph.sadzba), 2, 4)}). Stĺpec „S DPH“ (áno / nie) v súbore má prednosť.`}
       checked={sDph}
       onChange={onZmena}
       disabled={disabled}

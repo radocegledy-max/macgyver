@@ -250,7 +250,7 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null
             <>
               Predaj bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span>
               {vlastnaPrirazka !== null
-                ? ` – vlastná prirážka ${textPrirazky(vlastnaPrirazka)} ostáva${marza ? ` (${marza})` : ''}.`
+                ? ` – vlastná prirážka ${textPrirazky(vlastnaPrirazka)} ostáva.${marza ? ` ${marza.replace(/^marža/, 'Marža z predaja')}.` : ''}`
                 : ` pri prirážke ${textPrirazky(prirazka)}${marza ? ` · ${marza}` : ''}.`}
             </>
           ))}
