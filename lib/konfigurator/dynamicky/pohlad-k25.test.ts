@@ -202,7 +202,7 @@ describe('Kontrola pred odoslaním: číslo mimo rozsahu (R5)', () => {
     const k = k01({ poter: [obyv('p1', { hrubka: '10' })], nivelacia: [obyv('n1', { hrubka: '0.5' })] })
     const b = suvislostiRozsahu(rozpocet(k), definicie, 'stavba-praca')
     expect(b.map((x) => [x.kod, s(x.text), x.cin])).toEqual([
-      ['stavba-praca:p1:hrubka:mimoRozsahu', 'Poter (Obývačka): Hrúbka 10 cm je mimo 3 – 8 cm – overte.', { druh: 'odkaz', href: expect.stringContaining('/stavba-praca') as unknown as string, text: 'Opraviť hrúbka' }],
+      ['stavba-praca:p1:hrubka:mimoRozsahu', 'Poter (Obývačka): Hrúbka 10 cm je mimo 3 – 8 cm – overte.', { druh: 'odkaz', href: expect.stringContaining('/stavba-praca') as unknown as string, text: 'Otvoriť Stavbu – práca' }],
       ['stavba-praca:n1:hrubka:mimoRozsahu', 'Nivelizácia (Obývačka): Hrúbka 0,5 mm je mimo 1 – 10 mm – overte.', expect.objectContaining({ druh: 'odkaz' })],
     ])
     expect(suvislostiModulu(rozpocet(k), definicie, 'stavba-praca').filter((x) => x.kod.endsWith(':mimoRozsahu'))).toHaveLength(2)

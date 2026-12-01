@@ -582,7 +582,7 @@ export function suvislostiRozsahu(r: Rozpocet, definicie: Definicie, modulKod: s
         out.push({
           kod: `${modulKod}:${v.id}:${c.parameter}:mimoRozsahu`,
           text: `${x.dlazdica.nazov}${nazvy.length > 0 ? ` (${zoznam(nazvy)})` : ''}: ${vetaMimoRozsahu(c)}`,
-          cin: { druh: 'odkaz', href: adresaKroku(modulKod, def, x.krok.id), text: `Opraviť ${malym(c.nazov)}` },
+          cin: { druh: 'odkaz', href: adresaKroku(modulKod, def, x.krok.id), text: otvorit(m.nazov) },
         })
       }
     }

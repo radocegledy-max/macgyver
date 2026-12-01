@@ -166,7 +166,8 @@ export function ParameterVolby({
       <RiadokEditora popis={parameter.nazov} rz={`parameter-${parameter.id}`}>
         <div className="flex flex-wrap items-center gap-2">
           <PoleCisla
-            hodnota={h?.typ === 'cislo' ? pocetDesatin(h.hodnota) : ''}
+            // číslo s rozsahom (kolo k25) bez zbytočných núl – „Hrúbka [5] cm“; ostatné ako doteraz („4,00“)
+            hodnota={h?.typ === 'cislo' ? (rozsah ? fcislo(h.hodnota, 0, 3) : pocetDesatin(h.hodnota)) : ''}
             onPotvrd={(t) => {
               const c = parseNum(t)
               if (c !== null && vRozsahu(c, 'mnozstvo')) zvol(c)

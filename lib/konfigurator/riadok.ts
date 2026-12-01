@@ -6,7 +6,7 @@
  * cenník − rabat, bez ceny s „Doplniť cenu“, mimo súčtu (ANALYZA E1), zvýraznený čipom výmery.
  */
 import type { Cislo, Polozka, VysledokPolozky } from '@/lib/kalkulacia'
-import { eur, fpr, fq, mjL, NB, pct, plural, prirazkaVPoli } from '@/lib/kalkulacia'
+import { eur, fpr, fq, mjL, NB, pct, pctKratko, plural, prirazkaVPoli } from '@/lib/kalkulacia'
 import { CHYBA_GENEROVANEHO } from './dynamicky/overenie'
 import { udajePolozky, type UdajPolozky } from './udaje'
 
@@ -276,10 +276,13 @@ export function poliaEditora(p: Polozka, v: VysledokPolozky, prirazkaModulu: Cis
   }
 }
 
-/** „Prirážka = zisk / náklad“, „Marža = zisk / predaj“, „Zisk na položke“ (Main:1804–1805); „—“ bez ceny. */
+/**
+ * „Prirážka = zisk / náklad“, „Marža = zisk / predaj“, „Zisk na položke“ (Main:1804–1805); „—“ bez ceny. Percentá na
+ * 0 – 2 desatinné miesta ako pri prirážke a marži v Správe (kolo k25, R2 – „prirážka 20 % · marža 16,67 %“).
+ */
 export function ukazovateleDetailu(v: VysledokPolozky): { prirazka: string; marza: string; zisk: string } {
   const ok = !v.bezCeny && v.prirazka !== null && v.marza !== null
-  return { prirazka: ok ? pct(v.prirazka) : '—', marza: ok ? pct(v.marza) : '—', zisk: v.bezCeny ? '—' : eur(v.zisk) }
+  return { prirazka: ok ? pctKratko(v.prirazka) : '—', marza: ok ? pctKratko(v.marza) : '—', zisk: v.bezCeny ? '—' : eur(v.zisk) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
