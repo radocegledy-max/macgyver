@@ -119,6 +119,36 @@ správy.
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B1
+
+Balík B1 (vetva `k24-b1`): a-A2, a-A3, a-B5, a-B6, a-C1, a-C3, a-C4, a-C5, b-C9. Stráž `lib/auth/straz.ts`
+(`ChybaPrihlasenia`, server action nepresmeruje), cesty `lib/auth/cesty.ts` (`adresaPrihlasenia(…, { koniec })`,
+`adresaPrihlaseniaVNovejKarte`, `parametrePrihlasenia`, `adresaZmenyHesla`, `adresaAplikacie`, `HESLO_NASTAVENE`),
+obchod (`StavUkladania` `neprihlaseny`), protokol (`dovod: 'neprihlaseny'`), `lib/data/vzor.ts`, `lib/data/klienti.ts`,
+`klientiZakaziek` (`lib/data/zakazky.ts`), `PoleKlienta`, `PrihlasenyVNovejKarte`.
+
+| Nález | Rozhodnutie / zadanie | Ako je postavené | Prečo |
+|---|---|---|---|
+| a-A3 | uloženie nepresmeruje, vráti chybu | **každá server action** (hlavička `Next-Action`) pri neplatnom prihlásení alebo dočasnom hesle nepresmeruje: uloženie vráti `neprihlaseny`, čerstvý stav (`nacitajStavZakazky`) `null`, `zapis` / `akciaAdmina` odpoveď „Prihlásenie skončilo – prihláste sa znova.“ (`dovod: 'chyba'`), ostatné akcie výnimku `ChybaPrihlasenia`. Reláciu v server action overí stráž najprv v DB (token z cookie, vypršanie, deaktivácia) – Better Auth by neplatnú cookie zmazal a Next.js by po akcii stránku obnovil, čo by presmerovalo. Proxy server action bez cookie nepresmeruje (stráž ju aj tak overí) | presmerovanie aj obnovenie po zmene cookie v server action prepne obrazovku a obchod s neuloženými zmenami zanikne bez `beforeunload`; cookie, ktorá vypršala sama (7 dní), by inak proxy presmerovala skôr, ako by akcia mohla odpovedať |
+| a-A3 | obchod podrží zmeny, stav pri lište | stav `neprihlaseny`: dávka ostane prvá vo fronte (rovnaké id – server ju neuložil), ďalšie zmeny sa hromadia; každá ďalšia zmena a `zopakujUlozenie` ju pošlú znova; chyba siete v tom čase stav nezmení. Pri lište „Prihlásenie skončilo – zmeny sa neuložili · Prihlásiť sa“ (bez počtu, ako v zadaní); po uložení krátko „Uložené“ | zmeny nie sú stratené, iba čakajú na prihlásenie – „Neuložené (N) – bez pripojenia“ by klamalo |
+| a-A3 | „Prihlásiť sa“ v novej karte, návrat uloží | odkaz `target=_blank` na `/prihlasenie?dovod=koniec&karta=nova&email=…` (e-mail z rámu – `RamProvider email`); po prihlásení karta povie „Ste prihlásený – vráťte sa do pôvodnej karty, zmeny sa uložia.“ (nadpis „Prihlásenie“) a skúsi sa zavrieť (`window.close` – Chromium kartu otvorenú odkazom naozaj zavrie, prechod očami), tichý odkaz „Pokračovať v tejto karte“. Pôvodná karta pošle zmeny po `visibilitychange` **aj `focus` okna** (prihlásenie v inom okne). Dočasné heslo po resete: vynútená zmena hesla v tej istej karte (`karta=nova`) a potom tá istá veta s „Heslo je nastavené.“ | zatvorenie karty prehliadač dovolí iba niekedy; `focus` pokryje okno vedľa okna, kde sa viditeľnosť nemení |
+| a-A3 | prihlásenie povie dôvod | `?dovod=koniec` → „Prihlásenie skončilo – prihláste sa znova.“; `email` predvyplní (focus potom do hesla). Stránka (navigácia) presmeruje ako doteraz, ale keď prehliadač poslal cookie relácie, ktorá už neplatí, s `&dovod=koniec` | po resete, deaktivácii aj odhlásení inde človek vie, prečo je na prihlásení (cookie, ktorá vypršala sama, prehliadač už nepošle – vtedy bez dôvodu) |
+| a-A3 | navigácia bez prihlásenia | prechod na inú obrazovku s neuloženými zmenami a skončeným prihlásením presmeruje (stránky presmerúvajú ako doteraz) – zmeny vtedy zaniknú | zadanie: „Stránky (navigácia) presmerúvajú ďalej ako doteraz“; veta pri lište povie, že sa treba najprv prihlásiť |
+| a-A2 | štítok, pás, archivácia iba správca | štítok „vzor firmy“ pod názvom v zozname; pás „Toto je vzor firmy – zmeny pôjdu do každej novej zákazky Zo vzoru.“ v hlavičke **každej obrazovky zákazky** (pod prvým riadkom, nie v náhľade pre klienta); archivovať **aj obnoviť** vzor iba správca (ponuka ⋯, „Obnoviť“ v archíve aj server – „Vzor firmy archivuje a obnovuje iba správca.“) | obnovenie je opak archivácie – rozpočtár by inak mohol vrátiť, čo správca odložil |
+| a-B5 | adresa a „Kopírovať prihlásenie“ | „Adresa aplikácie: macguyver.napadovo.sk“ (z `APP_URL`, bez `https://`; `http://` ostáva), „Kopírovať prihlásenie“ skopíruje „Adresa: https://…“, „E-mail: …“, „Dočasné heslo: …“; „Kopírovať“ pri hesle ostáva | troch riadkov so slovami sa nový človek nespýta, čo je čo |
+| a-B6 | našepkávanie s kontaktmi | zoznam zo `zakazka_klient` všetkých zákaziek okrem vzoru (aj archivovaných), najnovšia zmena prvá, rovnaký klient (meno a adresa, bez ohľadu na veľkosť písmen) raz, chýbajúci kontakt zo staršej zákazky toho istého klienta; „Hruby“ a „Hrubý“ sú dvaja (nič sa nezlúči potichu); hľadá sa v mene bez diakritiky od 2 znakov. V Novej zákazke výber vyplní meno a adresu a kontakty idú so zákazkou (veta „Z predošlej zákazky sa prevezme aj telefón a e-mail.“), kým sa meno nezmení; Excel ich dostane poľom `klientKontakty`. V Údajoch zákazky vyplní všetky polia | Nová zákazka má iba Klient a Adresu – kontakty by inak nebolo kam vidieť |
+| a-C1 | Založiť nečinné s vetou | výber „Vyberte rolu“ (prázdny), nápoveda „Vyberte, čo smie robiť – bez roly sa používateľ nezaloží.“, tlačidlo `aria-disabled`; ťuk ukáže hlášky pri poliach (aj „Vyberte rolu.“) | hlášky pri poliach ostali (E2E k4 – to isté správanie) |
+| a-C3 | „správca“ všade | role „Správca“; texty rozhrania, hlášky servera, route handlerov, História zmien (rola) a `defaultBanReason` „Deaktivovaný správcom“. **Bez mena správcu** na prihlásení | prihlásenie je verejná stránka – meno správcu by prezradilo, kto má najvyššie práva |
+| a-C4 | zoznam bez pevnej výšky alebo tlačidlo | zoznam rastie s posúvaním celej zásuvky **pod 1 024 px** (celá zásuvka, nie iba pod 768 px); zásuvka sa pri otvorení neposúva na aktuálny konfigurátor | zásuvka je pod 1 024 px tá istá – na tablete má ten istý problém; menu začína navrchu (krížik má focus) |
+| a-C5 | oznam po zmene a veta iba pri prvom príchode | po vynútenej zmene idú Zákazky s `?heslo=nastavene` – riadok stavu „Heslo je nastavené. Začnite tlačidlom Nová zákazka.“ (Čitateľ iba „Heslo je nastavené.“), parameter sa hneď odstráni z adresy. „Prvý príchod“ = príchod hneď po nastavení hesla (aj po resete); pri návrate na inú stránku (`spat`) oznam nie je | bez migrácie nevie aplikácia, či sa človek prihlásil prvýkrát; po resete je veta neškodná |
+| b-C9 | „Otvoriť menu“ | aj krížik v zásuvke „Zavrieť menu“ | „Zavrieť ponuku“ by ostalo zmätočné |
+
+Mimo územia (najmenej, ako sa dalo): `proxy.ts` (server action bez cookie), `lib/data/pritomnost.ts` a
+`lib/data/spolocne.ts` (nepresmerovať), `lib/operacie/protokol.ts` (`neprihlaseny`), `lib/sprava/akcie.ts` (typ
+dôvodu), `app/(rozpocet)/layout.tsx` (`RamProvider email`, `vzor`), `app/(rozpocet)/zakazky/page.tsx` (`spravca`),
+`app/(rozpocet)/sprava/pouzivatelia/page.tsx` (`adresaAplikacie`), texty „správca“ v územiach B2 – B4 a route handleroch,
+E2E pomôcky `e2e/priprava/k4.ts`, `k4-nastavenia.ts` (Menu) a existujúce testy s novými slovami.
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo človek vidí, príčina `súbor:riadok`, snímky): `K24/p/NALEZY.md` (a-) a `K24/p2/NALEZY.md` (b-).
