@@ -186,6 +186,23 @@ describe('polia jadra pri každej dlaždici – „Ďalšie možnosti“ (R8)', 
     expect(h).not.toContain('data-rz="rezerva-a-dlzka"')
   })
 
+  it('rozpísaná hodnota pole nepresunie: počet na jednotku a pásma ostanú pod „Ďalšie možnosti“ až do uloženia', () => {
+    const d01 = definicia01()
+    const obklad = miestoDlazdice(d01, 'obklad')!.dlazdica
+    const s = obklad.sucasti[0]!
+    const rozpisana = { ...obklad, sucasti: [{ ...s, mnozstvo: { druh: 'hlavne' as const, krat: '2' } }, ...obklad.sucasti.slice(1)] }
+    const h = html(d01, <SucastiDlazdice dl={rozpisana} zmen={() => undefined} sekcia="Obklady" otvorena={s.id} />)
+    expect(h).toMatch(/Ďalšie možnosti<span[^>]*>počet na jednotku · rezerva a balenie · iba pri voľbe<\/span>/)
+    expect(h).not.toContain('Násobok hlavného množstva')
+    const d03 = definicia03()
+    const umyvadlo = miestoDlazdice(d03, 'umyvadlo')!.dlazdica
+    const bat = umyvadlo.parametre[0] as Extract<Dlazdica['parametre'][number], { typ: 'info' }>
+    const sPasmami = { ...umyvadlo, parametre: [{ ...bat, podlaPlochy: { velicina: 'objem' as const, pasma: [{ do: null, volba: bat.volby[0]!.id }] } }] }
+    const p = html(d03, <ParametreDlazdice dl={sPasmami} zmen={() => undefined} sekcia="Montáž" />)
+    expect(p).toMatch(/data-rz="dalsie-moznosti-parametra" data-otvorene="true"/)
+    expect(p).toContain('<option value="objem" selected="">objemu miestnosti (m³)</option>')
+  })
+
   it('materiál k práci: riadok „ako práca“ má pod „Ďalšie možnosti“ počet na jednotku práce', () => {
     const mat = dl(material, 'mat-poter')
     const r = { ...mat.sucasti[0]!, id: 'paska', nazov: 'Páska', mnozstvo: { druh: 'hlavne' as const } }

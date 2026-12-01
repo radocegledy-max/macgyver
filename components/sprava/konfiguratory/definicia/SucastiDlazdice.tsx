@@ -85,6 +85,8 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
   const cisla = parametreCisla(dl)
   // „Iba pri voľbe“ má zmysel pri dlaždici s voľbami alebo zaškrtnutím
   const sVolbami = dl.parametre.some((p) => 'volby' in p || p.typ === 'prepinac')
+  // uložené súčasti dlaždice (kolo k25 R8 – kde je pole, rozhoduje uložená podoba, nie rozpísaná)
+  const ulozene = miestoDlazdice(definicia, dl.id)?.dlazdica.sucasti ?? []
   /** Jednotka poľa „Počet na kus“: „m na kus“; pri kusoch „ks“ (ako doteraz). */
   const jednotkaNaKus = (mj: string) => (mj === 'ks' ? mjL(mj) : `${mjL(mj)} na kus`)
   return (
@@ -103,11 +105,14 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
             const cip = sucastiSCipom(dl, s)
             const hlavne = s.mnozstvo.druh === 'hlavne' ? s.mnozstvo : null
             // čo editor ukazuje rovno (ako doteraz) a čo pribudne pod „Ďalšie možnosti“ (kolo k25 R8 – jadro to ráta
-            // pri každej dlaždici mimo materiálu k práci: počet na jednotku, číslo pri veci, rezerva a dĺžka kusu, „Iba pri voľbe“)
-            const ukazKrat = hlavne !== null && ((veci && naKusy) || hlavne.krat !== undefined)
-            const ukazZParametra = hlavne !== null && ((k17 && cisla.length > 0) || hlavne.zParametra !== undefined)
-            const ukazRezervu = hlavne !== null && (hlavne.rezerva !== undefined || hlavne.delitel !== undefined || hlavne.zParametra !== undefined || (podlahova && !naKusy && !vypinac))
-            const ukazPodmienku = veci || s.podmienka != null
+            // pri každej dlaždici mimo materiálu k práci: počet na jednotku, číslo pri veci, rezerva a dĺžka kusu, „Iba pri voľbe“).
+            // Rozhoduje uložená podoba súčasti – pole, do ktorého Admin práve píše, sa nepresunie (focus ostane).
+            const vzor = ulozene.find((x) => x.id === s.id && x.mnozstvo.druh === s.mnozstvo.druh)
+            const hlavneVzor = vzor?.mnozstvo.druh === 'hlavne' ? vzor.mnozstvo : null
+            const ukazKrat = hlavne !== null && ((veci && naKusy) || hlavneVzor?.krat !== undefined)
+            const ukazZParametra = hlavne !== null && ((k17 && cisla.length > 0) || hlavneVzor?.zParametra !== undefined)
+            const ukazRezervu = hlavne !== null && (hlavneVzor?.rezerva !== undefined || hlavneVzor?.delitel !== undefined || hlavneVzor?.zParametra !== undefined || (podlahova && !naKusy && !vypinac))
+            const ukazPodmienku = veci || vzor?.podmienka != null
             const dalsieKrat = hlavne !== null && !ukazKrat
             const dalsieZParametra = hlavne !== null && !ukazZParametra && cisla.length > 0
             const dalsieRezerva = hlavne !== null && !ukazRezervu

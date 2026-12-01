@@ -16,6 +16,7 @@ import { jednotkaZakladu, textParametra, TYPY_PARAMETROV, TYPY_PARAMETROV_SKUPIN
 import {
   bezPoli,
   maKarty,
+  miestoDlazdice,
   nahradDlazdicu,
   nahradParameter,
   nastavVlastnuRezervu,
@@ -242,6 +243,12 @@ function ParameterEditor({
   // k17 (U7, U13): voľba podľa plochy iba pri veci, text do údajov riadku – podľa tvaru definície
   const k17 = maPoliaK17(definicia) || dlazdicaK17Tvar(dl)
   const vec = dl.mnozstvo.druh === 'kusyVMiestnostiach'
+  // pásma rovno (ako doteraz) podľa uloženej podoby – po výbere veličiny pod „Ďalšie možnosti“ sa pole nepresunie (k25)
+  const ulozena = miestoDlazdice(definicia, dl.id)?.dlazdica
+  const ulozenyP = ulozena?.parametre.find((x) => x.id === p.id)
+  const pasmaRovno = vec
+    ? maPoliaK17(definicia) || (ulozena !== undefined && dlazdicaK17Tvar(ulozena)) || (ulozenyP !== undefined && (ulozenyP.typ === 'cena' || ulozenyP.typ === 'info') && ulozenyP.podlaPlochy !== undefined)
+    : (p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy !== undefined
   return (
     <div className="grid gap-3 pr-1" data-rz="parameter-editor">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -257,10 +264,17 @@ function ParameterEditor({
       {(!skupina || p.podmienka !== null) && <PodmienkaVyskytuEditor popis="Zobraziť" vzdy="Vždy" hodnota={p.podmienka} onZmen={(podmienka) => zmen({ ...p, podmienka })} dlazdica={dl} bezParametra={p.id} />}
       {p.typ === 'rezerva' && <RezervaEditor p={p} zmen={zmen} vyskytu={!skupina} />}
       {'volby' in p && p.typ !== 'rezerva' && <VolbyParametra p={p} dl={dl} sekcia={sekcia} zmen={zmen} zmenDlazdicu={zmenDlazdicu} onOdstranena={onOdstranenaVolba} k17={k17} />}
-      {(p.typ === 'cena' || p.typ === 'info') && p.volby.length > 0 && ((k17 && vec) || p.podlaPlochy !== undefined) && <PasmaPlochy p={p} zmen={zmen} />}
+      {(p.typ === 'cena' || p.typ === 'info') && p.volby.length > 0 && pasmaRovno && <PasmaPlochy p={p} zmen={zmen} />}
       {/* kolo k25 (R7, R8): pásma plochy, objemu alebo výkonu pri každej veci – kde ich editor doteraz skrýval, pod „Ďalšie možnosti“ */}
-      {(p.typ === 'cena' || p.typ === 'info') && p.volby.length > 0 && vec && !k17 && p.podlaPlochy === undefined && (
-        <Rozbalenie nazov="Ďalšie možnosti" popis="navrhnúť typ podľa plochy, objemu alebo výkonu miestnosti" className="-mx-2" triedaObsahu="px-2 pt-1" rz="dalsie-moznosti-parametra">
+      {(p.typ === 'cena' || p.typ === 'info') && p.volby.length > 0 && vec && !pasmaRovno && (
+        <Rozbalenie
+          nazov="Ďalšie možnosti"
+          popis="navrhnúť typ podľa plochy, objemu alebo výkonu miestnosti"
+          predvolene={p.podlaPlochy !== undefined}
+          className="-mx-2"
+          triedaObsahu="px-2 pt-1"
+          rz="dalsie-moznosti-parametra"
+        >
           <PasmaPlochy p={p} zmen={zmen} />
         </Rozbalenie>
       )}
