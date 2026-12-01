@@ -31,7 +31,8 @@ export function zname(def: DefiniciaKonfiguratora, sablona: readonly { znacky: r
   }
   for (const { dlazdica } of vsetkyDlazdice(def)) {
     if (dlazdica.mnozstvo.druh === 'miestnosti') vyber(dlazdica.mnozstvo.predvoleneMiestnosti)
-    if (dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') for (const k of dlazdica.mnozstvo.predvolene) if ('znacka' in k) out.add(k.znacka)
+    // nevybraná značka miesta prvého kusu (k24 b-B2) nie je značka
+    if (dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') for (const k of dlazdica.mnozstvo.predvolene) if ('znacka' in k && k.znacka !== '') out.add(k.znacka)
     if (dlazdica.navrhMnozstva?.znacka) out.add(dlazdica.navrhMnozstva.znacka)
   }
   for (const r of def.rychleStarty) r.vyskyty.forEach((v) => vyber(v.miestnosti))

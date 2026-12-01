@@ -17,7 +17,7 @@ import { NavrhyDlazdice } from './NavrhyDlazdice'
 import { PoleCisla } from './prvky'
 import { SucastiDlazdice } from './SucastiDlazdice'
 import { KamIdePrvyKus } from './Veci'
-import { ZakladDlazdice } from './ZakladDlazdice'
+import { ZakladDlazdice, zname } from './ZakladDlazdice'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }))
 
@@ -102,6 +102,14 @@ describe('b-B2 – miesto prvého kusu', () => {
     expect(h).toContain('<option value="" selected="">— vyberte —</option>')
     expect(h).toContain(CHYBA_ZNACKY_MIESTA)
     expect(h).not.toContain('Toto miesto už v zozname je.')
+  })
+  it('nevybraná značka (prázdna) nie je medzi známymi značkami – vo výbere by bola druhá prázdna voľba', () => {
+    const d03 = definicia03()
+    const wc = dl('wc', d03)
+    const m = wc.mnozstvo as Extract<Dlazdica['mnozstvo'], { druh: 'kusyVMiestnostiach' }>
+    const s = { ...d03, kroky: d03.kroky.map((k) => ({ ...k, dlazdice: k.dlazdice.map((x) => (x.id === 'wc' ? { ...wc, mnozstvo: { ...m, predvolene: [...m.predvolene, { znacka: '' }] } } : x)) })) }
+    expect(zname(s, SABLONA)).not.toContain('')
+    expect(zname(s, SABLONA)).toContain('wc')
   })
   it('značky ľudsky s miestnosťami šablóny, rada „okrem“ ľudsky', () => {
     const h = r([{ znacka: 'mokra' }])
