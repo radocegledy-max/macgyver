@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { HlavickaSpravy } from '@/components/sprava/HlavickaSpravy'
+import { textMarze } from '@/components/sprava/ceny/marza'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
@@ -28,12 +29,16 @@ export function ukazatZostavy(moduly: readonly Pick<NastavenieKonfiguratora, 'ma
   return moduly.some((m) => !m.maDefiniciu)
 }
 
-/** Tichý riadok pod názvom (pod 768 px, keď stĺpce nie sú): „48 položiek · 3 zostavy · prirážka 25,0 %“. */
-export function popisKonfiguratora(polozky: number | null, zostavy: number | null, prirazka?: string): string {
+/**
+ * Tichý riadok pod názvom (pod 768 px, keď stĺpce nie sú): „48 položiek · 3 zostavy · prirážka 25,0 % · marža 20 %“
+ * (marža z predaja – k25 R2).
+ */
+export function popisKonfiguratora(polozky: number | null, zostavy: number | null, prirazka?: string, marza?: string | null): string {
   return [
     polozky === null ? null : plural(polozky, 'položka', 'položky', 'položiek'),
     zostavy === null ? null : plural(zostavy, 'zostava', 'zostavy', 'zostáv'),
     prirazka ? `prirážka\u00a0${prirazka}` : null,
+    prirazka && marza ? marza : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -107,6 +112,7 @@ export function SpravaKonfiguratorov({ moduly, polozky, zostavy }: SpravaKonfigu
 function RiadokKonfiguratora({ m, polozky, zostavy, stlpecZostav }: { m: NastavenieKonfiguratora; polozky: number | null; zostavy: number | null | undefined; stlpecZostav: boolean }) {
   const trasa = trasaKonfiguratora(m.kod)
   const prirazka = pct(m.efektivnaPrirazka)
+  const marza = textMarze(m.efektivnaPrirazka)
   const skoky: PolozkaPonuky[] = zalozkyKonfiguratora(m.maDefiniciu).map((z) => ({ druh: 'odkaz', text: z.nazov, href: adresaZalozky(trasa, z.kluc), rz: `zalozka-${z.kluc}` }))
   return (
     <TabulkaRiadok aktivny data-konfigurator={m.kod}>
@@ -116,7 +122,7 @@ function RiadokKonfiguratora({ m, polozky, zostavy, stlpecZostav }: { m: Nastave
       <TabulkaBunka>
         <Link href={trasa} className={cx(RIADOK_CIN, 'flex min-h-11 flex-col justify-center')}>
           <span className="text-[15px] font-bold leading-snug text-ink">{m.nazov}</span>
-          <span className="text-sm font-medium text-ink-2 md:hidden">{popisKonfiguratora(polozky, zostavy ?? null, prirazka)}</span>
+          <span className="text-sm font-medium text-ink-2 md:hidden">{popisKonfiguratora(polozky, zostavy ?? null, prirazka, marza)}</span>
         </Link>
         {(m.skryty || m.predvoleneZapnuty) && (
           <span className={cx('mt-1 flex flex-wrap gap-1.5', !m.skryty && 'md:hidden')}>
@@ -140,6 +146,11 @@ function RiadokKonfiguratora({ m, polozky, zostavy, stlpecZostav }: { m: Nastave
       )}
       <TabulkaBunka cislo className="hidden md:table-cell">
         <span className="block font-extrabold num">{prirazka}</span>
+        {marza && (
+          <span className="block whitespace-nowrap text-xs font-semibold text-ink-2 num" data-rz="marza-konfiguratora">
+            {marza}
+          </span>
+        )}
         {m.predvolenaPrirazka === null && <span className="block text-xs font-semibold text-ink-2">spoločná</span>}
       </TabulkaBunka>
       <TabulkaBunka className="hidden md:table-cell">
