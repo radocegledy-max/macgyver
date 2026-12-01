@@ -113,9 +113,10 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     const n = r.locator('[data-rz="nasobok"]').first()
     await n.getByLabel('1. násobok', { exact: true }).selectOption('cisloPrace')
     await expect(n.getByLabel('Číslo pri práci')).toHaveValue(hrubka.id)
-    await expect(n.locator('[data-rz="veta-nasobku-cisla"]')).toHaveText(/^1,6\skg na m² × hrúbka presne \(mm\)$/)
+    // spotreba nivelačky 1,7 kg na m² a mm – doplnenie k25 v globálnej príprave E2E (ako ostrá; predtým seed 1,6)
+    await expect(n.locator('[data-rz="veta-nasobku-cisla"]')).toHaveText(/^1,7\skg na m² × hrúbka presne \(mm\)$/)
     // náhľad ráta s predvolenou hrúbkou 3 mm (jadro)
-    await expect(r.locator('[data-rz="veta-vypoctu"]')).toContainText(/10\sm² × 1,6\skg × 3\smm = 48\skg/)
+    await expect(r.locator('[data-rz="veta-vypoctu"]')).toContainText(/10\sm² × 1,7\skg × 3\smm = 51\skg/)
     // cena pod vetou z jadra: „vychádza … € na m² · podľa spotreby … € na m² pri 1 mm“
     await expect(r.locator('[data-rz="cena-nahladu"]')).toContainText(/^vychádza \d+,\d{2}\s€ na m² · podľa spotreby \d+,\d{2}\s€ na m² pri 1\smm$/)
     await ulozDlazdicu(p2)
@@ -148,9 +149,11 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     const chyby = sledujChyby(page)
     await otvorStranku(page, adresa(KOD_02))
     const panel = await otvorDlazdicu(page, 'Materiál na sadrokartónový strop')
-    const r = await otvorRiadokMaterialu(panel, 'Nosné profily')
-    await r.getByLabel('Počíta sa z').selectOption('r:dlzka')
-    await r.getByLabel('Spotreba na 1 m', { exact: true }).fill('1')
+    // po doplnení k25 (globálna príprava E2E ako ostrá) sú hlavné CD profily rastrom v bm – „Nosné profily“ (plocha × 3,2 m)
+    // doplnenie nahradilo; smer, rozostup a riadok sa menia na tom istom riadku
+    const r = await otvorRiadokMaterialu(panel, 'CD profil – hlavný')
+    await expect(r.getByLabel('Počíta sa z')).toHaveValue('r:dlzka')
+    await expect(r.getByLabel('Spotreba na 1 m', { exact: true })).toHaveValue('1')
     await expect(r.getByLabel('Rady idú pozdĺž')).toHaveValue('dlhsia')
     await expect(r.locator('[data-rz="rozostup-rastra"]')).toHaveValue('500')
     await expect(r.locator('[data-rz="od-steny-rastra"]')).toHaveValue('100')
@@ -162,15 +165,15 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     await expect(veta).toContainText(/11\sradov po 0,5\sm × 4\sm = 44\sm/)
     await r.locator('[data-rz="rozostup-rastra"]').fill('600')
     await expect(veta).toContainText(/9\sradov po 0,6\sm × 4\sm = 36\sm/)
-    // riadok v jednotke spotreby: celé profily, riadok v m
-    await r.getByLabel('V rozpočte', { exact: true }).selectOption('jednotke')
-    await expect(r.getByLabel('Jednotka riadku')).toHaveValue('m')
-    await expect(veta).toContainText(/ks po 4\sm = \d+\sm/)
+    // riadok v jednotke spotreby: celé profily, riadok v bm (doplnenie)
+    await expect(r.getByLabel('V rozpočte', { exact: true })).toHaveValue('jednotke')
+    await expect(r.getByLabel('Jednotka riadku')).toHaveValue('bm')
+    await expect(veta).toContainText(/ks po 4\sm = \d+\sbm/)
     await overBezPretecenia(page)
     await ulozDlazdicu(panel)
     const d02 = (await aktivnaDefinicia(KOD_02)).definicia
-    const cd = dlazdicaDef(d02, 'matSdkStrop').sucasti.find((s) => s.id === 'cd60')!
-    expect(cd.mj).toBe('m')
+    const cd = dlazdicaDef(d02, 'matSdkStrop').sucasti.find((s) => s.id === 'k25-cd-hlavne')!
+    expect(cd.mj).toBe('bm')
     expect(cd.mnozstvo).toMatchObject({ zaklad: { druh: 'raster', smer: 'kratsia', rozostup: '0.6', odSteny: '0.1', meria: 'dlzka' }, spotreba: '1', riadokV: 'jednotke' })
 
     // nový riadok Závesy: body závesov, rozostup bodov 800 mm
@@ -189,22 +192,22 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     test.setTimeout(120_000)
     const chyby = sledujChyby(page)
     await otvorStranku(page, adresa(KOD_03))
-    // bez pásiem výkonu je potrebný výkon pod „Ďalšie možnosti“ konfigurátora
-    await expect(page.locator('[data-rz="dalsie-moznosti-konfiguratora"]')).toBeVisible()
-    await expect(page.locator('[data-rz="potrebny-vykon"]')).toHaveCount(0)
+    // po doplnení k25 (globálna príprava E2E ako ostrá) má radiátor pásma výkonu a 03 potrebný výkon na m³ – box je
+    // na stránke, nie pod „Ďalšie možnosti“ konfigurátora (pásma od nuly a W pri prvom uložení overuje jednotkový test)
+    await expect(page.locator('[data-rz="potrebny-vykon"]')).toBeVisible()
+    await expect(page.locator('[data-rz="dalsie-moznosti-konfiguratora"]')).toHaveCount(0)
     const panel = await otvorDlazdicu(page, 'Radiátor')
     const p = await otvorParameter(panel, 'Radiátor')
-    await p.locator('[data-rz="dalsie-moznosti-parametra"]').getByRole('button', { name: /Ďalšie možnosti/ }).click()
-    await expect(p.getByLabel('Navrhnúť typ podľa')).toHaveValue('')
-    await p.getByLabel('Navrhnúť typ podľa').selectOption('vykon')
-    await expect(p.locator('[data-rz="veta-vykonu"]')).toContainText(/40\sW na m³ \(predvolené – uloží sa s dlaždicou\)/)
+    if (!(await p.getByLabel('Navrhnúť typ podľa').isVisible())) await p.locator('[data-rz="dalsie-moznosti-parametra"]').getByRole('button', { name: /Ďalšie možnosti/ }).click()
+    await expect(p.getByLabel('Navrhnúť typ podľa')).toHaveValue('vykon')
+    await expect(p.locator('[data-rz="veta-vykonu"]')).toContainText(/40\sW na m³\. Zmeníte ho pod dlaždicami/)
     await expect(p.getByLabel('1. do')).toHaveValue('1000')
     await expect(p.locator('[data-rz="pasmo-plochy"]').first()).toContainText('W')
     await expect(p.locator('[data-rz="nahlad-pasiem"]')).toContainText(/Obývačka 52 m³ × 40 W = 2\s080 W →/)
     await overBezPretecenia(page)
     await ulozDlazdicu(panel)
     let d03 = (await aktivnaDefinicia(KOD_03)).definicia
-    expect((dlazdicaDef(d03, 'radiator').parametre.find((x) => x.id === 'typ') as ParameterCeny).podlaPlochy).toMatchObject({ velicina: 'vykon', pasma: [{ do: '1000' }, { do: null }] })
+    expect((dlazdicaDef(d03, 'radiator').parametre.find((x) => x.id === 'typ') as ParameterCeny).podlaPlochy).toMatchObject({ velicina: 'vykon', pasma: [{ do: '1000' }, { do: '1700' }, { do: '2400' }, { do: '3100' }, { do: null }] })
     expect(d03.vykonNaM3).toEqual({ predvolene: '40', navrhy: [{ hodnota: '25', popis: 'novostavba' }, { hodnota: '35', popis: 'zateplený' }, { hodnota: '45', popis: 'nezateplený' }] })
     await panel.getByRole('button', { name: 'Zavrieť' }).click()
 
@@ -227,17 +230,27 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
   test('R3 – cena z cenníka dodávateľa: nič predoznačené, „cenník − rabat je nákup“ sa uloží', async ({ page }) => {
     iba1440()
     const chyby = sledujChyby(page)
+    // 01 cenu z cenníka ako nákup nemá: nič predoznačené, veta o doterajšom správaní
+    await otvorStranku(page, adresa(KOD_01))
+    const box1 = page.locator('[data-rz="cena-z-cennika"]')
+    await expect(box1.getByRole('radio', { name: /Predávam za cenníkovú cenu/ })).not.toBeChecked()
+    await expect(box1.getByRole('radio', { name: /Cenník − rabat je nákup/ })).not.toBeChecked()
+    await expect(box1).toContainText('Kým nevyberiete, platí prvé – predávam za cenníkovú cenu a zarábam rabat')
+    await expect(box1).toContainText('cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 %')
+    // „predávam za cenníkovú“ = dnešné správanie, dokument sa nezmení
+    await box1.getByRole('radio', { name: /Predávam za cenníkovú cenu/ }).check()
+    await box1.getByRole('button', { name: 'Uložiť' }).click()
+    await expect(box1).toContainText('Nič sa nezmenilo.')
+    expect((await aktivnaDefinicia(KOD_01)).definicia).not.toHaveProperty('cennikAkoNakup')
+    // 02 má po doplnení k25 (globálna príprava E2E ako ostrá) „cenník − rabat je nákup“: „predávam za cenníkovú“ ho
+    // zruší, späť sa uloží znova
     await otvorStranku(page, adresa(KOD_02))
     const box = page.locator('[data-rz="cena-z-cennika"]')
-    await expect(box.getByRole('radio', { name: /Predávam za cenníkovú cenu/ })).not.toBeChecked()
-    await expect(box.getByRole('radio', { name: /Cenník − rabat je nákup/ })).not.toBeChecked()
-    await expect(box).toContainText('Kým nevyberiete, platí prvé – predávam za cenníkovú cenu a zarábam rabat')
-    await expect(box).toContainText('cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 %')
-    // „predávam za cenníkovú“ = dnešné správanie, dokument sa nezmení
+    await expect(box.getByRole('radio', { name: /Cenník − rabat je nákup/ })).toBeChecked()
     await box.getByRole('radio', { name: /Predávam za cenníkovú cenu/ }).check()
     await box.getByRole('button', { name: 'Uložiť' }).click()
-    await expect(box).toContainText('Nič sa nezmenilo.')
-    expect((await aktivnaDefinicia(KOD_02)).definicia).not.toHaveProperty('cennikAkoNakup')
+    await expect(box.getByText(/^Uložené\./)).toBeVisible()
+    await expect.poll(async () => 'cennikAkoNakup' in (await aktivnaDefinicia(KOD_02)).definicia).toBe(false)
     await box.getByRole('radio', { name: /Cenník − rabat je nákup/ }).check()
     await box.getByRole('button', { name: 'Uložiť' }).click()
     await expect(box.getByText(/^Uložené\./)).toBeVisible()
@@ -260,10 +273,8 @@ test.describe('Admin – obrazovky editora k25 pri každej šírke, svetlý aj t
       await expect(page.locator('[data-rz="cena-z-cennika"]')).toBeVisible()
       await overBezPretecenia(page)
       const panel = await otvorDlazdicu(page, 'Materiál na sadrokartónový strop')
-      const r = await otvorRiadokMaterialu(panel, 'Nosné profily')
-      await r.getByLabel('Počíta sa z').selectOption('r:dlzka')
-      await r.getByLabel('Spotreba na 1 m', { exact: true }).fill('1')
-      await r.getByLabel('V rozpočte', { exact: true }).selectOption('jednotke')
+      // po doplnení k25 (globálna príprava E2E ako ostrá) je riadok hlavných CD rastrom v bm
+      const r = await otvorRiadokMaterialu(panel, 'CD profil – hlavný')
       await expect(r.locator('[data-rz="raster-spotreby"]')).toBeVisible()
       await expect(r.locator('[data-rz="veta-vypoctu"]')).toContainText('Miestnosť 5 × 4')
       await overBezPretecenia(page)
@@ -284,7 +295,8 @@ test.describe('Admin – obrazovky editora k25 pri každej šírke, svetlý aj t
       await otvorStranku(page, adresa(KOD_03))
       const p3 = await otvorDlazdicu(page, 'Radiátor')
       const pr = await otvorParameter(p3, 'Radiátor')
-      await pr.locator('[data-rz="dalsie-moznosti-parametra"]').getByRole('button', { name: /Ďalšie možnosti/ }).click()
+      // pásma výkonu z doplnenia k25 – rozbalené pod „Ďalšie možnosti“ alebo rovno
+      if (!(await pr.getByLabel('Navrhnúť typ podľa').isVisible())) await pr.locator('[data-rz="dalsie-moznosti-parametra"]').getByRole('button', { name: /Ďalšie možnosti/ }).click()
       await pr.getByLabel('Navrhnúť typ podľa').selectOption('objem')
       await expect(pr.locator('[data-rz="nahlad-pasiem"]')).toContainText('Obývačka 52 m³')
       await overBezPretecenia(page)

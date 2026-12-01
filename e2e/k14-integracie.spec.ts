@@ -6,6 +6,7 @@ import { MIESTNOSTI_UKAZKY, nastavVolbyModulu, zalozZakazkuSMiestnostami } from 
 import { dynamicky, lista, otvorDynamicky } from './priprava/k7-skladanie'
 import { upracSkripty } from './priprava/k10-agent'
 import { INY_BYT, KOD_03, stav03 } from './priprava/k14-integracie'
+import { zdravotechnikaVTvareK14 } from './priprava/k14-skladanie'
 import { expect, test } from './priprava/test'
 
 /**
@@ -30,9 +31,16 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name === 'lap-1024', 'tok nezávisí od šírky – desk 1 440 (a mobil 390 pri pravidle)')
 })
 
+// 03 v tvare kola k14 (bez pásiem výkonu a kroku Podlahové kúrenie z doplnenia k25) – fáza C k25
+let obnov03: (() => Promise<void>) | null = null
+test.beforeAll(async () => {
+  obnov03 = await zdravotechnikaVTvareK14()
+})
+
 test.afterAll(async () => {
   await upracSkripty(ZAKLAD)
   await upracZakazky(ZAKLAD)
+  await obnov03?.()
 })
 
 const iba1440 = () => test.skip(test.info().project.name !== 'desk-1440', 'tok nezávisí od šírky okna – desk 1 440')

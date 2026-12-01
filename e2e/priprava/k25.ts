@@ -4,11 +4,10 @@ import { vlozCenuDb, zalozPolozkuCennikaDb, type KontextZapisu } from '../../lib
 import { ulozDefiniciuDb } from '../../lib/data/sprava/definicie.ts'
 import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
 import { katalogPolozka } from '../../lib/db/schema/katalog.ts'
-import { nastavenieModulu } from '../../lib/db/schema/sprava.ts'
 import type { KonfigModulu, Vyskyt } from '../../lib/kalkulacia/konfigurator/typy.ts'
 import { polozkaCennikaSchema } from '../../lib/sprava/vstupy.ts'
 import { CENY_K25, definiciaK25Kurenie, definiciaK25Material, definiciaK25Prace, KATALOG_K25 } from '../../lib/testy/jadro-k25.ts'
-import { vratDefinicie, type ZruseneDefinicie } from '../../lib/db/testy/bez-definicie.ts'
+import { obnovDefiniciu, zalohaDefinicie, type ZalohaDefinicie } from './k7-sprava.ts'
 import { nastavVolbyModulu, zalozZakazkuSMiestnostami, type MiestnostE2e } from './k7.ts'
 import { rychlyStart02 } from './k13-skladanie.ts'
 
@@ -19,12 +18,12 @@ import { rychlyStart02 } from './k13-skladanie.ts'
  * ```ts
  * let obnov: (() => Promise<void>) | null = null
  * test.beforeAll(async () => { obnov = await pripravDefinicieK25() })   // položky cenníka k25, revízie 01 – 03
- * test.afterAll(async () => { await obnov?.() })                        // ukazovatele späť na pôvodné revízie
+ * test.afterAll(async () => { await upracZakazky(…); await obnov?.() }) // definície zo zálohy (po upratovaní zákaziek)
  * const id = await zakazkaK25(nazov, { hrubka: '10' })                   // obývačka 5 × 4 m, poter, SDK, materiál, radiátor
  * ```
  *
  * Položky cenníka majú pevné id `k25(n)` a ceny podľa ukážky (poter 3,3333 € bez DPH, rabat 10 % …). Ukladá sa tou
- * istou cestou ako editor Správy (`ulozDefiniciuDb` – overenie na serveri, nová revízia).
+ * istou cestou ako editor Správy (`ulozDefiniciuDb` – overenie na serveri; nepoužitú revíziu mení na mieste).
  */
 
 async function sDatabazou<T>(akcia: (databaza: ReturnType<typeof vytvorDatabazu>) => Promise<T>): Promise<T> {
@@ -62,13 +61,16 @@ const MIESTO: Readonly<Record<keyof typeof KATALOG_K25, { modulKod: string; mj: 
 const KODY = ['stavba-praca', 'stavba-material', 'zdravotechnika'] as const
 
 /**
- * Založí chýbajúce položky cenníka k25 s cenami a uloží testovacie definície 01, 02, 03 ako nové revízie. Vráti funkciu,
- * ktorá vráti ukazovatele aktívnych definícií na pôvodné revízie (nové revízie ostanú – zákazky na nich sú pripnuté).
+ * Založí chýbajúce položky cenníka k25 s cenami a uloží testovacie definície 01, 02, 03. Vráti funkciu, ktorá vráti
+ * aktívne definície zo zálohy (`obnovDefiniciu` – volať po upratovaní zákaziek testu). Revíziu, ktorú nepoužíva zákazka,
+ * uloženie mení na mieste (čerstvá testovacia DB) – bez obnovy dokumentu by testovacie definície ostali ďalším specom
+ * celej sady (fáza C k25: k4-cesta, k4-paleta … dostali 01 s krokmi „Podlahy?“, „Stropy?“).
  */
 export async function pripravDefinicieK25(): Promise<() => Promise<void>> {
-  const povodne = await sDatabazou((databaza) =>
+  const zalohy: ZalohaDefinicie[] = []
+  for (const kod of KODY) zalohy.push(await zalohaDefinicie(kod))
+  await sDatabazou((databaza) =>
     databaza.transaction(async (tx) => {
-      const pred = await tx.select({ modulKod: nastavenieModulu.modulKod, definiciaId: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(inArray(nastavenieModulu.modulKod, [...KODY]))
       const ids = Object.values(KATALOG_K25)
       const su = new Set((await tx.select({ id: katalogPolozka.id }).from(katalogPolozka).where(inArray(katalogPolozka.id, ids))).map((r) => r.id))
       for (const [kluc, id] of Object.entries(KATALOG_K25) as [keyof typeof KATALOG_K25, string][]) {
@@ -82,10 +84,11 @@ export async function pripravDefinicieK25(): Promise<() => Promise<void>> {
       await ulozDefiniciuDb(tx, 'stavba-praca', definiciaK25Prace(), KONTEXT)
       await ulozDefiniciuDb(tx, 'stavba-material', definiciaK25Material(), KONTEXT)
       await ulozDefiniciuDb(tx, 'zdravotechnika', definiciaK25Kurenie(), KONTEXT)
-      return pred.flatMap((r) => (r.definiciaId === null ? [] : [{ modulKod: r.modulKod, definiciaId: r.definiciaId }])) as ZruseneDefinicie
     }),
   )
-  return () => sDatabazou((databaza) => vratDefinicie(databaza, povodne))
+  return async () => {
+    for (const z of zalohy) await obnovDefiniciu(z)
+  }
 }
 
 /** Obývačka 5 × 4 × 2,6 m s oknom a dverami (kód m1 – `zalozZakazkuSMiestnostami`). */

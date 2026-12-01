@@ -56,13 +56,14 @@ test.describe('Admin', () => {
     await obnovDefiniciu(zaloha)
   })
 
-  test('prehľad: 5 krokov, veci „od … € za kus · N riadkov“, rýchle štarty s náhľadom; WC – kam ide prvý kus, bez hlavného riadku', async ({ page }) => {
+  test('prehľad: 6 krokov, veci „od … € za kus · N riadkov“, rýchle štarty s náhľadom; WC – kam ide prvý kus, bez hlavného riadku', async ({ page }) => {
     const chyby = sledujChyby(page)
     await otvorStranku(page, ADRESA)
-    await expect(page.locator('[data-krok-id]')).toHaveCount(5)
+    // 6. krok Podlahové kúrenie z doplnenia k25 (globálna príprava E2E ako ostrá)
+    await expect(page.locator('[data-krok-id]')).toHaveCount(6)
     await expect(page.locator('[data-dlazdica="WC závesné"] [data-rz="cena-dlazdice"]')).toHaveText(/^od 141,57\s€ za kus · 5\s+riadkov$/)
     await expect(page.locator('[data-dlazdica="Vaňa"] [data-rz="cena-dlazdice"]')).toContainText('príklad')
-    expect(nb(await page.locator('[data-start="Kompletná zdravotechnika bytu"] [data-rz="nahlad-startu"]').textContent())).toMatch(/^28 položiek · 3 008 €$/)
+    expect(nb(await page.locator('[data-start="Kompletná zdravotechnika bytu"] [data-rz="nahlad-startu"]').textContent())).toMatch(/^44 položiek · 2 628 €$/)
     await expect(page.locator('[data-rz="odporucanie-kroku"]').first()).toContainText('a v konfigurátore Stavba – práca je vybraná')
     await expect(page.locator('[data-rz="prepis-podla-polozky-zaskrtnutie"]')).toBeChecked()
     await expect(page.locator('[data-rz="nazov-inde"]')).toHaveValue('Inde')
@@ -75,7 +76,8 @@ test.describe('Admin', () => {
     await expect(kam.locator('[data-rz="inak-inde"]')).toHaveText('Inak pôjde pod „Inde“ (bez miestnosti).')
     await expect(kam.locator('[data-rz="nahlad-miesta"]')).toContainText('pôjde prvý kus do: WC')
     await expect(panel.locator('[data-rz="bez-hlavneho-riadku"] input')).toBeChecked()
-    await expect(panel.getByRole('tab')).toHaveText(['Základ', 'Parametre', 'Z čoho sa skladá'])
+    // definícia 03 po doplnení k25 má polia k17 (pásma výkonu) – editor ukáže pri veciach aj záložku Návrhy
+    await expect(panel.getByRole('tab')).toHaveText(['Základ', 'Parametre', 'Z čoho sa skladá', 'Návrhy'])
     await overBezPretecenia(page)
     const rv = await otvorRiadok(panel, 'Rohový ventil')
     await expect(rv.locator('[data-rz="pocet-na-kus"]')).toHaveValue('1')
@@ -175,29 +177,30 @@ test.describe('Admin', () => {
     expect(sucast03(def, 'rozvody', 'Tlaková skúška')).toMatchObject({ mnozstvo: { druh: 'kusyDlazdic', znacka: 'pripojenie', tvary: ['skúška', 'skúšky', 'skúšok'] }, zapnuta: true })
     await rozvody.getByRole('button', { name: 'Zavrieť' }).click()
 
-    // Radiátor → Parametre → typ: cenu voľby nesie riadok Radiátor; nová voľba „Doskový typ 22“
+    // Radiátor → Parametre → typ: cenu voľby nesie riadok Radiátor; nová voľba „Doskový typ 33“ (typ 22 už má doplnenie
+    // k25 z globálnej prípravy E2E – voľby 600 × 600 až 2000)
     const radiator = await otvorDlazdicu(page, 'Radiátor')
     await radiator.getByRole('tab', { name: 'Parametre' }).click()
     const typ = radiator.locator('[data-parameter="Radiátor"]')
     await typ.getByRole('button', { name: /^Radiátor/ }).click()
     await expect(typ.locator('[data-volba="Doskový typ 21, 600 × 1600"] [data-rz="cenu-nesie-sucast"]')).toHaveText('Cenu určuje riadok Radiátor: Teleso vykurovacie doskové typ 21 600x1600 (Z čoho sa skladá › Cena).')
     await expect(typ.locator('[data-volba="Dodá klient"] [data-rz="cenu-nesie-sucast"]')).toContainText('pri tejto voľbe sa nepridá')
-    await typ.getByLabel('Nová voľba').fill('Doskový typ 22, 600 × 1000')
+    await typ.getByLabel('Nová voľba').fill('Doskový typ 33, 600 × 1000')
     await typ.getByRole('button', { name: '+ Pridať voľbu' }).click()
-    await expect(typ.locator('[data-volba="Doskový typ 22, 600 × 1000"] [data-rz="cenu-nesie-sucast"]')).toContainText('zatiaľ bez položky')
+    await expect(typ.locator('[data-volba="Doskový typ 33, 600 × 1000"] [data-rz="cenu-nesie-sucast"]')).toContainText('zatiaľ bez položky')
     // Z čoho sa skladá → Radiátor: položka pri novej voľbe
     const teleso = await otvorRiadok(radiator, 'Radiátor')
     await expect(teleso.locator('[data-rz="cena-podla-volby"]')).toBeVisible()
-    const priVolbe = teleso.locator('[data-rz="vyber-polozky"]').filter({ hasText: 'Pri voľbe Doskový typ 22, 600 × 1000' })
+    const priVolbe = teleso.locator('[data-rz="vyber-polozky"]').filter({ hasText: 'Pri voľbe Doskový typ 33, 600 × 1000' })
     await vyberPolozku(priVolbe, 'Teleso vykurovacie', 'Teleso vykurovacie doskové typ 21 600x1600')
     await radiator.getByRole('tab', { name: 'Parametre' }).click()
     await radiator.locator('[data-parameter="Radiátor"]').getByRole('button', { name: /^Radiátor/ }).click()
-    await expect(radiator.locator('[data-volba="Doskový typ 22, 600 × 1000"] [data-rz="cenu-nesie-sucast"]')).toContainText('Teleso vykurovacie doskové typ 21 600x1600')
+    await expect(radiator.locator('[data-volba="Doskový typ 33, 600 × 1000"] [data-rz="cenu-nesie-sucast"]')).toContainText('Teleso vykurovacie doskové typ 21 600x1600')
     await expect(radiator.locator('[data-rz="chyby-definicie"]')).toHaveCount(0)
     await radiator.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
     await expect(radiator.getByText('Dlaždica je uložená.', { exact: true })).toBeVisible()
     def = (await aktivnaDefinicia(KOD_03)).definicia
-    const v22 = typRadiatora(def)!.volby.find((v) => v.nazov === 'Doskový typ 22, 600 × 1000')!
+    const v22 = typRadiatora(def)!.volby.find((v) => v.nazov === 'Doskový typ 33, 600 × 1000')!
     expect(v22).toMatchObject({ katalog: null })
     expect(sucast03(def, 'radiator', 'Radiátor')?.cena).toMatchObject({ druh: 'podlaParametra', parameter: 'typ', volby: { [v22.id]: await idPolozkyCennika('Teleso vykurovacie doskové typ 21 600x1600', KOD_03) } })
   })

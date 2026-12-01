@@ -8,7 +8,7 @@ import { sDatabazou } from './priprava/k4-sprava'
 import { MIESTNOSTI_UKAZKY, nastavVolbyModulu, zalozZakazkuSMiestnostami } from './priprava/k7'
 import { dlazdica, editor, hlavickaDlazdice, krok, lista, otazkaKroku, otvorDynamicky, otvorRozpocet, volba, vyskyty, zavriRozpocet } from './priprava/k7-skladanie'
 import { aktivnaDefinicia, idPolozkyCennika, obnovDefiniciu, rozpocetZakazkyK7, zalohaDefinicie, type ZalohaDefinicie } from './priprava/k7-sprava'
-import { cipKusov, editorVeci, hlavickaVeci, kusyNaCipoch, pridatKus, riadokMontaze, ubratKus, zalozZakazku03 } from './priprava/k14-skladanie'
+import { cipKusov, editorVeci, hlavickaVeci, kusyNaCipoch, pridatKus, riadokMontaze, ubratKus, zalozZakazku03, zdravotechnikaVTvareK14 } from './priprava/k14-skladanie'
 import { expect, test } from './priprava/test'
 
 /**
@@ -51,9 +51,16 @@ async function upracPolozky(): Promise<void> {
   await sDatabazou((db) => db.execute(sql`delete from katalog_polozka where modul_kod = ${KOD_03} and nazov like ${`%${ZNACKA}%`}`))
 }
 
+// 03 v tvare kola k14 (bez pásiem výkonu a kroku Podlahové kúrenie z doplnenia k25) – fáza C k25
+let obnov03: (() => Promise<void>) | null = null
+test.beforeAll(async () => {
+  obnov03 = await zdravotechnikaVTvareK14()
+})
+
 test.afterAll(async () => {
   await upracSvy()
   await upracPolozky()
+  await obnov03?.()
 })
 
 /** Kusy vecí cez akciu jadra (rovnako ako ťuknutia v rozhraní). */
