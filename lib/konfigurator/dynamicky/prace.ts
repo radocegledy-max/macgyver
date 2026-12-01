@@ -1418,12 +1418,20 @@ export function pridajZPrikazu(k: KontextAkcie, konfig: KonfigModulu, p: { zapnu
     if (r.novyVyskyt) nove.push({ dlazdica: dl.id, vyskyt: r.vyskyt, nazov: dl.nazov })
     out.ukaz = { dlazdica: dl.id, vyskyt: r.vyskyt }
   }
-  // predvolené voľby nových výskytov (ako veta po kliku): pri jednom bez názvu, pri viacerých s názvom
+  // predvolené voľby nových výskytov (ako veta po kliku): pri jednej veci bez názvu, pri viacerých s názvom. Voľba podľa
+  // plochy / objemu / výkonu (pásma) sa vybrala podľa miestnosti – povie ju „Pridané: … · typ“; výskyty tej istej veci
+  // (iné pásmo = ďalší výskyt) majú vetu raz, nie „Radiátor: …, Radiátor: …“ pri každom (fáza C k25)
+  const viacVeci = new Set(nove.map((n) => n.dlazdica)).size > 1
+  const podlaVeci = new Map<string, string[]>()
   for (const n of nove) {
-    const volby = predvoleneVolbyVyskytu(k.definicia, c, n.dlazdica, n.vyskyt)
+    const pasma = (najdiDlazdicu(k.definicia, n.dlazdica)?.parametre ?? []).filter((p) => (p as { podlaPlochy?: unknown }).podlaPlochy).map((p) => `${p.nazov} – `)
+    const volby = predvoleneVolbyVyskytu(k.definicia, c, n.dlazdica, n.vyskyt).filter((t) => !pasma.some((x) => t.startsWith(x)))
     if (volby.length === 0) continue
-    out.ponechane.push(...(nove.length === 1 ? volby : [`${n.nazov}: ${volby.join(', ')}`]))
+    const m = podlaVeci.get(n.nazov) ?? []
+    for (const v of volby) if (!m.includes(v)) m.push(v)
+    podlaVeci.set(n.nazov, m)
   }
+  for (const [nazov, volby] of podlaVeci) out.ponechane.push(...(viacVeci ? [`${nazov}: ${volby.join(', ')}`] : volby))
   if (out.ukaz === null && nove.length > 0) {
     const posledny = nove.at(-1) as (typeof nove)[number]
     out.ukaz = { dlazdica: posledny.dlazdica, vyskyt: posledny.vyskyt }
