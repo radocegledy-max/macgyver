@@ -39,10 +39,10 @@ import { klucSekcie } from '@/lib/cennik/sekcie'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { dodavatel, katalogCena, katalogPolozka, mernaJednotka, sablonaSekcie } from '@/lib/db/schema'
 import type { Cislo } from '@/lib/kalkulacia'
-import { fcislo, fd, fpr, norm, pct } from '@/lib/kalkulacia/format'
+import { fcislo, fd, fpr, norm, pct, plural } from '@/lib/kalkulacia/format'
 import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
-import { MODULY } from '@/lib/moduly'
+import { cisloNaDveMiesta, MODULY } from '@/lib/moduly'
 import type {
   NahladImportuCennika,
   PolozkaCennika,
@@ -90,14 +90,14 @@ export type KlucStlpca =
 
 /** Stĺpce súboru v poradí exportu: kľúč, hlavička a ďalšie názvy, ktoré import spozná. */
 export const STLPCE_CENNIKA: readonly { kluc: KlucStlpca; hlavicka: string; aliasy?: string[] }[] = [
-  { kluc: 'kod', hlavicka: 'Kód' },
-  { kluc: 'nazov', hlavicka: 'Názov', aliasy: ['Predmet', 'Názov položky'] },
+  { kluc: 'kod', hlavicka: 'Kód', aliasy: ['Kód tovaru', 'Kód položky'] },
+  { kluc: 'nazov', hlavicka: 'Názov', aliasy: ['Predmet', 'Názov položky', 'Názov tovaru', 'Názov produktu'] },
   { kluc: 'konfigurator', hlavicka: 'Konfigurátor', aliasy: ['Modul'] },
   { kluc: 'sekcia', hlavicka: 'Sekcia' },
-  { kluc: 'mj', hlavicka: 'MJ', aliasy: ['Merná jednotka'] },
+  { kluc: 'mj', hlavicka: 'MJ', aliasy: ['Merná jednotka', 'Jednotka'] },
   { kluc: 'nakupMj', hlavicka: 'Nákup / MJ', aliasy: ['Nákup', 'Nákupná cena'] },
   { kluc: 'cennikovaCena', hlavicka: 'Cenníková cena', aliasy: ['Cenník'] },
-  { kluc: 'rabat', hlavicka: 'Rabat %', aliasy: ['Rabat'] },
+  { kluc: 'rabat', hlavicka: 'Rabat %', aliasy: ['Rabat', 'Zľava', 'Zľava %'] },
   { kluc: 'platnostOd', hlavicka: 'Platí od', aliasy: ['Platnosť od', 'Platnosť'] },
   { kluc: 'dodavatel', hlavicka: 'Dodávateľ' },
   { kluc: 'vyrobca', hlavicka: 'Výrobca' },
@@ -130,9 +130,25 @@ const IBA_EXPORT = new Set(STLPCE_IBA_EXPORT.map(klucHlavicky))
 
 const MODUL_PODLA_TEXTU = new Map<string, string>(MODULY.flatMap((m) => [[klucHlavicky(m.kod), m.kod] as const, [klucHlavicky(m.nazov), m.kod] as const]))
 
-/** Konfigurátor zo súboru (kód alebo názov modulu, bez diakritiky). */
+/**
+ * Konfigurátor zo súboru (bez diakritiky a veľkosti písmen): kód alebo názov modulu, číslo („09“ aj „9“) a tvar ako vo
+ * filtri cenníka „09 Batérie / sanita / obklad / dlažba / radiátory“ – za číslom môže byť názov celý alebo jeho
+ * začiatok (aj s „…“); iný názov, ako má číslo, = neznámy (kolo k24 b-B4).
+ */
 export function modulZTextu(text: string): string | null {
-  return MODUL_PODLA_TEXTU.get(klucHlavicky(text)) ?? null
+  const presne = MODUL_PODLA_TEXTU.get(klucHlavicky(text))
+  if (presne) return presne
+  const m = /^\s*0*(\d{1,2})\.?(?:\s+(.*))?$/su.exec(text)
+  const modul = m ? MODULY.find((x) => x.cislo === Number(m[1])) : undefined
+  if (!modul) return null
+  const zvysok = klucHlavicky((m?.[2] ?? '').replace(/(…|\.{3})\s*$/u, ''))
+  return zvysok === '' || klucHlavicky(modul.nazov).startsWith(zvysok) ? modul.kod : null
+}
+
+/** „Konfigurátor „xx“ nepoznám – napíšte číslo 01 – 18 alebo názov, napríklad „09“.“ (rozsah čísel z MODULY). */
+export function chybaKonfiguratora(text: string): string {
+  const cisla = MODULY.map((m) => m.cislo)
+  return `Konfigurátor „${text}“ nepoznám – napíšte číslo ${cisloNaDveMiesta(Math.min(...cisla))} – ${cisloNaDveMiesta(Math.max(...cisla))} alebo názov, napríklad „09“.`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -158,10 +174,27 @@ function textBunky(v: ExcelJS.CellValue): string {
   return String(v)
 }
 
+/** Najviac stĺpcov vymenovaných v hláške o chýbajúcej hlavičke (ďalšie počtom). */
+const MAX_STLPCOV_V_HLASKE = 8
+
+/**
+ * Hláška o chýbajúcej hlavičke (kolo k24 b-C6): stĺpce, ktoré súbor má v prvom riadku s textom – admin vidí, ktorý
+ * premenovať („Názov tovaru“ už spozná sám). Súbor bez textu = veta bez zoznamu.
+ */
+export function chybaHlavicky(riadky: readonly RiadokSuboru[]): string {
+  const prvy = riadky.find((r) => r.bunky.some((b) => b.trim() !== ''))
+  const stlpce = (prvy?.bunky ?? []).map((b) => b.trim()).filter((b) => b !== '')
+  if (stlpce.length === 0) return 'V súbore chýba hlavička so stĺpcom „Názov“ (formát je v nápovede importu).'
+  const ukazane = stlpce.slice(0, MAX_STLPCOV_V_HLASKE).map((b) => `„${b.length > 40 ? `${b.slice(0, 39)}…` : b}“`)
+  const dalsie = stlpce.length - ukazane.length
+  const zoznam = `${ukazane.join(', ')}${dalsie > 0 ? ` a ${plural(dalsie, 'ďalší', 'ďalšie', 'ďalších')}` : ''}`
+  return `V súbore chýba stĺpec „Názov“. Prvý riadok má stĺpce ${zoznam} – stĺpec s názvom položky premenujte na „Názov“ (formát je v nápovede importu).`
+}
+
 /** Prvý riadok, ktorý má bunku „Názov“ (alebo alias), je hlavička; dáta pod ním. */
 function tabulka(riadky: RiadokSuboru[]): TabulkaSuboru {
   const i = riadky.findIndex((r) => r.bunky.some((b) => HLAVICKY.get(klucHlavicky(b)) === 'nazov'))
-  if (i < 0) throw new ChybaDat('neplatne', 'V súbore chýba hlavička so stĺpcom „Názov“ (formát je v nápovede importu).')
+  if (i < 0) throw new ChybaDat('neplatne', chybaHlavicky(riadky))
   const hlavicka = riadky[i]!.bunky.map((b) => b.trim())
   const data = riadky.slice(i + 1).filter((r) => r.bunky.some((b) => b.trim() !== ''))
   if (data.length > MAX_RIADKOV_IMPORTU) throw new ChybaDat('neplatne', `Súbor má viac ako ${MAX_RIADKOV_IMPORTU} riadkov – rozdeľte ho.`)
@@ -342,6 +375,14 @@ const suhrnCenyText = (c: ZakladCeny | null) =>
 
 const POPIS_POLA: Record<string, string> = Object.fromEntries(STLPCE_CENNIKA.map((s) => [s.kluc, s.hlavicka]))
 
+/**
+ * Neplatné číslo v riadku importu ľudskou vetou (kolo k24 b-C7): „Nákup / MJ: „abc“ nie je cena – napíšte číslo,
+ * napríklad 12,50.“, množstvo „Predvolené množstvo: „tri“ nie je množstvo – napíšte číslo, napríklad 2.“
+ */
+export function chybaCisla(stlpec: string, text: string, druh: 'cena' | 'mnozstvo'): string {
+  return druh === 'cena' ? `${stlpec}: „${text}“ nie je cena – napíšte číslo, napríklad 12,50.` : `${stlpec}: „${text}“ nie je množstvo – napíšte číslo, napríklad 2.`
+}
+
 /** Plán importu nad aktuálnym stavom cenníka (nič nezapisuje). */
 export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, datum: string = dnesnyDatum()): Promise<PlanImportu> {
   // stĺpce
@@ -443,7 +484,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     const textModulu = bunka(r, 'konfigurator')
     const modulKod = textModulu === '' ? null : modulZTextu(textModulu)
     if (textModulu !== '' && modulKod === null) {
-      chyba(`Neznámy konfigurátor „${textModulu}“.`)
+      chyba(chybaKonfiguratora(textModulu))
       continue
     }
     // párovanie
@@ -459,12 +500,6 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
         chyba('Kód má viac ako 100 znakov.')
         continue
       }
-      const skor = videneKody.get(kod.toLowerCase())
-      if (skor !== undefined) {
-        chyba(`Kód „${kod}“ je v súbore aj v riadku ${skor}.`)
-        continue
-      }
-      videneKody.set(kod.toLowerCase(), r.riadok)
       polozka = podlaKodu.get(kod.toLowerCase()) ?? null
     } else {
       if (modulKod === null) {
@@ -480,14 +515,8 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
       }
       polozka = kandidati[0] ?? null
     }
-    if (polozka) {
-      const skor = videnePolozky.get(polozka.id)
-      if (skor !== undefined) {
-        chyba(`Tú istú položku cenníka mení aj riadok ${skor}.`)
-        continue
-      }
-      videnePolozky.set(polozka.id, r.riadok)
-    }
+    // položka, o ktorej riadok hovorí, nechýba (ani pri chybe) – nepremenúva sa
+    if (polozka) zmienene.add(polozka.id)
     if (!polozka && modulKod === null) {
       chyba('Nová položka potrebuje konfigurátor.')
       continue
@@ -498,7 +527,7 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     const problemy: string[] = []
     const cislo = (k: 'nakupMj' | 'cennikovaCena' | 'predvoleneMnozstvo') => {
       const v = cisloZTextu(bunka(r, k), k === 'predvoleneMnozstvo' ? 'mnozstvo' : 'cena')
-      if (!v.ok) problemy.push(`${POPIS_POLA[k]} „${bunka(r, k)}“ nie je platné nezáporné číslo.`)
+      if (!v.ok) problemy.push(chybaCisla(POPIS_POLA[k] ?? k, bunka(r, k), k === 'predvoleneMnozstvo' ? 'mnozstvo' : 'cena'))
       return v.ok ? v.hodnota : null
     }
     const nakupMj = cislo('nakupMj')
@@ -530,6 +559,23 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
     if (problemy.length > 0) {
       chyba(problemy.join(' '))
       continue
+    }
+    // zdvojenie iba medzi platnými riadkami (kolo k24 b-C7) – chybný riadok sa aj tak preskočí, platný nezhodí
+    if (kod) {
+      const skor = videneKody.get(kod.toLowerCase())
+      if (skor !== undefined) {
+        chyba(`Kód „${kod}“ je v súbore aj v riadku ${skor}.`)
+        continue
+      }
+      videneKody.set(kod.toLowerCase(), r.riadok)
+    }
+    if (polozka) {
+      const skor = videnePolozky.get(polozka.id)
+      if (skor !== undefined) {
+        chyba(`Tú istú položku cenníka mení aj riadok ${skor}.`)
+        continue
+      }
+      videnePolozky.set(polozka.id, r.riadok)
     }
     if (novyDodavatel) {
       const nd = noviDodavatelia.get(novyDodavatel) ?? { kluc: novyDodavatel, nazov: textDodavatela, pocetRiadkov: 0 }
@@ -616,6 +662,8 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
             cena: platna ? { ...platna, platnostOd: platiOd } : null,
             upozornenia,
             rabatDodavatela: platna ? zDodavatela : null,
+            // budúci „Platí od“ – nová položka je dovtedy bez ceny; nákup po rabate a predaj ráta lib/kalkulacia (k24 b-B5)
+            ...(platna && platiOd > datum ? { buduca: { platnostOd: platiOd, nakupMj: predajCennika(platna, globalna).nakupMj, predajMj: predajPolozky(platna, hodnoty.modulKod, null) } } : {}),
           },
         }
       }

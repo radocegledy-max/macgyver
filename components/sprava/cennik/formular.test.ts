@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { NB } from '@/lib/kalkulacia/format'
 import type { NahladImportuCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import {
+  vetaBuducejCeny,
+  zoznamZakaziek,
   chybaPrirazky,
   chybyCeny,
   chybyNovejPolozky,
@@ -283,3 +285,17 @@ describe('štítok „príklad“ (kolo k17 K4)', () => {
     expect(jeCenaPrikladu(null)).toBe(false)
   })
 })
+
+describe('kolo k24 b-B5 – nová položka s budúcim „Platí od“', () => {
+  it('nákup a predaj na 2 miesta, dátum a „dovtedy bez ceny“', () => {
+    expect(vetaBuducejCeny({ platnostOd: '2027-01-01', nakupMj: '216.392', predajMj: '245.9' }).replaceAll(NB, ' ')).toBe('Od 1. 1. 2027: nákup 216,39 €, predaj 245,90 € – dovtedy bez ceny.')
+    expect(vetaBuducejCeny({ platnostOd: '2027-03-15', nakupMj: '10', predajMj: null }).replaceAll(NB, ' ')).toBe('Od 15. 3. 2027: nákup 10,00 €, predaj — – dovtedy bez ceny.')
+  })
+
+  it('zoznam rozpracovaných zákaziek (aj údaje firmy – b-C8): najviac 5 menom', () => {
+    const z = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), nazov: `Z${i + 1}`, verzia: i === 0 ? 2 : 1 }))
+    expect(zoznamZakaziek(z(2))).toBe('Z1 v2, Z2')
+    expect(zoznamZakaziek(z(7)).replaceAll(NB, ' ')).toBe('Z1 v2, Z2, Z3, Z4, Z5 a 2 ďalšie')
+  })
+})
+

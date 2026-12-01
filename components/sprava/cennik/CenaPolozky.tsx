@@ -2,7 +2,7 @@
 
 import { Fragment, useId, useState, type FormEvent } from 'react'
 import type { Cislo } from '@/lib/kalkulacia'
-import { fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { eur, fd, mjL, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { detailPolozkyCennika, novaCenaPolozky, upravPolozkuCennika, vratZmenuCennika } from '@/lib/sprava/akcie'
 import type { CenaPolozkyCennika, DetailPolozkyCennika, PolozkaCennika } from '@/lib/sprava/typy'
 import { BoxTabulky } from '@/components/sprava/prvky'
@@ -107,12 +107,13 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
   )
 }
 
+/** Budúca cena vetou – peniaze na 2 miesta („nákup 216,39 €“, nie „216,3920 €“ – kolo k24 b-B5). */
 function BuducaCena({ p, c }: { p: PolozkaCennika; c: CenaPolozkyCennika }) {
   const predaj = predajPolozkyCennika(c, p)
   return (
-    <p className="mt-3 border-t border-line-2 pt-3 text-[13px] font-medium text-ink-2">
-      Od <span className="font-semibold text-ink num">{fd(c.platnostOd)}</span> platí nová cena: nákup <span className="num">{cenaMj(predaj.nakupMj)}</span>, predaj{' '}
-      <span className="font-semibold text-ink num">{cenaMj(predaj.predajMj)}</span>.
+    <p className="mt-3 border-t border-line-2 pt-3 text-[13px] font-medium text-ink-2" data-rz="buduca-cena-polozky">
+      Od <span className="font-semibold text-ink num">{fd(c.platnostOd)}</span> platí nová cena: nákup <span className="num">{eur(predaj.nakupMj)}</span>, predaj{' '}
+      <span className="font-semibold text-ink num">{eur(predaj.predajMj)}</span>.
     </p>
   )
 }

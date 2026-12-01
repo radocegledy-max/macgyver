@@ -203,6 +203,11 @@ export type RiadokImportuNovy = {
   upozornenia: string[]
   /** rabat ceny je predvolený rabat dodávateľa (v súbore nebol); null = nie */
   rabatDodavatela: RabatDodavatelaImportu | null
+  /**
+   * cena platí až od budúceho dňa (kolo k24 b-B5) – nákup po rabate a predaj, ktoré vtedy vzniknú; dovtedy je nová
+   * položka bez ceny. Chýba = cena platí hneď (alebo bez ceny).
+   */
+  buduca?: { platnostOd: string; nakupMj: Cislo | null; predajMj: Cislo | null }
 }
 
 /** Predvolený rabat dodávateľa, ktorý import použil pri cenníkovej cene bez rabatu. */

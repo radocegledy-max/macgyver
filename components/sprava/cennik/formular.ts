@@ -6,10 +6,10 @@
 import { cenaZmenenaOPercento, POLIA_UDAJOV_CENNIKA, predajCennika, type PoleUdajaCennika, type PredajCennika, type RezimCennika, type ZakladCeny } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
-import { fcislo, fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { eur, fcislo, fd, fpr, NB, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { predajPriVlastnejPrirazke } from '@/lib/kalkulacia/konfigurator/ceny'
 import { upravitelnePolia } from '@/lib/konfigurator/udaje'
-import type { NahladImportuCennika, PolozkaCennika, PredajZoSuboruImportu, RozpracovanaZakazka, VysledokImportuCennika, VysledokVrateniaCennika } from '@/lib/sprava/typy'
+import type { NahladImportuCennika, PolozkaCennika, PredajZoSuboruImportu, RiadokImportuNovy, RozpracovanaZakazka, VysledokImportuCennika, VysledokVrateniaCennika } from '@/lib/sprava/typy'
 import {
   cisloZTextu,
   novaCenaSchema,
@@ -417,13 +417,21 @@ export function vetaPredajaZoSuboru(riadky: readonly PredajZoSuboruImportu[] | u
   return `Predaj sa počíta z nákupu a prirážky – stĺpec Predaj / MJ sa neimportuje (${priklady.join('; ')}${dalsie}).`
 }
 
+/**
+ * Nová položka s budúcim „Platí od“ v náhľade importu (kolo k24 b-B5): „Od 1. 1. 2027: nákup 216,39 €, predaj
+ * 245,90 € – dovtedy bez ceny.“ Peniaze na 2 miesta (nákup po rabate a predaj z lib/kalkulacia – server).
+ */
+export function vetaBuducejCeny(b: NonNullable<RiadokImportuNovy['buduca']>): string {
+  return `Od ${fd(b.platnostOd)}: nákup ${eur(b.nakupMj)}, predaj ${eur(b.predajMj)} – dovtedy bez ceny.`
+}
+
 /** Rozpracovaná zákazka slovom: „P5b O v2“ (prvá verzia bez čísla – kolo k23 b-B4). */
 export function nazovRozpracovanej(z: Pick<RozpracovanaZakazka, 'nazov' | 'verzia'>): string {
   return z.verzia > 1 ? `${z.nazov} v${z.verzia}` : z.nazov
 }
 
-/** Najviac 5 zákaziek menom, ďalšie počtom. */
-function zoznamZakaziek(z: readonly RozpracovanaZakazka[]): string {
+/** Najviac 5 zákaziek menom, ďalšie počtom (aj údaje firmy – kolo k24 b-C8). */
+export function zoznamZakaziek(z: readonly RozpracovanaZakazka[]): string {
   const MAX = 5
   const mena = z.slice(0, MAX).map(nazovRozpracovanej).join(', ')
   return z.length > MAX ? `${mena} a ${plural(z.length - MAX, 'ďalšia', 'ďalšie', 'ďalších')}` : mena
