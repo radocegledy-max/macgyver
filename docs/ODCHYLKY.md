@@ -6,12 +6,80 @@ pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôv
 k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20, tretí prechod očami
 (Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21, štvrtý prechod očami (celá zákazka
 od nuly – skripty v inej zákazke, verzie, editor bez predoznačenia, klimatizácia) kolo k22, piaty prechod očami (mimo
-stola a za správcu – bez signálu, dvaja naraz, ceny v zákazke, Vrátiť v Správe) kolo k23.** Inak
+stola a za správcu – bez signálu, dvaja naraz, ceny v zákazke, Vrátiť v Správe) kolo k23, šiesty prechod očami (nový
+človek a správca do hĺbky – koniec prihlásenia, vzor firmy, dve kúpeľne, editor bez predvolieb, sekcie) kolo k24.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k24 – šiesty prechod očami: nový človek a správca do hĺbky (1. 12. 2026)
+
+**Prečo:** päť prechodov išlo s človekom, ktorý aplikáciu poznal, a s bytom do 8 miestností. Hneď po nasadení príde brat
+zadávateľa (nový rozpočtár bez účtu), prvá veľká zákazka domu (12 – 14 miestností, dve kúpeľne), po týždni veľa zákaziek
+a opakovaní klienti a správca si začne aplikáciu prispôsobovať. Prechod P6 (P6a nový človek, P6b správca do hĺbky) našiel
+36 nálezov (A 8 · B 13 · C 15); opravené všetky (a-B6, a-C2 a b-B6 iba časťou) v balíkoch B1 (účet, prihlásenie
+a zákazky), B2 (Skladanie a štarty), B3 (editor konfigurátora), B4 (ostatná Správa). Rozhodnutia R1 – R9, odchýlky
+balíkov a fáza C: `docs/KOLO-K24.md`; agent `docs/AGENT.md` §23.
+
+**Čo platí teraz:**
+
+- **Účet, prihlásenie a zákazky (B1):** **server action nepresmeruje** – pri skončenom prihlásení uloženie vráti
+  `neprihlaseny` a obchod zmeny podrží („Prihlásenie skončilo – zmeny sa neuložili · Prihlásiť sa“ pri lište, prihlásenie
+  v novej karte s dôvodom a e-mailom, po návrate sa zmeny uložia), ostatné akcie povedia vetu alebo vrátia prázdny
+  výsledok; proxy pustí server action bez cookie k stráži. VZOR so štítkom „vzor firmy“ a pásom v každej obrazovke,
+  archivovať a obnoviť ho smie iba správca. Dočasné heslo s adresou aplikácie a „Kopírovať prihlásenie“, rola bez
+  predvoľby, jedno slovo „správca“, vynútená zmena hesla vysvetlí a potvrdí, našepkávanie klienta z predošlých zákaziek,
+  zásuvka pod 1 024 px bez pevnej výšky, ☰ „Otvoriť menu“.
+- **Skladanie a štarty (B2):** dve kúpeľne – karta, oznam, Kontrola aj panel Agent menujú Kúpeľňu 2 a WC 2 a ponúknu
+  „Pridať to isté aj do …“ (jedna zmena s Vrátiť); oznam vypnutia a zapnutia konfigurátora so sumou (krok 1 aj Ponuka,
+  pri 390 pri spodku okna); dlaždica, ktorej položka už je medzi pôvodnými („… teraz je v ponuke dvakrát“), a Kontrola
+  oddelí nové bez ceny od pôvodných; druh vlastnej miestnosti vo Výmerách (`miestnost.znacky`); pás miestností pod 768 px
+  v jednom riadku; voľná zhoda agenta iba pri podobnej dĺžke a veta o súčasti dlaždice; nadpis „Aké sú miestnosti
+  a výmery?“; prázdny konfigurátor rozpracovanej zákazky berie najnovšiu podobu definície.
+- **Editor konfigurátora (B3):** nič predoznačené (návrh z iného konfigurátora, miesto prvého kusu, nová veličina,
+  názvy kroku, dlaždice a riadku – povinné, texty idú za výberom), nula v číslach pri poli, položka iného konfigurátora
+  s jeho menom a cenou „tu“, predpoklady štartov pod štartom, po uložení veta, ktoré zákazky si nechajú starú podobu.
+- **Ostatná Správa (B4):** sekciu, do ktorej posiela riadky dlaždica, nejde zmazať (veta a odkaz) a deaktivácia povie
+  pravdu; Zvyklosti nenavrhnú skript z položiek dlaždíc; import s konfigurátorom číslom („09“), aliasmi dodávateľa,
+  zdvojením iba medzi platnými a budúcou cenou v náhľade; údaje firmy povedia, pre ktoré rozpracované zákazky platia,
+  a majú Vrátiť; logo WebP cez Chromium.
+- **Šev (fáza C):** stráž v každej server action stráži DB test nad všetkými modulmi so `'use server'`; žiadna akcia pri
+  skončenom prihlásení nevyhodí výnimku (predtým 10 akcií HTTP 500); Správa, agent a AI povedia „Prihlásenie skončilo –
+  prihláste sa znova.“; jedno pravidlo „obsahu z dlaždíc“ a skript agenta berie podobu ako obrazovka; „Pridať to isté“
+  aj v paneli Agent; pás prepojenia 05 pod 768 px s počtom miestností; „−“ v ozname vypnutia.
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K24.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| a-A3 | uloženie nepresmeruje | nepresmeruje **žiadna** server action; navigácia so skončeným prihlásením presmeruje ako doteraz (neuložené vtedy zaniknú) | inak by agent či formulár potichu zahodil zmeny; zadanie nechalo stránky |
+| a-A3 / fáza C | Správa | veta o prihlásení bez odkazu „Prihlásiť sa“ (ten je pri lište zákazky); rozpísané ostane, „Uložiť“ po prihlásení v inej karte uloží | formuláre Správy nemajú spoločnú lištu |
+| a-A2 | archivovať vzor iba správca | aj obnoviť | obnovenie je opak archivácie |
+| a-A1 | čin pri ozname a Kontrole | Kontrola – tichý bod (nebrzdí „Ponuka je pripravená“); fáza C pridala čin aj do panela Agent | vec iba v prvej kúpeľni môže byť zámer (otázka pre zadávateľa) |
+| a-B1 | oznam so sumou | „Konfigurátor Stavba – práca nepôjde do ponuky ani PDF (−X €)“ so slovom „Konfigurátor“, mínus „−“ (fáza C) | sloveso sedí aj pri Okná, Dvere; mínus ako vety agenta |
+| a-B4 / fáza C | pás pri 390 | pás miestností v jednom riadku; v 05 aj pás prepojenia s počtom miestností – prvá karta 05 v dome začína pri spodnej lište | celú kartu nad lištu by dostala iba zmena rozloženia |
+| b-B3 | prázdny konfigurátor = najnovšia podoba | obsah = zapnutá alebo vlastná dlaždica (aj vlastná položka); jeden zdroj `maObsahZDlazdic`, aj skript agenta (fáza C) | zadanie písalo, že vlastné položky obsah nie sú – nič sa nesmie stratiť |
+| b-C5 | nová veličina bez predvoľby | prázdna s vetou; „Počíta sa: Vždy“ ostáva | podmienka chýba = vždy, nie je to výber |
+| b-A3 | „zmeňte ho“ | „zmeňte jej / mu / im sekciu“ | rod názvu dlaždice nepoznáme |
+| b-A5 | návrh bez položiek dlaždíc | čakajúci návrh spred k24 zmizne až pri prepočte | rozbor beží pri prepočte a odoslaní ponuky |
+| b-C10 | WebP, ak ho vie existujúci nástroj | Chromium (playwright-core – ako PDF), PNG do 1 200 × 400 px | bez novej závislosti |
+
+**Známe hranice:** formuláre Správy pri skončenom prihlásení nemajú odkaz „Prihlásiť sa“; samozatvorenie karty po
+prihlásení iba v Chromiu (inde veta „Ste prihlásený – vráťte sa do pôvodnej karty“); id kroku a dlaždice založených
+v editore od nuly je technické („k“, „d“) – vidno ho iba v adrese; skript zo zvyklosti opakuje meno, keď sa dlaždica
+volá ako položka („Zrkadlo (Zrkadlo)“).
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; `lib/db`, `lib/kalkulacia`,
+schéma definície a tvar krokov skriptu sa nezmenili; `lib/operacie` iba nový dôvod odpovede `neprihlaseny` (neukladá sa).
+Nové zápisy: značky vlastnej miestnosti v `miestnost.znacky`, najnovšia revízia v prázdnom konfigurátore rozpracovanej
+zákazky, Vrátiť údajov firmy ako `firma.udaje`, logo z WebP ako PNG. Návrat na 95d9472 bez obnovy databázy a bez SQL
+(`docs/NASADENIE.md`). Snímky výstupu a zlaté sady 01 – 18 bez úpravy očakávaní; PDF a XLSX sa nemenia.
+
+**Merania** (fáza C): brány nad zlúčeným stavom 3e73731 – typecheck a lint 0 / 0, `db:generate` bez novej migrácie („No schema changes“), Vitest s pokrytím 352 súborov / 3 675 testov, prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,27 / 87,55 / 94,91 / 96,52 %), build; po opravách fázy C Vitest s pokrytím **355 súborov / 3 683 testov**, prahy prešli (celkovo 94,34 / 87,60 / 94,95 / 96,56 %) – nové `lib/auth/server-akcie.db.test.ts` (stráž v každej server action), `lib/agent/k24-c.test.ts` (podoba – jeden zdroj, skript), `lib/konfigurator/dynamicky/k24-c.test.ts` (krátka veta pásu), upravené `lib/pohlady/vyber.test.ts` („−“); snímky 01 – 18 a zlaté sady bez úpravy očakávaní. **Živá skúška stráže** (POST s `Next-Action` na 138 akcií bez cookie aj s neplatnou cookie): pred opravou 10 × HTTP 500, po oprave 0 × 500, 133 × veta o prihlásení, 5 × prázdny výsledok, neplatné ID 409, cudzí pôvod 403, DB bez zmeny. **E2E celá sada** (build so všetkými opravami aplikácie fázy C, čerstvá testovacia databáza pri každom projekte; prešlo / preskočené / zlyhalo): desk-1440 **560 / 7 / 2** (+ 2 nespustené v sériovom súbore po zlyhaní; 25,6 min), lap-1024 **253 / 318 / 0** (12,3 min), mobil-390 **360 / 209 / 1** (+ 1 nespustený; 15,6 min); zlyhania boli očakávania testov spred švu balíkov – `k15-elektroinstalacia` čakal starú podobu v **prázdnom** 04 rozpracovanej zákazky (R8 – teraz rozpracovaná s obsahom 7, prázdna 9), `k19-konfigurator` čakal dovetok prvej dlaždice pri Parapetoch, ktoré sú vo VZOR-e medzi pôvodnými (a-B2 – „… teraz je v ponuke dvakrát“), `k20-konfigurator` pri 390 meral polohu tlačidla pod spodnou lištou (zbalený pás miestností a-B4 – meria sa v okne); po úprave tieto tri specy pri troch šírkach na čerstvej DB **29 / 19 / 0**; preskočené = testy viazané na inú šírku; nestály test žiadny. Nový `e2e/k24-c.spec.ts` (panel „Pridať to isté“, pás 05 pri 390) pri troch šírkach 5 / 1 / 0. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 26 behov fázy C – koniec prihlásenia (editor, import, Skladanie 390), panel Agent s „Pridať to isté“ (1 440 svetlý, 390 tmavý, 1 024), 05 pri 390, sekcia, oznam vypnutia (krok 1 390 tmavý, Ponuka 1 440 / 390), Čitateľ (Ponuka, Výmery – 1 440 / 390), zmena hesla, Zákazky, návrhy klienta (390 tmavý), Výmery s druhom, 03 oznam, Ponuka (1 024 svetlý / tmavý), import a logo (1 440 tmavý) – 0 porušení, bez vodorovného pretečenia (obrazovky balíkov: B1 23, B3 24, B4 22 behov, B2 každá zmenená obrazovka – 0 porušení, ich správy). `db:napln-spravu` nad naplnenou testovacou databázou po sade E2E: „Nič nebolo treba doplniť.“
+
+**Neoverené:** kópia ostrých dát (iba testovacia DB – generálka koordinátora); staré vydanie 95d9472 spustené nad dátami k24 (overené iba porovnanie kódu dát, schém a operácií); skutočný telefón, Safari / iOS a skutočné prepnutie kariet (udalosti `visibilitychange` / `focus` simulované); skutočné AI a VIES (mock); čítačka obrazovky naživo; uzamknutá verzia × nová podoba iba jednotkovo; výkon čítania sekcií s aktívnymi definíciami; animovaný a veľký WebP.
 
 ## Kolo k23 – piaty prechod očami: mimo stola a za správcu (30. 11. 2026)
 

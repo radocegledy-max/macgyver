@@ -307,3 +307,83 @@ Plné znenie (čo človek vidí, príčina `súbor:riadok`, snímky): `K24/p/NAL
 - a-C2 – „celý byt“ v textoch definícií (aj v PDF) zmeniť na „všetky miestnosti“?
 - b-B3 – má rozpracovaná zákazka s obsahom dostať ponuku „Prejsť na novú podobu“?
 - b-B6 – stačí Vrátiť hneď po zmazaní dlaždice, alebo obnova z Histórie?
+
+## 5. Fáza C – šev balíkov, bezpečnosť server actions a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k24`, B1 – B4, HEAD 3e73731) prešiel ako celok: brány, bezpečnosť server actions (sken, test,
+živá skúška), šev balíkov v prehliadači nad testovacou DB (dom s Kúpeľňou, WC, Kúpeľňou 2, WC 2, Šatníkom a Technickou
+miestnosťou; dve zákazky s prázdnym a plným 01 pre podobu; stará zákazka so Šatníkom bez druhu; VZOR; tri odoslané kópie
+VZOR-u a skript zo zvyklosti spred k24; nový rozpočtár), pri 1 440, 1 024 a 390 px, svetlý aj tmavý, a celá sada E2E
+pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev | Čo | Prečo |
+|---|---|---|
+| bezpečnosť – stráž v každej akcii | DB test `lib/auth/server-akcie.db.test.ts` prejde **všetky** moduly so `'use server'` (17 súborov, 147 funkcií – aj tie, ktoré pribudnú) a každú zavolá ako server action bez cookie, s neplatnou cookie, so zmazanou reláciou a s dočasným heslom: odmietnutie bez dát a bez výnimky, stráž (čítanie hlavičiek) pred prvým dotazom do DB, obsah všetkých tabuliek bez zmeny. Živá skúška našla **10 akcií, ktoré pri skončenom prihlásení vyhodili `ChybaPrihlasenia` – HTTP 500** (bez dát, DB bez zmeny): zoznamy a detail (zákazky, klienti, verzie, história, detail zákazky) teraz vrátia prázdny výsledok (`pouzivatelAleboNic` v `lib/auth/straz.ts` – stránka presmeruje ako doteraz), akcie s odpoveďou (aktivovať zákazku a verziu, porovnanie, VIES, AI) vetu o prihlásení | proxy od B1 pustí server action bez cookie k stráži – kontrolu drží iba stráž; výnimka server action = HTTP 500 a v prehliadači všeobecná chyba |
+| 2 – koniec prihlásenia × Správa a agent | pomocníci Správy (`sRolou` v `lib/data/sprava/pristup.ts`), agenta (`sPravom`) a Zvyklostí (`admin`) volajú `pouzivatelAkcie` (`lib/data/spolocne.ts`, doterajší `pouzivatelZapisu` zápisu) – editor, import a údaje firmy povedia „Prihlásenie skončilo – prihláste sa znova.“, rozpísané ostane; po prihlásení v inej karte to isté „Uložiť“ uloží. AI (`HLASKY.neprihlaseny`) a náhľad ponuky tou istou vetou | výnimka by v Správe skončila všeobecnou chybou alebo chybovou obrazovkou; „Obnovte stránku“ (AI) by zahodilo neuložené zmeny |
+| 1 – podoba (B2 × B3) | jeden zdroj pravidla `maObsahZDlazdic` v `lib/konfigurator/dynamicky/podoba.ts` (`bezObsahuZDlazdic` je jeho opak, editor ho z `lib/sprava/definicia/podoba.ts` vyváža ďalej); **skript agenta na serveri** pri konfigurátore bez obsahu z dlaždíc berie a uloží najnovšiu aktívnu podobu (`definiciaModulu` + `vPodobe` v `lib/agent/spustenie.ts`, ceny `cenyDefinicii` v `lib/data/agent/spustenie.ts`) – ako obrazovka a „Začať odznova“ | B2 skript nechal na pripnutej podobe – štart, ktorý pribudol v novej podobe, by skript preskočil, hoci obrazovka ho ukazuje |
+| 4 – dve kúpeľne × panel Agent | štart frázou v paneli, ktorý dal veci iba do prvej miestnosti druhu, má vo výsledku čin „Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“ (`VysledokAgenta.cin`, ten istý `chybajuceVDruhu` + `pridajToIste` ako oznam a Kontrola) – jedna zmena s Vrátiť, kým je krok výsledku posledný, iba pri úpravách | B2 odchýlka (veta bez činu); `pridajToIste` nedá nič tam, kde vec už je – bez rizika |
+| 8 – 05 Podlaha pri 390 | pás prepojenia (k16) pod 768 px pri viac ako 3 miestnostiach ukáže „V Stavbe – práca sa kladie plávajúca podlaha v 6 miestnostiach (59,64 m²).“ (`PasPrepojeniaPohlad.kratko`, `MAX_MIEN_PASU`); celá veta ostáva čítačke (`max-md:sr-only`) ako zbalený pás miestností a-B4. Pás je o dva riadky nižší (107 px namiesto 147 px), prvá karta 05 v dome s 11 miestnosťami začína pri spodnej lište (716 / 719 px, predtým 756) | zoznam miestností zaberal prvú obrazovku; výstup sa nemení |
+| 9 – oznam vypnutia (pokyn koordinátora) | rozdiel v ozname vypnutia a zapnutia s typografickým mínusom „−“ (U+2212) ako vety agenta – `rozdielOznamu` v `lib/pohlady/vyber.ts` (krok 1 aj Ponuka); čítanie čísel (`parseNum`) a výstup PDF / XLSX bez zmeny | B2 písal „-“ (ASCII) |
+
+**Overené bez zmeny:**
+
+- **1 – podoba:** krok „C Upratovanie“ pridaný v editore od nuly → veta „Starú podobu si nechá zákazka C Podoba plná – v
+  konfigurátore už niečo má. …“; rozpočtár: prázdny 01 nový krok má (prvá zmena uloží aktívnu podobu – DB), plný nie,
+  „Začať odznova“ ho dá („Všetko odobraté · Vrátiť“), Vrátiť vráti voľby aj starú podobu (DB). Uzamknutú verziu stráži
+  `podobaKonfiguratora` (`upravy`) a jednotkové testy B2.
+- **2 – koniec prihlásenia (relácia zmazaná v DB počas práce):** 390 – štart 03 a „Pridať to isté“ → lišta „Prihlásenie
+  skončilo – zmeny sa neuložili · Prihlásiť sa“, príkaz agentovi (bez AI aj na AI) → „Prihlásenie skončilo – prihláste
+  sa znova.“, „Prihlásiť sa“ → nová karta s dôvodom a e-mailom, po prihlásení sa sama zavrie, návrat → „Uložené“, v DB
+  Umývadlo aj v Kúpeľni 2. 1 440 – editor (nový krok), údaje firmy (Platiteľ DPH) a náhľad importu povedia vetu, panel
+  ostane otvorený s rozpísaným, po prihlásení v inej karte sa to isté „Pridať krok“ / „Uložiť údaje firmy“ uloží.
+- **3 – „správca“:** viditeľný text aj `aria-label` / `title` / `placeholder` 25 obrazoviek (Správa celá, Účet, Zákazky,
+  zákazka, panel Agent, prihlásenie) za správcu, rozpočtára aj Čitateľa – „admin“ iba v mene testovacieho používateľa
+  „E2E Admin“ (dáta). Interný kód roly ostáva.
+- **4 – dve kúpeľne × Kontrola × Čitateľ:** karta a oznam 03 aj 09, „Pridať to isté“, Vrátiť, tichý bod Kontroly s tým
+  istým činom a po ňom zmizne (E2E `k24-b2`); Čitateľ (1 440 aj 390) – Ponuka bez „Pridať to isté“, karty štartov
+  neaktívne.
+- **5 – sekcie × editor:** dlaždica „C Záverečné upratanie“ založená v editore so sekciou „C Upratanie stavby“ → editor
+  sekcie bez Zmazať, veta „Dlaždica „C Záverečné upratanie“ posiela riadky do tejto sekcie – zmeňte jej sekciu
+  v Dlaždiciach a voľbách. · Otvoriť Dlaždice a voľby“, deaktivácia ju vymenuje; **PDF novej zákazky po deaktivácii**
+  (pdftotext): sekcia „C Upratanie stavby“ s riadkom dlaždice za sekciami 01 – ako hovorí veta.
+- **6 – Zvyklosti × skript:** po „Prepočítať“ 4 návrhy (Stavba – materiál, Batérie / sanita, Svietidlá, Vstavaný
+  nábytok), Kovovýroba nie; detail skriptu spred k24 „Tieto položky dávajú dlaždice – v nových zákazkách ich skript
+  nepridá.“; ten istý skript v zákazke z panela „Skript nič nepridal. Pôvodné položky, ktoré riešia dlaždice, som
+  nepridal: Zrkadlo (Zrkadlo), RÁM PRE ZRKADLO (Kovový rám zrkadla) a HÁČIKY (Háčiky a vešiaky) – chýbajúce dlaždice
+  pridajte tam.“ – hovoria to isté.
+- **7 – druh vlastnej miestnosti:** 17 „Do každej izby“ – „Šatník a Technická miestnosť nemajú druh …“ → druh Šatníka
+  „Spálňa“ (oznam s Vrátiť, DB `["izba","spalna"]`) → veta už iba o Technickej, štart dá klimatizáciu aj do Šatníka (DB),
+  Kontrola menuje Šatník medzi miestnosťami s klimatizáciou; Vrátiť druhu vráti `[]`; stará zákazka so Šatníkom bez druhu
+  ostala bez zmeny (`[]`).
+- **8 – vzor × pásy pri 390:** pás vzoru (jeden tichý riadok) v kroku 1 VZOR-u nad nadpisom, oznam vypnutia pri spodnej
+  lište viditeľný; zbalený pás miestností (a-B4) v jednom riadku.
+- **9 – oznam vypnutia × Ponuka × Vrátiť:** VZOR krok 1 aj Ponuka (1 440 svetlý, 390 tmavý): „Konfigurátor Stavba –
+  práca nepôjde do ponuky ani PDF (−8 893,59 €) · položky ostávajú uložené · Vrátiť“, oznam v okne; Ponuka 66 131,21 →
+  57 237,62 € (rozdiel sedí), Vrátiť vráti; zapnutie „… je znova v ponuke (+8 893,59 €)“; v 02 „Zrkadlo Float
+  s opracovaním už je medzi pôvodnými položkami (4,02 m²) – teraz je v ponuke dvakrát · Vrátiť“, Kontrola „1 nová bez
+  ceny – Zrkadlo Float s opracovaním · 46 pôvodných bez ceny“.
+- **10 – logo WebP:** zostavený server (`.next/standalone`, `PLAYWRIGHT_BROWSERS_PATH=/srv/macguyver/browsers` – to isté
+  ako systemd jednotka `macguyver@.service` a PDF) – „Logo je uložené.“, náhľad `data:image/png`. Prevod beží cez
+  `vykresliPng` (`lib/export/pdf/prehliadac.ts`) – ten istý prehliadač ako PDF ponuky; bez Chromia by ani PDF nešlo
+  a logo povie „Logo vo formáte WebP uložte ako PNG alebo JPG (napríklad v Skicári).“ (pravdivé – PNG a JPG sa
+  nekonvertujú).
+- **11 – Čitateľ:** Výmery bez voľby druhu, 03 bez aktívnych štartov a „Pridať to isté“, bez „Prihlásiť sa“, detail
+  zákazky bez úprav klienta, Správa → Firmy „Nemáte oprávnenie“.
+
+**Živá skúška stráže** (zostavený server, `K24/c/skripty/ziva-straz.mjs`): POST s hlavičkou `Next-Action` na všetkých
+138 akcií, ktoré prehliadač pozná (`server-reference-manifest.json`), bez cookie aj s neplatnou cookie – 133 × „Prihlásenie
+skončilo – prihláste sa znova.“, 5 × prázdny zoznam / `null`, **žiadne HTTP 500 ani dáta**; neplatné ID akcie 409 „Server
+Action unavailable.“; cudzí pôvod 403 „Požiadavka z cudzieho pôvodu bola odmietnutá.“ (kontrola pôvodu v `proxy.ts`
+ostáva pred stráží); odtlačok všetkých tabuliek pred a po rovnaký.
+
+**Ostalo vedome (známe hranice):**
+
+- Formuláre Správy pri skončenom prihlásení nemajú odkaz „Prihlásiť sa“ (má ho iba lišta zákazky) – správca sa prihlási
+  v inej karte sám a uloží znova; rozpísané ostane.
+- 05 Podlaha pri 390 v dome s pásom prepojenia: prvá karta začína pri spodnej lište (pás je o dva riadky nižší); celú
+  kartu nad lištu by dostala iba zmena rozloženia kroku.
+- Id kroku a dlaždice založených v editore od nuly je technické („k“, „d“, „k2“ …) – názov sa pri založení ešte nepozná
+  (R7 – bez predvoleného názvu); človek ho vidí iba v adrese (`?krok=k`).
+- Skript zo zvyklosti v zákazke opakuje meno, keď sa dlaždica volá ako položka („Zrkadlo (Zrkadlo)“ – veta k22).
+
+**Merania:** pozri `docs/ODCHYLKY.md` „Kolo k24“.

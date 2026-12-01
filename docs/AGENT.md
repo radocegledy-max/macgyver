@@ -1036,3 +1036,51 @@ výsledku panela (`HodnotaAgenta.vykonajZmenu`: „Nové ceny: Zrkadlo 102,52 �
 iba v rozpracovanej verzii s úpravami (Čitateľ ani odoslaná verzia ho nemajú). V Skladaní bod nie je – dnešné ceny
 načítava iba obrazovka Ponuka (v konfigurátore ⋯ → Načítať aktuálne ceny z cenníka). Bod pozná iba riadky z dlaždíc
 (snímka cien konfigurátora); pôvodné položky (zákazky zo vzoru a staršie) bod nemajú.
+
+## 23. Kolo k24 – voľná zhoda podľa dĺžky, súčasť dlaždice, „Pridať to isté“, skripty a Zvyklosti bez položiek dlaždíc
+
+Nálezy šiesteho prechodu očami (docs/KOLO-K24.md §4 a-A1, a-B3, a-B7, b-A5, b-B3; rozhodnutia R3, R6, R7, R8; odchýlky
+„§3 Odchýlky pri stavbe – B2, B4“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení**.
+
+**Voľná zhoda iba pri podobnej dĺžke (a-B7):** `zhodaVolnejsia` (`lib/agent/sucasti.ts`, vyvážaná) berie slovo za zhodu,
+iba keď sa dĺžkou líši od názvu najviac o 2 znaky – „zmeň penetráciu na hĺbkovú“ už nenájde „PUR pena“. Jedno pravidlo
+rozdielu dĺžky (nie zákaz krátkych názvov – „izby – izba“, „celého – celý“ ostávajú).
+
+**Veta o súčasti s Otvoriť (a-B7):** keď vec sedí iba na súčasť dlaždice (nie na dlaždicu), panel povie, kde ju zmeniť:
+„Penetrácia je v dlaždici Materiál na stierkovanie – zmeníte ju tam.“ s odkazom „Otvoriť“ na krok (`sucastiDlazdic`,
+`vetaSucasti`, `KontextPrikazu.sucasti`, rozpoznanie `zmenit.sucast`). Viac dlaždíc – iba zapnuté (inak všetky), najviac
+tri mená („… a 3 ďalších“); mená dlaždíc sa neskloňujú.
+
+**„Pridať to isté“ – dve kúpeľne (a-A1, R3):** pravidlo „vec ide do prvej miestnosti kritéria“ ostáva. Štart, ktorý dal
+veci do prvej miestnosti druhu (Kúpeľňa, WC), a zákazka má ďalšie miestnosti toho istého druhu (rovnaká sada značiek –
+Kúpeľňa 2, WC 2), povie na karte, v ozname aj v paneli Agent „Kúpeľňa 2 a WC 2 nedostali nič – štart dáva veci iba do prvej
+miestnosti rovnakého druhu.“ (`vetaRovnakehoDruhu` v `lib/konfigurator/dynamicky/druh.ts`, časť `rovnakyDruh`
+v `nepridaneZoStartu`). Čin **„Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“** (`chybajuceVDruhu` + `pridajToIste` –
+tie isté výskyty a kusy, jedna zmena s Vrátiť; tam, kde vec už je, nedá nič) má oznam po ťuku na kartu, tichý bod
+Kontroly pred odoslaním a **od fázy C aj výsledok štartu frázou v paneli** (`VysledokAgenta.cin`, kým je krok výsledku
+posledný, iba pri úpravách; Čitateľ ho nemá). Hlási sa iba vec, ktorú do prvej miestnosti dalo kritérium značky (nie
+podľa okna, „ktorákoľvek“, návrh či výber miestností).
+
+**Druh vlastnej miestnosti (a-B3, R6):** miestnosť s vlastným názvom môže vo Výmerách dostať druh („Ako s ňou majú počítať
+štarty?“ – čipy druhov zo šablón a „nijako“, nič predoznačené; uloží sa do `miestnost.znacky` ako zmena s Vrátiť). Vety
+štartov a agenta o miestnostiach bez druhu sú kratšie a raz povedia, kde ho nastaviť: „Šatník nemá druh – štart ju
+vynecháva. Druh nastavíte vo Výmerách“. Ktoré miestnosti by štart s druhom zobral, sa ráta ako v k22
+(`druhyRucnejMiestnosti`).
+
+**Skript na serveri a podoba (b-B3, R8 – fáza C):** konfigurátor bez obsahu z dlaždíc (`maObsahZDlazdic` v
+`lib/konfigurator/dynamicky/podoba.ts` – jeden zdroj pre obrazovku, strážcu, editor aj skript) berie pri spustení skriptu
+najnovšiu aktívnu podobu definície a uloží ju (`definiciaModulu` v `lib/agent/spustenie.ts`); konfigurátor s obsahom
+ostáva na pripnutej podobe. Štart, ktorý pribudol v novej podobe, tak skript nájde rovnako ako obrazovka.
+
+**Skripty a Zvyklosti bez položiek dlaždíc (b-A5, R7):** rozbor Zvyklostí vyradí z návrhu skriptu položky, ktoré v novej
+zákazke dávajú dlaždice (`katalogyDlazdicDefinicie` v `lib/agent/zvyklosti.ts` – všetky súčasti, bez skrytej dlaždice
+a materiálu z prác iného konfigurátora = to, čo skript zo zvyklosti v zákazke preskočí); návrh pod dve položky sa
+neukáže. Skript zo zvyklosti spred k24 (aj „Upraviť a prijať“) a čakajúci návrh spred k24 majú v Správe vetu „Tieto
+položky dávajú dlaždice – v nových zákazkách ich skript nepridá.“; v zákazke ten istý skript povie „Pôvodné položky,
+ktoré riešia dlaždice, som nepridal: … – chýbajúce dlaždice pridajte tam.“ (k22 `vetyVDlazdici`). „Zvyčajne aj“ sa
+nemení. Čakajúci návrh spred k24 zmizne až pri prepočte (Správa → Agent → Zvyklosti → „Prepočítať“ alebo ďalšie
+odoslanie ponuky – `docs/NASADENIE.md`).
+
+**Koniec prihlásenia (a-A3, R4 – fáza C):** akcie agenta (`sPravom`, `admin`) ani AI pri skončenom prihlásení
+nepresmerujú a nevyhodia výnimku – panel povie „Prihlásenie skončilo – prihláste sa znova.“ (aj `HLASKY.neprihlaseny`);
+zmeny z príkazu bez AI drží obchod a lišta ponúkne „Prihlásiť sa“ v novej karte.
