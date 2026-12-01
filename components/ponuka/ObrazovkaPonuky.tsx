@@ -439,7 +439,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 </ButtonLink>
               </>
             ) : (
-              <p className="mt-1 text-sm font-medium text-ink-2">Položky do ponuky pridáva Admin alebo Rozpočtár v skladaní.</p>
+              <p className="mt-1 text-sm font-medium text-ink-2">Položky do ponuky pridáva správca alebo rozpočtár v skladaní.</p>
             )}
           </TichyBlok>
           <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />

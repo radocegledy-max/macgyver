@@ -323,13 +323,13 @@ test('pod 1 024 px: horná lišta s názvom zákazky, pás krokov a zásuvka (mo
   for (const c of [2, 3, 4] as const) expect((await krokVPase(page, c).boundingBox())?.width ?? 99, `krok ${c}`).toBeLessThanOrEqual(48)
   for (const c of [1, 2, 3, 4] as const) expect((await krokVPase(page, c).boundingBox())?.height ?? 0, `krok ${c}`).toBeGreaterThanOrEqual(44)
 
-  // zásuvka: modálna, focus v nej, Esc zavrie a vráti focus na Ponuka
+  // zásuvka: modálna, focus v nej, Esc zavrie a vráti focus na ☰ Otvoriť menu
   await pockajNaHydrataciu(page)
   await tlacidloPonuky(page).click()
   const z = zasuvka(page)
   await expect(z).toBeVisible()
   await expect(tlacidloPonuky(page)).toHaveAttribute('aria-expanded', 'true')
-  await expect(z.getByRole('button', { name: 'Zavrieť ponuku' })).toBeFocused()
+  await expect(z.getByRole('button', { name: 'Zavrieť menu' })).toBeFocused()
   await expect(z.locator('[data-rz="zakazka-spolu"]')).toContainText(/66\s131,21\s€/)
   await expect(z.getByRole('list', { name: 'Zapnuté konfigurátory' }).getByRole('listitem')).toHaveCount(18)
   // obsah pod zásuvkou je inertný (modálny dialóg) – Tab ostáva v zásuvke

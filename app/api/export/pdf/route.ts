@@ -25,7 +25,7 @@ export async function GET(poziadavka: Request): Promise<Response> {
   if (modul === undefined) return chybaJson(400, 'Neplatný kód modulu.')
   if (verzia !== null && (!jeUuid(verzia) || modul || firma !== null)) return chybaJson(400, 'Neplatná verzia rozpočtu.')
   if (firma !== null) {
-    if (pouzivatel.rola !== 'admin') return chybaJson(403, 'Ukážku ponuky firmy smie stiahnuť iba administrátor.')
+    if (pouzivatel.rola !== 'admin') return chybaJson(403, 'Ukážku ponuky firmy smie stiahnuť iba správca.')
     if (!jeUuid(firma) || !(await existujeFirma(firma.toLowerCase()))) return chybaJson(404, 'Firma neexistuje.')
   }
   const nacitane = verzia

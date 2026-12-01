@@ -17,7 +17,7 @@ export type Rola = (typeof ROLY)[number]
 
 /** Názvy rol na obrazovke. */
 export const NAZVY_ROL: Record<Rola, string> = {
-  admin: 'Admin',
+  admin: 'Správca',
   rozpoctar: 'Rozpočtár',
   citatel: 'Len na čítanie',
 }

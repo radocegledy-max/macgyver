@@ -150,7 +150,7 @@ test('B4: odoslaná verzia – agent napíše jednu vetu (veta pod poľom sa pri
   await expect(poznamka).toHaveText('Verzia je odoslaná – agent ju nemení. Pre zmeny vytvorte novú verziu.')
 })
 
-test('C5: firma má iba vypnutý skript – „Skripty firmy sú vypnuté (1) – zapne ich administrátor v Správe.“', async ({ page }, testInfo) => {
+test('C5: firma má iba vypnutý skript – „Skripty firmy sú vypnuté (1) – zapne ich správca v Správe.“', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
   // iba tento vypnutý skript: aktívne skripty iných testov sa na chvíľu vypnú a na konci vrátia (testy idú po jednom)
   const aktivne = await sDatabazou(async (db) => (await db.execute<{ id: string }>(sql`update agent_skript set aktivny = false where aktivny returning id`)).rows.map((r) => r.id))
@@ -159,7 +159,7 @@ test('C5: firma má iba vypnutý skript – „Skripty firmy sú vypnuté (1) �
     const id = await zalozZakazkuSMiestnostami(nazovZakazky(ZAKLAD, testInfo), MIESTNOSTI_UKAZKY)
     await otvorZakazku(page, id)
     await otvorPanel(page)
-    await expect(panel(page).locator('[data-rz="bez-skriptov"]')).toHaveText('Skripty firmy sú vypnuté (1) – zapne ich administrátor v Správe.')
+    await expect(panel(page).locator('[data-rz="bez-skriptov"]')).toHaveText('Skripty firmy sú vypnuté (1) – zapne ich správca v Správe.')
     await expect(panel(page).getByRole('button', { name: 'Uložiť zákazku ako skript' })).toBeVisible()
     await page.screenshot({ path: `${SNIMKY}/e2e-04-vypnute-skripty-${testInfo.project.name}.png` })
   } finally {

@@ -141,7 +141,7 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                     <CenaEditor popis="Cena" cena={s.cena} onZmen={(cena) => zmenSucast(i, { ...s, cena })} dlazdica={dl} nova={{ nazov: s.nazov, mj: s.mj ?? dl.mj, sekcia: s.sekcia ?? sekcia }} />
                     {cenaPodlaVolby(dl, s) && (
                       <p className="text-[13px] font-medium text-ink-2" data-rz="cena-podla-volby">
-                        Cena sa viaže na voľbu: rozpočtár vidí cenu pri každej voľbe. Vlastnú voľbu zo zákazky (napríklad vlastný radiátor s cenou) uloží Admin do Správy – pribudne tu ako nová voľba s položkou cenníka.
+                        Cena sa viaže na voľbu: rozpočtár vidí cenu pri každej voľbe. Vlastnú voľbu zo zákazky (napríklad vlastný radiátor s cenou) uloží správca do Správy – pribudne tu ako nová voľba s položkou cenníka.
                       </p>
                     )}
                     <VyberPola popis="Množstvo" value={s.mnozstvo.druh} onChange={(e) => zmenSucast(i, { ...s, mnozstvo: novePravidlo(e.currentTarget.value as PravidloSucasti['druh'], dl, defTu) })}>
@@ -304,11 +304,11 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                           popis="Číslo sa dá zmeniť v zákazke"
                           napoveda={
                             s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined)
-                              ? 'Rozpočtár pri riadku v zákazke zmení rezervu a dĺžku kusu („+ [5] % · lišta má [2,4] m“); „pôvodné“ vráti čísla zo Správy, Admin ich vie uložiť do Správy.'
+                              ? 'Rozpočtár pri riadku v zákazke zmení rezervu a dĺžku kusu („+ [5] % · lišta má [2,4] m“); „pôvodné“ vráti čísla zo Správy, správca ich vie uložiť do Správy.'
                               : s.mnozstvo.druh === 'hlavne'
                                 ? `Rozpočtár zmení „${textPravidla(s.mnozstvo, dl, s.mj)}“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.`
                                 : s.mnozstvo.textDelitela !== undefined
-                                  ? `Rozpočtár zmení „${s.mnozstvo.textDelitela} …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy, Admin ho vie uložiť do Správy.`
+                                  ? `Rozpočtár zmení „${s.mnozstvo.textDelitela} …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy, správca ho vie uložiť do Správy.`
                                   : 'Rozpočtár zmení „jeden na každých …“ pri riadku v zákazke; „pôvodné“ vráti číslo zo Správy.'
                           }
                           checked={s.upravitelna}

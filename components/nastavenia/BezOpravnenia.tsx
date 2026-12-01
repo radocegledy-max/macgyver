@@ -16,7 +16,7 @@ export function BezOpravnenia({ nazov }: { nazov: string }) {
         <div className="min-w-0 flex-[1_1_320px] py-0.5">
           <p className="font-extrabold text-ink">Nemáte oprávnenie</p>
           <p className="mt-0.5 text-sm font-medium text-ink-2">
-            Túto časť Správy spravuje administrátor. Ak treba niečo zmeniť, napríklad údaje firmy v ponuke alebo prístup kolegu, obráťte sa na neho.
+            Túto časť Správy spravuje správca. Ak treba niečo zmeniť, napríklad údaje firmy v ponuke alebo prístup kolegu, obráťte sa na neho.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <ButtonLink href={TRASY.zakazky} variant="secondary" size="md">

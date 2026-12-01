@@ -219,7 +219,7 @@ test.describe('Rozpočtár', () => {
 
   test('číta jednotky aj miestnosti bez úprav, poradia a pridávania', async ({ page }) => {
     await otvorSpravu(page, 'ciselniky')
-    await expect(page.getByText('Iba na čítanie – upravuje administrátor.')).toBeVisible()
+    await expect(page.getByText('Iba na čítanie – upravuje správca.')).toBeVisible()
     await expect(zoznam(page, 'Merné jednotky').locator(':scope > li').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Upraviť|^Posunúť|^Nová/ })).toHaveCount(0)
     await zalozka(page, 'Miestnosti')

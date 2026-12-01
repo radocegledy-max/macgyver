@@ -17,7 +17,7 @@ import { chybaJson, overPouzivatela } from '@/lib/export/odpovede'
 export async function GET(poziadavka: Request, ctx: RouteContext<'/api/cennik/obrazok/[id]'>): Promise<Response> {
   const pouzivatel = await overPouzivatela()
   if (pouzivatel instanceof Response) return pouzivatel
-  if (!ROLY_S_UPRAVOU.includes(pouzivatel.rola)) return chybaJson(403, 'Obrázky cenníka vidí iba administrátor a rozpočtár.')
+  if (!ROLY_S_UPRAVOU.includes(pouzivatel.rola)) return chybaJson(403, 'Obrázky cenníka vidí iba správca a rozpočtár.')
   const { id } = await ctx.params
   if (!TVAR_ID_OBRAZKA.test(id)) return chybaJson(404, 'Obrázok neexistuje.')
   const etag = `"${id}"`

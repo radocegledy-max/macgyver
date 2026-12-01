@@ -139,14 +139,14 @@ export function bocnyPanel(page: Page): Locator {
   return jeMobil(page) ? page.locator('[data-rz="bocny-panel"][data-zasuvka]') : page.locator('[data-rz="bocny-panel"]:not([data-zasuvka])')
 }
 
-/** Zásuvka s obsahom panela pod 1 024 px (`dialog` „Ponuka“). */
+/** Zásuvka s obsahom panela pod 1 024 px (`dialog` „Menu“ – kolo k24 b-C9; „Ponuka“ je krok 4). */
 export function zasuvka(page: Page): Locator {
-  return page.getByRole('dialog', { name: 'Ponuka' })
+  return page.getByRole('dialog', { name: 'Menu' })
 }
 
-/** Tlačidlo „Ponuka“ v hornej lište pod 1 024 px (otvorí zásuvku). */
+/** Tlačidlo „Otvoriť menu“ (☰) v hornej lište pod 1 024 px (otvorí zásuvku). */
 export function tlacidloPonuky(page: Page): Locator {
-  return page.locator('[data-rz="horna-lista"]').getByRole('button', { name: 'Ponuka', exact: true })
+  return page.locator('[data-rz="horna-lista"]').getByRole('button', { name: 'Otvoriť menu', exact: true })
 }
 
 /** Panel na prácu: od 1 024 px rovno bočný panel, pod 1 024 px otvorí zásuvku a vráti jej panel. */

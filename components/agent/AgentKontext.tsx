@@ -846,7 +846,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     async (typ: TypTextu, text: string) => {
       const nazov = NAZOV_TEXTU[typ]
       if (!spusta) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Texty pre klienta pripravuje administrátor a rozpočtár.'), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Texty pre klienta pripravuje správca a rozpočtár.'), vratit: null })
         return
       }
       if (typ === 'zhrnutie_zmien') {
@@ -1645,7 +1645,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return spustiAi(text, prikazAiObrazovky, true)
         case 'ulozitSkript':
           if (!spusta) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Skripty ukladá administrátor a rozpočtár.'), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Skripty ukladá správca a rozpočtár.'), vratit: null })
             return
           }
           setUlozenie({ nazov: r.nazov })
@@ -1655,7 +1655,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         case 'novaZakazka':
         case 'sprievodca': {
           if (!spusta) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Novú zákazku zakladá administrátor a rozpočtár.'), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Novú zákazku zakladá správca a rozpočtár.'), vratit: null })
             return
           }
           const href = r.druh === 'sprievodca' ? `${TRASY.novy}?popis=${encodeURIComponent(r.popis)}` : `${TRASY.novaZakazka}${r.nazov ? `&nazov=${encodeURIComponent(r.nazov)}` : ''}`

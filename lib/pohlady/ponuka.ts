@@ -474,7 +474,7 @@ export function vetaTerminuVPonuke(t: Rozpocet['moduly'][number]['termin']): str
  */
 export const VETA_TEXTU_TERMINU = 'Text termínu sa v zákazke nedá zmeniť.'
 /** Kde sa mení predvolený text termínu – rozpočtár (Admin má namiesto vety odkaz do Správy). */
-export const VETA_TEXTU_TERMINU_SPRAVA = 'Predvolený text pre nové zákazky nastavuje administrátor v Správe.'
+export const VETA_TEXTU_TERMINU_SPRAVA = 'Predvolený text pre nové zákazky nastavuje správca v Správe.'
 
 /** Správa → Konfigurátory → <konfigurátor> → Texty ponuky (predvolené poznámky, termín a splátky novej zákazky). */
 export function adresaTextovKonfiguratora(kod: string): string {

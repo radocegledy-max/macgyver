@@ -40,7 +40,7 @@ export async function prejdiVPaneliSpravy(page: Page, nazov: string): Promise<vo
 
 /** Na mobile zavrie zásuvku, ak je otvorená (od 1 024 px nič). */
 export async function zavriZasuvkuAkTreba(page: Page): Promise<void> {
-  if (jeMobil(page) && (await page.getByRole('dialog', { name: 'Ponuka' }).count()) > 0) await zavriPanel(page)
+  if (jeMobil(page) && (await page.getByRole('dialog', { name: 'Menu' }).count()) > 0) await zavriPanel(page)
 }
 
 /** Box časti nastavení (`section` s nadpisom – orientačný bod `region`) podľa nadpisu. */

@@ -15,7 +15,7 @@ export async function GET(poziadavka: Request): Promise<Response> {
   const pouzivatel = await overPouzivatela()
   if (pouzivatel instanceof Response) return pouzivatel
   if (!ROLY_S_UPRAVOU.includes(pouzivatel.rola)) {
-    return chybaJson(403, 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba Admin alebo Rozpočtár.')
+    return chybaJson(403, 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba správca alebo rozpočtár.')
   }
   const modul = kodModulu(new URL(poziadavka.url))
   if (modul === undefined) return chybaJson(400, 'Neplatný kód modulu.')

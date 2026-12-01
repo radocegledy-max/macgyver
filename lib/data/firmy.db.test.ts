@@ -97,7 +97,7 @@ describe('oprávnenie', () => {
     const p = await predvolena()
     for (const rola of ['rozpoctar', 'citatel'] as const) {
       ako(rola)
-      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
       expect(await zoznamFiriem()).toEqual(pristup)
       expect(await detailFirmy(p.id)).toEqual(pristup)
       expect(await zalozFirmu(FIRMA)).toEqual(pristup)

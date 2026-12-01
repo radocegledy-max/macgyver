@@ -253,7 +253,7 @@ test('kontrola pred odoslaním: každý nález s opravou – splátky, klient a 
   await expect(k.locator('[data-nalez="klient"]')).toContainText('Chýba meno klienta – v PDF bude [KLIENT].')
   await expect(k.locator('[data-nalez="adresa"]')).toContainText('Chýba adresa klienta – v PDF bude [ADRESA].')
   // údaje firmy dopĺňa Admin v Správe – Rozpočtár dostane vetu, nie odkaz
-  await expect(k.locator('[data-nalez="firma"]')).toHaveText('Chýbajú údaje firmy a logo – doplní ich administrátor v Správe.')
+  await expect(k.locator('[data-nalez="firma"]')).toHaveText('Chýbajú údaje firmy a logo – doplní ich správca v Správe.')
   await expect(k.locator('[data-nalez="firma"]').getByRole('link')).toHaveCount(0)
   await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 4\spoložky bez ceny/)
   await expect(k.locator('[data-nalez="okna"]')).toContainText(/07 Okná: Súčet splátok je 90\s%/)
@@ -354,7 +354,7 @@ test('texty ponuky: zbalené; poznámka, termín a splátky konfigurátora – o
   await expect(hlavne).toHaveAttribute('aria-expanded', 'false')
   const obsah = await otvorTextyKonfiguratora(page, '01 Stavba – práca')
   await expect(p.texty).toContainText('Úvod ani záver ponuky nie sú nastavené.')
-  await expect(p.texty).toContainText('Mení ich administrátor v Správe.')
+  await expect(p.texty).toContainText('Mení ich správca v Správe.')
 
   // poznámka: pridať (focus do nej), napísať, opustiť pole
   await obsah.getByRole('button', { name: 'Pridať poznámku' }).click()

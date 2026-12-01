@@ -157,8 +157,8 @@ describe('A3 + C10 – skript v zákazke bez miestností', () => {
 })
 
 describe('C5 – vypnuté skripty firmy', () => {
-  it('rozpočtár: zapne ich administrátor; admin: zapnete ich v Správe; bez vypnutých ako doteraz', () => {
-    expect(vetaBezSkriptov('spustit', true, 1, false)).toBe('Skripty firmy sú vypnuté (1) – zapne ich administrátor v Správe.')
+  it('rozpočtár: zapne ich správca; admin: zapnete ich v Správe; bez vypnutých ako doteraz', () => {
+    expect(vetaBezSkriptov('spustit', true, 1, false)).toBe('Skripty firmy sú vypnuté (1) – zapne ich správca v Správe.')
     expect(vetaBezSkriptov('spustit', true, 3, true)).toBe('Skripty firmy sú vypnuté (3) – zapnete ich v Správe.')
     expect(vetaBezSkriptov('novaZakazka', false, 2, false)).toBe(vetaVypnutychSkriptov(2, false))
     expect(vetaBezSkriptov('spustit', true, 0, false)).toContain('Firma zatiaľ nemá skripty.')

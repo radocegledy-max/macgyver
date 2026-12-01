@@ -466,7 +466,7 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[13px] font-medium text-ink-2">Cenník upravuje administrátor.</p>
+      <p className="mt-3 text-[13px] font-medium text-ink-2">Cenník upravuje správca.</p>
     </section>
   )
 }
