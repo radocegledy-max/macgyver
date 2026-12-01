@@ -158,7 +158,7 @@ test.describe('Admin', () => {
     const potvrdenie = r.getByRole('alertdialog')
     await overModalnePotvrdenie(page, potvrdenie, {
       nazov: `Zmazať jednotku „${znacka}“ natrvalo?`,
-      popis: 'Dá sa iba, ak ho nič nepoužíva – inak ho deaktivujte.',
+      popis: 'Dá sa iba, ak ju nič nepoužíva – inak ju deaktivujte.',
       tlacidla: ['Zmazať natrvalo', 'Nechať'],
     })
     await page.keyboard.press('Escape')

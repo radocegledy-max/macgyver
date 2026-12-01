@@ -12,7 +12,8 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
  * Úprava riadku číselníka pod riadkom: polia, Uložiť / Zrušiť (Enter uloží, Esc zavrie a focus sa vráti na
  * „Upraviť“), stav riadku s jednou vetou, čo deaktivácia znamená, a tichý riadok hlásenia. S `onZmaz` aj „Zmazať“
  * s potvrdením (iba nepoužitý záznam – použitý server odmietne a hláška vysvetlí, že ho treba deaktivovať); „Nechať“
- * aj Esc vrátia focus na „Zmazať“.
+ * aj Esc vrátia focus na „Zmazať“. Bez `onZmaz` môže `bezZmazania` povedať, prečo sa záznam nedá zmazať (kolo k24
+ * b-A3 – sekcia, do ktorej posiela riadky dlaždica). Záznamy číselníkov sú jednotka, miestnosť a sekcia – zámeno „ju“.
  */
 export function EditorRiadku({
   nazov,
@@ -25,6 +26,7 @@ export function EditorRiadku({
   hlasenie,
   onZmaz,
   coZmazat,
+  bezZmazania,
 }: {
   /** názov formulára pre čítačky („Úprava jednotky m²“) */
   nazov: string
@@ -41,6 +43,8 @@ export function EditorRiadku({
   onZmaz?: () => void
   /** čo sa zmaže – do otázky potvrdenia („jednotku „pár““) */
   coZmazat?: string
+  /** prečo sa záznam nedá zmazať (veta s odkazom) – iba bez `onZmaz` */
+  bezZmazania?: ReactNode
 }) {
   const formular = useRef<HTMLFormElement>(null)
   const zmazat = useRef<HTMLButtonElement>(null)
@@ -115,10 +119,15 @@ export function EditorRiadku({
           </Button>
         )}
       </div>
+      {!onZmaz && bezZmazania && (
+        <div className="mt-2 text-[13px] font-medium text-ink-2" data-rz="bez-zmazania">
+          {bezZmazania}
+        </div>
+      )}
       {onZmaz && potvrdit && (
         <Potvrdenie
           otazka={`Zmazať ${coZmazat ?? 'záznam'} natrvalo?`}
-          popis="Dá sa iba, ak ho nič nepoužíva – inak ho deaktivujte."
+          popis="Dá sa iba, ak ju nič nepoužíva – inak ju deaktivujte."
           onZrus={() => setPotvrdit(false)}
           navrat={() => zmazat.current}
           className="mt-3"

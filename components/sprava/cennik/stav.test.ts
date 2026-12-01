@@ -155,6 +155,7 @@ const sablona = (modulKod: string, nazov: string, poradie: number, aktivna = tru
   poradie,
   aktivna,
   pocetPoloziek: 0,
+  pouzitie: [],
   verziaRiadku: 1,
   zmenene: { kedy: '2026-11-12T10:00:00.000Z', kto: null },
 })
