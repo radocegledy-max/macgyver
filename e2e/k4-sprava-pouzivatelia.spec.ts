@@ -77,7 +77,8 @@ test.describe('Admin', () => {
     await nove.click()
     const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
     await expect(dialog.getByLabel('Meno a priezvisko')).toBeFocused()
-    await dialog.getByRole('button', { name: 'Založiť používateľa' }).click()
+    // bez roly je Založiť nečinné (aria-disabled, kolo k24 a-C1) – ťuk naň aj tak ukáže hlášky pri poliach
+    await dialog.getByRole('button', { name: 'Založiť používateľa' }).click({ force: true })
     await expect(dialog.getByLabel('Meno a priezvisko')).toHaveAttribute('aria-invalid', 'true')
     await expect(dialog.getByLabel('Meno a priezvisko')).toBeFocused()
     await expect(dialog.getByLabel('E-mail')).toHaveAccessibleDescription('Zadajte platný e-mail.')
