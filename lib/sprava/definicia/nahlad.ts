@@ -291,10 +291,11 @@ export function zavisiOdZakazky(start: RychlyStart): boolean {
 export type CastVety = CastTextu
 
 /**
- * Riadok náhľadu: variant (pri spotrebe podľa variantu) a veta „Pri 10 m²: … → 3 vrecia po 25 kg“; `cena` = „podľa
- * spotreby 2,64 € na m² pri 1 cm“ (iba náhľad s cenami a položkou s cenou, kolo k25).
+ * Riadok náhľadu: variant (pri spotrebe podľa variantu) a veta „Pri 10 m²: … → 3 vrecia po 25 kg“ (tá istá ako v zákazke);
+ * s cenami (kolo k25) `vychadza` = „vychádza 14,52 € na m²“ a `cena` = „podľa spotreby 2,64 € na m² pri 1 cm“ – iba
+ * položka s cenou a základ v m² alebo m.
  */
-export type RiadokNahladuSpotreby = { variant: string | null; casti: CastVety[]; cena?: string | null }
+export type RiadokNahladuSpotreby = { variant: string | null; casti: CastVety[]; vychadza?: string | null; cena?: string | null }
 
 /** Vzorové množstvo náhľadu: 10 jednotiek práce (m², bm, ks) alebo plochy / obvodu miestností, dĺžka 4 m. */
 const VZOR = '10'
@@ -414,7 +415,7 @@ function cenaNahladu(v: VypocetSpotreby, p: PravidloSpotreby, katalog: string | 
  * Náhľad vety výpočtu riadku materiálu na vzorovom množstve („Pri 10 m²: 10 m² × 5,5 kg = 55 kg + 10 % rezerva →
  * 3 vrecia po 25 kg“) – jadro `vypocetSpotreby` s predvolenou rezervou skupiny; pri spotrebe podľa variantu jeden
  * riadok za každý variant. `praca` = dlaždica zdroja (MJ, voľby násobkov); null = práca už nie je. Raster (kolo k25)
- * na miestnosti 5 × 4 m; s cenami (`k`) aj „· vychádza 14,52 € na m²“ a „podľa spotreby …“ (`cena`).
+ * na miestnosti 5 × 4 m; s cenami (`k`) aj „vychádza 14,52 € na m²“ (`vychadza`) a „podľa spotreby …“ (`cena`).
  */
 export function nahladSpotreby(dl: Dlazdica, s: Sucast, praca: Dlazdica | null, vypocet: VypocetMiestnosti = VYCHODZI_VYPOCET_MIESTNOSTI, k?: CenyNahladuSpotreby): RiadokNahladuSpotreby[] {
   if (s.mnozstvo.druh !== 'spotreba') return []
@@ -438,7 +439,7 @@ export function nahladSpotreby(dl: Dlazdica, s: Sucast, praca: Dlazdica | null, 
     // položka riadku: pevná, alebo položka variantu (cena podľa voľby toho istého parametra)
     const katalog = s.cena.druh === 'katalog' ? s.cena.katalog : s.cena.druh === 'podlaParametra' && volba !== null && s.cena.parameter === p.variant ? (volba.katalog ?? null) : null
     const c = cenaNahladu(v, p, katalog, k)
-    if (c?.vychadza) out.casti.push({ text: ` · ${c.vychadza}`, tucne: false })
+    out.vychadza = c?.vychadza ?? null
     out.cena = c?.podlaSpotreby ?? null
     return out
   })

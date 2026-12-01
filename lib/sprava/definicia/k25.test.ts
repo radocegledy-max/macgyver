@@ -48,7 +48,7 @@ import { miestoDlazdice, nahradDlazdicu, vsetkyDlazdice } from './upravy'
 const nb = (t: string) => t.replace(/[  ]/g, ' ')
 const dl = (def: DefiniciaKonfiguratora, id: string): Dlazdica => miestoDlazdice(def, id)!.dlazdica
 const riadok = (d: Dlazdica, id: string) => d.sucasti.find((s) => s.id === id) as RiadokSpotreby
-const text = (r: ReturnType<typeof nahladSpotreby>) => r.map((x) => nb(`${x.variant ? `${x.variant}: ` : ''}${x.casti.map((c) => (c.tucne ? `*${c.text}*` : c.text)).join('')}`))
+const text = (r: ReturnType<typeof nahladSpotreby>) => r.map((x) => nb(`${x.variant ? `${x.variant}: ` : ''}${x.casti.map((c) => (c.tucne ? `*${c.text}*` : c.text)).join('')}${x.vychadza ? ` · ${x.vychadza}` : ''}`))
 const SABLONA: SablonaMiestnosti[] = SABLONY_MIESTNOSTI_01.map((m, i) => ({ id: `s${i}`, kod: `${i + 1}`, nazov: m.nazov, poradie: i + 1, dlzka: m.dlzka, sirka: m.sirka, dvere: m.dvere, okna: m.okna, znacky: [], vNovejZakazke: false }))
 
 const prace = definiciaK25Prace()

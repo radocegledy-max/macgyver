@@ -116,6 +116,8 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     await expect(n.locator('[data-rz="veta-nasobku-cisla"]')).toHaveText(/^1,6\skg na m² × hrúbka presne \(mm\)$/)
     // náhľad ráta s predvolenou hrúbkou 3 mm (jadro)
     await expect(r.locator('[data-rz="veta-vypoctu"]')).toContainText(/10\sm² × 1,6\skg × 3\smm = 48\skg/)
+    // cena pod vetou z jadra: „vychádza … € na m² · podľa spotreby … € na m² pri 1 mm“
+    await expect(r.locator('[data-rz="cena-nahladu"]')).toContainText(/^vychádza \d+,\d{2}\s€ na m² · podľa spotreby \d+,\d{2}\s€ na m² pri 1\smm$/)
     await ulozDlazdicu(p2)
     const d02 = (await aktivnaDefinicia(KOD_02)).definicia
     const hmota = dlazdicaDef(d02, 'matNivelizacia').sucasti.find((s) => s.id === 'hmota')!.mnozstvo as PravidloSpotreby

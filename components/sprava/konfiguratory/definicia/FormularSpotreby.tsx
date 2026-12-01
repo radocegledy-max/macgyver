@@ -374,13 +374,19 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                   <span key={j}>{c.text}</span>
                 ),
               )}
-              {r.cena && (
-                <span className="block text-[13px]" data-rz="podla-spotreby">
-                  {r.cena}
-                </span>
-              )}
             </li>
           ))}
+        </ul>
+        {/* kolo k25: cena z jadra – „vychádza 14,52 € na m² · podľa spotreby 2,64 € na m² pri 1 cm“ (položka s cenou) */}
+        <ul className="grid gap-0.5">
+          {nahlad.map((r, i) =>
+            r.vychadza || r.cena ? (
+              <li key={i} className="text-[13px] font-medium text-ink-2 num" data-rz="cena-nahladu">
+                {r.variant && <span className="font-bold text-ink">{r.variant}: </span>}
+                {[r.vychadza, r.cena].filter(Boolean).join(' · ')}
+              </li>
+            ) : null,
+          )}
         </ul>
         <p className="mt-1 text-[13px] font-medium text-ink-2">
           {!praca

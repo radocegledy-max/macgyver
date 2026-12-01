@@ -74,8 +74,8 @@ describe('formulár spotreby (R4 – R6)', () => {
     expect(h).toMatch(/data-rz="veta-nasobku-cisla"[^>]*>20 kg na m² × hrúbka \(cm\)</)
     // náhľad s cenami jadra: vrecia, „vychádza“ a „podľa spotreby … pri 1 cm“
     expect(h).toContain('1 000 kg + 10 % rezerva → ')
-    expect(h).toContain('vychádza 14,52 € na m²')
-    expect(h).toMatch(/data-rz="podla-spotreby">podľa spotreby 2,64 € na m² pri 1 cm</)
+    // cena pod vetou (veta ostáva tá istá ako v zákazke)
+    expect(h).toMatch(/data-rz="cena-nahladu">vychádza 14,52 € na m² · podľa spotreby 2,64 € na m² pri 1 cm</)
   })
 
   it('práca bez číselného parametra: tretia možnosť sa neponúkne', () => {
