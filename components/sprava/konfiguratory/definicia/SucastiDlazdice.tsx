@@ -839,7 +839,11 @@ function RezervaADlzka({
           placeholder="bez delenia"
           jednotka={mjL(mj)}
           onZmen={(x) => onZmen(nastavHlavne(p, { delitel: x }))}
-          napoveda={`Dĺžka jedného kusu v ${mjL(mj)} – napríklad lišta má 2,4 m. Prázdne = riadok v ${mjL(mj)} bez delenia.`}
+          napoveda={
+            vseobecne
+              ? `Na koľko ${mjL(mj)} vystačí jeden kus alebo balenie – napríklad doska na 2,4 m². Prázdne = riadok v ${mjL(mj)} bez delenia.`
+              : `Dĺžka jedného kusu v ${mjL(mj)} – napríklad lišta má 2,4 m. Prázdne = riadok v ${mjL(mj)} bez delenia.`
+          }
           className="[&>.relative]:max-w-40"
           rz="dlzka-kusu"
         />
