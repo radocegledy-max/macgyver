@@ -4,7 +4,8 @@
  */
 import { hranicaStarejCeny } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
-import { plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
+import { delitelDph } from '@/lib/kalkulacia/dph-cennika'
+import { fcislo, plural, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import type { PravidlaCien } from '@/lib/sprava/typy'
 import { MAX_MESIACOV_STAREJ_CENY, type VstupPravidielCien } from '@/lib/sprava/vstupy'
 
@@ -30,6 +31,29 @@ export function zmenySpolocnych(polia: PoliaSpolocnych, p: Pick<PravidlaCien, 'p
     if (polia[k].trim() !== ulozene[k]) zmeny[k] = polia[k]
   }
   return zmeny
+}
+
+/** Zmena „Cenníkové ceny dodávateľov zadávam“ (k25 R1) – iba keď sa voľba líši od uloženej. */
+export function zmenaZadaniaCien(sDph: boolean, p: Pick<PravidlaCien, 'zadanieCienSDph'>): VstupPravidielCien {
+  return sDph === p.zadanieCienSDph ? {} : { zadanieCienSDph: sDph }
+}
+
+/** Hláška po uložení Spoločných prirážok a DPH; zmena zadania cien povie, čo to znamená pre novú cenu a import. */
+export function textUlozeniaSpolocnych(zmeny: VstupPravidielCien): string {
+  const zaklad = 'Spoločné prirážky a DPH sú uložené.'
+  if (zmeny.zadanieCienSDph === undefined) return zaklad
+  return zmeny.zadanieCienSDph
+    ? `${zaklad} Cenníkové ceny zadávate s DPH – nová cena položky a import ich prepočítajú na ceny bez DPH.`
+    : `${zaklad} Cenníkové ceny zadávate bez DPH.`
+}
+
+/**
+ * Veta pod voľbou „Cenníkové ceny dodávateľov zadávam“ (k25 R1, ukážka): čo voľba robí a ako sa cena s DPH prepočíta
+ * uloženou sadzbou („÷ 1,23“).
+ */
+export function vetaZadaniaCien(sadzbaDph: Cislo): string {
+  const delitel = fcislo(delitelDph(sadzbaDph), 2, 4)
+  return `Predvolený režim pre novú cenu položky a import – pri každej sa dá prepnúť. Cenník ostáva bez DPH: cenu s DPH aplikácia prepočíta (÷${NB}${delitel}) a uloží bez DPH. Existujúce ceny sa nemenia.`
 }
 
 /** Spoločná hodnota v texte: „prirážka 20 %, minimum 15 %“ / „…, minimum bez kontroly“. */

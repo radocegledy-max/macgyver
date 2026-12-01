@@ -139,6 +139,11 @@ export const novaCenaSchema = z
     rabat: poleRabatu.optional(),
     zdrojPopis: text(300, 'Popis zdroja').optional(),
     dodavatelId: idSpravySchema.nullable().optional(),
+    /**
+     * zadaná cena (nákup aj cenníková) je s DPH – server ju prepočíta sadzbou z Nastavení na cenu bez DPH (kolo k25 R1);
+     * chýba = bez DPH
+     */
+    sDph: z.boolean({ error: 'Zvoľte, či je cena bez DPH alebo s DPH.' }).optional(),
   })
   .transform((c, ctx) => {
     const datum = c.platnostOd === undefined || c.platnostOd.trim() === '' ? null : datumZTextu(c.platnostOd)
@@ -159,6 +164,7 @@ export const novaCenaSchema = z
       rabat: cennikovaCena === null ? null : (c.rabat ?? null),
       zdrojPopis: (c.zdrojPopis ?? '').trim(),
       dodavatelId: c.dodavatelId ?? null,
+      sDph: c.sDph ?? false,
     }
   })
 
@@ -516,6 +522,8 @@ export const pravidlaCienSchema = z
       }
       return Number(x)
     }),
+    /** „Cenníkové ceny dodávateľov zadávam s DPH“ – predvolený režim formulára ceny a importu (kolo k25 R1) */
+    zadanieCienSDph: z.boolean({ error: 'Zvoľte, či cenníkové ceny zadávate bez DPH alebo s DPH.' }),
   })
   .partial()
   .refine((z) => Object.keys(z).length > 0, { error: 'Zmena neobsahuje žiadne pole.' })

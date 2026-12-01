@@ -294,6 +294,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   predvolenyTermin: 'Predvolený termín',
   predvolenePlatby: 'Predvolené splátky',
   staraCenaMesiacov: 'Upozornenie na starú cenu',
+  zadanieCienSDph: 'Cenníkové ceny dodávateľov zadávam',
   predvolenyRabat: 'Predvolený rabat',
   polozky: 'Položky zostavy',
   // šablóna miestností a miestnosti zákazky (docs/KONFIGURATOR-DYNAMICKY.md §2.2)
@@ -368,7 +369,10 @@ const skrat = (t: string) => (t.length > NAJVIAC_ZNAKOV ? `${t.slice(0, NAJVIAC_
 const jeCislo = (x: unknown): x is string => typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x)
 const cena = (x: unknown) => (jeCislo(x) ? `${fpr(x)} €` : null)
 
-/** Cena položky cenníka v histórii: „cenník 20,00 €, rabat 10,0 % · od 1. 12. 2026“. */
+/**
+ * Cena položky cenníka v histórii: „cenník 20,00 €, rabat 10,0 % · od 1. 12. 2026“; cena zadaná s DPH (kolo k25 R1)
+ * aj s tým, čo admin napísal: „cenník 3,3333 € · zadané 4,10 € s DPH · od …“.
+ */
 function textCeny(c: Record<string, unknown>): string {
   const casti: string[] = []
   const cennik = cena(c.cennikovaCena)
@@ -376,8 +380,10 @@ function textCeny(c: Record<string, unknown>): string {
   const nakup = cena(c.nakupMj)
   if (nakup && !cennik) casti.push(`nákup ${nakup}`)
   if (casti.length === 0) casti.push('bez ceny')
+  const sDph = c.sDph && typeof c.sDph === 'object' ? (c.sDph as Record<string, unknown>) : null
+  const zadana = sDph ? cena(cennik ? sDph.cennikovaCena : sDph.nakupMj) : null
   const od = typeof c.platnostOd === 'string' ? fd(c.platnostOd) : ''
-  return od ? `${casti.join(', ')} · od ${od}` : casti.join(', ')
+  return [casti.join(', '), zadana ? `zadané ${zadana} s DPH` : null, od ? `od ${od}` : null].filter(Boolean).join(' · ')
 }
 
 /** Obrázok položky cenníka v histórii (AuditLog má iba súhrn bez dát): „obrázok WebP 1 200 × 800 px, 184 kB“. */
@@ -393,6 +399,7 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
   if (pole === 'predponaCisla' && x === '') return 'bez predpony'
   if (x === null || x === undefined || x === '') return '—'
   if (pole === null) return typeof x === 'object' ? (predmetZObjektu(x) ?? 'záznam') : skrat(String(x))
+  if (pole === 'zadanieCienSDph' && typeof x === 'boolean') return x ? 's DPH' : 'bez DPH'
   if (typeof x === 'boolean') return x ? 'áno' : 'nie'
   if (pole === 'cena' && typeof x === 'object' && !Array.isArray(x)) return textCeny(x as Record<string, unknown>)
   if (pole === 'udaje' && typeof x === 'object' && !Array.isArray(x)) {

@@ -3,6 +3,7 @@
  * všetkých konfigurátorov, dodávatelia, merné jednotky, známe väzby na výmeru, prirážky konfigurátorov a dnešok.
  */
 import type { Cislo } from '@/lib/kalkulacia'
+import type { DphCennika } from '@/lib/sprava/typy'
 import type { SekciaSablony } from './stav'
 
 export type KontextCennika = {
@@ -21,6 +22,11 @@ export type KontextCennika = {
    * nich je bez odkazu (kolo k21 B5); iba Admin (Rozpočtár Správu konfigurátorov nevidí)
    */
   sDefiniciou?: readonly string[]
+  /**
+   * sadzba DPH a predvolené „s DPH“ pre formulár ceny a import (kolo k25 R1 – Správa → Ceny a prirážky); iba Admin;
+   * chýba = bez prepínača DPH (ako doteraz)
+   */
+  dph?: DphCennika | null
 }
 
 /** Prirážka konfigurátora pre náhľad predaja; neznáma → null (náhľad sa neukáže). */

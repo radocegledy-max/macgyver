@@ -359,7 +359,7 @@ export function ObrazovkaCennika({ stav, strana, pocty, kontext, suhrn, upravy, 
         popis="Najprv uvidíte náhľad zmien – cenník sa zmení až po potvrdení."
         rz="panel-importu"
       >
-        <ImportCennika />
+        <ImportCennika dph={kontext.dph ?? null} />
       </Dialog>
     </div>
   )

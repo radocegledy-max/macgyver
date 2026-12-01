@@ -167,7 +167,8 @@ test.describe('Admin', () => {
       // stĺpec „Predvybraný v novej zákazke“ (od 768 px); stĺpec Zostavy nie je – všetky konfigurátory majú dlaždice (k21 B5)
       await expect(kovovyroba.locator('td').nth(5)).toHaveText('áno')
       await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(5)).toHaveText('—')
-      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(4)).toHaveText(/^33,0\s%$/)
+      // prvý riadok bunky je prirážka (pod ňou od k25 marža z predaja)
+      await expect(riadokKonfiguratora(page, 'okna').locator('td').nth(4).locator('span').first()).toHaveText(/^33,0\s%$/)
 
       // nová zákazka z dialógu dostane prirážku Okien 33 % a predvybranú (zapnutú) iba Kovovýrobu
       await zalozZakazkuVUi(page, { nazov })
