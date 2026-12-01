@@ -218,12 +218,24 @@ export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'p
     if (z.pole === 'nazov') return 'Premenovaná zákazka'
   }
   if (z.operacia === 'seed' || z.operacia === 'sprava.naplnenie') return OPERACIE[z.operacia] as string
+  // doplnenie obsahu z pripomienok zadávateľa pri naplnení Správy (kolo k25, lib/data/jadro/doplnenie) – čo pribudlo
+  if (z.operacia === 'sprava.doplnenie') return `Doplnenie podľa pripomienok (k25) – ${coDoplnilo(z)}`
   const znama = z.operacia ? OPERACIE[z.operacia] : undefined
   if (znama) return znama
   const entita = ENTITY[z.entita] ?? z.entita
   if (z.pole === null && z.stara === null) return `Založené – ${entita}`
   if (z.pole === null && z.nova === null) return `Zmazané – ${entita}`
   return `Zmena – ${entita}`
+}
+
+/** Čo doplnenie k25 zapísalo: dlaždice a voľby, novú položku cenníka, jej cenu alebo MJ. */
+function coDoplnilo(z: Pick<ZaznamHistorie, 'entita' | 'pole'>): string {
+  // nová revízia definície a ukazovateľ aktívnej revízie konfigurátora
+  if (z.entita === 'konfigurator_definicia' || z.entita === 'nastavenie_modulu') return 'dlaždice a voľby'
+  if (z.entita === 'katalog_polozka' && z.pole === null) return 'nová položka cenníka'
+  if (z.entita === 'katalog_polozka' && z.pole === 'cena') return 'cena v cenníku'
+  if (z.entita === 'katalog_polozka' && z.pole === 'mj') return 'MJ položky cenníka'
+  return ENTITY[z.entita] ?? z.entita
 }
 
 // ---------------------------------------------------------------------------------------------------------------
