@@ -54,8 +54,8 @@ describe('na čom sa meria spotreba', () => {
     expect(zakladZKodu('dlzka', mokre)).toEqual({ druh: 'dlzka' })
   })
 
-  it('ponuka podľa práce: dĺžka iba pri „dĺžka × výška“, miestnosti iba pri práci z miestností; aktuálny ostane', () => {
-    expect(zakladyPrePracu(praca('obklad'), { druh: 'mnozstvo' }).map((z) => z.kod)).toEqual(['mnozstvo', 'm:podlaha', 'm:strop', 'm:steny', 'm:obvod', 'm:obvodBezDveri'])
+  it('ponuka podľa práce: dĺžka iba pri „dĺžka × výška“, miestnosti (aj raster – kolo k25) iba pri práci z miestností; aktuálny ostane', () => {
+    expect(zakladyPrePracu(praca('obklad'), { druh: 'mnozstvo' }).map((z) => z.kod)).toEqual(['mnozstvo', 'm:podlaha', 'm:strop', 'm:steny', 'm:obvod', 'm:obvodBezDveri', 'r:dlzka', 'r:rady', 'r:body'])
     expect(zakladyPrePracu(praca('novePriecky'), { druh: 'mnozstvo' }).map((z) => z.kod)).toEqual(['mnozstvo', 'dlzka'])
     expect(zakladyPrePracu(praca('drazky'), { druh: 'dlzka' }).map((z) => z.kod)).toEqual(['mnozstvo', 'dlzka'])
     expect(zakladyPrePracu(null, { druh: 'mnozstvo' }).map((z) => z.kod)).toEqual(['mnozstvo'])

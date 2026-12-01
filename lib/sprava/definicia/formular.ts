@@ -15,6 +15,7 @@ import type {
   NavrhMiestnosti,
   Odporucanie,
   ParameterCeny,
+  ParameterCislo,
   ParameterSVolbami,
   PodmienkaStavu,
   PodmienkaVyskytu,
@@ -29,6 +30,7 @@ import type {
   ZakladSpotreby,
   ZdrojMnozstva,
 } from '@/lib/kalkulacia/konfigurator/typy'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { norm } from '@/lib/kalkulacia/format'
 import { ZAKLADY_SPOTREBY } from './texty'
 import { bezPoli, idZNazvu, posunVZozname } from './upravy'
@@ -39,21 +41,58 @@ export type RiadokSpotreby = Sucast & { mnozstvo: PravidloSpotreby }
 /** Jednotky potreby, ktoré formulár navrhne pri písaní (k nim značky z číselníka). */
 export const JEDNOTKY_POTREBY = ['kg', 'l', 'm', 'm²', 'ks', 'set'] as const
 
-/** Kód základu pre výber „Počíta sa z“ (`mnozstvo`, `dlzka`, `m:podlaha` …). */
+/** Kód základu pre výber „Počíta sa z“ (`mnozstvo`, `dlzka`, `m:podlaha` …, raster `r:dlzka` / `r:rady` / `r:body`). */
 export function kodZakladu(z: ZakladSpotreby): string {
+  if (z.druh === 'raster') return `r:${z.meria}`
   return z.druh === 'miestnosti' ? `m:${z.velicina}` : z.druh
 }
 
-/** Základ z kódu výberu; pri miestnostiach sa zachová výber miestností (značky) predošlého základu. */
+type ZakladRaster = Extract<ZakladSpotreby, { druh: 'raster' }>
+
+/**
+ * Predvolený raster (kolo k25 R6 – SDK strop podľa zadávateľa): rady pozdĺž dlhšej strany, rozostup 500 mm, prvý
+ * a posledný rad 100 mm od steny, závesy po 800 mm. V dokumente sú rozmery v m.
+ */
+export const RASTER_PREDVOLENY = { smer: 'dlhsia', rozostup: '0.5', odSteny: '0.1', rozostupBodov: '0.8' } as const
+
+/**
+ * Základ z kódu výberu; pri miestnostiach sa zachová výber miestností (značky) predošlého základu, pri rastri smer,
+ * rozostup a odstup predošlého rastra (inak predvolené); rozostup bodov iba pri bodoch (závesy).
+ */
 export function zakladZKodu(kod: string, predosly: ZakladSpotreby): ZakladSpotreby {
   if (kod === 'mnozstvo' || kod === 'dlzka') return { druh: kod }
+  if (kod.startsWith('r:')) {
+    const meria = kod.slice(2) as ZakladRaster['meria']
+    const p = predosly.druh === 'raster' ? predosly : null
+    const zaklad: ZakladRaster = { druh: 'raster', smer: p?.smer ?? RASTER_PREDVOLENY.smer, rozostup: p?.rozostup ?? RASTER_PREDVOLENY.rozostup, odSteny: p?.odSteny ?? RASTER_PREDVOLENY.odSteny, meria }
+    return meria === 'body' ? { ...zaklad, rozostupBodov: p?.rozostupBodov ?? RASTER_PREDVOLENY.rozostupBodov } : zaklad
+  }
   const velicina = kod.slice(2) as Extract<ZakladSpotreby, { druh: 'miestnosti' }>['velicina']
   return { druh: 'miestnosti', velicina, vyber: predosly.druh === 'miestnosti' ? predosly.vyber : null }
 }
 
+/** Zmena rastra (smer, rozostup radov, odstup od steny, rozostup bodov) – rozmery v m; iný základ sa nemení. */
+export function zmenRaster(s: RiadokSpotreby, zmena: Partial<Pick<ZakladRaster, 'smer' | 'rozostup' | 'odSteny' | 'rozostupBodov'>>): RiadokSpotreby {
+  const z = s.mnozstvo.zaklad
+  if (z.druh !== 'raster') return s
+  const novy: ZakladRaster = { ...z, ...zmena }
+  return sPravidlom(s, { zaklad: novy.meria === 'body' ? novy : bezPoli(novy, 'rozostupBodov') })
+}
+
+/** Milimetre do poľa editora z metrov dokumentu („0.5“ → „500“). */
+export function mmZM(m: Cislo): Cislo {
+  return cislo(d(m).times(1000))
+}
+
+/** Metre do dokumentu z milimetrov poľa („500“ → „0.5“). */
+export function mZMm(mm: Cislo): Cislo {
+  return cislo(d(mm).div(1000))
+}
+
 /**
- * Základy, ktoré práca ponúka: množstvo vždy, dĺžka pri práci „dĺžka × výška“, veličiny miestností pri práci
- * z miestností; aktuálny základ ostane v zozname, aj keď ho práca už nemá (overenie povie prečo).
+ * Základy, ktoré práca ponúka: množstvo vždy, dĺžka pri práci „dĺžka × výška“, veličiny miestností a raster (rady
+ * profilov, body závesov – kolo k25) pri práci z miestností; aktuálny základ ostane v zozname, aj keď ho práca už nemá
+ * (overenie povie prečo).
  */
 export function zakladyPrePracu(praca: Pick<Dlazdica, 'mnozstvo'> | null, aktualny: ZakladSpotreby): typeof ZAKLADY_SPOTREBY {
   const kod = kodZakladu(aktualny)
@@ -87,12 +126,32 @@ export function zmenJednotku(s: RiadokSpotreby, jednotka: string): RiadokSpotreb
 
 /**
  * Balenie: veľkosť v jednotke potreby a MJ riadku („vrece 25 kg“); null = bez balenia – riadok je v jednotke potreby
- * (MJ = jednotka). Prvé zapnutie balenia vezme `mj` (inak ponechá MJ riadku, ak sa líši od jednotky, alebo „bal“).
+ * (MJ = jednotka) a „v rozpočte v jednotke spotreby“ (`riadokV`, kolo k25) zmizne – bez balenia nemá zmysel. Prvé
+ * zapnutie balenia vezme `mj` (inak ponechá MJ riadku, ak sa líši od jednotky, alebo „bal“).
  */
 export function zmenBalenie(s: RiadokSpotreby, balenie: Cislo | null, mj?: string): RiadokSpotreby {
-  if (balenie === null) return { ...sPravidlom(s, { balenie: null }), mj: s.mnozstvo.jednotka }
+  if (balenie === null) {
+    const bez = s.mnozstvo.riadokV === undefined ? s : { ...s, mnozstvo: bezPoli(s.mnozstvo, 'riadokV') }
+    return { ...sPravidlom(bez, { balenie: null }), mj: s.mnozstvo.jednotka }
+  }
   const novaMj = mj ?? (s.mj !== null && s.mj !== s.mnozstvo.jednotka ? s.mj : 'bal')
   return { ...sPravidlom(s, { balenie }), mj: novaMj }
+}
+
+/**
+ * „V rozpočte: v baleniach / v jednotke spotreby“ (kolo k25 R4, `riadokV`): v jednotke spotreby = riadok v bm alebo kg
+ * z celých balení; `mj` = MJ riadku, ktorú riadok dostane (jednotka spotreby z číselníka – „bm“, „kg“), inak ostane.
+ * V baleniach = pole preč (dnešné správanie). Bez balenia sa nič nemení.
+ */
+export function zmenRiadokV(s: RiadokSpotreby, vJednotke: boolean, mj?: string): RiadokSpotreby {
+  if (s.mnozstvo.balenie === null) return s
+  if (!vJednotke) {
+    if (s.mnozstvo.riadokV === undefined) return s
+    // MJ riadku v jednotke spotreby („kg“) by pri baleniach znamenala počet balení v kg – späť na „bal“
+    const bez = { ...s, mnozstvo: bezPoli(s.mnozstvo, 'riadokV') }
+    return s.mj === s.mnozstvo.jednotka ? { ...bez, mj: 'bal' } : bez
+  }
+  return { ...sPravidlom(s, { riadokV: 'jednotke' }), ...(mj !== undefined ? { mj } : {}) }
 }
 
 /**
@@ -116,11 +175,29 @@ export function parametrePrace(praca: Pick<Dlazdica, 'parametre'> | null): Param
   return (praca?.parametre ?? []).filter((p): p is ParameterSVolbami => 'volby' in p)
 }
 
-/** Nový násobok: pevné číslo („2 strany“) alebo podľa voľby práce (prvý parameter s voľbami, zatiaľ bez čísel). */
+/** Číselné parametre práce (násobok „podľa čísla pri práci“ – hrúbka poteru, kolo k25 R5). */
+export function cislaPrace(praca: Pick<Dlazdica, 'parametre'> | null): ParameterCislo[] {
+  return (praca?.parametre ?? []).filter((p): p is ParameterCislo => p.typ === 'cislo')
+}
+
+/**
+ * Nový násobok: pevné číslo („2 strany“), podľa voľby práce (prvý parameter s voľbami, zatiaľ bez čísel) alebo podľa
+ * čísla pri práci (prvý číselný parameter, jednotka z parametra); práca bez takého parametra = null.
+ */
 export function novyNasobok(druh: NasobokSpotreby['druh'], praca: Pick<Dlazdica, 'parametre'> | null): NasobokSpotreby | null {
   if (druh === 'cislo') return { druh, hodnota: '2', popis: 'strany' }
+  if (druh === 'cisloPrace') {
+    const c = cislaPrace(praca)[0]
+    return c ? { druh, parameter: c.id, jednotka: c.jednotka } : null
+  }
   const p = parametrePrace(praca)[0]
   return p ? { druh, parameter: p.id, hodnoty: {}, inak: null, jednotka: '' } : null
+}
+
+/** Násobok „podľa čísla pri práci“ s iným parametrom – jednotka sa doplní z parametra (pri neznámom ostane). */
+export function zmenParameterCisla(n: Extract<NasobokSpotreby, { druh: 'cisloPrace' }>, parameter: Id, praca: Pick<Dlazdica, 'parametre'> | null): Extract<NasobokSpotreby, { druh: 'cisloPrace' }> {
+  const c = cislaPrace(praca).find((x) => x.id === parameter)
+  return { ...n, parameter, jednotka: c ? c.jednotka : n.jednotka }
 }
 
 /** Číslo voľby práce v násobku (null = voľba bez čísla – pri nej sa použije „pri inej voľbe“). */
