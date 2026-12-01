@@ -12,6 +12,7 @@ import { db } from '@/lib/db/klient'
 import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { udajeFirmySchema, type Firma, type FirmaNaVyber, type VstupFirmy } from '@/lib/firmy/vstupy'
 import { HLASKY_LOGA, MAX_LOGO_B, spracujLogo } from '@/lib/nastavenia/logo'
+import type { RozpracovanaZakazka } from '@/lib/sprava/typy'
 import { textyPonukySchema, type VstupTextovPonuky } from '@/lib/sprava/vstupy'
 import { jeUuid } from './jadro/prevod'
 import { chyba, type Odpoved } from './odpovede'
@@ -25,12 +26,14 @@ import {
   nastavAktivnuFirmuDb,
   nastavLogoFirmyDb,
   nastavPredvolenuFirmuDb,
+  POLIA_FIRMY_V_PONUKE,
   upravTextyFirmyDb,
   upravUdajeFirmyDb,
   zalozFirmuDb,
   zmazFirmuDb,
   zoznamFiriemDb,
 } from './sprava/firmy'
+import { rozpracovaneZakazkyFirmyDb } from './sprava/vratenie'
 
 const NEEXISTUJE = chyba('neexistuje', 'Firma neexistuje. Načítajte stránku znova.')
 const ZLA_VERZIA = chyba('neplatne', 'Chýba verzia firmy. Načítajte stránku znova.')
@@ -86,16 +89,21 @@ export async function zalozFirmu(vstup: VstupFirmy): Promise<Odpoved<{ firma: Fi
 
 /**
  * Údaje firmy do PDF (názov, adresa, IČO, DIČ, IČ DPH a výsledok VIES), platiteľ DPH a predpona čísla ponuky (kolo
- * k10; predpona obsadená inou firmou = chyba pri poli `predponaCisla`) – Admin.
+ * k10; predpona obsadená inou firmou = chyba pri poli `predponaCisla`) – Admin. `zakazky` = rozpracované zákazky firmy,
+ * v ktorých zmena údajov v PDF alebo platiteľa DPH platí hneď (kolo k24 b-C8; iná zmena = prázdne).
  */
-export async function ulozUdajeFirmy(id: string, vstup: VstupFirmy, ocakavanaVerzia: number): Promise<Odpoved<{ firma: Firma }>> {
+export async function ulozUdajeFirmy(id: string, vstup: VstupFirmy, ocakavanaVerzia: number): Promise<Odpoved<{ firma: Firma; zakazky: RozpracovanaZakazka[] }>> {
   return akciaAdmina('ulozUdajeFirmy', async (admin) => {
     if (!jeUuid(id)) return NEEXISTUJE
     if (!platnaVerzia(ocakavanaVerzia)) return ZLA_VERZIA
     const v = udajeFirmySchema.safeParse(vstup)
     if (!v.success) return chybaVstupu(v.error)
-    await db().transaction((tx) => upravUdajeFirmyDb(tx, id, v.data, kontext(admin.id, 'firma.udaje'), ocakavanaVerzia))
-    return firmaAleboChyba(id)
+    const zakazky = await db().transaction(async (tx) => {
+      const zmenene = await upravUdajeFirmyDb(tx, id, v.data, kontext(admin.id, 'firma.udaje'), ocakavanaVerzia)
+      return zmenene.some((pole) => POLIA_FIRMY_V_PONUKE.includes(pole)) ? rozpracovaneZakazkyFirmyDb(tx, id) : []
+    })
+    const f = await firmaAleboChyba(id)
+    return f.ok ? { ...f, zakazky } : f
   })
 }
 

@@ -173,12 +173,16 @@ export async function zalozFirmuDb(tx: DbAleboTransakcia, udaje: UdajeFirmyNaZap
   return r!.id
 }
 
+/** Polia firmy, ktoré mení aj rozpracovaná ponuka (hlavička PDF a DPH) – „koho sa týka“ pri uložení (kolo k24 b-C8). */
+export const POLIA_FIRMY_V_PONUKE: readonly string[] = [...POLIA_UDAJOV, 'platitelDph']
+
 /**
  * Údaje firmy (názov, adresa, IČO, DIČ, IČ DPH, výsledok VIES, platiteľ DPH, predpona čísla): iba zmenené polia, audit
  * stará → nová. Zmena IČ DPH zruší uložený výsledok VIES, ak formulár neposlal výsledok pre nové číslo. Predpona
  * obsadená inou firmou = `ChybaDat` pri poli; zmena platí iba pre nové čísla zákaziek (existujúce sa nemenia).
+ * Vráti zmenené polia (kolo k24 b-C8 – podľa nich volajúci povie, ktorých rozpracovaných zákaziek sa zmena týka).
  */
-export async function upravUdajeFirmyDb(tx: DbAleboTransakcia, id: string, udaje: UdajeFirmyNaZapis, k: KontextZapisu, ocakavanaVerzia: number): Promise<void> {
+export async function upravUdajeFirmyDb(tx: DbAleboTransakcia, id: string, udaje: UdajeFirmyNaZapis, k: KontextZapisu, ocakavanaVerzia: number): Promise<string[]> {
   const r = await riadokNaUpravu(tx, id)
   await overVerziu(tx, r, ocakavanaVerzia, coFirmu(r))
   const nove: Partial<FirmaRiadok> = {}
@@ -203,9 +207,10 @@ export async function upravUdajeFirmyDb(tx: DbAleboTransakcia, id: string, udaje
     nove.predponaCisla = udaje.predponaCisla
     audit.push(zaznamSpravy(k, 'firma', id, 'predponaCisla', r.predponaCisla, udaje.predponaCisla))
   }
-  if (audit.length === 0) return
+  if (audit.length === 0) return []
   await tx.update(firma).set({ ...nove, zmenilId: k.ktoId }).where(eq(firma.id, id))
   await zapisAudit(tx, audit)
+  return Object.keys(nove)
 }
 
 /** Texty ponuky firmy (úvod, záver, platnosť v dňoch). */
