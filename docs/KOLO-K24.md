@@ -119,6 +119,31 @@ správy.
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B4
+
+Balík B4 (vetva `k24-b4`): ostatná Správa – b-A3, b-A4, b-A5, b-B4, b-B5, b-C6, b-C7, b-C8, b-C10. Logika
+v `lib/data/sprava/pouzitie-sekcie.ts` (kto posiela riadky do sekcie a vety), `lib/agent/zvyklosti.ts`
+(`katalogyDlazdicDefinicie`, `KontextRozboru.katalogyDlazdic`), `lib/data/sprava/import.ts` (`modulZTextu`,
+`chybaKonfiguratora`, `chybaHlavicky`, `chybaCisla`), `lib/data/sprava/vratenie.ts` (`rozpracovaneZakazkyFirmyDb`),
+`lib/nastavenia/logo.ts` (WebP).
+
+| Nález | Rozhodnutie / zadanie | Ako je postavené | Prečo |
+|---|---|---|---|
+| b-A3 | nezmazať sekciu, ktorú používa krok, dlaždica alebo súčasť aktívnej definície; veta „Kontajner na odpad posiela riadky do tejto sekcie – zmeňte ho v Dlaždiciach a voľbách“ s odkazom | posielateľ = krok so sekciou (platí pre jeho dlaždice a vlastné položky bez vlastnej sekcie), dlaždica a súčasť s vlastnou sekciou – aj v detailoch kroku a skrytá dlaždica. Veta „Dlaždica „Kontajner na odpad“ posiela riadky do tejto sekcie – zmeňte jej sekciu v Dlaždiciach a voľbách.“ (krok „mu“, viac „im“, nad 3 mená jedného druhu „a 2 ďalšie“); server pred ňu dá „Sekciu „X“ nejde zmazať.“ Editor namiesto Zmazať vetu a „Otvoriť Dlaždice a voľby“ (krok prvého posielateľa, `?zalozka=dlazdice&krok=`). Sekcia s položkami cenníka ostáva bez Zmazať aj bez vety (ako doteraz) | rod názvu dlaždice nepoznáme – „zmeňte ho“ by pri „Garniža“ nesedelo; skrytá dlaždica by po zobrazení sekciu znova potrebovala |
+| b-A4 | „… a že v nových zákazkách bude sekcia s ich riadkami na konci ponuky, kým ich nepresuniete“ | text pri Deaktivovať „Dlaždice „Vešiak na uteráky“ a „Garniža“ do nej posielajú riadky – neaktívna bude v nových zákazkách s ich riadkami na konci ponuky, kým im sekciu nezmeníte. Položky cenníka v nej ostanú.“ a ten istý obsah v ozname po deaktivácii; text pri Aktivovať bez zmeny | presúva sa sekcia dlaždice, nie dlaždica – rovnaké slová ako veta pri zmazaní |
+| b-A5 | návrh skriptu bez položiek dlaždíc (množina `katalogyDlazdic` / `vetyVDlazdici`), návrh pod prahom sa neukáže, veta pri starších prijatých skriptoch | množina = `katalogyDlazdic` so všetkými súčasťami bez skrytej dlaždice a materiálu z prác iného konfigurátora (to, čo `dlazdicePoloziek` preskočí v novej zákazke). „Zvyčajne aj“ sa nemení (časté položky pred vyradením). Veta v detaile skriptu s pôvodom „zo zvyklostí“ (aj „Upraviť a prijať“) a pri čakajúcom návrhu spred k24; zoznam Skriptov bez vety. Návrh z opakovaného príkazu sa nevyraďuje (veta na karte áno – skript má pôvod zvyklosť) | čakajúci návrh spred k24 zmizne až pri prepočte (Prepočítať alebo ďalšie odoslanie ponuky); nad troma odoslanými kópiami VZOR-u v testovacej DB zo 17 návrhov ostanú 4 (Stavba – materiál, Batérie / sanita, Svietidlá, Vstavaný nábytok) |
+| b-B4 | číslo 01 – 18 aj „09 Batérie / sanita …“ | číslo bez nuly aj s ňou („9.“, „009“), za ním názov celý alebo jeho začiatok (aj s „…“); iný názov pri čísle = neznámy; rozsah v hláške z `MODULY` | „09 Podlaha“ je preklep – lepšie povedať ako potichu vybrať |
+| b-B5 | „od 1. 1. 2027: nákup …, predaj … – dovtedy bez ceny“; peniaze na 2 miesta aj v paneli | veta pod novou položkou s budúcim dátumom (nákup po rabate `predajCennika`, predaj ako cenník); v paneli položky na 2 miesta iba veta budúcej ceny – riadok „Nákup / MJ“ ostáva cena MJ na 4 miesta (`fpr`) | cena MJ sa v celej aplikácii ukazuje na 4 miesta (k21) |
+| b-C6 | vymenovať nájdené stĺpce; aliasy „Názov tovaru“, „Zľava“, „Zľava %“, ďalšie bežné | „Kód tovaru“ / „Kód položky“ → Kód (ďalší cenník toho istého dodávateľa sa spáruje kódom), „Názov tovaru“ / „Názov produktu“ → Názov, „Jednotka“ → MJ, „Zľava“ / „Zľava %“ → Rabat; hláška „V súbore chýba stĺpec „Názov“. Prvý riadok má stĺpce „…“ – stĺpec s názvom položky premenujte na „Názov“ (formát je v nápovede importu).“ (najviac 8 stĺpcov) | „Kód produktu“ je údaj do ponuky; súbor dodávateľa bez Konfigurátora sa dá aktualizovať iba kódom |
+| b-C7 | „„abc“ nie je cena – napíšte číslo, napríklad 12,50.“ | so stĺpcom na začiatku „Nákup / MJ: „abc“ nie je cena – …“, pri množstve „… nie je množstvo – napíšte číslo, napríklad 2.“; zdvojený kód aj položka sa kontrolujú až po kontrole hodnôt | cenových stĺpcov je viac – bez mena stĺpca by admin nevedel, ktorý opraviť |
+| b-C8 | „Platí hneď pre N rozpracovaných zákaziek: … · Vrátiť“ | iba formulár Údaje firmy (údaje v PDF a platiteľ DPH – `POLIA_FIRMY_V_PONUKE`), predpona čísla nič nehlási; rozpracované zákazky firmy bez vzoru a archivovaných (`rozpracovaneZakazkyFirmyDb` – sesterská k `rozpracovaneZakazkyDb`, ktorá ráta podľa položiek cenníka); „Vrátiť“ pri každom uložení, ktoré niečo zmenilo, uloží predošlé údaje („Údaje firmy sú vrátené – platia doterajšie.“). Texty ponuky (úvod, platnosť) bez zmeny | zadanie menuje Údaje firmy; vzor sa medzi rozpracované nerátal ani v k23 |
+| b-C10 | prijať WebP, ak ho vie previesť nástroj, ktorý projekt má | Chromium (playwright-core – to isté ako PDF a SVG loga) vykreslí WebP a uloží PNG v rámci 1 200 × 400 px, nikdy väčšie ako pôvodné; nečitateľný WebP (aj chyba servera) „Logo vo formáte WebP uložte ako PNG alebo JPG (napríklad v Skicári).“; formáty v nápovede a hláškach „JPEG, PNG, WebP alebo SVG“ (`lib/nastavenia/formaty-loga.ts`) | bez novej závislosti; logo v PDF má 220 × 56 CSS px |
+
+Mimo územia (najmenej, ako sa dalo): `lib/sprava/typy.ts` (`PouzitieSekcie`, `SablonaSekcie.pouzitie`,
+`RiadokImportuNovy.buduca`), `lib/data/agent/zvyklosti.ts` (`katalogyDlazdicDb` – kontext rozboru, stav Zvyklostí,
+podklady editora), `lib/data/firmy.ts` (`ulozUdajeFirmy` vráti `zakazky`), texty v existujúcich E2E
+`k4-sprava-jednotky` („ju“) a `k4-sprava-firma` (formáty loga).
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo človek vidí, príčina `súbor:riadok`, snímky): `K24/p/NALEZY.md` (a-) a `K24/p2/NALEZY.md` (b-).
