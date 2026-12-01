@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { ODKAZ_STAVU, SpodnaLista, type CinListy } from '@/components/ram/SpodnaLista'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
-import { eur, NB, pct } from '@/lib/kalkulacia'
+import { eur, marzaZPrirazky, NB, pct, pctKratko } from '@/lib/kalkulacia'
 import { mnozstvoModulu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { castiStavu, navigaciaKroku, textDalej, zapnuteKonfiguratory, type CielKroku } from '@/lib/konfigurator/skladanie'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
@@ -75,6 +75,7 @@ export function SpodnaListaDynamicka({ onRozpocet, rozpocetVzdy, onBezCeny, onBe
               <button type="button" onClick={() => nastavPrirazku(true)} aria-haspopup="dialog" data-rz="prirazka-listy" className={ODKAZ_STAVU}>
                 prirážka {pct(vm.prirazkaModulu)}
               </button>
+              {' · '}marža {pctKratko(marzaZPrirazky(vm.prirazkaModulu))}
             </span>
           )}
         </>

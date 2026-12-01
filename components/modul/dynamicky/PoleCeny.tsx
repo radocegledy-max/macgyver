@@ -90,6 +90,12 @@ export function PoleCeny({ cena, nazov, kluc, upravy, interne, onCena, onNakup, 
           />
         </span>
       )}
+      {/* cena z cenníka dodávateľa ako nákup (kolo k25 R3) – interné údaje */}
+      {interne && cena.zCennika && (
+        <span className="basis-full text-[13px] text-ink-2 num" data-rz="cena-z-cennika">
+          {cena.zCennika}
+        </span>
+      )}
       {!kompaktne && (cena.popis || cena.povodne) && (
         <span className="text-[13px] text-ink-2 num">{[cena.popis, cena.povodne].filter(Boolean).join(' · ')}</span>
       )}

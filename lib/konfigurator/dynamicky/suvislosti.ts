@@ -28,6 +28,7 @@ import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo } from '@/lib/kalkulacia/format'
 import {
   aktivneDlazdice,
+  cislaMimoRozsahu,
   dlazdiceModulu,
   dlazdiceNaDoplnenie,
   generujModul,
@@ -54,6 +55,7 @@ import { adresaKroku, definiciaModulu, type KonfiguratoryZakazky } from '@/lib/k
 import { jeZapnuta, konfigModulu, prazdnyKonfig, type KontextAkcie } from './akcie'
 import { konfiguratoryVTexte, otvorit, vKonfiguratore } from './poznamky'
 import { zapniDlazdice } from './prace'
+import { vetaMimoRozsahu } from './rozsah'
 import type { Definicie } from './zosuladenie'
 
 /** Práca, ktorú riadok súvislosti ponúkne: dlaždica, jej názov a krok, kódy požiadaviek pravidla, ktoré splní. */
@@ -552,7 +554,40 @@ export function suvislostiPoznamok(r: Rozpocet, definicie: Definicie, modulKod: 
  * Agent, Kontrola pred odoslaním); nič neblokuje PDF ani odoslanie.
  */
 export function suvislostiModulu(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
-  return [...suvislostiPrepojenia(r, definicie, modulKod), ...suvislostiZhody(r, definicie, modulKod), ...suvislostiZakazky(r, definicie, modulKod), ...suvislostiPoznamok(r, definicie, modulKod)]
+  return [
+    ...suvislostiPrepojenia(r, definicie, modulKod),
+    ...suvislostiZhody(r, definicie, modulKod),
+    ...suvislostiZakazky(r, definicie, modulKod),
+    ...suvislostiPoznamok(r, definicie, modulKod),
+    ...suvislostiRozsahu(r, definicie, modulKod),
+  ]
+}
+
+/**
+ * Čísla mimo rozsahu (kolo k25, R5): výskyt zapnutej dlaždice, ktorého číselný parameter je mimo `min` / `max`
+ * („Poter (Obývačka): Hrúbka 10 cm je mimo 3 – 8 cm – overte.“) – bod v Kontrole pred odoslaním aj v paneli Agent so
+ * skokom na krok dlaždice; ráta sa so zadaným číslom, nič sa neblokuje. Kľúč končí `:mimoRozsahu`.
+ */
+export function suvislostiRozsahu(r: Rozpocet, definicie: Definicie, modulKod: string): SuvislostPrepojenia[] {
+  const m = r.moduly.find((x) => x.kod === modulKod)
+  const def = m?.konfig ? definicie[m.konfig.definiciaId] : undefined
+  if (!m?.zapnuty || !m.konfig || !def) return []
+  const konfig = m.konfig
+  const out: SuvislostPrepojenia[] = []
+  for (const x of dlazdiceModulu(def, konfig)) {
+    if (!jeZapnuta(konfig, x.dlazdica.id)) continue
+    for (const v of konfig.dlazdice[x.dlazdica.id]?.vyskyty ?? []) {
+      const nazvy = r.miestnosti.filter((mm) => v.miestnosti.includes(mm.kod)).map((mm) => mm.nazov)
+      for (const c of cislaMimoRozsahu(x.dlazdica, hodnotyVyskytu(konfig, x.dlazdica, v))) {
+        out.push({
+          kod: `${modulKod}:${v.id}:${c.parameter}:mimoRozsahu`,
+          text: `${x.dlazdica.nazov}${nazvy.length > 0 ? ` (${zoznam(nazvy)})` : ''}: ${vetaMimoRozsahu(c)}`,
+          cin: { druh: 'odkaz', href: adresaKroku(modulKod, def, x.krok.id), text: `Opraviť ${malym(c.nazov)}` },
+        })
+      }
+    }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------------------

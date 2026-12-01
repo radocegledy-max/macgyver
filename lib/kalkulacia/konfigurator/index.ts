@@ -149,6 +149,7 @@ export {
   pracaExistuje,
   rasterMiestnosti,
   sumaNaJednotku,
+  sumaSkupinyNaJednotku,
   zakladSpotreby,
   praceSkupiny,
   praceZdroja,
