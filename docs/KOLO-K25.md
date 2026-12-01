@@ -1,0 +1,113 @@
+# Kolo k25 – materiál zo spotreby, ceny dodávateľa a kúrenie (pripomienky zadávateľa z 1. 12. 2026)
+
+Kolo k24 je v ostrej (pozri `docs/NASADENIE.md`). Zadávateľ 1. 12. 2026 poslal dokument „naceňovacia APP“
+(pripomienky „Stavebné práce a inštalácie“). Píše v ňom, ako ráta rozpočtár:
+
+- **suché zmesi zo spotreby** (lepidlo na sieťku 5 kg na m², poter 20 kg na m² a cm, nivelačka 1,7 kg na m² a mm),
+  na celé vrecia, s cenníkovou cenou a „našou“ cenou a s nastaviteľnou maržou;
+- **priečky** Ytong / Porfix 8 ks na m², lepidlo podľa šírky tvárnice;
+- **SDK strop:** UD po obvode, CD hlavné po 500 mm (prvý a posledný 100 mm od steny), CD priečne po 800 mm, závesy
+  po 800 mm;
+- **kúrenie:** radiátor podľa výkonu z objemu miestnosti, pripojenie a ventil, stupačka, podlahové kúrenie (ALPEX),
+  záložný zdroj;
+- **voda a kanál:** tvarovky HT a KG, sprchový žľab 700 / 800 / 900.
+
+Rozbor (čo aplikácia už vie, čo si nastaví sám, čo chýba v kóde) je v `K25/ROZBOR.md`. Klikateľná ukážka na
+číslach zadávateľa je v `K25/ukazka/material-zo-spotreby.html`. Peter otázky z rozboru 1. 12. 2026 nechal na
+koordinátora: „na toto si odpovedz sam … ak nevies odpovedat daj moznost to nastavit v nastaveniach alebo
+v konfiguratoroch“.
+
+Pravidlá kola:
+
+- **výstup 01 – 18 (snímky výstupu a zlaté sady) sa nemení.** Všetko nové sú voliteľné polia definície. Definícia bez
+  nich dáva bajtovo rovnaký výsledok. **Seed definície v kóde (`lib/data/jadro/definicie/**`) sa nemenia.**
+- Nový obsah ide do ostrej ako **doplnenie** aktívnej revízie (revízia 2). Rozpracované zákazky s obsahom ostanú na
+  revízii 1, prázdny konfigurátor vezme novú podobu (k24 R8).
+- **Bez novej závislosti.** SQL migrácia nie, s jedinou výnimkou: B4 smie pridať jeden stĺpec s predvolenou hodnotou
+  (R1), ak pre nastavenie firmy nie je miesto. Starý kód stĺpec ignoruje, takže návrat k24 ostáva bez obnovy DB.
+- Zásady zadávateľa platia ako vždy: nič predoznačené, žiadne potvrdzovanie, jedna vec naraz, ľudská reč, nič
+  napevno podľa kódu modulu.
+
+## 1. Rozhodnutia
+
+- **R1 – Ceny s DPH alebo bez (D1).**
+  - Cenník ostáva **bez DPH**. DPH pridáva ponuka, výpočty a výstup sa nemenia.
+  - Pri zadaní cenníkovej ceny (položka cenníka v Správe aj import) sa dá povedať, že cena je **s DPH**. Aplikácia
+    ju prepočíta sadzbou z Nastavení (÷ 1,23) a pri položke ukáže obe ceny: „4,10 € s DPH = 3,33 € bez DPH“.
+  - Nastavenie firmy v Správe → Ceny a prirážky: „Cenníkové ceny dodávateľov zadávam: bez DPH / s DPH“. Je to iba
+    predvolený režim formulára a importu, pri každom zadaní sa dá prepnúť. Predvolené je **bez DPH**, čiže dnešné
+    správanie – nič sa nezmení potichu.
+  - Import: stĺpec alebo prepínač pri importe „Ceny v súbore sú s DPH“.
+- **R2 – Marža a prirážka (D2).**
+  - Výpočet ostáva **prirážka na nákup**: predaj = naša cena × (1 + prirážka).
+  - Kde sa prirážka nastavuje alebo ukazuje, je pri nej **aj marža z predaja**: „prirážka 25 % · marža 20 %“. Platí
+    to pre posuvník v zákazke, prirážku konfigurátora v Správe, vlastnú prirážku položky a predvolenú prirážku
+    firmy. Kto rozmýšľa v marži, nemusí rátať.
+- **R3 – Cena z cenníka dodávateľa ako nákup (`cennikAkoNakup`).**
+  - Definícia konfigurátora môže zapnúť „cenník − rabat = naša cena, predaj = naša cena × (1 + prirážka)“. Dnes je
+    pri cenníkovej cene režim „predávam za cenníkovú, zarábam rabat“.
+  - Cenníková cena ostane v snímke ceny iba na zobrazenie. Pri „Zobraziť náklad a zisk“ je vidno „cenník 4,10 € ·
+    rabat 10 % → naša 3,69 € · predaj 4,06 € (+ 10 %)“.
+  - Bez poľa ostáva dnešný režim.
+- **R4 – Vrecia, nie kg (D3).**
+  - Riadok v ponuke ide predvolene **v celých baleniach**: „Baumit Estrich – poter · 88 vriec × 4,06 €“. Na
+    obrazovke je vždy aj kg a „vychádza X € na m²“ (s rezervou a celými vrecami).
+  - Riadok spotreby v definícii môže prepnúť „V rozpočte: v baleniach / v jednotke spotreby (bm, kg)“ (`riadokV`).
+    Profily SDK tak idú v bm s cenou za bm a počtom celých profilov vo vete.
+- **R5 – Hrúbka číslom (`cisloPrace`, min / max).**
+  - Práca môže mať číselný parameter s rozsahom, napríklad Poter „Hrúbka [5] cm · 3 – 8 cm“.
+  - Mimo rozsahu sa počíta so zadaným číslom. Pri poli je veta „Hrúbka 10 cm je mimo 3 – 8 cm – overte.“ a bod
+    v Kontrole pred odoslaním. Nič sa neblokuje.
+  - Materiál násobí spotrebu „číslom pri práci“: 20 kg na m² × 5 cm.
+- **R6 – SDK strop rastrom (D4).**
+  - „100 cm od steny“ je **100 mm**.
+  - Hlavné CD idú **pozdĺž dlhšej strany** miestnosti. Nový základ spotreby „raster“ ráta rady, dĺžku a body
+    z rozmerov každej miestnosti.
+  - V definícii sa nastaví smer (dlhšia / kratšia strana), rozostup hlavných (500 mm) a priečnych (800 mm),
+    rozostup závesov (800 mm), odstup od steny (100 mm) a dĺžka profilu (3 / 4 m). Všetko je predvolené podľa
+    zadávateľa a správca to zmení.
+  - UD profil a páska pod profil sa rátajú z obvodu.
+- **R7 – Radiátor z výkonu (D5).**
+  - Potrebný výkon = objem miestnosti (podlaha × výška) × W na m³.
+  - V definícii 03 je „Potrebný výkon na m³“, predvolené **40 W/m³**.
+  - V zákazke to rozpočtár zmení pre celé 03 číslom alebo čipmi „novostavba 25 · zateplený 35 · nezateplený 45“
+    (hodnota z definície je predvolená v poli, nie predoznačená voľba).
+  - Typ radiátora sa navrhne z pásiem výkonu, ktoré nastaví správca, a veta to povie: „Obývačka 52 m³ × 40 W =
+    2 080 W → Doskový 22 600 × 1400“.
+  - Výber konkrétneho radiátora z cenníka podľa W kolo nerobí.
+- **R8 – Polia, ktoré jadro vie, editor ukáže všade.** Pri každej dlaždici pod „Ďalšie možnosti“ sú počet na
+  jednotku, rezerva, balenie, pásma (plochy / objemu / výkonu) a „Iba pri voľbe“ (rozbor §1 X), nielen pri
+  dlaždiciach k17.
+- **R9 – Obsah z pripomienok sa doplní do aktívnej revízie (doplnenie k25).**
+  - Jednorazové a opakovateľné doplnenie **iba pridá** chýbajúce dlaždice, riadky a položky podľa id. Nič, čo
+    správca zmenil, neprepíše.
+  - Hodnoty, ktoré zadávateľ v dokumente napísal sám, sa v novej revízii zmenia: nivelačka 1,7 kg na m² a mm, UD
+    z obvodu, tvárnice 8 ks na m².
+  - Ceny majú nové položky iba tam, kde ich zadávateľ napísal: Baumit Estrich 4,10 € s DPH, nivelák 14,19 € s DPH,
+    lepidlo 7,20 € za 25 kg, sieťka Vertex 1,07 €/m². Ostatné nové položky dostanú cenu „príklad“ ako pri naplnení
+    k13 – k17.
+  - Tvarovky HT a KG sú katalóg (položky cenníka) **bez ceny a bez automatických sád**. Zadávateľ ich ceny
+    naimportuje zo svojho cenníka, rozpočtár ich pridá vlastnou položkou s našepkávaním.
+  - V 02 sa zapne cena z cenníka dodávateľa ako nákup (R3) – zadávateľ chce vidieť cenníkovú a našu cenu a maržu.
+- **R10 – Kolo nemení existujúce zákazky.** VZOR a rozpracované zákazky ostanú na revízii 1. PDF a XLSX zákazky VZOR
+  majú po nasadení rovnaký súčet (66 527,76 €).
+
+## 2. Balíky a územia
+
+| Balík | Vetva / worktree | Port · DB | Vlastní | Nesmie |
+|---|---|---|---|---|
+| **B1 – jadro spotreby a ceny, obrazovka zákazky** | `k25-b1` · `/srv/macguyver/wt/k25-b1` | 3321 · w3 | `lib/kalkulacia/**` (okrem nových súborov B4), `lib/konfigurator/**`, `lib/operacie/**`, `lib/store/**`, `components/modul/**`, Kontrola pred odoslaním | Správa, seed definície |
+| **B2 – editor konfigurátora** | `k25-b2` (z kontraktu B1) · `/srv/macguyver/wt/k25-b2` | 3322 · w4 | `components/sprava/konfiguratory/definicia/**`, `lib/sprava/definicia/**`, `lib/sprava/akcie-definicie.ts` | jadro (iba volá), cenník |
+| **B3 – doplnenie obsahu k25** | `k25-b3` (z kontraktu B1) · `/srv/macguyver/wt/k25-b3` | 3323 · w5 | nový `lib/data/jadro/doplnenie/**`, napojenie v `lib/data/jadro/naplnenie-spravy.ts` a `scripts/db/napln-spravu.ts` | `lib/data/jadro/definicie/**`, jadro, editor |
+| **B4 – ceny s DPH a marža v Správe** | `k25-b4` · `/srv/macguyver/wt/k25-b4` | 3324 · w6 | `components/sprava/cennik/**`, `components/sprava/ceny/**`, `components/sprava/konfiguratory/{NastaveniaKonfiguratora,SpravaKonfiguratorov}.tsx`, `lib/data/sprava/{import,ceny}.ts`, `lib/sprava/vstupy.ts`, nové `lib/kalkulacia/dph-cennika.ts`, `lib/db/schema/nastavenia.ts` + jedna migrácia (iba ak treba) | jadro konfigurátora, editor |
+
+**Spoločné:** `lib/kalkulacia/marza.ts` (`marzaZPrirazky`) je v základe vetvy `k25` od koordinátora. Kontrakt typov
+(nové polia definície, zod, `overDefiniciu`) je prvý commit B1 („k25 B1 kontrakt: …“). B2 a B3 začínajú z neho.
+B1 ho potom mení iba po dohode s koordinátorom.
+
+**Poradie zlúčenia do `k25`:** B4 → B1 → B2 → B3. Potom záverečná fáza C: šev, celá sada E2E pri troch šírkach,
+dokumentácia, generálka nad kópiou ostrej.
+
+## 3. Odchýlky od návrhu
+
+(doplnia balíky)

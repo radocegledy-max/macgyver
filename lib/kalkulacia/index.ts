@@ -22,6 +22,8 @@ export type { MoznostiZakazky } from './zakazka'
 export { efektivnaSadzba, vypocitajDph, vypocitajSplatky } from './dph'
 
 export { prirazkaPreCiel } from './ciel'
+
+export { marzaZPrirazky, prirazkaZMarze } from './marza'
 export type { Ciel, VysledokCiela } from './ciel'
 
 export { odhadZCasti, porovnanieSRozpoctom } from './odhad'
