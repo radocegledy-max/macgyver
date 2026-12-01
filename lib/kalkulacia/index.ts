@@ -32,6 +32,6 @@ export type { CastOdhadu, OdhadSumy } from './odhad'
 export { minimumModulu, rovnakeMinimum, skontrolujModul } from './kontroly'
 export type { MinimalnaPrirazka, VstupKontrol } from './kontroly'
 
-export { NB, eur, fcislo, fd, fpr, fq, mjL, norm, parseNum, pct, pct2, plural, prirazkaVPoli, tvarBalenia } from './format'
+export { NB, eur, fcislo, fd, fpr, fq, mjL, norm, parseNum, pct, pct2, pctKratko, plural, prirazkaVPoli, tvarBalenia } from './format'
 
 export type { CisloVstup } from './desatinne'

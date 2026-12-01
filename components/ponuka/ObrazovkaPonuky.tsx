@@ -279,12 +279,15 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
   // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení, ceny „príklad“ ani
   // ceny, ktoré sa v cenníku zmenili, medzi ne nepatria – ponuka je s nimi úplná, len ich treba overiť)
   const chybaVPdf = obsah.brzdy.some((b) => !b.ibaPriklad) || nalezy.some((n) => n.kluc !== 'icDph' && n.kluc !== 'ceny' && !n.tichy)
+  const medziKonfiguratormi = suvislosti.filter((x) => !x.kluc.endsWith(':mimoRozsahu'))
   const upozornuje = [
     obsah.brzdy.some((b) => b.ibaPriklad) && 'ceny označené „príklad“',
     nalezy.some((n) => n.kluc === 'ceny') && 'ceny, ktoré sa v cenníku zmenili',
     nalezy.some((n) => n.kluc === 'icDph') && 'IČ DPH klienta pri prenesení daňovej povinnosti',
     // kolo k16 iba podlahy a pokládka; kolo k17 aj veci, zhody počtov a súvislosti zákazky – veta podľa toho, čo je
-    suvislosti.length > 0 && (suvislosti.every((x) => x.kluc.endsWith(':bezPokladky') || x.kluc.endsWith(':bezPodlahy')) ? 'podlahy a ich pokládku' : 'súvislosti medzi konfigurátormi'),
+    medziKonfiguratormi.length > 0 && (medziKonfiguratormi.every((x) => x.kluc.endsWith(':bezPokladky') || x.kluc.endsWith(':bezPodlahy')) ? 'podlahy a ich pokládku' : 'súvislosti medzi konfigurátormi'),
+    // kolo k25 (R5): číslo mimo rozsahu pri práci (hrúbka poteru) – ráta sa, treba ho iba overiť
+    suvislosti.length > medziKonfiguratormi.length && 'čísla mimo rozsahu',
   ].filter((x): x is string => typeof x === 'string')
 
   useEffect(() => {

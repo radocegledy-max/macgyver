@@ -26,6 +26,7 @@ export type { HodnotyVyskytu, Volba, ZvolenaHodnota } from './podmienky'
 export {
   cenaPodlaVolby,
   cenaSucasti,
+  cenaZCennika,
   cenaVyskytu,
   katalogCeny,
   klucCenyRiadku,
@@ -35,6 +36,7 @@ export {
   maCenu,
   nakupZoSnimky,
   nakupZPredaja,
+  nasaCena,
   pasmoPravidla,
   poliaCeny,
   najkratsiaPrirazka,
@@ -44,10 +46,11 @@ export {
   volbaVyskytu,
   zdrojCeny,
 } from './ceny'
-export type { CenaSucasti, PoliaCeny } from './ceny'
+export type { CenaSucasti, PoliaCeny, RezimCenyDefinicie } from './ceny'
 
 export {
   BEZ_KUSOV,
+  hodnotaPasma,
   kodyVoVolbach,
   kusyVMiestnosti,
   kusyVyskytu,
@@ -60,6 +63,7 @@ export {
   rozdelenieNavrhu,
   skupinyPodlaPlochy,
   volbaPodlaPlochy,
+  vykonNaM3Modulu,
   rozdelenieZvycajne,
   splnaMiesto,
   sucetKusov,
@@ -68,7 +72,9 @@ export {
   zvycajnyPocet,
   zvysokNavrhu,
 } from './kusy'
-export type { KusyVyskytu, MiestnostKusu, NavrhPodlaPlochy, SkupinaPodlaPlochy } from './kusy'
+export type { HodnotaPasma, KusyVyskytu, MiestnostKusu, NavrhPodlaPlochy, SkupinaPodlaPlochy } from './kusy'
+export { cislaMimoRozsahu, mimoRozsahu } from './rozsah'
+export type { CisloMimoRozsahu } from './rozsah'
 
 export { kdeVyskytu, kratkyPopis, nazovZoSablony, textMiestnosti, textRozmeru } from './nazov'
 
@@ -141,6 +147,10 @@ export {
   parametreSpotreby,
   percentoRezervy,
   pracaExistuje,
+  rasterMiestnosti,
+  sumaNaJednotku,
+  sumaSkupinyNaJednotku,
+  zakladSpotreby,
   praceSkupiny,
   praceZdroja,
   praceZdrojov,
