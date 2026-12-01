@@ -4,6 +4,11 @@
 import { cpSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+if (process.env.VERCEL) {
+  console.log('Vercel build – preskakujem prípravu standalone výstupu.')
+  process.exit(0)
+}
+
 const koren = process.cwd()
 const standalone = join(koren, '.next', 'standalone')
 

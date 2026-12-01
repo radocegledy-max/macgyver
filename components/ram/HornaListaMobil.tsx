@@ -50,7 +50,7 @@ export function HornaListaMobil(props: BocnyPanelProps) {
 
   return (
     <>
-      <header data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'} className="bg-panel text-panel-ink lg:hidden">
+      <header data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'} className="bg-panel pt-[env(safe-area-inset-top)] text-panel-ink lg:hidden">
         <div className="flex min-h-14 items-center gap-2 px-4 md:px-6">
           <Logo />
           {vZakazke && zakazka && (
@@ -134,7 +134,7 @@ function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz:
       }}
       className="m-0 h-dvh max-h-none w-[min(320px,calc(100vw-48px))] max-w-none overflow-visible bg-transparent p-0 text-panel-ink backdrop:bg-[rgb(14_16_32/0.55)]"
     >
-      <div data-rz="bocny-panel" data-zasuvka="" className="relative flex h-full flex-col overflow-y-auto bg-panel px-5 py-6 shadow-[0_0_48px_rgb(0_0_0/0.35)]">
+      <div data-rz="bocny-panel" data-zasuvka="" className="relative flex h-full flex-col overflow-y-auto bg-panel px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-[0_0_48px_rgb(0_0_0/0.35)]">
         <button
           type="button"
           data-autofocus

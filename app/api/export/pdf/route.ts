@@ -15,6 +15,8 @@ import { nacitajPonukuVerzie } from '@/lib/pohlady/ponuka-verzie'
  * pre klienta). Neprihlásený 401, ukážka firmy bez roly Admin 403, neznámy modul, verzia alebo firma 404,
  * zaneprázdnený / zlyhaný prehliadač 503/504/500.
  */
+export const maxDuration = 60
+
 export async function GET(poziadavka: Request): Promise<Response> {
   const pouzivatel = await overPouzivatela()
   if (pouzivatel instanceof Response) return pouzivatel

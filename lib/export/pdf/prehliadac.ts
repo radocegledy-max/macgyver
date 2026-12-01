@@ -49,8 +49,27 @@ export function pouzitPieskovisko(): boolean {
   return typeof process.getuid !== 'function' || process.getuid() !== 0
 }
 
+/** Na Verceli (serverless Linux bez lokálneho /srv/macguyver/browsers) sa použije pribalený @sparticuz/chromium. */
+export function pouzitServerlessChromium(): boolean {
+  return Boolean(process.env.VERCEL || process.env.CHROMIUM_SERVERLESS === '1')
+}
+
 async function spusti(): Promise<Browser> {
   const { chromium } = await import('playwright-core')
+  if (pouzitServerlessChromium()) {
+    const mod = await import('@sparticuz/chromium')
+    const sparticuz = mod.default ?? mod
+    const executablePath = await sparticuz.executablePath()
+    return chromium.launch({
+      executablePath,
+      headless: true,
+      timeout: 30_000,
+      args: [
+        ...sparticuz.args,
+        '--font-render-hinting=none',
+      ],
+    })
+  }
   return chromium.launch({
     headless: true,
     chromiumSandbox: pouzitPieskovisko(),

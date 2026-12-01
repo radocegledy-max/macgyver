@@ -24,7 +24,7 @@ export function RamUctu({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         {/* hlavička iba s prepínačom témy */}
-        <header className="flex justify-end px-4 pt-3 md:px-6">
+        <header className="flex justify-end px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-6">
           <PrepinacTemy />
         </header>
         <main className="mx-auto w-full max-w-[432px] flex-1 px-4 pb-16 pt-4 md:pt-[8vh]">

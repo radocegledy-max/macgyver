@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adresaDatabazy, nazovDatabazy, overTestovaciuDatabazu } from './klient.ts'
+import { adresaDatabazy, nazovDatabazy, overTestovaciuDatabazu, vyzadujeSsl } from './klient.ts'
 
 const OSTRA = 'postgres://u:h@127.0.0.1:5432/macguyver'
 const TESTOVACIA = 'postgres://u:h@127.0.0.1:5432/macguyver_test'
@@ -17,5 +17,13 @@ describe('výber databázy', () => {
     expect(nazovDatabazy(TESTOVACIA)).toBe('macguyver_test')
     expect(() => overTestovaciuDatabazu(TESTOVACIA)).not.toThrow()
     expect(() => overTestovaciuDatabazu(OSTRA)).toThrow(/nie je testovacia/)
+  })
+
+  it('TLS sa zapne automaticky pre vzdialenú DB (Supabase), nie pre localhost', () => {
+    expect(vyzadujeSsl(OSTRA)).toBe(false)
+    expect(vyzadujeSsl('postgres://u:h@localhost:5432/db')).toBe(false)
+    expect(vyzadujeSsl('postgresql://postgres.ref:heslo@aws-0-eu-central-1.pooler.supabase.com:5432/postgres')).toBe(true)
+    expect(vyzadujeSsl('postgresql://postgres.ref:heslo@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=disable')).toBe(false)
+    expect(vyzadujeSsl('postgres://u:h@127.0.0.1:5432/db?sslmode=require')).toBe(true)
   })
 })

@@ -1,7 +1,8 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { cookies, headers } from 'next/headers'
 import type { ReactNode } from 'react'
+import { PwaRegistracia } from '@/components/shell/PwaRegistracia'
 import { SkriptTemy } from '@/components/shell/SkriptTemy'
 import { ThemeProvider } from '@/components/shell/ThemeProvider'
 import { COOKIE_TEMA, temaZCookie } from '@/lib/tema'
@@ -38,9 +39,29 @@ const ManropeExt = localFont({
 
 const TRIEDY_PISIEM = [Manrope, ManropeExt].map((p) => p.variable).join(' ')
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#2B2C32' },
+    { media: '(prefers-color-scheme: dark)', color: '#131418' },
+  ],
+}
+
 export const metadata: Metadata = {
+  applicationName: 'MacGyver',
   title: { default: 'MacGyver', template: '%s – MacGyver' },
+  description: 'Konfigurátor stavieb, komplexných rekonštrukcií a cenových ponúk by Správcovia.',
   robots: { index: false, follow: false },
+  appleWebApp: {
+    capable: true,
+    title: 'MacGyver',
+    statusBarStyle: 'default',
+  },
+  formatDetection: {
+    telephone: false,
+  },
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -60,7 +81,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SkriptTemy nonce={nonce} />
       </head>
       <body className="min-h-screen bg-bg font-sans text-base text-ink antialiased">
-        <ThemeProvider volba={tema ?? 'system'}>{children}</ThemeProvider>
+        <ThemeProvider volba={tema ?? 'system'}>
+          <PwaRegistracia />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )
