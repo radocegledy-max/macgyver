@@ -988,3 +988,51 @@ v `lib/ai/naklad.ts`). Nadpis ráta úlohy agenta (`agent_uloha`), rozpis volani
 príkazy agenta a úloha s AI zapísaná nie je (napr. zrušený príkaz), nadpis netvrdí „nič nerobil“ ani „žiadny voľný
 príkaz“, ale to, čo ráta: „Tento mesiac agent nespravil žiadnu úlohu bez AI (skripty a pravidlá).“ / „… spravil 3 úlohy
 bez AI (skripty a pravidlá).“ (`textStatistiky(s, rozpis)`).
+
+## 22. Kolo k23 – vec tam, kde vznikla, jeden beh naraz, focus pri 390, bod cien v paneli
+
+Nálezy piateho prechodu očami (docs/KOLO-K23.md §4 a-B3, a-B4, a-B5, a-B8, a-C2, a-C4, b-A3, b-B2; rozhodnutia R6, R7;
+odchýlky „§3 Odchýlky pri stavbe – B2“ a §5 „Fáza C“). Rozhoduje tvar definície, nikde kód modulu; **AI sa nemení**.
+
+**Súvislosť a zvyklosť pridajú vec tam, kde vznikla (R6):**
+
+- **„Pridať prácu“** (a-B3) zapne dlaždicu do miestností výskytov, ktoré súvislosť spustili – zjednotenie miestností
+  všetkých spúšťačov pravidla (`miestaRiadkov`, `zapniDoMiestnosti` v `lib/agent/do-miestnosti.ts`). Veta ich menuje:
+  „Pridaná práca: Nivelizácia – Kúpeľňa, WC.“, všetky miestnosti „– celý byt.“, odvodené množstvo „– ráta sa
+  z miestností, kde je obklad stien.“, dlaždica bez miestností „– ráta sa za celý byt, nie po miestnostiach.“ (bez kroku
+  v zátvorke). Vec dostane toľko kusov ako spúšťač (rám ku každému zrkadlu); spúšťač bez miestnosti (pôvodná položka,
+  vlastné množstvo) = ako klik.
+- **„Pridať položku“** (a-B8) v Skladaní konfigurátora s dlaždicami otvorí formulár vlastnej práce / položky v kroku
+  spúšťača s predvyplneným názvom (žiadosť `{ druh: 'vlastna', krok, nazov }` v `lib/konfigurator/skoky.ts`,
+  `vlastnaPolozkaSuvislosti`); pod súvislosťou „Vlastná práca v kroku Obklady: Hydroizolácia sprchového kúta“. Rozpočet
+  sa zmení až „Pridať do kroku“ (oznam „Pridaná práca: … · Vrátiť“); riadok s cenou sa ráta. Konfigurátor bez formulára:
+  veta, kam vec patrí. V Tabuľke a v klasickom konfigurátore doterajšie „Pridať položku“.
+- **„Zvyčajne aj → Pridať“** (b-A3): položku, ktorú rieši dlaždica, zapne do miestnosti výskytu A cez panel („Pridané:
+  Kovový rám zrkadla – Kúpeľňa, WC.“ s Vrátiť); dlaždica zapnutá alebo Tabuľka – „„RÁM PRE ZRKADLO“ je v dlaždici
+  Kovový rám zrkadla – pridajte ju tam.“ + Otvoriť; bez dlaždice pôvodná položka, obrazovka ostane v Skladaní. Ponuka sa
+  neukáže, keď vec v zákazke je (aj zapnutou dlaždicou). Riadok má úvodzovky ako Správa → Zvyklosti (fáza C):
+  K „Zrkadlo“ zvyčajne pridávate „RÁM PRE ZRKADLO“ (v 5 zo 6 ponúk). Množstvo pri dlaždici = kusy spúšťača (pravidlo
+  „vždy 1 ks“ platí pre pôvodnú položku).
+- **„Otvoriť <konfigurátor>“** (a-C4) pri súvislosti, ktorá menuje iný konfigurátor zákazky, skočí na krok, kde
+  požiadavku rieši dlaždica (`odkazySuvislosti`, `krokPoziadaviek`); veta „Osadenie patrí do konfigurátora „Stavba –
+  práca“.“ bez „doplňte položku“. Všetky odkazy do iného konfigurátora majú jeden tvar (`otvorit` – „Otvoriť Stavbu –
+  práca“, inak „Otvoriť konfigurátor Okná“) a skok na krok (fáza C dorovnala pás plôch `PasPlochInde`). Na telefóne
+  odkaz panel zavrie.
+- **„zmeň … na …“** (a-B4) nevezme za cieľ dlaždicu bez parametra s voľbami (vlastná položka „Bidet závesný s batériou“),
+  keď voľbu má iná zapnutá dlaždica; viac takých = čipy „Čo presne mám zmeniť?“.
+
+**Jeden beh naraz, pole po príkaze (a-B5):** stráž behu mimo Reactu (`strazBehu` v `lib/agent/beh.ts`) – druhý ťuk,
+Enter, čip ani čip skriptu príkaz nezopakujú; Spustiť je počas behu `aria-disabled` (focus ostane). Pole sa vyprázdni,
+keď príkaz zmenil zákazku (príkaz ostane nad vetou výsledku „„pridaj zásuvku do wc““); otázka čipmi, „Nič sa nezmenilo“
+a návrh AI text nechajú. Prázdne pole + Spustiť výsledok nemaže.
+
+**Focus pri 390 (a-C2):** pod 768 px dostane focus nadpis panela „Agent“ (`tabIndex -1`) – klávesnica telefónu
+nezakryje Kontrolu súvislostí; pole sa otvorí ťuknutím, Tab / Shift+Tab ostávajú v dialógu.
+
+**Bod cien v paneli (R7, b-B2, fáza C):** na obrazovke Ponuka má panel Agent časť „Ceny v zákazke“ s tým istým bodom
+ako Kontrola pred odoslaním („1 položka má v cenníku inú cenu (+29,48 €). · Načítať všetky“ – `nalezCien(nacitanieCien(…))`)
+a počet 1 na tlačidle Agent. Čin je ten istý (`nacitanieCien` – jedna dávka pre všetky konfigurátory); veta s Vrátiť je vo
+výsledku panela (`HodnotaAgenta.vykonajZmenu`: „Nové ceny: Zrkadlo 102,52 → 132,00 € (+29,48 €).“). Bod je v paneli raz,
+iba v rozpracovanej verzii s úpravami (Čitateľ ani odoslaná verzia ho nemajú). V Skladaní bod nie je – dnešné ceny
+načítava iba obrazovka Ponuka (v konfigurátore ⋯ → Načítať aktuálne ceny z cenníka). Bod pozná iba riadky z dlaždíc
+(snímka cien konfigurátora); pôvodné položky (zákazky zo vzoru a staršie) bod nemajú.

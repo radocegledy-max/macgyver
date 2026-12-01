@@ -243,4 +243,86 @@ Plné znenie (čo rozpočtár / admin vidí, príčina `súbor:riadok`, snímky)
 - rebríkový radiátor do kúpeľne bez okna;
 - b-B2 – či má „Vytvoriť novú verziu“ ponúknuť dnešné ceny;
 - zámok zákazky alebo iba „upravoval aj“;
-- rozpočtár (brat) ešte nemá v ostrej účet.
+- rozpočtár (brat) ešte nemá v ostrej účet;
+- fáza C: pôvodné položky (zákazky zo vzoru a staršie) bod „N položiek má v cenníku inú cenu“ nemajú a dnešnú cenu
+  si nenačítajú inak než pridaním riadku znova – či majú dostať „Načítať“ aj ony.
+
+## 5. Fáza C – šev balíkov a rozhodnutia záverečného agenta
+
+Zlúčený stav (vetva `k23`, B1 – B4, HEAD e3b794e) prešiel ako celok: brány, šev balíkov v prehliadači nad testovacou DB
+(kúpeľňová zákazka so 7 miestnosťami a 01 / 04 / 08 / 09 / 11, zvyklosť Zrkadlo → RÁM PRE ZRKADLO, klient firma so SK IČ
+DPH; tri kópie VZOR – ceny, dvaja naraz, Čitateľ s odoslanou v1 a rozpracovanou v2; zákazka s 01 Kompletná a 09), dva
+kontexty (rozpočtár 390 + admin 1 440), Správa (cena, import, import s premenovaním, sekcia), Čitateľ, pri 1 440, 1 024
+(aj s panelom Agent) a 390 px, svetlý aj tmavý, a celá sada E2E pri troch šírkach. Opravené najmenšou zmenou:
+
+| Šev | Čo | Prečo |
+|---|---|---|
+| 2 – bod cien v paneli (R7) | Ponuka prihlási do panela Agent časť „Ceny v zákazke“ (`BodCienVPaneli` v `KontrolaPonuky.tsx`) – tá istá veta `nalezCien(nacitanieCien(…))` a čin „Načítať všetky“; oznam s Vrátiť vo výsledku panela (`vykonajZmenu`), počet 1 na tlačidle Agent. Bod je v paneli raz; E2E `k23-b3` ho overí | B3 ho dal iba do Kontroly; R7 chce oba |
+| 11 – odkazy do iného konfigurátora | pás `PasPlochInde` skočí na krok prvej karty bez plôch (`PlochyInde.krok`, `adresaKroku`) – ako súvislosti (a-C4) a k22 B6; text je pri všetkých ten istý (`otvorit`) | pás viedol na začiatok konfigurátora |
+| 10 – zvyklosti jedny slová | riadok „Zvyčajne aj“ v paneli s úvodzovkami „…“ ako návrh a pravidlo v Správe → Zvyklosti: K „Zrkadlo“ zvyčajne pridávate „RÁM PRE ZRKADLO“ (v 5 zo 6 ponúk). | panel mal ‚…‘, Správa „…“ |
+| 13 – chýba nákup jedným zdrojom | `vetaChybaNakup` v `lib/konfigurator/riadok.ts` zo `STITOK_CHYBA_NAKUP`; `lib/pohlady/ponuka.ts` ju aj `chybaNakup` preberá – štítok „chýba nákup – bez neho sa riadok neráta“ a Kontrola „1 položke chýba nákup – bez neho sa riadok neráta“ | B3 mal vlastnú vetu a vlastné pravidlo |
+| 13 – veta konfliktu | „… Zobrazuje sa aktuálny stav, vaša posledná zmena sa neuložila. Ak ju ešte chcete, spravte ju znova.“ (`textKonfliktu`) | „Zopakovať moju zmenu“ nie je – veta nepovedala, čo urobiť |
+| 13 – zastaraný komentár | „Vypnuté z ponuky“ → „Vypnuté konfigurátory“ (`lib/pohlady/ponuka.ts`, `components/ui/Rozbalenie.tsx`) | a-C5 |
+| 4 – Vrátiť import, použitá nová položka | `vratDavkuCennikaDb`: zákazka, ktorá medzitým použila **novú** položku importu, nie je medzi „… si novú cenu medzitým načítala a nechá si ju“ – povie to veta „1 nová položka je už v zákazke – ostala archivovaná.“ (DB test `lib/data/sprava/k23.db.test.ts`) | veta tvrdila, že zákazka si novú cenu načítala, hoci použila novú položku |
+| 4 – História Vrátiť | operácia `cennik.vratit` má v Histórii zmien popis „Vrátená zmena cenníka“ | bola „Zmena – Položka cenníka“ |
+
+**Overené bez zmeny:**
+
+- **1 – Ponuka a Kontrola (B1 × B3):** nálezy aj tichý bod prenesenia („Klient má platné IČ DPH – pri stavebných prácach sa
+  zvyčajne uplatní prenesenie daňovej povinnosti. · Zapnúť“) sa ukážu; Zapnúť → „Prenesenie daňovej povinnosti je zapnuté
+  – daň odvedie odberateľ. · Vrátiť“, DPH 0 %, Vrátiť → bod späť; „Načítať všetky“ → „Nové ceny: Zrkadlo 102,52 → 132,00 €
+  (+29,48 €). · Vrátiť“; náhľad pre klienta (1 440 tmavý) bez bodov, Vrátiť a Agenta, papier svetlý. Jedno slovo
+  „vypnutý“: „11 Dvere je vypnutý – položky ostávajú uložené. · Vrátiť“, „Vypnuté konfigurátory (1)“, „Tento konfigurátor
+  je vypnutý“ · Zapnúť → „Zapnuté: Dvere · Vrátiť“.
+- **3 – Vrátenie ceny × Načítať všetky:** admin 93,20 → 150 €, rozpočtár (390) Načítať všetky (+62,48 €), admin Vrátiť →
+  „Nová cena je vrátená – platí doterajšia. C Kúpeľňa na stavbe si novú cenu medzitým načítala a nechá si ju.“; Ponuka
+  rozpočtára potom „1 položka má v cenníku inú cenu (-33,00 €).“ – hovoria zhodne.
+- **4 – Vrátiť import:** import s novou položkou → rozpočtár ju pridal ako vlastnú položku z cenníka v 08 → „Vrátiť import“
+  → „Import je vrátený – cenník je ako pred ním. 1 nová položka je už v zákazke – ostala archivovaná.“ (po oprave vyššie
+  bez „… si novú cenu medzitým načítala“); riadok zákazky
+  ostal (30,00 €, súčet 1 173,28 € aj po obnovení), položka iba archivovaná. „Vrátiť import“ je iba vo výsledku hneď po
+  importe (po zatvorení a obnovení 0 tlačidiel). Import s premenovaním („Premenovať „C Lišta hliníková“ na „C Lišta
+  hliníková eloxovaná“?“) → Vrátiť import vráti názov aj cenu (10 €).
+- **5 – premenovanie sekcie × otvorená zákazka:** rozpočtár mal otvorenú zákazku s 01 Kompletná, admin premenoval „Ostatné
+  práce“ → „Upratovanie a doprava“ („… v Stavbe – práca v kroku Na záver.“); v otvorenej zákazke krok Na záver, zmena
+  dlaždice a Vrátiť, Ponuka a PDF (pdftotext – „Ostatné práce“) bez chyby; nová zákazka s novým menom a poradím – E2E
+  `k23-b4` (b-A2).
+- **6 – Pridať položku × formulár × štítok:** 390 – „Sprchový kút nemá hydroizoláciu“ → „Pridať položku“ → panel sa zavrie,
+  krok Obklady, formulár s názvom „Hydroizolácia sprchového kúta“ (focus v názve) → m², 15 € → „Pridaná práca: … ·
+  Vrátiť“, riadok 1 m² × 15,00 € sa ráta (Spolu +15 €). Tabuľka (390 a 1 440): „pevná predajná cena · chýba nákup – bez
+  neho sa riadok neráta · Doplniť cenu“, sekcia „1 bez nákupu“, Kontrola „01 Stavba – práca: 4 položky bez ceny · 1 položke
+  chýba nákup – bez neho sa riadok neráta“.
+- **7 – čerstvý stav × previazanie plôch:** 01 „Začať odznova“ → oznam „Všetko odobraté. V konfigurátore Batérie / sanita /
+  obklad / dlažba / radiátory sú bez plôch: Dlažba a Obklad. · Vrátiť“ + pás; návrat do karty (čerstvý stav) oznam
+  nechá; štart Kúpeľňa → „… sa Dlažba a Obklad rátajú z nových plôch.“, pás zmizne; ďalší návrat do karty oznam nechá;
+  Vrátiť vráti štart aj previazanie (pás späť); „Otvoriť konfigurátor …“ vedie do 09.
+- **8 – bez siete × hromadné činy:** 08 „Zvyčajne aj → Pridať“ offline → „Pridané: Kovový rám zrkadla – Kúpeľňa, WC.“,
+  lišta „Neuložené (1) – bez pripojenia · Skúsiť znova“, po `online` uložené samo, RÁM raz (2 ks). Ponuka „Načítať všetky“
+  offline → oznam s Vrátiť, pás „Neuložené (1) – bez pripojenia“, po návrate siete uložené, bod zmizol, cena v DB raz.
+- **12 – Čitateľ:** v2 Výmery „Dĺžka 148 m – nemysleli ste 1,48 m?“ bez Opraviť; Ponuka bez Načítať všetky, Zapnúť
+  a tichého bodu („Na doplnenie:“ · Ukázať); panel Agent v 01 bez Pridať prácu / Pridať položku (iba odkaz Otvoriť).
+- **13 – Vrátiť po konflikte:** všetky oznamy s vlastným Vrátiť (Pridaná práca, Zvyčajne aj v paneli, Načítané ceny v Ponuke
+  aj v ⋯ konfigurátora, previazanie po „Začať odznova“, Opravené rozmer) idú cez `Obchod.spat()` – ich Vrátiť je krok späť,
+  kým je ich krok posledný; žiadny nemá vlastnú spätnú operáciu. Dva kontexty: „Nové ceny … · Vrátiť“ v Ponuke po tom, čo
+  admin agentom pridal zrkadlo do WC → „Vrátiť sa nedalo: položku „Zrkadlo – Kúpeľňa, WC“ medzitým zmenil používateľ E2E
+  Admin … Zobrazuje sa aktuálny stav.“, zmena admina ostala; „Pridaná práca: Hydroizolácia … · Vrátiť“ v 01 po „pridaj
+  priečky“ admina → „Vrátiť sa nedalo: konfigurátor „Stavba – práca“ medzitým zmenil …“, priečky aj hydroizolácia ostali.
+  Selektor: žiadny spec nečaká hlášku na `[data-rz="ukladanie"]` (je to už iba pás verzie – texty „… iba na čítanie“,
+  „Zmeny sa robia v najnovšej verzii.“).
+
+**Ostalo vedome (známe hranice):**
+
+- **9 – dvaja naraz × bod cien:** po zmene ceny adminom ukáže rozpočtárovi Ponuka nový bod **po prechode** na inú obrazovku
+  a späť (Ponuka načíta cenník pri otvorení); po **samom návrate do karty** ostane bod z času otvorenia (čerstvý stav B1
+  nesie rozpočet, nie cenník) – obnovenie celej stránky pri návrate do karty by išlo proti R4 (rám sa obnovuje iba pri inej
+  verzii).
+- Bod cien pozná iba riadky z dlaždíc (snímka cien konfigurátora). Pôvodné položky (zákazky zo vzoru, staršie zákazky) bod
+  nemajú, hoci ich veta pri uložení ceny v Správe ráta medzi „… si doterajšiu cenu nechajú, kým ju rozpočtár nenačíta“ –
+  načítať ju pre pôvodnú položku nejde (pridať znova). Pre zadávateľa (pribudne k otázkam).
+- Safari na iOS `beforeunload` pri zatvorení karty spoľahlivo nevolá – chráni iba samo-uloženie po návrate (R3: fronta
+  zmien, ktorá prežije zatvorenie, sa nerobí).
+- „Zopakovať moju zmenu“ nie je (B1 – voľby konfigurátora sa ukladajú celé); veta konfliktu povie „spravte ju znova“.
+- „Pridaná práca: Priečky (Búranie).“ (príkaz „pridaj <práca>“, kolo k11) má krok v zátvorke, „Pridať prácu“ zo súvislosti
+  nie (B2 a-B3) – dve cesty, dve vety.
+
+**Merania:** pozri `docs/ODCHYLKY.md` „Kolo k23“.

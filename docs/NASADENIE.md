@@ -422,6 +422,70 @@ Agent → AI a kredit – nadpis a rozpis bez rozporu; Správa → Konfigurátor
 04 → krok Miestnosti → Zvyčajné počty ľudsky; cenník pri mobile s predajom pod názvom; v 17 so zapnutou Elektroinštaláciou
 bez prívodu bod v paneli aj v Kontrole raz; konzola bez chýb.
 
+**Kolo k23 (piaty prechod očami – mimo stola a za správcu, `docs/KOLO-K23.md`):** **bez migrácie** (posledná ostáva
+0017), bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** – `db:napln-spravu` nad naplnenou
+databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou po celej sade E2E). Schéma
+(`lib/db`), `lib/operacie`, `lib/kalkulacia` a tvar krokov skriptu (`lib/agent/kroky.ts`) sa **nezmenili** (diff voči
+9eba762 je v nich prázdny) – voľby konfigurátorov, definície aj operácie majú ten istý tvar. PDF a XLSX 01 – 18 sa
+nemenia (snímky výstupu a zlaté sady bez úpravy očakávaní). Zápisy, ktoré k23 robí inak než 9eba762:
+- **Vrátiť zmenu cenníka** (Správa → Položky a ceny: „Vrátiť“ po uložení ceny a prirážky, „Vrátiť import“ hneď po
+  importe): zmaže ceny dávky, vráti polia položiek (kým majú hodnotu z dávky), zmaže nové položky a nových dodávateľov
+  importu (položku, ktorú medzitým použila zákazka, iba archivuje – zákazka má vlastnú snímku ceny); dávka = čas
+  transakcie admina v AuditLogu (bez nového stĺpca). V AuditLogu je nová operácia **`cennik.vratit`** (História zmien k23
+  „Vrátená zmena cenníka“);
+- **premenovanie sekcie** (Správa → Konfigurátory → Sekcie ponuky) premenuje aj sekciu v kroku, dlaždici a súčasti
+  aktívnej definície toho konfigurátora – **nová revízia definície**, keď starú používa zákazka (tá istá cesta ako
+  uloženie v editore); zákazky ostávajú na svojej revízii;
+- **História** nezapíše číselné pole generovaného riadku, ktoré sa nezmenilo na presnosť Histórie (b-C3) – menej
+  záznamov, nič nové;
+- „Zapnúť“ prenesenie daňovej povinnosti z Kontroly pred odoslaním, „Načítať všetky“ ceny, „Pridať prácu“ do miestností,
+  vlastná položka zo súvislosti, „Zvyčajne aj → Pridať“ dlaždicou, oprava rozmeru, „Zapnúť“ vypnutého konfigurátora,
+  previazanie plôch po „Začať odznova“ – všetko existujúce operácie (`rozpocet.uprav`, `konfig.nastav`, `modul.uprav`,
+  `miestnost.uprav`, `polozka.*`) s tvarom volieb, ktorý pozná aj 9eba762;
+- čerstvý stav, „upravoval aj“ (čítanie AuditLogu), samo-uloženie po návrate siete a žiadosť `vlastna` (formulár
+  vlastnej položky – iba v pamäti prehliadača) nič nové neukladajú.
+
+Čo uvidí používateľ po nasadení:
+- Zákazka (rozpočtár, aj na telefóne): bez signálu „Neuložené (N) – bez pripojenia · Skúsiť znova“ pri spodnej lište
+  a samo-uloženie po návrate siete, zatvorenie karty s neuloženými zmenami sa opýta; dvaja naraz – po prechode alebo
+  návrate do karty čerstvý stav, konflikt ako oznam pri lište („… medzitým zmenil používateľ X … Ak ju ešte chcete,
+  spravte ju znova.“, „Vrátiť sa nedalo: …“), „Zákazku pred chvíľou upravoval aj používateľ …“, „Verziu 2 medzitým
+  vytvoril … · Otvoriť verziu 2“; „Dĺžka 148 m – nemysleli ste 1,48 m? · Opraviť“; náhľad pre klienta svetlý ako PDF
+  bez Vrátiť a Agenta; jedno slovo „vypnutý“ a „Zapnuté: Okná · Vrátiť“; „chýba nákup – bez neho sa riadok neráta“;
+  súvislosti „Pridať prácu“ do miestností výskytu, „Pridať položku“ = vlastná položka v kroku, „Otvoriť Stavbu –
+  práca“ na krok, „Zvyčajne aj → Pridať“ dlaždicou; dvojťuk Spustiť pridá raz; „vlastná voľba“; pás plôch v inom
+  konfigurátore; Kontrola pred odoslaním – „N položiek má v cenníku inú cenu (±X €) · Načítať všetky“ (aj v paneli
+  Agent na Ponuke) a pri firme so SK IČ DPH tichý bod o prenesení · Zapnúť.
+- Správa: import porovná s dnešnou cenou (starší export ju nahradí), náhľad ukáže predaj pred a po, „Vrátiť“ pri cene,
+  prirážke a importe a veta, ktorých rozpracovaných zákaziek sa týka; premenovanie sekcie povie, kde ešte; editor
+  upozorní na parameter bez účinku; nový rýchly štart bez predvolieb; Návrhy ľudsky; Zvyklosti skloňované.
+
+**Známe hranice k23** (podrobne `docs/ODCHYLKY.md` „Kolo k23“): Safari na iOS pri zatvorení karty `beforeunload`
+spoľahlivo nevolá – neuložené zmeny tam chráni iba samo-uloženie po návrate do karty / siete (fronta zmien, ktorá
+prežije zatvorenie, sa nerobí – R3); bod cien v Ponuke ukazuje cenník z času otvorenia Ponuky – po prechode na inú
+obrazovku a späť je aktuálny, po samom návrate do karty nie; bod cien pozná iba riadky z dlaždíc (snímka cien
+konfigurátora) – pôvodné položky (zákazky zo vzoru, staršie zákazky) ho nemajú.
+
+**Návrat na vydanie pred k23 (`20261130-020618-9eba762`):** `scripts/navrat.sh 20261130-020618-9eba762` **bez obnovy
+databázy a bez SQL** – k23 nemá migráciu ani nové polia volieb, definícií, krokov skriptu či operácií. Staré vydanie
+prečíta aj to, čo zapíše k23 (overené porovnaním kódu dát, schém a operácií medzi 9eba762 a k23 – `lib/db`,
+`lib/operacie`, `lib/kalkulacia`, `lib/agent/kroky.ts` bez zmeny; staré vydanie nad novými dátami spustené nebolo):
+- nové revízie definícií po premenovaní sekcie sú bežné definície (premenovaná sekcia je text v kroku / dlaždici);
+- záznamy `cennik.vratit` v AuditLogu ukáže História zmien 9eba762 všeobecne („Zmena – Položka cenníka“, „Zmazané –
+  Položka cenníka“), filter „Cenník“ ich nájde (predpona `cennik.`);
+- archivovaná položka z vráteného importu (použitá v zákazke) je bežná archivovaná položka bez ceny;
+- prenesenie zapnuté z Kontroly je to isté pole verzie ako z dialógu DPH.
+Návratom zmiznú iba činy k23 (Vrátiť v Správe, body Kontroly, samo-uloženie …); dáta ostanú.
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; v zákazke firmy otvoriť
+Výmery na telefóne (390) – „Neuložené“ sa bez výpadku siete neukazuje, „Zákazku pred chvíľou upravoval aj …“ je iba
+pri inom používateľovi; Ponuka – Kontrola pred odoslaním bez bodu cien, keď sa cenník nezmenil, a bez tichého bodu
+prenesenia pri klientovi bez SK IČ DPH; Náhľad pre klienta svetlý aj v tmavom režime, bez Vrátiť a Agenta; Správa →
+Položky a ceny – otvoriť položku použitú v zákazkách, **nič neukladať** (Vrátiť sa ponúkne iba po uložení); Správa →
+Konfigurátory → 01 → Sekcie ponuky – prečítať vetu o premenovaní, **nič nepremenovať**; Správa → Agent → Zvyklosti
+– pravidlá „K „A“ zvyčajne aj „B““ a v Skladaní riadok „K „A“ zvyčajne pridávate „B“ (…)“; obnoviť Skladanie a Ponuku
+(Ctrl R) – nič dvakrát, konzola bez chýb.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

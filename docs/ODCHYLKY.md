@@ -5,12 +5,79 @@ materiál navyše kolo k13, pre 03 Zdravotechnika kolo k14, pre 04 Elektroinšta
 pre 06 – 18 kolo k17, dorobky všetkých 18 kolo k18, staršie zákazky s pôvodnými položkami a nálezy prechodu očami kolo
 k19, druhý prechod očami (zakladanie zákaziek, odoslanie a nová verzia, skripty, Správa) kolo k20, tretí prechod očami
 (Správa do hĺbky, ručná miestnosť, Čitateľ) a kontexty rámu po hydratácii kolo k21, štvrtý prechod očami (celá zákazka
-od nuly – skripty v inej zákazke, verzie, editor bez predoznačenia, klimatizácia) kolo k22.** Inak
+od nuly – skripty v inej zákazke, verzie, editor bez predoznačenia, klimatizácia) kolo k22, piaty prechod očami (mimo
+stola a za správcu – bez signálu, dvaja naraz, ceny v zákazke, Vrátiť v Správe) kolo k23.** Inak
 **platí časť „Vzhľad B“** (vzhľad, rám, výber položiek) a časť „Koncept 3“ pod ňou tam, kde ide o postup
 zákazky a funkcie. Všetko ďalej (záverečná kontrola, moduly, kolo k3) opisuje zhodu s pôvodným prototypom
 `docs/dizajn/artboardy/Main.dc.html` a je **prekonané Konceptom 3** (`docs/KONCEPT-3.md`) – rozcestník, konfigurátor
 s tromi pohľadmi, Zhrnutie, farby skupín, tiene, 3D maketa a nábehy v aplikácii už nie sú. História ostáva kvôli
 rozhodnutiam (R-čísla), meraniam a dátam, ktoré platia ďalej.
+
+## Kolo k23 – piaty prechod očami: mimo stola a za správcu (30. 11. 2026)
+
+**Prečo:** štyri prechody išli pri stole (myš, veľká obrazovka, stále spojenie, jeden človek). Skutočný život: rozpočtár
+na obhliadke iba s telefónom, spojenie vypadáva, na zákazke sú dvaja naraz, klient býva firma, správca mení ceny
+a importuje cenník, kým sú zákazky rozpracované. Prechod P5 (P5a mobil na stavbe, P5b Správa a ceny) našiel 35 nálezov
+(A 6 · B 14 · C 15); opravené všetky (a-A1 a a-B9 iba časťou, ktorá nemení výstup) v balíkoch B1 (ukladanie a dvaja
+naraz), B2 (agent a súvislosti), B3 (konfigurátory a ceny v zákazke), B4 (Správa). Rozhodnutia, odchýlky balíkov
+a fáza C: `docs/KOLO-K23.md`; agent `docs/AGENT.md` §22.
+
+**Čo platí teraz:**
+
+- **Ukladanie a dvaja naraz (B1):** bez signálu tichý riadok pri spodnej lište „Neuložené (N) – bez pripojenia · Skúsiť
+  znova“ (obrazovky bez lišty – pás pri spodku okna), po `online` a návrate do karty sa neuložené uložia samy, zatvorenie
+  s neuloženými sa opýta prehliadačom; pri prechode a návrate do karty čerstvý stav zo servera (iba keď nič nečaká),
+  konflikt ako oznam pri lište (kto, čo, kedy, že sa neuložilo – fáza C: „Ak ju ešte chcete, spravte ju znova.“),
+  „Vrátiť sa nedalo: …“, „Zákazku pred chvíľou upravoval aj používateľ …“, „Verziu 2 medzitým vytvoril … · Otvoriť verziu 2“;
+  „Dĺžka 148 m – nemysleli ste 1,48 m? · Opraviť“; náhľad pre klienta je papier (svetlý, bez Vrátiť a Agenta); jedno
+  slovo „vypnutý“ a „Zapnuté: Okná · Vrátiť“; štítok „chýba nákup – bez neho sa riadok neráta“.
+- **Agent a súvislosti (B2):** „Pridať prácu“ do miestností výskytu („Nivelizácia – Kúpeľňa, WC.“), „Pridať položku“ =
+  vlastná položka kroku s názvom (ostane v Skladaní), „Zvyčajne aj → Pridať“ zapne dlaždicu, „Otvoriť <konfigurátor>“
+  na krok, „zmeň … na …“ netrafí vlastnú položku bez volieb, jeden beh príkazu naraz (dvojťuk pridá raz), pod 768 px focus
+  na nadpis panela.
+- **Konfigurátory a ceny v zákazke (B3):** súčasť s nesplnenou podmienkou sa v „Z čoho sa to skladá“ neukáže, pás novej
+  miestnosti iba pri naozaj pridanej, „vlastná voľba“, karty iného konfigurátora z plôch práce sa po „Začať odznova“ a tom
+  istom štarte naviažu (inak oznam a pás „… sú bez plôch“), ceny v zákazke – bod „N položiek má v cenníku inú cenu (±X €)
+  · Načítať všetky“ (jedna zmena s Vrátiť), štítok „v cenníku už …“, oznam menuje zmeny, História bez poľa bez zmeny,
+  porovnanie bez interného „Režim ceny“, tichý bod prenesenia DPH pri SK IČ DPH, Kontrola „chýba nákup“.
+- **Správa (B4):** import porovnáva s dnešnou cenou (starší export ju nahradí), náhľad s predajom pred a po a vetou
+  o stĺpci „Predaj / MJ“, „Vrátiť“ pri cene, prirážke a importe a „koho sa týka“, premenovanie sekcie aj v aktívnej
+  definícii, parameter bez účinku, nový rýchly štart bez predvolieb, Návrhy a Zvyklosti ľudsky, „predaj podľa položky“.
+- **Šev (fáza C):** bod cien aj v paneli Agent na Ponuke (tá istá veta a čin, raz); pás plôch skočí na krok ako ostatné
+  odkazy; „Zvyčajne aj“ s úvodzovkami ako Správa; „chýba nákup“ jedným zdrojom (štítok aj Kontrola); veta konfliktu povie,
+  čo urobiť; História „Vrátená zmena cenníka“; „Vrátiť import“ pri novej položke, ktorú medzitým použila zákazka, povie
+  iba „… je už v zákazke – ostala archivovaná.“ (nie „… si novú cenu medzitým načítala“).
+
+**Odchýlky od rozhodnutí** (podrobne `docs/KOLO-K23.md` §3 a §5):
+
+| Čo | Rozhodnutie | Stav | Prečo |
+|---|---|---|---|
+| a-A3 | „Zopakovať moju zmenu“, ak to obchod vie | nie je; fáza C – veta konfliktu „Ak ju ešte chcete, spravte ju znova.“ | voľby konfigurátora sa ukladajú celé – zopakovanie by prepísalo zmenu druhého |
+| a-A3 | čerstvý stav pri prechode a návrate | server action `nacitajStavZakazky`, nie `router.refresh`; rám sa obnoví iba pri inej verzii / režime | celé obnovenie by stránku načítalo dvakrát a stará odpoveď by prepísala novší stav |
+| a-A2 | stav pri lište | „Ukladá sa…“ iba po 1 s alebo po chybe, „Neuložené (N)“ = kroky Vrátiť | pri každom ťuku by blikalo, počet dávok klame |
+| a-B2 | pás iba pri miestnosti pridanej po výskyte | podľa tvaru definície (`vyberyVzniku`), nie času | čas vzniku dáta nenesú |
+| a-B10 | previazanie na nový výskyt | iba v tej istej dávke alebo po „Začať odznova“ v tej istej obrazovke; inak oznam a pás | starý výskyt po obnovení stránky nikto nepozná |
+| b-B2 | bod cien v Kontrole aj v paneli | fáza C doplnila panel (iba obrazovka Ponuka); bod iba pre riadky z dlaždíc | dnešný cenník načítava Ponuka; pôvodné položky nemajú snímku cien |
+| b-B4 | Vrátiť pri cene a importe | dávka = čas transakcie v AuditLogu, vráti aj polia, nové položky (použitú archivuje) a dodávateľov; operácia `cennik.vratit` | bez migrácie; inak by cenník po Vrátiť nebol ako pred ním |
+| b-A1 | import voči dnešnej cene | „Platí od“ prázdne, rovnaké alebo staršie ako dnešná cena = od dnes | dodávateľský cenník s minulým dátumom by sa inak tváril ako starý export |
+| b-C9 | „so Zrkadlom“ | „s položkou „Zrkadlo““ | inštrumentál ľubovoľného názvu sa nedá vyskloňovať |
+| a-B3 | miestnosti výskytu | zjednotenie miestností všetkých spúšťačov pravidla, vec po kusoch spúšťača | rozhoduje, kde súvislosť vznikla |
+
+**Známe hranice:** Safari na iOS pri zatvorení karty `beforeunload` spoľahlivo nevolá – neuložené zmeny tam chráni iba
+samo-uloženie po návrate do karty / siete (fronta zmien, ktorá prežije zatvorenie, sa nerobí – R3). Bod cien v Ponuke
+ukazuje cenník z času otvorenia Ponuky – po prechode na inú obrazovku a späť je aktuálny, po samom návrate do karty nie.
+Bod cien nepozná pôvodné položky (zákazky zo vzoru, staršie) – veta pri uložení ceny ich ráta medzi „… si doterajšiu
+cenu nechajú, kým ju rozpočtár nenačíta“ (pre zadávateľa).
+
+**Dáta:** **bez migrácie** (posledná 0017), bez novej závislosti a bez novej premennej `.env`; `lib/db`, `lib/operacie`,
+`lib/kalkulacia` a tvar krokov skriptu sa nezmenili. Nové zápisy: operácia AuditLogu `cennik.vratit` (Vrátiť v Správe –
+zmaže ceny dávky, vráti polia, zmaže alebo archivuje nové položky), nové revízie definícií po premenovaní sekcie, menej
+záznamov Histórie pri generovaných riadkoch (b-C3). Návrat na 9eba762 bez obnovy databázy a bez SQL (`docs/NASADENIE.md`).
+Snímky výstupu a zlaté sady 01 – 18 bez úpravy očakávaní; PDF a XLSX sa nemenia.
+
+**Merania** (fáza C): brány nad zlúčeným stavom e3b794e – typecheck a lint 0 / 0, `db:generate` bez novej migrácie („No schema changes“), Vitest s pokrytím 343 súborov / 3 566 testov, prahy 100 % `lib/kalkulacia`, `lib/operacie`, `lib/store` prešli (celkovo 94,16 / 87,40 / 94,78 / 96,45 %), build; po opravách fázy C Vitest s pokrytím 343 súborov / 3 567 testov, prahy prešli (celkovo 94,17 / 87,41 / 94,78 / 96,46 %) (nový DB test vrátenia importu s použitou položkou v `lib/data/sprava/k23.db.test.ts`; nové očakávania v `lib/konfigurator/konfigurator.test.ts`, `components/sprava/historia/popisy.test.ts`, `lib/konfigurator/dynamicky/k23.test.ts`; texty v `lib/store/*.test.ts` a `lib/agent/spustenie.test.ts`), snímky 01 – 18 a zlaté sady bez úpravy očakávaní. **E2E celá sada** (build s prvými opravami fázy C, čerstvá testovacia databáza pri každom projekte; prešlo / preskočené / zlyhalo): desk-1440 **540 / 7 / 0** (22,9 min), lap-1024 **238 / 308 / 1** (10,8 min), mobil-390 **342 / 205 / 0** (14,2 min); jediné zlyhanie lap-1024 – `k23-b1` a-A1 sa rozhodoval podľa šírky okna (< 1 024) a čakal bunku Nákup za MJ, ktorú box Tabuľky s bočným panelom pri 1 024 neukazuje (aplikácia správne otvorí detail riadku s focusom v Nákup / MJ ako mobil) – test opravený na viditeľnosť bunky; po poslednom builde (všetky opravy fázy C) `k23-b1`, `k23-b3`, `k23-b4` pri troch šírkach **37 / 5 / 0**; preskočené = testy viazané na inú šírku; nestály test žiadny. **axe** (WCAG 2.2 AA + best-practice, axe-core 4.14): 18 behov fázy C – Ponuka s bodom cien, Ponuka s panelom Agent a bodom, panel po „Načítať všetky“ pri 1 440 svetlý / tmavý, 1 024 svetlý / tmavý (panel otvorený), 390 svetlý / tmavý – 0 porušení, bez vodorovného pretečenia (obrazovky balíkov B1 – B4: 132 behov, 0 porušení – ich správy). `db:napln-spravu` nad naplnenou testovacou databázou po celej sade: „Nič nebolo treba doplniť.“
+
+**Neoverené:** kópia ostrých dát (iba testovacia DB – generálka koordinátora); staré vydanie 9eba762 spustené nad dátami k23 (overené iba porovnanie kódu dát, schém a operácií); skutočný telefón, sieť a Safari / iOS (výpadok iba `setOffline` v Chromiu); skutočné AI (mock) a VIES (mock); čítačka obrazovky naživo; zákazky s pôvodnými položkami a bod cien (nemajú ho – pre zadávateľa); nová zákazka po premenovaní sekcie iba E2E (`k23-b4`), nie očami; Zvyklosti s návrhmi z odoslaných ponúk (pravidlo vložené do DB ako v E2E).
 
 ## Kolo k22 – štvrtý prechod očami (celá zákazka od nuly) (29. – 30. 11. 2026)
 
