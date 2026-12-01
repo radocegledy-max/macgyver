@@ -15,6 +15,7 @@ import { dlazdiceModulu, generujModul } from './generuj'
 import { hodnotaVeliciny, r2, velicinyMiestnosti } from './miestnosti'
 import type { HodnotyVyskytu } from './podmienky'
 import { hodnotyVyskytu, platiPodmienkaVyskytu, zvolenaVolba } from './podmienky'
+import { cislaMimoRozsahu } from './rozsah'
 import type {
   ChybaGenerovania,
   DefiniciaKonfiguratora,
@@ -24,6 +25,7 @@ import type {
   PravidloSpotreby,
   PrepisSpotreby,
   PrispevokSpotreby,
+  RozpisRastra,
   Uuid,
   VelicinyMiestnosti,
   VolbaCeny,
@@ -148,7 +150,8 @@ export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], 
       if (!r || r.dlazdica !== x.dlazdica.id || videne.has(v.id)) continue
       videne.add(v.id)
       const prace = out.get(x.dlazdica.id) ?? []
-      prace.push({
+      const hodnoty = hodnotyVyskytu(konfig, x.dlazdica, v)
+      const vp: VyskytPrace = {
         vyskyt: v.id,
         mnozstvo: r.mnozstvo,
         mj: r.mj,
@@ -156,9 +159,13 @@ export function praceZdroja(zdroj: ZdrojPrac, miestnosti: readonly Miestnost[], 
         dlzka: r.rozmer?.dlzka ?? null,
         miestnosti: r.miestnosti.map((m) => m.kod),
         vlastne: r.vlastne,
-        hodnoty: hodnotyVyskytu(konfig, x.dlazdica, v),
+        hodnoty,
         sucasti: new Set(r.sucasti.filter((s) => s.zapnuta).map((s) => s.id)),
-      })
+      }
+      // číslo pri práci mimo rozsahu (kolo k25) – pole iba keď nejaké je
+      const mimo = cislaMimoRozsahu(x.dlazdica, hodnoty).map((c) => c.parameter)
+      if (mimo.length > 0) vp.mimoRozsahu = mimo
+      prace.push(vp)
       out.set(x.dlazdica.id, prace)
     }
   }
@@ -314,6 +321,11 @@ export type KontextSpotreby = {
   prepis: PrepisSpotreby | null
   /** MJ riadku (`Sucast.mj` ?? MJ dlaždice) */
   mj: string
+  /**
+   * miestnosti zákazky s rozmermi podľa kódu (základ `raster`, kolo k25); chýba = raster nemá rozmery (každá miestnosť
+   * „bez rozmeru“)
+   */
+  miestnosti?: ReadonlyMap<string, Pick<Miestnost, 'kod' | 'nazov' | 'dlzka' | 'sirka'>>
 }
 
 /** Veličiny miestností podľa kódu (vstup `KontextSpotreby.veliciny`). */
@@ -328,15 +340,69 @@ function vyhovujeVyberu(vyber: Extract<ZakladSpotreby, { druh: 'miestnosti' }>['
   return vyber.druh === 'soZnackou' ? ma && !znacky.some((z) => vyber.okrem?.includes(z)) : !ma
 }
 
-/** Základ výskytu práce: hodnota, jednotka a poznámka, prečo je 0. */
-function zakladVyskytu(z: ZakladSpotreby, v: VyskytPrace, k: KontextSpotreby): { zaklad: Desatinne; jednotka: string; poznamka: PrispevokSpotreby['poznamka'] } {
+/**
+ * Jednotka základu spotreby (výpočet slovami, Správa): množstvo v MJ práce (`mjPrace`), dĺžka a obvod v m, plochy
+ * miestností v m², raster (kolo k25) m radov alebo kusy (rady, body).
+ */
+export function jednotkaZakladuSpotreby(z: ZakladSpotreby, mjPrace: string): string {
+  switch (z.druh) {
+    case 'mnozstvo':
+      return mjPrace
+    case 'dlzka':
+      return 'm'
+    case 'miestnosti':
+      return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+    case 'raster':
+      return z.meria === 'dlzka' ? 'm' : 'ks'
+  }
+}
+
+/**
+ * Raster jednej miestnosti (kolo k25, R6): L = strana pozdĺž radov (`smer` – dlhšia / kratšia), S = druhá strana;
+ * rady = max(1, ⌈(S − 2 · odSteny) ÷ rozostup⌉ + 1), dĺžka = rady × L, body = rady × max(1, ⌈(L − 2 · odSteny) ÷
+ * rozostupBodov⌉ + 1). Nahor po zaokrúhlení na 6 desatinných miest (`ceil6`). Miestnosť bez rozmeru (aj neznáma) = 0.
+ */
+export function rasterMiestnosti(z: Extract<ZakladSpotreby, { druh: 'raster' }>, kod: string, k: Pick<KontextSpotreby, 'miestnosti' | 'veliciny'>): RozpisRastra {
+  const m = k.miestnosti?.get(kod)
+  const nazov = m?.nazov ?? k.veliciny.get(kod)?.nazov ?? kod
+  const nula = z.meria === 'body' ? '0' : null
+  if (!m || m.dlzka === null || m.sirka === null) return { kod, nazov, bezRozmeru: true, pozdlz: '0', cez: '0', rady: '0', dlzka: '0', naRad: nula, body: nula, hodnota: '0' }
+  const a = d(m.dlzka)
+  const b = d(m.sirka)
+  const pozdlz = z.smer === 'dlhsia' ? D.max(a, b) : D.min(a, b)
+  const cez = z.smer === 'dlhsia' ? D.min(a, b) : D.max(a, b)
+  const od = d(z.odSteny).times(2)
+  const rady = D.max(JEDNA, ceil6(cez.minus(od).div(d(z.rozostup))).plus(JEDNA))
+  const dlzka = rady.times(pozdlz)
+  const naRad = z.meria === 'body' ? D.max(JEDNA, ceil6(pozdlz.minus(od).div(d(z.rozostupBodov as Cislo))).plus(JEDNA)) : null
+  const body = naRad === null ? null : rady.times(naRad)
+  const hodnota = z.meria === 'dlzka' ? dlzka : z.meria === 'rady' ? rady : (body as Desatinne)
+  const n = (x: Desatinne | null) => (x === null ? null : cislo(x))
+  return { kod, nazov, bezRozmeru: false, pozdlz: cislo(pozdlz), cez: cislo(cez), rady: cislo(rady), dlzka: cislo(dlzka), naRad: n(naRad), body: n(body), hodnota: cislo(hodnota) }
+}
+
+/** Základ výskytu práce: hodnota, jednotka a poznámka, prečo je 0 (pri rastri aj rozpis po miestnostiach). */
+function zakladVyskytu(
+  z: ZakladSpotreby,
+  v: VyskytPrace,
+  k: KontextSpotreby,
+): { zaklad: Desatinne; jednotka: string; poznamka: PrispevokSpotreby['poznamka']; raster?: RozpisRastra[] } {
   switch (z.druh) {
     case 'mnozstvo':
       return { zaklad: d(v.mnozstvo), jednotka: v.mj, poznamka: null }
     case 'dlzka':
       return v.dlzka === null ? { zaklad: NULA, jednotka: 'm', poznamka: 'bezRozmeru' } : { zaklad: d(v.dlzka), jednotka: 'm', poznamka: null }
+    case 'raster': {
+      const jednotka = jednotkaZakladuSpotreby(z, v.mj)
+      if (v.vlastne) return { zaklad: NULA, jednotka, poznamka: 'bezMiestnosti', raster: [] }
+      const raster = v.miestnosti.map((kod) => rasterMiestnosti(z, kod, k))
+      const zaklad = raster.reduce((s, x) => s.plus(d(x.hodnota)), NULA)
+      // všetky miestnosti bez rozmeru = príspevok 0 a poznámka (ako práca bez rozmeru)
+      const poznamka = raster.length > 0 && raster.every((x) => x.bezRozmeru) ? 'bezRozmeru' : null
+      return { zaklad, jednotka, poznamka, raster }
+    }
     case 'miestnosti': {
-      const jednotka = z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+      const jednotka = jednotkaZakladuSpotreby(z, v.mj)
       if (v.vlastne) return { zaklad: NULA, jednotka, poznamka: 'bezMiestnosti' }
       let zaklad = NULA
       for (const kod of v.miestnosti) {
@@ -361,6 +427,16 @@ function prispevok(pravidlo: PravidloSpotreby, v: VyskytPrace, spotreba: Desatin
     if (x.druh === 'cislo') {
       hodnota = x.hodnota
       popis = x.popis
+    } else if (x.druh === 'cisloPrace') {
+      // číslo pri práci (kolo k25 R5): hodnota číselného parametra výskytu práce; mimo rozsahu sa ráta, ako je zadané
+      const h = v.hodnoty[x.parameter]
+      hodnota = h?.typ === 'cislo' ? h.hodnota : null
+      popis = x.jednotka
+      if (hodnota !== null && v.mimoRozsahu?.includes(x.parameter)) {
+        n = n.times(d(hodnota))
+        nasobky.push({ hodnota: cislo(d(hodnota)), popis, mimoRozsahu: true })
+        continue
+      }
     } else {
       const volba = zvolenaVolba(v.hodnoty, x.parameter)
       hodnota = volba !== null && Object.hasOwn(x.hodnoty, volba.id) ? (x.hodnoty[volba.id] as Cislo) : x.inak
@@ -379,20 +455,19 @@ function prispevok(pravidlo: PravidloSpotreby, v: VyskytPrace, spotreba: Desatin
     potreba = pravidlo.delit ? (spotreba.isZero() ? NULA : zn.div(spotreba)) : zn.times(spotreba)
     if (z.zaklad.gt(0) && pravidlo.navyse !== null) potreba = potreba.plus(d(pravidlo.navyse))
   }
-  return {
-    potreba,
-    vystup: {
-      vyskyt: v.vyskyt,
-      kde: v.kratko,
-      zaklad: r6(z.zaklad),
-      jednotkaZakladu: z.jednotka,
-      nasobky,
-      navyse: pravidlo.navyse,
-      potreba: r6(potreba),
-      balenia: null,
-      poznamka: z.poznamka ?? (bezHodnoty ? 'bezHodnoty' : null),
-    },
+  const vystup: PrispevokSpotreby = {
+    vyskyt: v.vyskyt,
+    kde: v.kratko,
+    zaklad: r6(z.zaklad),
+    jednotkaZakladu: z.jednotka,
+    nasobky,
+    navyse: pravidlo.navyse,
+    potreba: r6(potreba),
+    balenia: null,
+    poznamka: z.poznamka ?? (bezHodnoty ? 'bezHodnoty' : null),
   }
+  if (z.raster) vystup.raster = z.raster
+  return { potreba, vystup }
 }
 
 /**
@@ -420,7 +495,10 @@ export function vypocetSpotreby(pravidlo: PravidloSpotreby, prace: readonly Vysk
   } else {
     mnozstvo = balenie === null ? r2(potreba.times(sRezervou)) : ceil6(potreba.times(sRezervou).div(balenie))
   }
-  return {
+  // riadok v jednotke spotreby (kolo k25 R4): celé balenia × veľkosť balenia (18 bm = 6 profilov po 3 m)
+  const balenia = pravidlo.riadokV === 'jednotke' && balenie !== null ? mnozstvo : null
+  if (balenia !== null) mnozstvo = balenia.times(balenie as Desatinne)
+  const out: VypocetSpotreby = {
     prispevky: prispevky.map((x) => x.vystup),
     spotreba: cislo(spotreba),
     delit: pravidlo.delit,
@@ -434,4 +512,28 @@ export function vypocetSpotreby(pravidlo: PravidloSpotreby, prace: readonly Vysk
     rucne: false,
     upravene: p.upravene,
   }
+  if (balenia !== null) out.balenia = cislo(balenia)
+  return out
+}
+
+/**
+ * „Spolu · vychádza X € na m²“ skupiny materiálu (kolo k25): súčet presných súm riadkov ÷ množstvo práce; bez riadkov
+ * alebo pri množstve 0 null.
+ */
+export function sumaSkupinyNaJednotku(sumy: readonly Cislo[], zaklad: Cislo): Cislo | null {
+  if (sumy.length === 0) return null
+  return sumaNaJednotku(cislo(sumy.reduce((s, x) => s.plus(d(x)), NULA)), zaklad)
+}
+
+/** Súčet základu výpočtu spotreby (m², m, ks) – menovateľ „vychádza X € na m²“ (kolo k25). */
+export function zakladSpotreby(v: Pick<VypocetSpotreby, 'prispevky'>): Cislo {
+  return cislo(v.prispevky.reduce((s, x) => s.plus(d(x.zaklad)), NULA))
+}
+
+/**
+ * „Vychádza X € na m²“ (kolo k25): presná suma riadku alebo skupiny (predaj, s rezervou a celými baleniami) ÷ základ
+ * (m² práce, m obvodu …); základ 0 = null (nič sa neukáže).
+ */
+export function sumaNaJednotku(suma: Cislo, zaklad: Cislo): Cislo | null {
+  return d(zaklad).gt(0) ? cislo(d(suma).div(d(zaklad))) : null
 }

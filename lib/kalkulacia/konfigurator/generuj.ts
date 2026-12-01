@@ -710,7 +710,8 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
     rozmer: m.rozmer,
   }
   const cena = cenaVyskytu(dl, hodnoty, konfig, x.vlastna, k.vstup.definicia.prepisPodlaPolozky === true)
-  const predajZCennika = k.vstup.definicia.predajZCennika === true
+  // predaj z cenníka (04 – 18) a cenník ako nákup (kolo k25) – rozhoduje definícia
+  const rezimCeny = k.vstup.definicia
   const vzorka = vzorkaVyskytu(p)
   const riadky: GenerovanyRiadok[] = []
   const zaklad = { krok: x.krok.id, dlazdica: dl.id, vyskyt: vyskyt.id }
@@ -730,7 +731,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       predmet: nazovZoSablony(dl.nazovRiadku, nazovHl).slice(0, MAX_PREDMET),
       mj: dl.mj,
       mnozstvo: cislo(q0),
-      ...poliaCeny(cena.katalog, cena.prepis, konfig, d(cena.koeficient), predajZCennika),
+      ...poliaCeny(cena.katalog, cena.prepis, konfig, d(cena.koeficient), rezimCeny),
       katalogPolozkaId: cena.katalog,
       vzorka,
       ...udajeRiadku(k, cena.katalog, p),
@@ -788,7 +789,7 @@ function vyrobVyskyt(k: Kontext, p: Pripraveny, vsetky: readonly Pripraveny[]): 
       predmet: nazovZoSablony(s.nazovRiadku, nazovSucasti).slice(0, MAX_PREDMET),
       mj,
       mnozstvo: cislo(q),
-      ...poliaCeny(katalog, prepis, konfig, JEDNA, predajZCennika),
+      ...poliaCeny(katalog, prepis, konfig, JEDNA, rezimCeny),
       katalogPolozkaId: katalog,
       vzorka: null,
       ...udajeRiadku(k, katalog, p, s.id),
@@ -880,7 +881,9 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
     if (pravidlo.druh === 'spotreba') {
       // neuplatnená súčasť (práca jej podmienku nespĺňa) sa nepočíta
       const prepis = stav.ako?.[klucAko(variant)] ?? null
-      if (uplatnena) vypocet = vypocetSpotreby(pravidlo, vyhovujuce, { veliciny: k.veliciny, vypocet: k.vstup.vypocet, rezerva, variant, prepis, mj: mjRiadku })
+      // miestnosti s rozmermi pre raster (kolo k25 R6)
+      const miestnosti = pravidlo.zaklad.druh === 'raster' ? new Map(k.vstup.miestnosti.map((x) => [x.kod, x])) : undefined
+      if (uplatnena) vypocet = vypocetSpotreby(pravidlo, vyhovujuce, { veliciny: k.veliciny, vypocet: k.vstup.vypocet, rezerva, variant, prepis, mj: mjRiadku, ...(miestnosti ? { miestnosti } : {}) })
       q = vypocet === null ? NULA : d(vypocet.mnozstvo)
     } else if (pravidlo.druh === 'hlavne') {
       q = vyhovujuce.reduce((sum, v) => sum.plus(v.mnozstvo), NULA)
@@ -921,7 +924,7 @@ function vyrobSkupinu(k: Kontext, p: Pripraveny, m: Mnozstva, z: ZdrojZPrace): {
       predmet: nazovZoSablony(s.nazovRiadku, { ...kontextNazvu, material }).slice(0, MAX_PREDMET),
       mj: mjRiadku,
       mnozstvo: cislo(q),
-      ...poliaCeny(katalog, prepis, konfig, JEDNA, k.vstup.definicia.predajZCennika === true),
+      ...poliaCeny(katalog, prepis, konfig, JEDNA, k.vstup.definicia),
       katalogPolozkaId: katalog,
       vzorka: null,
       ...udajeRiadku(k, katalog),

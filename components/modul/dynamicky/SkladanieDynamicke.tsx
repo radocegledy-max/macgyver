@@ -38,6 +38,7 @@ import { PasPlochInde } from './PasPlochInde'
 import { PasPrepojenia } from './PasPrepojenia'
 import { PasPrac } from './PasPrac'
 import { PasZvycajnych } from './PasZvycajnych'
+import { PoleVykonu } from './PoleVykonu'
 import { RozpocetNazivo } from './RozpocetNazivo'
 import { RychleStarty } from './RychleStarty'
 import { SpodnaListaDynamicka } from './SpodnaListaDynamicka'
@@ -357,6 +358,7 @@ function ObsahKroku({ krok, vlastna, onVlastna }: { krok: Krok; vlastna: Ziadost
       <Odporucania krok={krok} />
       <PasDoplnenia />
       <PasPrepojenia krok={krok} />
+      <PoleVykonu krok={krok} />
       {bezPrac ? (
         <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-ramik bg-pas px-[18px] py-4 text-ink-2" data-rz="prazdny-krok">
           <p>{bezPrac.text}</p>

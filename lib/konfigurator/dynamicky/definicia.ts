@@ -141,9 +141,9 @@ const vlastnaVolbaDefSchema = z.strictObject({
   placeholder: text(80).optional(),
 })
 
-/** Voľba podľa plochy miestnosti pri kladení kusov veci (výkon klimatizácie, J-N2-2). */
+/** Voľba podľa plochy miestnosti pri kladení kusov veci (výkon klimatizácie, J-N2-2; objem a výkon – kolo k25, R7). */
 const volbaPodlaPlochySchema = z.strictObject({
-  velicina: z.literal('podlaha'),
+  velicina: z.enum(['podlaha', 'objem', 'vykon']),
   pasma: z.array(z.strictObject({ do: cislo.nullable(), volba: id })).min(1).max(10),
 })
 
@@ -151,6 +151,12 @@ const volbaPodlaPlochySchema = z.strictObject({
 const POLIA_UDAJA = ['vyrobca', 'popis', 'typ', 'orientacia', 'rozmer', 'kodProduktu', 'profesia'] as const
 
 const zakladParametra = { id, nazov: neprazdny(120), podmienka: podmienkaVyskytuSchema.nullable() }
+
+/** Čipy návrhov pri čísle v zákazke („novostavba 25“, kolo k25) – nič predoznačené. */
+const navrhyCislaSchema = z
+  .array(z.strictObject({ hodnota: cislo, popis: neprazdny(40) }))
+  .min(1)
+  .max(10)
 
 const parameterSchema = z.discriminatedUnion('typ', [
   z.strictObject({
@@ -193,7 +199,18 @@ const parameterSchema = z.discriminatedUnion('typ', [
     podlaPlochy: volbaPodlaPlochySchema.optional(),
   }),
   z.strictObject({ ...zakladParametra, typ: z.literal('prepinac'), kratko: neprazdny(60) }),
-  z.strictObject({ ...zakladParametra, typ: z.literal('cislo'), jednotka: text(20), predvolene: cislo, popis: text(200) }),
+  z.strictObject({
+    ...zakladParametra,
+    typ: z.literal('cislo'),
+    jednotka: text(20),
+    predvolene: cislo,
+    popis: text(200),
+    /** rozsah pri poli v zákazke („3 – 8 cm“, kolo k25 R5) – mimo sa ráta so zadaným číslom a ukáže sa upozornenie */
+    min: cislo.optional(),
+    max: cislo.optional(),
+    /** čipy pri poli (nič predoznačené) */
+    navrhy: navrhyCislaSchema.optional(),
+  }),
   z.strictObject({
     ...zakladParametra,
     typ: z.literal('text'),
@@ -287,6 +304,15 @@ const pravidloSucastiSchema = z.discriminatedUnion('druh', [
           ])
           .nullable(),
       }),
+      /** raster z rozmerov miestnosti (SDK strop – rady, dĺžka radov, body závesov; kolo k25 R6), rozmery v m */
+      z.strictObject({
+        druh: z.literal('raster'),
+        smer: z.enum(['dlhsia', 'kratsia']),
+        rozostup: kladneMnozstvo('Rozostup radov v m.'),
+        odSteny: kladneMnozstvo('Odstup prvého a posledného radu od steny v m.'),
+        meria: z.enum(['dlzka', 'rady', 'body']),
+        rozostupBodov: kladneMnozstvo('Rozostup bodov (závesov) v rade v m.').optional(),
+      }),
     ]),
     spotreba: kladneMnozstvo('Spotreba na jednotku.'),
     delit: z.boolean(),
@@ -297,6 +323,8 @@ const pravidloSucastiSchema = z.discriminatedUnion('druh', [
         z.discriminatedUnion('druh', [
           z.strictObject({ druh: z.literal('cislo'), hodnota: cislo, popis: text(60) }),
           z.strictObject({ druh: z.literal('volbaPrace'), parameter: id, hodnoty: z.record(id, cislo), inak: cislo.nullable(), jednotka: text(20) }),
+          /** číslo pri práci – hodnota číselného parametra výskytu práce (hrúbka poteru, kolo k25 R5) */
+          z.strictObject({ druh: z.literal('cisloPrace'), parameter: id, jednotka: text(20) }),
         ]),
       )
       .max(5),
@@ -305,6 +333,8 @@ const pravidloSucastiSchema = z.discriminatedUnion('druh', [
     rezerva: z.boolean(),
     balenie: kladneMnozstvo('Veľkosť balenia.').nullable(),
     odporucane: z.array(z.strictObject({ volba: id, ak: podmienkaPraceSchema, text: neprazdny(120) })).max(10),
+    /** riadok v jednotke spotreby (bm, kg) z celých balení – iba s balením (kolo k25 R4) */
+    riadokV: z.literal('jednotke').optional(),
   }),
 ])
 
@@ -546,6 +576,10 @@ export const definiciaSchema = z
       )
       .max(10)
       .optional(),
+    /** cena z cenníka dodávateľa ako nákup – cenník − rabat = naša cena, predaj = naša × (1 + prirážka) (kolo k25 R3) */
+    cennikAkoNakup: z.literal(true).optional(),
+    /** potrebný výkon na m³ – predvolené W na m³ a čipy pri poli v zákazke (kolo k25 R7) */
+    vykonNaM3: z.strictObject({ predvolene: kladneMnozstvo('Potrebný výkon na m³ (W).'), navrhy: navrhyCislaSchema.optional() }).optional(),
   })
   .describe('Definícia dynamického konfigurátora.')
 
@@ -923,8 +957,14 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
       const m = s.mnozstvo
       m.odporucane.forEach((o, oi) => overPrace(zdroj, o.ak, `${c}.mnozstvo.odporucane.${oi}.ak`))
       if (m.zaklad.druh === 'dlzka' && zdroj.mnozstvo.druh !== 'rozmer') chyba(`${c}.mnozstvo`, `Práca „${zdroj.nazov}“ nemá dĺžku (dĺžka × výška).`)
-      if (m.zaklad.druh === 'miestnosti' && zdroj.mnozstvo.druh !== 'miestnosti') chyba(`${c}.mnozstvo`, `Práca „${zdroj.nazov}“ sa nepočíta z miestností.`)
+      if ((m.zaklad.druh === 'miestnosti' || m.zaklad.druh === 'raster') && zdroj.mnozstvo.druh !== 'miestnosti') chyba(`${c}.mnozstvo`, `Práca „${zdroj.nazov}“ sa nepočíta z miestností.`)
       m.nasobky.forEach((n, ni) => {
+        if (n.druh === 'cisloPrace') {
+          // číslo pri práci (kolo k25 R5): číselný parameter zdrojovej práce
+          const par = zdroj.parametre.find((x) => x.id === n.parameter)
+          if (par?.typ !== 'cislo') chyba(`${c}.mnozstvo.nasobky.${ni}`, `Práca „${zdroj.nazov}“ nemá číselný parameter „${n.parameter}“.`)
+          return
+        }
         if (n.druh !== 'volbaPrace') return
         const par = zdroj.parametre.find((x) => x.id === n.parameter)
         if (!par || !('volby' in par)) return void chyba(`${c}.mnozstvo.nasobky.${ni}`, `Práca „${zdroj.nazov}“ nemá parameter s voľbami „${n.parameter}“.`)
@@ -1186,6 +1226,7 @@ export function overDefiniciu(vstup: unknown, moznosti: MoznostiOverenia = {}): 
   )
 
   overK17(def, moznosti, { dlazdice, podlaId, chyba, jedinecne, overPrace })
+  overK25(def, dlazdice, chyba)
 
   const u = upozornenia.length > 0 ? { upozornenia } : {}
   return chyby.length > 0 ? { ok: false, chyby, ...u } : { ok: true, definicia: def, ...u }
@@ -1349,6 +1390,62 @@ function overK17(def: DefiniciaKonfiguratora, moznosti: MoznostiOverenia, h: Pom
     const ina = moznosti.zdroje[z.modul]
     if (!ina || !dlazdicaDefinicie(ina, z.dlazdicaTam)) chyba(`${c}.dlazdicaTam`, `Konfigurátor „${z.modul}“ nemá dlaždicu „${z.dlazdicaTam}“ – odkaz by viedol nikam.`)
   })
+}
+
+/** Číslo s jednotkou do vety chyby („3 cm“, „0,5“). */
+function cisloVety(x: string, jednotka = ''): string {
+  return `${x.replace('.', ',')}${jednotka ? `\u00a0${jednotka}` : ''}`
+}
+
+/**
+ * Kontroly polí kola k25 (docs/KOLO-K25.md R3 – R7): číselný parameter s rozsahom (najmenej a najviac kladné, najmenej
+ * ≤ predvolené ≤ najviac, návrhy jedinečné a v rozsahu), riadok v jednotke spotreby iba s balením, raster s rozostupom
+ * bodov iba a vždy pri bodoch, pásma výkonu iba pri konfigurátore s W na m³, návrhy W na m³ jedinečné a kladné. Číslo
+ * pri práci a raster nad prácou z miestností overuje časť skupín materiálu (so `zdroje`).
+ */
+function overK25(def: DefiniciaKonfiguratora, dlazdice: readonly { dl: Dlazdica; cesta: string }[], chyba: (cesta: string, sprava: string) => void): void {
+  const overNavrhy = (navrhy: readonly { hodnota: string }[] | undefined, cesta: string, mimo: (x: string) => string | null) => {
+    const videne = new Set<string>()
+    ;(navrhy ?? []).forEach((n, ni) => {
+      const kluc = d(n.hodnota).toString()
+      if (videne.has(kluc)) chyba(`${cesta}.${ni}`, `Návrh ${cisloVety(n.hodnota)} je pri poli dvakrát.`)
+      videne.add(kluc)
+      const veta = mimo(n.hodnota)
+      if (veta) chyba(`${cesta}.${ni}`, veta)
+    })
+  }
+  for (const { dl, cesta } of dlazdice) {
+    dl.parametre.forEach((p, pi) => {
+      const c = `${cesta}.parametre.${pi}`
+      if (p.typ === 'cislo') {
+        const j = p.jednotka
+        if (p.min !== undefined && !d(p.min).gt(0)) chyba(`${c}.min`, `Najmenšia hodnota parametra „${p.nazov}“ musí byť väčšia ako 0.`)
+        if (p.max !== undefined && !d(p.max).gt(0)) chyba(`${c}.max`, `Najväčšia hodnota parametra „${p.nazov}“ musí byť väčšia ako 0.`)
+        if (p.min !== undefined && p.max !== undefined && d(p.min).gt(d(p.max))) {
+          chyba(`${c}.max`, `Parameter „${p.nazov}“: najmenej ${cisloVety(p.min, j)} je viac ako najviac ${cisloVety(p.max, j)}.`)
+        }
+        const mimo = (x: string): boolean => (p.min !== undefined && d(x).lt(d(p.min))) || (p.max !== undefined && d(x).gt(d(p.max)))
+        const rozsah =
+          p.min !== undefined && p.max !== undefined ? `${cisloVety(p.min)} – ${cisloVety(p.max, j)}` : p.min !== undefined ? `najmenej ${cisloVety(p.min, j)}` : `najviac ${cisloVety(p.max ?? '0', j)}`
+        if (mimo(p.predvolene)) chyba(`${c}.predvolene`, `Predvolená hodnota ${cisloVety(p.predvolene, j)} parametra „${p.nazov}“ je mimo rozsahu (${rozsah}).`)
+        overNavrhy(p.navrhy, `${c}.navrhy`, (x) => (mimo(x) ? `Návrh ${cisloVety(x, j)} parametra „${p.nazov}“ je mimo rozsahu (${rozsah}).` : null))
+      }
+      if ((p.typ === 'cena' || p.typ === 'info') && p.podlaPlochy?.velicina === 'vykon' && def.vykonNaM3 === undefined) {
+        chyba(`${c}.podlaPlochy`, `Pásma výkonu parametra „${p.nazov}“ potrebujú v konfigurátore „Potrebný výkon na m³“.`)
+      }
+    })
+    dl.sucasti.forEach((s, si) => {
+      const m = s.mnozstvo
+      if (m.druh !== 'spotreba') return
+      const c = `${cesta}.sucasti.${si}.mnozstvo`
+      if (m.riadokV === 'jednotke' && m.balenie === null) chyba(c, `Riadok „${s.nazov}“ v jednotke spotreby potrebuje balenie – ráta sa z celých balení.`)
+      if (m.zaklad.druh === 'raster') {
+        if (m.zaklad.meria === 'body' && m.zaklad.rozostupBodov === undefined) chyba(`${c}.zaklad`, `Riadok „${s.nazov}“ ráta body (závesy) – potrebuje rozostup bodov v rade.`)
+        if (m.zaklad.meria !== 'body' && m.zaklad.rozostupBodov !== undefined) chyba(`${c}.zaklad`, `Rozostup bodov patrí iba k riadku, ktorý ráta body (závesy) – „${s.nazov}“ ich neráta.`)
+      }
+    })
+  }
+  if (def.vykonNaM3) overNavrhy(def.vykonNaM3.navrhy, 'vykonNaM3.navrhy', (x) => (d(x).gt(0) ? null : `Návrh výkonu na m³ musí byť väčší ako 0.`))
 }
 
 /** Položky cenníka, na ktoré definícia odkazuje (server overí, že existujú; čítanie pribalí ich ceny). */
