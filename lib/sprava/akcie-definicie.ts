@@ -9,7 +9,8 @@
  * - `polozkyPreDefiniciu(kod, ids)` – cena na čítanie a snímka novo vybraných položiek cenníka;
  * - `kartaPolozky(id)` – karty výrobkov konfigurátora položky cenníka (odkaz „Ponúknuť v konfigurátore“, 05);
  * - `ulozVolbuDoSpravy(vstup)` – „Uložiť do Správy“ zo zákazky (cena do cenníka, vlastná voľba alebo práca do
- *   aktívnej definície) v jednej transakcii; zákazka sa nemení.
+ *   aktívnej definície) v jednej transakcii; zákazka sa nemení;
+ * - `zakazkyNaStarejPodobe(kod)` – rozpracované zákazky, ktoré si po uložení nechajú starú podobu (kolo k24 b-B3).
  *
  * Odpoveď `{ ok: true, … }` alebo `{ ok: false, dovod, sprava }` so slovenskou hláškou (konflikt verzie = „Načítať
  * znova“ ako inde v Správe).
@@ -28,6 +29,8 @@ import {
   type VysledokUlozeniaDoSpravy,
 } from '@/lib/data/sprava/definicie'
 import { modulySPredajomZCennikaDb } from '@/lib/data/sprava/cennik'
+import { zakazkyNaStarejPodobeDb } from '@/lib/data/sprava/podoba-zakaziek'
+import type { ZakazkaNaPodobe } from '@/lib/sprava/definicia/podoba'
 import { prirazkyModulov } from '@/lib/data/sprava/spolocne'
 import { citanieAdmina, zapisSpravy } from '@/lib/data/sprava/pristup'
 import type { SnimkaCeny } from '@/lib/kalkulacia/konfigurator/typy'
@@ -53,6 +56,17 @@ export async function ulozDefiniciu(kod: string, dokument: unknown, ocakavanaVer
     if (!platnaVerzia(ocakavanaVerzia)) return chyba('neplatne', 'Neplatná verzia záznamu. Načítajte stránku znova.')
     const v = await db().transaction((tx) => ulozDefiniciuDb(tx, kod, dokument, { ktoId: admin.id, zdroj: 'rucne', operacia: 'definicia.uloz' }, ocakavanaVerzia))
     return { ok: true, ...v }
+  })
+}
+
+/**
+ * Rozpracované zákazky s obsahom v konfigurátore na starej podobe definície (kolo k24 b-B3) – editor ich po uložení
+ * menuje v oznamu – Admin.
+ */
+export async function zakazkyNaStarejPodobe(kod: string): Promise<Odpoved<{ zakazky: ZakazkaNaPodobe[] }>> {
+  return citanieAdmina('zakazkyNaStarejPodobe', async () => {
+    if (!modulKodSchema.safeParse(kod).success) return KONFIGURATOR_NEEXISTUJE
+    return { ok: true, zakazky: await zakazkyNaStarejPodobeDb(db(), kod) }
   })
 }
 
