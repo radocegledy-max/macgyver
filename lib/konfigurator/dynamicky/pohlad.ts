@@ -2859,9 +2859,17 @@ export function navrhyKarty(z: Pick<ZakladPohladu, 'miestnosti' | 'ine'>, dl: Dl
 
 /**
  * Pás návrhu z iného konfigurátora: prvá dlaždica, všetky dlaždice kroku s návrhom (U4 – pás za krok), veta a text
- * tlačidla (viac dlaždíc: vety za sebou, „Pridať to isté“).
+ * tlačidla (viac dlaždíc: vety za sebou, „Pridať to isté“). `kratko` (kolo k24, fáza C) = tá istá veta s počtom miestností
+ * namiesto mien, keď ich je viac ako {@link MAX_MIEN_PASU} („… v 6 miestnostiach (59,64 m²).“) – obrazovka ju ukáže pod
+ * 768 px (celá veta ostáva čítačke, ako zbalený pás miestností a-B4); null = veta je krátka.
  */
-export type PasPrepojeniaPohlad = { dlazdica: Id; dlazdice: Id[]; veta: string; tlacidlo: string }
+export type PasPrepojeniaPohlad = { dlazdica: Id; dlazdice: Id[]; veta: string; tlacidlo: string; kratko: string | null }
+
+/** Najviac mien miestností vo vete pásu na telefóne – viac = počet (fáza C k24, 05 Podlaha pri 390). */
+export const MAX_MIEN_PASU = 3
+
+/** „v 6 miestnostiach“ / „aj v 6 miestnostiach“ – krátky tvar miesta pre `kratko`. */
+const kdePoctom = (n: number, aj: string) => `${aj}v ${n}${NB}miestnostiach`
 
 /**
  * Pás návrhu (§5 `PasPrepojenia`) nad kartami kroku: dlaždica kroku s `prepojenie`, ktorej návrh (`navrhPrepojenia` –
@@ -2873,12 +2881,12 @@ export type PasPrepojeniaPohlad = { dlazdica: Id; dlazdice: Id[]; veta: string; 
 export function pasPrepojenia(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti' | 'vypocet' | 'ine'> & Partial<Pick<ZakladPohladu, 'zdroje' | 'povodne'>>, krok: Krok): PasPrepojeniaPohlad | null {
   const pas = pasPrepojeniaKroku(z, krok)
   // modul s pôvodnými položkami: návrh o nich nevie – povie, že sa pridá k nim (kolo k19 A2)
-  return pas && z.povodne ? { ...pas, veta: `${pas.veta} ${VETA_NAVRHU_PRI_POVODNYCH}` } : pas
+  return pas && z.povodne ? { ...pas, veta: `${pas.veta} ${VETA_NAVRHU_PRI_POVODNYCH}`, kratko: pas.kratko === null ? null : `${pas.kratko} ${VETA_NAVRHU_PRI_POVODNYCH}` } : pas
 }
 
 function pasPrepojeniaKroku(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'miestnosti' | 'vypocet' | 'ine'> & Partial<Pick<ZakladPohladu, 'zdroje'>>, krok: Krok): PasPrepojeniaPohlad | null {
   // pás za krok (U4, J-N1-4): každá dlaždica kroku (aj v detailoch) s návrhom – vety za sebou, jedno tlačidlo
-  const casti: { dlazdica: Id; veta: string; tlacidlo: string }[] = []
+  const casti: { dlazdica: Id; veta: string; tlacidlo: string; kratko: string | null }[] = []
   for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
     const p = dl.prepojenie
     if (!p) continue
@@ -2894,11 +2902,11 @@ function pasPrepojeniaKroku(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'mie
     const tlacidlo = p.tlacidlo.replace('{volby}', velkym(zoznam([...new Set(volby)])))
     const vsetky = vyskytySPrepojenia(dl, z.ine, z.miestnosti)
     if (dl.mnozstvo.druh === 'kusyVMiestnostiach') {
-      casti.push({ dlazdica: dl.id, veta: vetaPrepojeniaVeci(z, dl, navrh, vsetky, zoradene), tlacidlo })
+      casti.push({ dlazdica: dl.id, ...vetaPrepojeniaVeci(z, dl, navrh, vsetky, zoradene), tlacidlo })
       continue
     }
     if (dl.mnozstvo.druh === 'plochyPrace') {
-      casti.push({ dlazdica: dl.id, veta: vetaPrepojeniaPloch(z, dl, navrh, vsetky, zoradene), tlacidlo })
+      casti.push({ dlazdica: dl.id, ...vetaPrepojeniaPloch(z, dl, navrh, vsetky, zoradene), tlacidlo })
       continue
     }
     const pocetVsetkych = vsetky.reduce((s, g) => s + g.kody.length, 0)
@@ -2909,12 +2917,15 @@ function pasPrepojeniaKroku(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'mie
     const hodnota = velicina === 'obvod' || velicina === 'obvodBezDveri' ? s.obvod : velicina === 'steny' ? s.steny : s.podlaha
     const aj = pocetVsetkych > kody.size ? 'aj ' : ''
     const kde = `${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => m.nazov))}`
-    casti.push({ dlazdica: dl.id, veta: `${p.veta} ${aj}${kde} (${fcislo(hodnota, 2, 2)}${NB}${jednotkaVeliciny(velicina)}).`, tlacidlo })
+    const kolko = `(${fcislo(hodnota, 2, 2)}${NB}${jednotkaVeliciny(velicina)})`
+    const kratko = miestnosti.length > MAX_MIEN_PASU ? `${p.veta} ${kdePoctom(miestnosti.length, aj)} ${kolko}.` : null
+    casti.push({ dlazdica: dl.id, veta: `${p.veta} ${aj}${kde} ${kolko}.`, tlacidlo, kratko })
   }
   const [prva] = casti
   if (!prva) return null
-  if (casti.length === 1) return { dlazdica: prva.dlazdica, dlazdice: [prva.dlazdica], veta: prva.veta, tlacidlo: prva.tlacidlo }
-  return { dlazdica: prva.dlazdica, dlazdice: casti.map((c) => c.dlazdica), veta: casti.map((c) => c.veta).join(' '), tlacidlo: 'Pridať to isté' }
+  if (casti.length === 1) return { dlazdica: prva.dlazdica, dlazdice: [prva.dlazdica], veta: prva.veta, tlacidlo: prva.tlacidlo, kratko: prva.kratko }
+  const kratko = casti.some((c) => c.kratko !== null) ? casti.map((c) => c.kratko ?? c.veta).join(' ') : null
+  return { dlazdica: prva.dlazdica, dlazdice: casti.map((c) => c.dlazdica), veta: casti.map((c) => c.veta).join(' '), tlacidlo: 'Pridať to isté', kratko }
 }
 
 /**
@@ -2928,7 +2939,7 @@ const miestoSPoctom = (nazov: string, n: Cislo, jedine: boolean) => (jedine || !
  * (16 svetiel).“ – tvar čísla z dlaždice tam (`tvary`, inak „ks“), kusy bez miestnosti „inde 2×“; „aj v …“, keď niektoré
  * miestnosti vec už majú; jedno miesto bez čísla („v miestnosti Chodba (3 svetlá)“ – kolo k21 C14).
  */
-function vetaPrepojeniaVeci(z: Pick<ZakladPohladu, 'definicia' | 'ine'>, dl: Dlazdica, navrh: readonly { kody: string[]; rozmiestnenie?: { miestnosti: Record<string, Cislo>; inde: Cislo } }[], vsetky: readonly { kody: string[] }[], zoradene: readonly Miestnost[]): string {
+function vetaPrepojeniaVeci(z: Pick<ZakladPohladu, 'definicia' | 'ine'>, dl: Dlazdica, navrh: readonly { kody: string[]; rozmiestnenie?: { miestnosti: Record<string, Cislo>; inde: Cislo } }[], vsetky: readonly { kody: string[] }[], zoradene: readonly Miestnost[]): { veta: string; kratko: string | null } {
   const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
   const kusy: Record<string, Cislo> = {}
   let inde = d('0')
@@ -2944,20 +2955,21 @@ function vetaPrepojeniaVeci(z: Pick<ZakladPohladu, 'definicia' | 'ine'>, dl: Dla
   const casti: string[] = []
   // jediné miesto (jedna miestnosť, alebo iba „inde“) bez čísla – počet je v zátvorke
   const jedine = miestnosti.length + (inde.gt(0) ? 1 : 0) === 1
-  if (miestnosti.length > 0) {
-    const vsetkyKody = new Set(vsetky.flatMap((g) => g.kody))
-    const aj = vsetkyKody.size > miestnosti.length ? 'aj ' : ''
-    casti.push(`${aj}${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => miestoSPoctom(m.nazov, kusy[m.kod] as Cislo, jedine)))}`)
-  }
-  if (inde.gt(0)) casti.push(`${miestnosti.length > 0 ? 'a ' : ''}${miestoSPoctom(malym(z.definicia.texty.inde ?? 'Inde'), cislo(inde), jedine)}`)
-  return `${p.veta} ${casti.join(' ')} (${pocet}).`
+  const vsetkyKody = new Set(vsetky.flatMap((g) => g.kody))
+  const aj = vsetkyKody.size > miestnosti.length ? 'aj ' : ''
+  if (miestnosti.length > 0) casti.push(`${aj}${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => miestoSPoctom(m.nazov, kusy[m.kod] as Cislo, jedine)))}`)
+  const indeText = inde.gt(0) ? `${miestnosti.length > 0 ? 'a ' : ''}${miestoSPoctom(malym(z.definicia.texty.inde ?? 'Inde'), cislo(inde), jedine)}` : null
+  if (indeText) casti.push(indeText)
+  // telefón (fáza C k24): viac ako 3 miestnosti = počet namiesto mien
+  const kratko = miestnosti.length > MAX_MIEN_PASU ? `${p.veta} ${[kdePoctom(miestnosti.length, aj), ...(indeText ? [indeText] : [])].join(' ')} (${pocet}).` : null
+  return { veta: `${p.veta} ${casti.join(' ')} (${pocet}).`, kratko }
 }
 
 /**
  * Veta pásu pri plochách práce (U1, U4): „V Stavbe – práca sa kladie dlažba v miestnostiach Kúpeľňa a WC (5,67 m²).“ –
  * miestnosti a m² plôch, ktoré ešte nemajú výrobok (plocha s vlastným množstvom iba m²); „aj v …“ ako 05.
  */
-function vetaPrepojeniaPloch(z: Pick<ZakladPohladu, 'miestnosti' | 'vypocet' | 'ine'> & Partial<Pick<ZakladPohladu, 'zdroje'>>, dl: Dlazdica, navrh: readonly { kody: string[]; plochy?: string[] }[], vsetky: readonly { plochy?: string[] }[], zoradene: readonly Miestnost[]): string {
+function vetaPrepojeniaPloch(z: Pick<ZakladPohladu, 'miestnosti' | 'vypocet' | 'ine'> & Partial<Pick<ZakladPohladu, 'zdroje'>>, dl: Dlazdica, navrh: readonly { kody: string[]; plochy?: string[] }[], vsetky: readonly { plochy?: string[] }[], zoradene: readonly Miestnost[]): { veta: string; kratko: string | null } {
   const p = dl.prepojenie as NonNullable<Dlazdica['prepojenie']>
   const ids = new Set(navrh.flatMap((g) => g.plochy ?? []))
   const prace = plochyZdroja(z, dl)
@@ -2966,7 +2978,8 @@ function vetaPrepojeniaPloch(z: Pick<ZakladPohladu, 'miestnosti' | 'vypocet' | '
   const miestnosti = zoradene.filter((m) => kody.has(m.kod))
   const aj = new Set(vsetky.flatMap((g) => g.plochy ?? [])).size > ids.size ? 'aj ' : ''
   const kde = miestnosti.length === 0 ? '' : ` ${aj}${miestnosti.length === 1 ? 'v miestnosti' : 'v miestnostiach'} ${zoznam(miestnosti.map((m) => m.nazov))}`
-  return `${p.veta}${kde} (${fcislo(cislo(m2), 2, 2)}${NB}${mjL(prace[0]?.mj ?? dl.mj)}).`
+  const kolko = `(${fcislo(cislo(m2), 2, 2)}${NB}${mjL(prace[0]?.mj ?? dl.mj)})`
+  return { veta: `${p.veta}${kde} ${kolko}.`, kratko: miestnosti.length > MAX_MIEN_PASU ? `${p.veta} ${kdePoctom(miestnosti.length, aj)} ${kolko}.` : null }
 }
 
 type ParameterSVolbamiPohladu = Extract<Dlazdica['parametre'][number], { volby: unknown }>
