@@ -333,3 +333,29 @@ ako nákupe), `components/sprava/historia/popisy.test.ts` (popis doplnenia), upr
 
 **Ostalo vedome:** pozri §4 „Ostalo vedome“; návrat na k24 nechá zákazky s obsahom na revízii k25 ako tabuľku položiek
 (dáta a výstup bez zmeny) a na novej inštalácii (revízia upravená na mieste) potrebuje obnovu databázy.
+
+## 6. Generálka nad kópiou ostrej (1. 12. 2026)
+
+Čerstvá kópia ostrej DB (400 cien, 424 položiek cenníka, 372 položiek zákaziek, 72 modulov, 8 miestností, 4 verzie,
+18 definícií – všetky revízia 1), migrácia 0018 a `db:napln-spravu` kódom k25 (`generalka/db.sh` koordinátora).
+
+**Nález a oprava:** prvý beh dal pri 03 Zdravotechnika a 09 Batérie / sanita „revízia 1:“ **bez šípky** – ich revíziu 1
+v ostrej nepoužíva žiadna zákazka, `ulozDefiniciuDb` ju upravil na mieste. Revízia 1 03 by mala polia k25 a návrat na k24
+by ju bez obnovy DB neprečítal. Oprava: `ulozDefiniciuDb(…, { zachovatStarsiuReviziu: true })` z doplnenia – revíziu spred
+tejto transakcie nemení ani nepoužitú, založí novú; na mieste iba revízia z tej istej transakcie (nová inštalácia).
+
+**Po oprave nad kópiou ostrej:** 01 / 02 / 03 / 09 „revízia 1 → 2“ (počty 4 / 17 / 99 / 6 nových položiek = testovacia DB,
+126 spolu), žiadne POZOR; pôvodné ceny (400), zákazky, existujúce položky cenníka (okrem 1 doplnenej prázdnej MJ),
+nastavenia, firmy, sekcie a skripty bez zmeny; pôvodné definície 18 z 18 bez zmeny; nová cena popri „príklade“ iba
+nivelák (13,20 € príklad → cenník zadávateľa 11,5366 €); `zadanie_cien_s_dph` = f; druhý beh „nič nebolo treba doplniť“.
+`navrat-k25.sql` nad kópiou: 01 / 02 / 03 späť na revíziu 1 bez POZOR, druhý beh „nič netreba vracať“; príkaz z hlavičky
+vráti revíziu 2.
+
+**V prehliadači nad kópiou (server 3320, kód beb1a3a):** cesta 1 440 / 390 (VZOR 66 527,76 €, každý štart 06 – 18
+a Vrátiť = pred), agent, sprievodca 67 802,82 €, import Excelu 65 651,15 €, História, Správa, cenník (export / import
+550 položiek bez zmeny), novinky k23 a k24 – všetko prešlo; živá stráž 139 akcií bez cookie / s neplatnou cookie 0 × 5xx
+(134 veta o prihlásení, 5 prázdne), neplatné ID 409, cudzí pôvod 403, DB bez zmeny. `novinky-k25.mjs` nad čerstvou kópiou:
+VZOR 66 527,76 € a text PDF rovnaký, poter 88 vriec, SDK UD 18 bm · CD 48 + 28 bm · 42 závesov, radiátor „52 m³ × 40 W =
+2 080 W → Doskový typ 22, 600 × 1400“, čip novostavba 25, žľab 80 cm, PDF, Správa „s DPH“ a späť, cenník Estrich
+s maržou – všetko prešlo. (Pri behu po novinkách k23 hlásil rozdiel VZOR – novinky k23 nechávajú vo VZOR štart okien,
++3 233,28 €; nie chyba k25.)
