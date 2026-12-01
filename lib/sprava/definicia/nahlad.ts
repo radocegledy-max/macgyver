@@ -401,7 +401,8 @@ function cenaNahladu(v: VypocetSpotreby, p: PravidloSpotreby, katalog: string | 
   let podla: string | null = null
   if (!pevne && prace.length <= 1) {
     const naJednotku = p.delit ? sumaNaJednotku('1', v.spotreba) : v.spotreba
-    const vBaleniach = naJednotku === null ? null : v.balenie === null ? naJednotku : sumaNaJednotku(naJednotku, v.balenie)
+    // cena položky je za balenie (vrece); pri riadku v jednotke spotreby (R4) za jednotku (bm, kg)
+    const vBaleniach = naJednotku === null ? null : v.balenie === null || p.riadokV === 'jednotke' ? naJednotku : sumaNaJednotku(naJednotku, v.balenie)
     const predaj = vBaleniach === null ? null : riadok(vBaleniach).predaj
     const pri = prace[0] && prace[0].jednotka ? ` pri 1 ${prace[0].jednotka}` : ''
     if (predaj !== null) podla = `podľa spotreby ${eur(predaj)} na ${jz}${pri}`

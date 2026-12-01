@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { hodnotaHistorie, popisPola, zmeneneVCasti } from '@/components/sprava/historia/popisy'
+import { castiDefinicie } from '@/lib/data/sprava/definicie'
 import { SABLONY_MIESTNOSTI_01 } from '@/lib/data/jadro/definicie/stavba-praca'
 import { VYCHODZI_VYPOCET_MIESTNOSTI } from '@/lib/kalkulacia/konfigurator/miestnosti'
 import type { DefiniciaKonfiguratora, Dlazdica, ParameterCeny, ParameterCislo, PravidloSpotreby, SablonaMiestnosti, Sucast } from '@/lib/kalkulacia/konfigurator/typy'
@@ -335,6 +337,10 @@ describe('náhľad vety (jadro) – raster na miestnosti 5 × 4 m a „vychádza
     const paska = riadok(sdkMat, 'paska')
     const delenie = { ...paska, mnozstvo: { ...paska.mnozstvo, delit: true, spotreba: '30', balenie: null }, mj: 'm' } as Sucast
     expect(nb(nahladSpotreby(sdkMat, delenie, sdk, VYCHODZI_VYPOCET_MIESTNOSTI, ceny)[0]!.cena ?? '')).toBe('podľa spotreby 0,22 € na m')
+    // riadok v jednotke spotreby (R4): cena položky je za bm – „podľa spotreby“ bez delenia balením
+    const cd = nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-hlavne'), sdk, VYCHODZI_VYPOCET_MIESTNOSTI, ceny)
+    expect(text(cd)[0]).toContain('= 48 bm · vychádza 1,41 € na m')
+    expect(nb(cd[0]!.cena ?? '')).toBe('podľa spotreby 1,32 € na m')
     // položka bez ceny – nič
     const bez = { ...riadok(sdkMat, 'ud'), cena: { druh: 'ziadna' as const } }
     expect(nahladSpotreby(sdkMat, bez, sdk, VYCHODZI_VYPOCET_MIESTNOSTI, ceny)[0]!.cena).toBeNull()
@@ -358,6 +364,24 @@ describe('náhľad vety (jadro) – raster na miestnosti 5 × 4 m a „vychádza
     expect(r.map((x) => x.variant)).toEqual(['Estrich', 'Bez položky'])
     expect(nb(r[0]!.cena ?? '')).toBe('podľa spotreby 2,64 € na m² pri 1 cm')
     expect(r[1]!.cena).toBeNull()
+  })
+})
+
+describe('uloženie a História zmien (časti definície)', () => {
+  it('cena z cenníka a potrebný výkon sú časti definície – samotná zmena sa uloží; bez nich tvar ako doteraz', () => {
+    const bez = castiDefinicie(definicia01())
+    expect(bez.get('volby')).toEqual({ prepisPodlaPolozky: false, zlucitRiadky: false, predajZCennika: false })
+    expect(bez.has('vykonNaM3')).toBe(false)
+    const s = castiDefinicie(nastavCenuZCennika(nastavVykonNaM3(definicia01(), true), 'nakup'))
+    expect(s.get('volby')).toMatchObject({ cennikAkoNakup: true })
+    expect(s.get('vykonNaM3')).toEqual(VYKON_NA_M3_PREDVOLENY)
+  })
+
+  it('História zmien: názov časti a hodnota ľudsky', () => {
+    expect(popisPola('konfigurator_definicia', 'vykonNaM3')).toBe('Potrebný výkon na m³')
+    expect(hodnotaHistorie('konfigurator_definicia', 'vykonNaM3', VYKON_NA_M3_PREDVOLENY)).toBe('40 W na m³ · novostavba 25 · zateplený 35 · nezateplený 45')
+    expect(hodnotaHistorie('konfigurator_definicia', 'volby', { prepisPodlaPolozky: false, cennikAkoNakup: true })).toBe('cenník − rabat je nákup a pridám prirážku')
+    expect(zmeneneVCasti({ predvolene: '40' }, { predvolene: '35', navrhy: [] })).toEqual(['predvolený výkon', 'návrhy pri poli'])
   })
 })
 

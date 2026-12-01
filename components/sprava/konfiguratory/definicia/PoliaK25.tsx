@@ -139,7 +139,7 @@ export function CisloSRozsahom({ p, zmen }: { p: ParameterCislo; zmen: (p: Param
         navrhy={p.navrhy ?? []}
         jednotka={p.jednotka}
         chyby={chyby.navrhy}
-        priklad="bežný poter"
+        priklad="bežná hrúbka"
         onZmen={(z) => zmen('pridaj' in z ? pridajNavrh(p, z.pridaj) : odoberNavrh(p, z.odober))}
       />
     </div>
@@ -171,6 +171,12 @@ export function CenaZCennikaDodavatela({ def, uloz }: { def: DefiniciaKonfigurat
   const povodna: CenaZCennika | null = def.cennikAkoNakup ? 'nakup' : null
   const [volba, setVolba] = useState<CenaZCennika | null>(povodna)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  // definícia zvonka (Vrátiť na stránke, iná zmena) prepíše voľbu; po vlastnom uložení ostane aj hlásenie „Uložené.“
+  const [posledna, setPosledna] = useState(povodna)
+  if (posledna !== povodna) {
+    setPosledna(povodna)
+    if ((volba === 'nakup') !== (povodna === 'nakup')) setVolba(povodna)
+  }
   const nova = volba === null ? def : nastavCenuZCennika(def, volba)
   const zmenene = nova.cennikAkoNakup !== def.cennikAkoNakup
   const odosli = async (e: FormEvent<HTMLFormElement>) => {
@@ -245,6 +251,13 @@ function PoliaVykonu({ v, zmen }: { v: VykonNaM3; zmen: (v: VykonNaM3) => void }
 export function PotrebnyVykon({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: (d: DefiniciaKonfiguratora) => Promise<VysledokUlozenia> }) {
   const [x, setX] = useState<DefiniciaKonfiguratora>(def)
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
+  // výkon zvonka (Vrátiť, uloženie dlaždice s prvými pásmami) prepíše formulár; po vlastnom uložení ostane hlásenie
+  const zvonka = JSON.stringify(def.vykonNaM3 ?? null)
+  const [posledny, setPosledny] = useState(zvonka)
+  if (posledny !== zvonka) {
+    setPosledny(zvonka)
+    if (JSON.stringify(x.vykonNaM3 ?? null) !== zvonka) setX(def)
+  }
   const veci = veciSPasmamiVykonu(def)
   const zmenene = JSON.stringify(x.vykonNaM3 ?? null) !== JSON.stringify(def.vykonNaM3 ?? null)
   const odosli = async (e: FormEvent<HTMLFormElement>) => {

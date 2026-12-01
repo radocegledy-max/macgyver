@@ -83,7 +83,15 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
   return (
     <div className="grid gap-4" data-rz="formular-spotreby">
       <div className="grid gap-3 sm:grid-cols-2">
-        <VyberPola popis="Počíta sa z" value={kodZakladu(z)} onChange={(e) => zmen(zmenZaklad(s, e.currentTarget.value))} napoveda={ZAKLADY_SPOTREBY.find((x) => x.kod === kodZakladu(z))?.popis} data-rz="zaklad-spotreby">
+        <VyberPola
+          popis="Počíta sa z"
+          value={kodZakladu(z)}
+          onChange={(e) => zmen(zmenZaklad(s, e.currentTarget.value))}
+          napoveda={ZAKLADY_SPOTREBY.find((x) => x.kod === kodZakladu(z))?.popis}
+          // raster (kolo k25) nemá druhé pole vedľa – dlhší názov dostane celý riadok
+          className={z.druh === 'raster' ? 'sm:col-span-2 sm:max-w-md' : undefined}
+          data-rz="zaklad-spotreby"
+        >
           {zaklady.map((x) => (
             <option key={x.kod} value={x.kod}>
               {x.nazov}
@@ -531,7 +539,7 @@ function NasobokCisla({ n, praca, uvod, zmen }: { n: Extract<NasobokSpotreby, { 
           </option>
         ))}
       </VyberPola>
-      <p className="text-sm font-medium text-ink-2 num" data-rz="veta-nasobku-cisla">
+      <p className="text-sm font-bold text-ink num" data-rz="veta-nasobku-cisla">
         {par ? `${uvod} × ${par.nazov.toLowerCase()}${n.jednotka ? ` (${n.jednotka})` : ''}` : 'Práca už toto číslo nemá – vyberte iné alebo násobok odoberte.'}
       </p>
     </div>

@@ -247,8 +247,8 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
         )}
         {((k17 && dlazdiceNaKusy(def).length > 0) || def.zhodyPoctov !== undefined) && <ZhodyPoctovEditor key={JSON.stringify(def.zhodyPoctov ?? [])} def={def} />}
         {/* kolo k25 (R3, R7): cena z cenníka dodávateľa a potrebný výkon na m³ – nastavenia celého konfigurátora */}
-        <CenaZCennikaDodavatela key={`cena:${String(def.cennikAkoNakup)}`} def={def} uloz={uloz} />
-        <PotrebnyVykon key={`vykon:${JSON.stringify(def.vykonNaM3 ?? null)}:${veciSPasmamiVykonu(def).join('|')}`} def={def} uloz={uloz} />
+        <CenaZCennikaDodavatela def={def} uloz={uloz} />
+        <PotrebnyVykon key={`vykon:${veciSPasmamiVykonu(def).join('|')}`} def={def} uloz={uloz} />
 
         {panel?.druh === 'krok' && (
           <PanelKroku
