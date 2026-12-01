@@ -123,7 +123,8 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   await expect(p.riadky).toHaveCount(1)
   await expect(p.spoluSDph).toHaveText(suma(bezOkien.dph.sDph))
   await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(suma(bezOkien.dph.zaklad))
-  await expect(page.getByRole('status').filter({ hasText: '07 Okná je vypnutý – položky ostávajú uložené.' })).toBeVisible()
+  // kolo k24 a-B1: čo sa stalo a o koľko sa zmenila ponuka (tie isté slová ako krok 1)
+  await expect(page.getByRole('status').filter({ hasText: /Konfigurátor Okná nepôjde do ponuky ani PDF \(−[\d\s,]+€\) · položky ostávajú uložené/ })).toBeVisible()
   // riadok zanikol – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
   const vypnute = p.vypnute.getByRole('button', { name: 'Vypnuté konfigurátory (1)' })
   await expect(vypnute).toBeFocused()
@@ -253,7 +254,7 @@ test('kontrola pred odoslaním: každý nález s opravou – splátky, klient a 
   await expect(k.locator('[data-nalez="klient"]')).toContainText('Chýba meno klienta – v PDF bude [KLIENT].')
   await expect(k.locator('[data-nalez="adresa"]')).toContainText('Chýba adresa klienta – v PDF bude [ADRESA].')
   // údaje firmy dopĺňa Admin v Správe – Rozpočtár dostane vetu, nie odkaz
-  await expect(k.locator('[data-nalez="firma"]')).toHaveText('Chýbajú údaje firmy a logo – doplní ich administrátor v Správe.')
+  await expect(k.locator('[data-nalez="firma"]')).toHaveText('Chýbajú údaje firmy a logo – doplní ich správca v Správe.')
   await expect(k.locator('[data-nalez="firma"]').getByRole('link')).toHaveCount(0)
   await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 4\spoložky bez ceny/)
   await expect(k.locator('[data-nalez="okna"]')).toContainText(/07 Okná: Súčet splátok je 90\s%/)
@@ -298,8 +299,10 @@ test('kontrola pred odoslaním v dynamickom konfigurátore: generovaný riadok �
   // s upozornením od začiatku)
   const vzor = await zalozVzorSVolbami(nazovZakazky(ZAKLAD, testInfo))
   await otvorPonuku(page, vzor)
-  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(/01 Stavba – práca: 6\spoložiek bez ceny/)
-  await k.getByRole('button', { name: /^Doplniť – 01 Stavba – práca: 6\spoložiek bez ceny/ }).click()
+  // kolo k24 a-B2: v module s pôvodnými položkami sa nové bez ceny povedia menom zvlášť od pôvodných (6 = 2 + 4)
+  const textVzoru = /01 Stavba – práca: 2\snové bez ceny – Osadenie interiérových dverí, Montáž kovania · 4\spôvodné bez ceny/
+  await expect(k.locator('[data-nalez="stavba-praca"]')).toContainText(textVzoru)
+  await k.getByRole('button', { name: new RegExp(`^Doplniť – ${textVzoru.source}`) }).click()
   await expect(page).toHaveURL(/\/modul\/stavba-praca\?pohlad=tabulka$/)
   // Nákup / MJ v riadku (od 1 024 px), užšie v detaile riadku
   const vzt = await polozkaStavby(vzor, 'Montáž rozvodov - vzduchotechnika', false)
@@ -354,7 +357,7 @@ test('texty ponuky: zbalené; poznámka, termín a splátky konfigurátora – o
   await expect(hlavne).toHaveAttribute('aria-expanded', 'false')
   const obsah = await otvorTextyKonfiguratora(page, '01 Stavba – práca')
   await expect(p.texty).toContainText('Úvod ani záver ponuky nie sú nastavené.')
-  await expect(p.texty).toContainText('Mení ich administrátor v Správe.')
+  await expect(p.texty).toContainText('Mení ich správca v Správe.')
 
   // poznámka: pridať (focus do nej), napísať, opustiť pole
   await obsah.getByRole('button', { name: 'Pridať poznámku' }).click()

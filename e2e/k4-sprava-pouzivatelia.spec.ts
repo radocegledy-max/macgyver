@@ -48,7 +48,9 @@ async function zalozCezUi(page: Page, meno: string, e: string): Promise<string> 
   const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
   await dialog.getByLabel('Meno a priezvisko').fill(meno)
   await dialog.getByLabel('E-mail').fill(e)
-  await expect(dialog.getByLabel('Rola', { exact: true })).toHaveValue('rozpoctar')
+  // rola bez predvoľby (kolo k24 a-C1) – správca ju vyberie
+  await expect(dialog.getByLabel('Rola', { exact: true })).toHaveValue('')
+  await dialog.getByLabel('Rola', { exact: true }).selectOption('rozpoctar')
   await dialog.getByRole('button', { name: 'Založiť používateľa' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(heslo(page)).toBeFocused()
@@ -75,13 +77,15 @@ test.describe('Admin', () => {
     await nove.click()
     const dialog = page.getByRole('dialog', { name: 'Nový používateľ' })
     await expect(dialog.getByLabel('Meno a priezvisko')).toBeFocused()
-    await dialog.getByRole('button', { name: 'Založiť používateľa' }).click()
+    // bez roly je Založiť nečinné (aria-disabled, kolo k24 a-C1) – ťuk naň aj tak ukáže hlášky pri poliach
+    await dialog.getByRole('button', { name: 'Založiť používateľa' }).click({ force: true })
     await expect(dialog.getByLabel('Meno a priezvisko')).toHaveAttribute('aria-invalid', 'true')
     await expect(dialog.getByLabel('Meno a priezvisko')).toBeFocused()
     await expect(dialog.getByLabel('E-mail')).toHaveAccessibleDescription('Zadajte platný e-mail.')
     // existujúci e-mail → hláška servera pri poli E-mail
     await dialog.getByLabel('Meno a priezvisko').fill('E2E Duplicita')
     await dialog.getByLabel('E-mail').fill(POUZIVATELIA_E2E.citatel.email)
+    await dialog.getByLabel('Rola', { exact: true }).selectOption('citatel')
     await dialog.getByRole('button', { name: 'Založiť používateľa' }).click()
     await expect(dialog.getByLabel('E-mail')).toHaveAccessibleDescription('Používateľ s týmto e-mailom už existuje.')
     await page.keyboard.press('Escape')
@@ -90,8 +94,8 @@ test.describe('Admin', () => {
 
     const e = email()
     const docasne = await zalozCezUi(page, 'E2E Nová Kolegyňa', e)
-    await page.getByRole('button', { name: 'Kopírovať' }).click()
-    await expect(page.getByRole('button', { name: 'Skopírované' })).toBeVisible()
+    await page.getByRole('button', { name: 'Kopírovať', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Skopírované', exact: true })).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(docasne)
     await page.getByRole('button', { name: 'Hotovo, heslo som odovzdal' }).click()
     await expect(heslo(page)).toHaveCount(0)
@@ -178,7 +182,7 @@ test.describe('Admin', () => {
     await iny.goto('/zmena-hesla')
     await expect(iny).toHaveURL(/\/prihlasenie/)
     await prihlasenie(iny, e, nove)
-    await expect(iny.getByText('Účet je deaktivovaný. Obráťte sa na administrátora.')).toBeVisible()
+    await expect(iny.getByText('Účet je deaktivovaný. Obráťte sa na správcu.')).toBeVisible()
 
     // aktivácia
     menu = await akcie(page, meno)
@@ -240,7 +244,7 @@ test.describe('Admin', () => {
     // E2E Admin je jediný aktívny admin – ostatné roly sú vypnuté a nápoveda to vysvetlí
     await expect(dialog.getByRole('option', { name: 'Rozpočtár' })).toBeDisabled()
     await expect(dialog.getByRole('option', { name: 'Len na čítanie' })).toBeDisabled()
-    await expect(dialog.getByLabel('Rola', { exact: true })).toHaveAccessibleDescription(/^Jediný aktívny admin si rolu nemôže odobrať/)
+    await expect(dialog.getByLabel('Rola', { exact: true })).toHaveAccessibleDescription(/^Jediný aktívny správca si rolu nemôže odobrať/)
     await expect(dialog.getByRole('button', { name: 'Zmeniť rolu' })).toBeDisabled()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)

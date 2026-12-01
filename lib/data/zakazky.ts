@@ -7,10 +7,11 @@
  * prihlásenie (`vyzadujPouzivatela`) a pri zápise právo upravovať (rola Admin / Rozpočtár); vstup overí Zod.
  * Zápis vráti `Odpoved` (`ok` alebo `{ ok: false, dovod, sprava }` so slovenskou hláškou), nikdy vnútorné detaily.
  */
+import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { z } from '@/lib/zod'
-import { vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
-import { stavZakazky } from '@/lib/db/schema'
+import { stavZakazky, zakazka, zakazkaKlient } from '@/lib/db/schema'
 import { chybaUlozenia, type PrehladHarku, type ProblemImportu } from '@/lib/import'
 import { vypocitajZakazku } from '@/lib/kalkulacia'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B } from '@/lib/subory'
@@ -28,10 +29,12 @@ import {
   zalozZakazkuZoVzoruDb,
 } from './jadro/zakazky'
 import { importujSubor, klientSchema, novaZakazkaSchema, prvaChyba, sumyZVysledku, type VstupNovejZakazky } from './import'
-import { nastavAktivnu, zapis } from './spolocne'
+import { nastavAktivnu, pouzivatelAkcie, zapis } from './spolocne'
 import { firmyNaVyberDb } from './sprava/firmy'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from './odpovede'
 import type { PrehladZakazky, SumyZakazky } from './typy'
+import { zoznamKlientov, type KlientZakazky } from './klienti'
+import { ARCHIVACIA_VZORU, jeVzorFirmy, VZOR_ZAKAZKA_ID } from './vzor'
 
 const zmenyZakazkySchema = z.strictObject({
   nazov: z.string().trim().min(1, { error: 'Zadajte názov zákazky.' }).max(200, { error: 'Názov je príliš dlhý.' }).optional(),
@@ -52,7 +55,8 @@ const zmenyZakazkySchema = z.strictObject({
  * `{ archivovane: true }` = iba archivované zákazky (obnovenie v Prehľade zákaziek).
  */
 export async function zoznamZakaziek({ archivovane = false }: { archivovane?: boolean } = {}): Promise<PrehladZakazky[]> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
   return db().transaction(
     async (tx) => {
       const zakazky = await aktivneZakazky(tx, { archivovane })
@@ -102,6 +106,33 @@ export async function zoznamZakaziek({ archivovane = false }: { archivovane?: bo
   )
 }
 
+/**
+ * Klienti z predošlých zákaziek firmy (kolo k24 a-B6) – našepkávanie v poli Klient: meno, adresa a kontakty, rovnaký
+ * klient raz (`zoznamKlientov`), najnovšia zmena prvá; aj archivované zákazky, bez vzoru firmy. Iba čítanie
+ * (`zakazka_klient`, bez migrácie); smie každý prihlásený.
+ */
+export async function klientiZakaziek(): Promise<KlientZakazky[]> {
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  if (!(await pouzivatelAleboNic())) return []
+  const riadky = await db()
+    .select({
+      meno: zakazkaKlient.meno,
+      adresa: zakazkaKlient.adresa,
+      email: zakazkaKlient.email,
+      telefon: zakazkaKlient.telefon,
+      ico: zakazkaKlient.ico,
+      dic: zakazkaKlient.dic,
+      icDph: zakazkaKlient.icDph,
+      vies: zakazkaKlient.vies,
+    })
+    .from(zakazkaKlient)
+    .innerJoin(zakazka, eq(zakazka.id, zakazkaKlient.zakazkaId))
+    .where(and(ne(zakazka.id, VZOR_ZAKAZKA_ID), sql`btrim(${zakazkaKlient.meno}) <> ''`))
+    .orderBy(desc(zakazka.zmenene))
+    .limit(2_000)
+  return zoznamKlientov(riadky.map((r) => ({ ...r, vies: r.vies ?? null })))
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Aktivovanie
 // ---------------------------------------------------------------------------------------------------------------
@@ -114,7 +145,9 @@ export async function aktivujZakazku(
   zakazkaId: string,
   verziaId: string | null = null,
 ): Promise<Odpoved<{ zakazkaId: string; verziaId: string | null }>> {
-  await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const prihlaseny = await pouzivatelAkcie()
+  if ('ok' in prihlaseny) return prihlaseny
   if (!jeUuid(zakazkaId) || (verziaId !== null && !jeUuid(verziaId))) {
     return chyba('neexistuje', 'Zákazka neexistuje alebo je archivovaná.')
   }
@@ -199,7 +232,8 @@ export async function nahladImportu(formular: FormData): Promise<Odpoved<NahladI
 }
 
 /**
- * Založí zákazku z Excelu (formulár: `subor`, `nazov`, voliteľne `klientMeno`, `klientAdresa`, `firmaId`) a aktivuje ju.
+ * Založí zákazku z Excelu (formulár: `subor`, `nazov`, voliteľne `klientMeno`, `klientAdresa`, `firmaId` a `klientKontakty`
+ * – JSON kontaktov klienta vybraného z predošlých zákaziek, kolo k24 a-B6) a aktivuje ju.
  * Vráti aj problémy importu (rovnaké ako náhľad). Pôvod položiek (hárok, riadok) je v AuditLogu so zdrojom `import`.
  */
 export async function zalozZakazkuZExcelu(
@@ -213,10 +247,16 @@ export async function zalozZakazkuZExcelu(
       return typeof h === 'string' ? h : undefined
     }
     const firmaId = text('firmaId')
+    let kontakty: object = {}
+    try {
+      kontakty = JSON.parse(text('klientKontakty') ?? '{}') as object
+    } catch {
+      return chyba('neplatne', 'Kontakty klienta nie sú platné.')
+    }
     const overeny = novaZakazkaSchema.safeParse({
       nazov: text('nazov') ?? '',
       ...(firmaId ? { firmaId } : {}),
-      klient: { meno: text('klientMeno') ?? '', adresa: text('klientAdresa') ?? '' },
+      klient: { ...kontakty, meno: text('klientMeno') ?? '', adresa: text('klientAdresa') ?? '' },
     })
     if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
     let vysledok
@@ -256,26 +296,28 @@ export async function upravZakazku(
     const overeny = zmenyZakazkySchema.safeParse(zmeny)
     if (!overeny.success) return chyba('neplatne', prvaChyba(overeny.error))
     if (overeny.data.aiPovolene !== undefined && pouzivatel.rola !== 'admin') {
-      return chyba('pristup', 'AI pre zákazku zapína a vypína iba administrátor.')
+      return chyba('pristup', 'AI pre zákazku zapína a vypína iba správca.')
     }
     const { zakazka } = await db().transaction((tx) => upravZakazkuDb(tx, zakazkaId, overeny.data, ktoId, ocakavanaVerzia))
     return { ok: true, verziaRiadku: zakazka.verziaRiadku, firmaId: zakazka.firmaId, cislo: zakazka.cislo }
   })
 }
 
-/** Archivuje zákazku (zmizne z prehľadu, dáta ostanú). */
+/** Archivuje zákazku (zmizne z prehľadu, dáta ostanú). Vzor firmy iba správca (kolo k24 a-A2). */
 export async function archivujZakazku(zakazkaId: string): Promise<Odpoved> {
-  return zapis('archivujZakazku', async (ktoId) => {
+  return zapis('archivujZakazku', async (ktoId, pouzivatel) => {
     if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
+    if (jeVzorFirmy(zakazkaId) && pouzivatel.rola !== 'admin') return chyba('pristup', ARCHIVACIA_VZORU)
     await db().transaction((tx) => archivujZakazkuDb(tx, zakazkaId, ktoId, true))
     return { ok: true }
   })
 }
 
-/** Vráti archivovanú zákazku do prehľadu. */
+/** Vráti archivovanú zákazku do prehľadu. Vzor firmy iba správca (kolo k24 a-A2). */
 export async function obnovZakazku(zakazkaId: string): Promise<Odpoved> {
-  return zapis('obnovZakazku', async (ktoId) => {
+  return zapis('obnovZakazku', async (ktoId, pouzivatel) => {
     if (!jeUuid(zakazkaId)) return chyba('neexistuje', 'Zákazka neexistuje.')
+    if (jeVzorFirmy(zakazkaId) && pouzivatel.rola !== 'admin') return chyba('pristup', ARCHIVACIA_VZORU)
     await db().transaction((tx) => archivujZakazkuDb(tx, zakazkaId, ktoId, false))
     return { ok: true }
   })

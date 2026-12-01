@@ -13,6 +13,7 @@ import { aktivneDlazdice, modulyVazieb, najdiDlazdicu, obsahDefinicie, pridajZoS
 import { modulyNaCitanie, zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { DefiniciaKonfiguratora, Dlazdica, KonfigModulu, NavrhMnozstva, Rozmiestnenie, RychlyStart, SnimkaCeny, Uuid, VyskytStartu, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, konfigModulu } from '@/lib/konfigurator/dynamicky/akcie'
+import { podobaKonfiguratora, vPodobe } from '@/lib/konfigurator/dynamicky/podoba'
 import { vetaBezPrepojenia } from '@/lib/konfigurator/dynamicky/prace'
 import { doplnZavisle, operacieKonfiguratora, type Definicie } from '@/lib/konfigurator/dynamicky/zosuladenie'
 import type { Operacia } from '@/lib/operacie'
@@ -266,10 +267,15 @@ function polozkyKroku(krok: Extract<KrokSkriptu, { druh: 'polozky' }>, k: Kontex
   }))
 }
 
-/** Definícia, ktorou sa riadia voľby konfigurátora: pripnutá revízia zákazky, inak aktívna. */
+/**
+ * Definícia, ktorou sa riadia voľby konfigurátora: pripnutá revízia zákazky, inak aktívna. Konfigurátor bez obsahu
+ * z dlaždíc berie najnovšiu aktívnu podobu – to isté pravidlo ako obrazovka (`podobaKonfiguratora`, kolo k24 R8, fáza C;
+ * skript beží iba v upraviteľnej verzii).
+ */
 function definiciaModulu(r: Rozpocet, modul: string, k: KontextSpustenia): { id: Uuid; definicia: DefiniciaKonfiguratora } | null {
   const m = r.moduly.find((x) => x.kod === modul)
-  const id = m?.konfig?.definiciaId ?? k.aktivneDefinicie[modul] ?? null
+  const aktivna = k.aktivneDefinicie[modul]
+  const id = m?.konfig ? podobaKonfiguratora(m.konfig, m.konfig.definiciaId, aktivna, true, k.definicie) : (aktivna ?? null)
   const definicia = id ? k.definicie[id] : undefined
   return id && definicia ? { id, definicia } : null
 }
@@ -297,7 +303,7 @@ function rychlyStartKroku(p: Priebeh, krok: Extract<KrokSkriptu, { druh: 'rychly
   }
   const m = p.r.moduly.find((x) => x.kod === krok.modul)
   if (!m) return
-  const konfig: KonfigModulu = konfigModulu(m, def.id)
+  const konfig: KonfigModulu = vPodobe(konfigModulu(m, def.id), def.id)
   // kolo k22 (A1): kusy vecí podľa miest z pôvodnej zákazky (skript spred k22 – podľa návrhu dlaždice)
   if (krok.start.druh === 'vyskyty') vyskyty = vyskytyPodlaMiest(p, krok.modul, krok.start, def.definicia, konfig)
   // materiál z prác (02): práce zdrojov v priebežnom stave skriptu (01 pred 02 – poradie konfigurátorov)

@@ -15,6 +15,7 @@ Interná aplikácia, ktorá nahrádza Excel rozpočet firmy na rekonštrukcie a 
 | `docs/KONFIGURATOR-ZDRAVOTECHNIKA.md` | **návrh a stav konfigurátora 03 Zdravotechnika** (veci po miestnostiach: kusy, „Inde“, riadky montáže, prepis ceny podľa položky, odporúčanie z iného konfigurátora, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-ELEKTROINSTALACIA.md` | **návrh a stav konfigurátora 04 Elektroinštalácia** (mriežka miestnosti × veci, zvyčajné počty, číslo pravidla v zákazke, deliteľ, zlúčené riadky, predaj podľa cenníka s vlastnou prirážkou položky – migrácia 0017; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
 | `docs/KONFIGURATOR-PODLAHA.md` | **návrh a stav konfigurátora 05 Podlaha** (karty výrobkov z cenníka, rezerva výskytu, podložka v baleniach, lišty z obvodu, prepojenie na pokládku v 01, údaje výrobku do ponuky, Správa, agent; §10.1 rozhodnutia, §11 odchýlky pri stavbe) |
+| `docs/KOLO-K24.md` | **kolo k24**: šiesty prechod očami – nový človek a správca do hĺbky (36 nálezov, §4): koniec prihlásenia nestratí prácu (server action nepresmeruje, stav `neprihlaseny`, prihlásenie v novej karte), vzor firmy, adresa pri dočasnom hesle, našepkávanie klienta, „správca“; dve kúpeľne („Pridať to isté aj do …“), oznam vypnutia so sumou, dlaždica medzi pôvodnými, druh vlastnej miestnosti, pás miestností pri 390, voľná zhoda podľa dĺžky, prázdny konfigurátor = najnovšia podoba; editor bez predvolieb, položka iného konfigurátora s cenou „tu“; sekcie, Zvyklosti bez položiek dlaždíc, import s „09“ a budúcou cenou, údaje firmy „koho sa týka“ + Vrátiť, logo WebP; §3 odchýlky B1 – B4, §5 fáza C (stráž v každej server action – test a živá skúška) |
 | `docs/KOLO-K23.md` | **kolo k23**: piaty prechod očami mimo stola a za správcu (35 nálezov, §4) – bez signálu (samo-uloženie, stav pri lište), dvaja naraz (čerstvý stav, konflikt ako oznam, „upravoval aj“, „Otvoriť verziu N“), rozmer v cm, náhľad ako papier, „vypnutý“; súvislosť a zvyklosť pridajú vec tam, kde vznikla, vlastná položka zo súvislosti, jeden beh agenta naraz; súčasti s podmienkou, plochy v inom konfigurátore, ceny v zákazke („Načítať všetky“), prenesenie DPH v Kontrole; Správa – import voči dnešnej cene, Vrátiť ceny a importu, premenovanie sekcie v definícii, parameter bez účinku; §3 odchýlky B1 – B4, §5 fáza C |
 | `docs/KOLO-K22.md` | **kolo k22**: štvrtý prechod očami (celá zákazka od nuly – 23 nálezov, §4); skript v inej zákazke s kusmi po miestnostiach (pole `miesta`), „pridaj“ pripočíta, skript zo zvyklosti a dlaždice, vypni otvorený konfigurátor, slovosled; editor bez predvoleného textu a predoznačenia (názov riadku za dlaždicou, `bezPredvolenej`), Zvyčajné počty ľudsky, cenník pri 390, rozpis nákladu AI; najnovšia verzia zo zoznamu a pás „Otvoriť verziu 2“, termín ako v PDF, čísla 01 – 18 a „6. zo 17“, porovnanie pri 390, jedno meno súboru; ručná miestnosť iba pri výbere do izieb, kam vec išla, kontrola prívodu a podhľadu klimatizácie; §3 odchýlky B1 – B4, §5 fáza C |
 | `docs/KOLO-K21.md` | **kolo k21**: tretí prechod očami (Správa do hĺbky – 30 nálezov, §4) a nestály test histórie (príčina v ráme – kontexty po hydratácii); editor konfigurátora (otázka pri „Upraviť v cenníku“, vety o dopade na rýchle štarty), Sekcie ponuky a bez Zostáv, kód šablóny miestnosti z názvu, premenovanie v importe, História zmien s rozdielom, ručná miestnosť v štarte, Čitateľ; §3 odchýlky balíkov T, B1 – B3, §5 fáza C |
@@ -115,6 +116,17 @@ components/     ui (prvky) · ram (bočný panel, mobilná lišta so zásuvkou, 
                   `modul/dynamicky/PasPlochInde.tsx` (karty iného konfigurátora bez plôch, „Otvoriť konfigurátor …“ na krok);
                   `sprava/cennik/formular.ts` – `vetaRozpracovanych`, `textVratenia`, `textBezZmeny`; `sprava/ciselniky/sekcie.ts`
                   – `vetaPremenovaniaSekcie`; `sprava/konfiguratory/definicia/ikony.ts` – `nazovIkony`
+                · k24: rám `RamProvider({ email, vzor })` (`useEmailRamu`, `useVzorRamu` – pás vzoru firmy v `HlavickaRamu`
+                  každej obrazovky VZOR-u), zásuvka pod 1 024 px bez pevnej výšky, ☰ „Otvoriť menu“; `zakazky/PoleKlienta.tsx`
+                  (našepkávanie klientov z predošlých zákaziek – Nová zákazka, Údaje zákazky); `ucet/PrihlasenyVNovejKarte.tsx`
+                  („Ste prihlásený – vráťte sa do pôvodnej karty …“); `ui/RiadokStavu` – `Hlasenie.dalsia` (druhý čin oznamu
+                  pred Vrátiť); `modul/dynamicky/KontextDynamicky` – `MoznostiZmeny.cin`; `ponuka/KontrolaPonuky` – `druhy`,
+                  `onDruh` (tichý bod „Kúpeľňa 2 a WC 2 nemajú to, čo …“); `miestnosti` – voľba druhu vlastnej miestnosti
+                  (`druhyMiestnosti`, `zmenaDruhu`), zbalený `PasMiestnosti` pod 768 px; `modul/dynamicky/PasPrepojenia` – pod
+                  768 px `PasPrepojeniaPohlad.kratko` (fáza C); `agent` – `VysledokAgenta.cin` („Pridať to isté“ po štarte
+                  frázou – fáza C); `sprava/ciselniky/EditorRiadku` – `bezZmazania`; `sprava/firmy/texty.ts` – `textUlozeniaFirmy`,
+                  `TEXT_VRATENIA_FIRMY`; `sprava/agent/texty.ts` – `vetaPoloziekDlazdic`; `sprava/cennik/formular.ts` –
+                  `vetaBuducejCeny`
 lib/kalkulacia  čistý výpočtový engine (decimal.js), format.ts (sk-SK); konfigurator/ = generátor riadkov
                 z volieb, miestnosti, ceny, odhady (100 % pokrytie); `zaokruhlenieSuctu` = riadok „Zaokrúhlenie“
                 na obrazovke Ponuka (súčet z enginu mínus sumy na centy – kolo k19 B1); `odhad.ts` = odhad sumy
@@ -127,13 +139,26 @@ lib/store       stav zákazky na klientovi + história (Vrátiť zmenu, Ctrl Z);
                 znacka, kto)` = čerstvý stav tej istej verzie (iba keď nič nečaká a od žiadosti sa nič nezmenilo; kroky Vrátiť
                 nad entitou, ktorú zmenil iný, zahodí a povie to), `Ukladanie.zmeny` („Neuložené (N)“); hláška obchodu
                 (aj konflikt) zanikne pri ďalšej zmene; Vrátiť / Znova po konflikte „Vrátiť sa nedalo: …“ – oznamy obrazoviek
-                s Vrátiť idú cez `spat()` (nikdy vlastná spätná operácia), konflikt povie „… spravte ju znova“
+                s Vrátiť idú cez `spat()` (nikdy vlastná spätná operácia), konflikt povie „… spravte ju znova“. Kolo k24:
+                `StavUkladania` `neprihlaseny` (dávka ostane prvá vo fronte, ďalšie sa hromadia, pri lište „Prihlásenie
+                skončilo – zmeny sa neuložili · Prihlásiť sa“ – `StavPriListe.prihlasit`)
+lib/auth        stráže `straz.ts` – **server action nikdy nepresmeruje** (k24 a-A3): `vyzadujPouzivatela` v nej vyhodí
+                `ChybaPrihlasenia`, `pouzivatelAleboNic` vráti `null` (zoznam / detail vráti prázdny výsledok), reláciu
+                overí najprv v DB; `cesty.ts` – `adresaPrihlasenia(…, { koniec })`, `adresaPrihlaseniaVNovejKarte`,
+                `parametrePrihlasenia`, `adresaAplikacie`; `hlasky.ts` – `KONIEC_PRIHLASENIA`
 lib/data        server actions a čítanie DB; k23: `pritomnost.ts` – `nacitajStavZakazky` (čerstvý stav a kto zákazku
                 pred chvíľou upravoval – `jadro/pritomnost.ts` z AuditLogu, 15 minút), `konfigurator.ts` – `cenyCennikaZakazky`
                 (dnešné ceny konfigurátorov rozpracovanej verzie pre bod cien), `sprava/vratenie.ts` – „Vrátiť“ zmeny cenníka
                 (cena, prirážka, import) podľa dávky = čas transakcie admina v AuditLogu (bez migrácie; nové položky zmaže,
                 použitú v zákazke archivuje), `rozpracovaneZakazkyDb` („koho sa týka“, bez vzoru); `jadro/ukladanie.ts` –
-                pole generovaného riadku bez zmeny na presnosť Histórie sa do AuditLogu nezapíše (b-C3)
+                pole generovaného riadku bez zmeny na presnosť Histórie sa do AuditLogu nezapíše (b-C3); k24: `spolocne.ts` –
+                `pouzivatelAkcie` (prihlásenie skončilo → odpoveď „Prihlásenie skončilo – prihláste sa znova.“; volajú ho
+                `zapis`, `akciaAdmina` a pomocníci Správy a agenta), `vzor.ts` (`VZOR_ZAKAZKA_ID`, `jeVzorFirmy`,
+                `STITOK_VZORU`, `VETA_VZORU` – bez závislostí, číta ho aj prehliadač), `klienti.ts` (`zoznamKlientov`,
+                `navrhyKlientov`, `vetaPrevzatychKontaktov`), `zakazky.ts` – `klientiZakaziek`; `sprava/pouzitie-sekcie.ts`
+                (kto posiela riadky do sekcie – nezmazateľná sekcia, veta deaktivácie), `sprava/podoba-zakaziek.ts`
+                (`zakazkyNaStarejPodobeDb`), `sprava/vratenie.ts` – `rozpracovaneZakazkyFirmyDb`, `sprava/import.ts` –
+                konfigurátor číslom („09“), aliasy dodávateľa, `RiadokImportuNovy.buduca`
 lib/db          schéma Drizzle, dotazy, migrácie (lib/data/sprava/definicie.ts – `castDoAuditu`: zápis poradia a kroku
                 do AuditLogu nesie od k21 aj názvy krokov, štartov a dlaždíc; porovnanie častí ich neráta)
 lib/operacie    Zod schémy operácií + ich aplikovanie (zdieľa klient, server, AI)
@@ -184,7 +209,13 @@ lib/konfigurator sekcie a riadky skladania, skoky na položku; dynamicky/ = defi
                 do všetkých konfigurátorov jednou dávkou, čo sa zmení povie engine pred a po), `maInuCenu`; `dynamicky/
                 plochy-inde.ts` – `operaciePreviazania` (karty iného konfigurátora z plôch práce sa po „Začať odznova“ / štarte
                 naviažu na nový výskyt v tých istých miestnostiach), `bezPlochInde`, `dovetokPlochInde`; `dynamicky/pohlad.ts`
-                – `stitokZdroja` („v cenníku už …“), `vyberyVzniku` (pás novej miestnosti iba pri naozaj pridanej)
+                – `stitokZdroja` („v cenníku už …“), `vyberyVzniku` (pás novej miestnosti iba pri naozaj pridanej); kolo k24:
+                `dynamicky/druh.ts` – `chybajuceVDruhu`, `pridajToIste`, `vetaRovnakehoDruhu`, `tlacidloDruhu`, `oznamDruhu`
+                (miestnosti rovnakého druhu bez vecí prvej – karta, oznam, Kontrola, panel); `dynamicky/podoba.ts` –
+                `maObsahZDlazdic` (**jediný zdroj** „obsahu z dlaždíc“ pre obrazovku, strážcu, editor aj skript agenta),
+                `bezObsahuZDlazdic`, `podobaKonfiguratora`, `vPodobe` (prázdny konfigurátor = najnovšia podoba, R8);
+                `dynamicky/katalogy.ts` – `katalogyDlazdic`; `dynamicky/pohlad.ts` – `oznamZapnutiaDlazdice` („… teraz je
+                v ponuke dvakrát“), `PasPrepojeniaPohlad.kratko` / `MAX_MIEN_PASU` (fáza C)
 lib/sprava      server actions Správy (k23: `vratZmenuCennika(davka)` – „Vrátiť“ pri cene, prirážke a importe; import
                 porovnáva s dnešnou cenou, starší export nahradí dnešnú; náhľad ukáže predaj pred a po); definicia/ = čisté úpravy definície pre editor Dlaždíc a volieb (k17.ts – polia
                 kola k17, ukáže ich iba definícia, ktorá ich má – `maPoliaK17`; k21: `starty.ts` – `dopadZmenyNaStarty`,
@@ -193,7 +224,12 @@ lib/sprava      server actions Správy (k23: `vratZmenuCennika(davka)` – „Vr
                 diakritiky, najviac 20 znakov, pri zhode „-2“; vytvára ho server, pole Kód vo formulári nie je), `jeKodZNazvu`;
                 k23: `definicia/ucinok.ts` – `parametreBezUcinku` (parameter, ktorý účinok mal a stratil – veta v pätke editora),
                 `definicia/upravy.ts` – `premenujSekciu` (premenovanie sekcie aj v aktívnej definícii – nová revízia, staré
-                zákazky na starej), `definicia/texty.ts` – `textPredvolenej`, `ukazkaTlacidlaNavrhu`
+                zákazky na starej), `definicia/texty.ts` – `textPredvolenej`, `ukazkaTlacidlaNavrhu`; k24 (R7 – editor nič
+                nepredoznačí): `definicia/podoba.ts` – `vetaStarejPodoby` (+ server action `zakazkyNaStarejPodobe`),
+                `definicia/hladanie.ts` – položka iného konfigurátora s cenou „tu“ (`popisVysledku`, `zoradVysledky`),
+                `definicia/veliciny.ts` (nová veličina prázdna, `vetaRovnakejVeliciny`), `definicia/k17.ts` –
+                `prazdnePrepojenie`, `vetaIdeZaVyberom`, `definicia/upravy.ts` – `premenujSucast`, `nazovRiadkuIdeZaSucastou`,
+                `definicia/nahlad.ts` – `predpokladyStartu`, `definicia/chyby.ts` – vety povinných názvov
 lib/ai          Claude API, nástroje, prompty; suvislosti.ts – spúšťač pravidla bez množstva alebo s množstvom 0
                 súvislosť nespustí (kolo k19 C9), `POTREBY_POZNAMOK` (k22 – prívod, podhľad); naklad.ts – `rozpisNakladu`,
                 `nazovUcelu`, `NAZVY_UCELOV` (rozpis nákladu podľa `ai_spotreba.ucel`, časti dajú presne celok – k22);
@@ -239,7 +275,10 @@ lib/agent       agent: kroky skriptu (zod), rozpoznanie príkazu bez AI (prikaz.
                 (`otvorit` z `poznamky.ts` – jeden tvar pre všetky odkazy do iného konfigurátora); `beh.ts` – `strazBehu`
                 (jeden beh príkazu naraz, pole po zmene zákazky prázdne); „zmeň … na …“ nevezme dlaždicu bez parametra
                 s voľbami; `HodnotaAgenta.vykonajZmenu` (zmena z časti panela s vetou a Vrátiť); `zvycajne.ts` – riadok s
-                úvodzovkami ako Správa → Zvyklosti
+                úvodzovkami ako Správa → Zvyklosti. Kolo k24: `sucasti.ts` – `sucastiDlazdic`, `vetaSucasti` („Penetrácia je
+                v dlaždici … – zmeníte ju tam.“ + Otvoriť), voľná zhoda iba pri rozdiele dĺžky najviac 2 (`zhodaVolnejsia`);
+                `zvyklosti.ts` – `katalogyDlazdicDefinicie` (návrh skriptu bez položiek dlaždíc); skript na serveri berie
+                pri prázdnom konfigurátore najnovšiu podobu (fáza C)
 lib/import      importér Excelu a seed; k20: pevná cena z opravy vzorca zaokrúhlená na presnosť ceny MJ, kontrola pred
                 založením `chybaUlozenia` (`ulozenie.ts` – číslo, ktoré DB neuloží bez straty presnosti, ľudskou vetou
                 s hárkom a riadkom)
@@ -247,6 +286,8 @@ lib/export      PDF a XLSX; `subor.ts` – jedno meno súboru verzie „Ponuka-<
                 „Rozpocet-<názov zákazky>-v<N>.xlsx“ (Ponuka, Vydané ponuky aj zoznam verzií; číslo ponuky je iba v PDF – k22 C11)
 lib/klient      objekt ponuky pre klienta (bez interných údajov); hlavička z firmy zákazky
 lib/firmy       firmy, ktoré vystavujú ponuku: typy, vstupy (zod), výber firmy pre zákazku
+lib/nastavenia  k24: `logo.ts` – logo WebP (aj SVG) prevedie Chromium (`vykresliPng`, ten istý prehliadač ako PDF) na PNG
+                v rámci 1 200 × 400 px; `formaty-loga.ts` – `FORMATY_LOGA`
 lib/vies        overenie IČ DPH vo VIES: normalizácia a tvar, služba (iba server, mock VIES_MOCK_SUBOR), server
                 action overIcDph s obmedzením počtu volaní, texty výsledku
 public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
@@ -261,6 +302,12 @@ public/assets   ikony/ikona-NN.webp (01–18, ilustrácie dlaždíc)
 - Definície konfigurátorov 06 – 18 sú čisté dáta v `lib/data/jadro/definicie/<modul>.ts` (nad `OdkazyNaplnenia`, vzor výrobkov `vyrobky.ts`); plnia sa z **registra naplnení** `lib/data/jadro/naplnenie/register.ts` – jeden súbor na modul (`naplnenie/<modul>.ts`), spoločný pomocník `naplnenie/pomocnik.ts` (dvojprechod: definície všetkých modulov behu, potom overenie so zdrojmi; nové položky s cenou „príklad“ alebo cenou firmy, vlastné prirážky iba pri `predajZCennika`, značky šablón, revízia 1). Plní sa iba modul bez akejkoľvek revízie; chybná definícia zastaví celé naplnenie. Nový konfigurátor = nový súbor + jeden riadok registra, `definicie-seed.ts` (01 – 05) sa nemení.
 - Test, ktorý berie konfigurátor 06 – 18 ako tabuľkový (starý generický konfigurátor), si definíciu zruší: DB `bezDefinicie(db, [kod])` (`lib/db/testy/bez-definicie.ts`), E2E `modulyBezDefinicie([kod])` pre celý súbor (`e2e/priprava/bez-definicie.ts`; globálna príprava E2E ukazovatele po teste vráti). Počty položiek cenníka a definícií v testoch 01 – 05 odrátajú prírastky registra (`polozkyZNaplnenia`, `KODY_REGISTRA`, `bezRegistra`).
 - Vlastnú prirážku položky cenníka (`katalog_polozka.vlastna_prirazka`) berie iba konfigurátor, ktorého aktívna definícia má `predajZCennika` (dnes 04, 05 a všetky 06 – 18); ostatné rátajú predaj ako nákup × prirážka konfigurátora a `predaj_mj` je pre ne iba história. Pri zlúčených riadkoch (`zlucitRiadky`) sa sumy vecí, krokov a odhady rátajú z častí (`castiRiadkov`), nie z riadkov podľa kľúča výskytu.
+- **Server action nepresmeruje a stráž je povinná v každej akcii** (kolo k24 a-A3): proxy pustí POST s `Next-Action` bez
+  cookie ďalej, kontrolu drží iba stráž. Každá exportovaná funkcia v súbore so `'use server'` začína stražou (`zapis`,
+  `akciaAdmina`, `zapisSpravy` / `citanieSpravy` …, `pouzivatelAkcie`, `pouzivatelAleboNic`, `ziskajPouzivatela`) skôr,
+  než siahne do DB, a pri skončenom prihlásení vráti odpoveď („Prihlásenie skončilo – prihláste sa znova.“, `neprihlaseny`,
+  prázdny výsledok) – nikdy výnimku (HTTP 500) ani `redirect`. Stráži to DB test `lib/auth/server-akcie.db.test.ts`
+  (prejde všetky moduly so `'use server'` aj nové).
 - Každá zmena dát je **operácia** z `lib/operacie` (ručná úprava, Späť, AI návrh aj plán sprievodcu). Na serveri sa ukladá v jednej transakcii s kontrolou verzie riadku a zápisom do AuditLogu (zdroj „ručne“ alebo „AI“).
 - Nákupné ceny, prirážky a zisk sa do náhľadu pre klienta ani do PDF nedostanú: tie sa vykresľujú z objektu, ktorý tieto polia vôbec nemá (zostavuje ho server).
 - Vzhľad je podľa Vzhľadu B a jeho predlohy (`smer-b.png`), texty a postup podľa Konceptu 3: jedna úloha a najviac jedno hlavné tlačidlo na obrazovke, tmavý bočný panel ako jediná navigácia, obsah na `#F6F7FB` v bielych boxoch s rámikom 1 px a polomerom 12 px, tabuľky s hlavičkou a číslami vpravo, jedno písmo (Manrope), akcent `#5B5BF0`, tieň iba pri dialógu, paneli a ponuke, žiadne farby skupín. Prvky ber z `components/ui` (Button, Tabulka, Zalozky, Zaskrtnutie, PoleMnozstva, TichyBlok, HlavickaObrazovky, Dialog – aj `vzhlad="harok"` (na mobile od spodu), Pole, Rozbalenie, PonukaAkcii, Volba (rádio ako čip vo `fieldset`), Prepinac (`role="switch"`), CisloNazivo (číslo, ktoré platí počas písania), useZvyraznenie …) a rám z `components/ram` (Stranka, SpodnaLista); čo chýba, poskladaj z nich a z tokenov v `app/globals.css` – vlastné farby ani tiene nepíš.

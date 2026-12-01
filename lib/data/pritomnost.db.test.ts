@@ -130,6 +130,9 @@ describe('nacitajStavZakazky – stav zákazky pre rám', () => {
     const ina = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'Iná' }, eva.id))
     cookiesAplikacie().set(COOKIE_AKTIVNEJ, ina.zakazkaId)
     expect((await nacitajStavZakazky(verziaId))?.aktivnaVerziaId).toBeNull()
+    // prihlásenie skončilo (kolo k24 a-A3): nič, žiadne presmerovanie – neuložené zmeny v prehliadači ostanú
+    prihlasenyAko(null)
+    expect(await nacitajStavZakazky(verziaId, { sObsahom: true })).toBeNull()
   })
 
   it('odoslaná verzia a novšia: kto odoslal, kto vytvoril novšiu, stránka by otvorila novšiu; voľba verzie ju pripne', async () => {

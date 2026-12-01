@@ -486,6 +486,80 @@ Konfigurátory → 01 → Sekcie ponuky – prečítať vetu o premenovaní, **n
 – pravidlá „K „A“ zvyčajne aj „B““ a v Skladaní riadok „K „A“ zvyčajne pridávate „B“ (…)“; obnoviť Skladanie a Ponuku
 (Ctrl R) – nič dvakrát, konzola bez chýb.
 
+**Kolo k24 (šiesty prechod očami – nový človek a správca do hĺbky, `docs/KOLO-K24.md`):** **bez migrácie** (posledná
+ostáva 0017), bez novej premennej v `.env`, bez novej závislosti a **bez naplnenia Správy** – `db:napln-spravu` nad
+naplnenou databázou hlási „Nič nebolo treba doplniť.“ (overené fázou C nad testovacou databázou po celej sade E2E).
+Schéma (`lib/db`), `lib/kalkulacia`, schéma definície (`lib/konfigurator/dynamicky/definicia.ts`) a tvar krokov skriptu
+(`lib/agent/kroky.ts`) sa **nezmenili** (diff voči 95d9472 je v nich prázdny); v `lib/operacie` pribudol iba dôvod
+odpovede uloženia `neprihlaseny` (`lib/operacie/protokol.ts` – odpoveď servera, do DB sa nezapisuje). PDF a XLSX 01 – 18
+sa nemenia (snímky výstupu a zlaté sady bez úpravy očakávaní). Zápisy, ktoré k24 robí inak než 95d9472:
+- **druh vlastnej miestnosti** (Výmery – „Ako s ňou majú počítať štarty?“): `miestnost.znacky` dostane značky zo šablón
+  miestností (napr. `["izba","spalna"]`) – to isté pole a tie isté hodnoty, aké má miestnosť zo šablóny;
+- **prázdny konfigurátor rozpracovanej zákazky** (aj po „Začať odznova“ a pri skripte agenta) uloží pri prvej zmene
+  **najnovšiu aktívnu revíziu definície** (`modul.definicia_id`) – rozpracovaná zákazka s obsahom a odoslaná verzia
+  ostávajú na svojej;
+- **nové definície z editora** (krok, dlaždica, súčasť bez predvoleného názvu) sa uložia až s názvami, ktoré správca
+  napísal; id kroku a dlaždice je technické (`k`, `d`, `k2` …) a spĺňa doterajší tvar id – schéma definície sa nemení;
+- **Vrátiť pri údajoch firmy** uloží predošlé údaje tou istou akciou a operáciou AuditLogu (`firma.udaje`) ako „Uložiť“;
+- **logo WebP** sa uloží ako **PNG** (prevod v Chromiu – ten istý prehliadač a `PLAYWRIGHT_BROWSERS_PATH` ako PDF
+  ponuky, systemd jednotka `macguyver@.service` ho nastavuje);
+- sekciu, do ktorej posiela riadky dlaždica aktívnej definície, už nejde zmazať (server ju odmietne) – nič nové sa
+  neukladá; Zvyklosti vyradia z návrhov skriptov položky dlaždíc (tie isté tabuľky, menej návrhov);
+- koniec prihlásenia: server action nepresmeruje ani nevyhodí výnimku – uloženie vráti `neprihlaseny`, ostatné akcie
+  vetu „Prihlásenie skončilo – prihláste sa znova.“ alebo prázdny výsledok; zmeny čakajú v prehliadači (nič sa
+  neuloží, kým sa človek neprihlási).
+
+Čo uvidí používateľ po nasadení:
+- Účet a zákazky: rola „Správca“ (nikde „Admin“), nový používateľ bez predvolenej roly, blok s dočasným heslom
+  s adresou aplikácie a „Kopírovať prihlásenie“, vynútená zmena hesla vysvetlí dočasné heslo a potvrdí ho; VZOR
+  v zozname so štítkom „vzor firmy“ a tichým pásom „Toto je vzor firmy – …“ v každej obrazovke vzoru (archivovať
+  a obnoviť ho smie iba správca); našepkávanie klienta z predošlých zákaziek (Nová zákazka, Údaje zákazky); ☰ „Otvoriť
+  menu“ a zásuvka pod 1 024 px bez „a ďalších N“; koniec prihlásenia pri lište „Prihlásenie skončilo – zmeny sa
+  neuložili · Prihlásiť sa“ (prihlásenie v novej karte, po návrate sa zmeny uložia).
+- Skladanie: „Kúpeľňa 2 a WC 2 nedostanú nič …“ a „Pridať to isté aj do miestností …“ (oznam, Kontrola, panel Agent),
+  oznam vypnutia / zapnutia konfigurátora so sumou („(−8 893,59 €)“) v kroku 1 aj Ponuke, dlaždica medzi pôvodnými
+  položkami („… teraz je v ponuke dvakrát“) a Kontrola „N nové bez ceny … · M pôvodných bez ceny“, druh vlastnej
+  miestnosti vo Výmerách, pás miestností pod 768 px v jednom riadku, nadpis „Aké sú miestnosti a výmery?“, v 05 pod
+  768 px pás prepojenia s počtom miestností; „zmeň penetráciu …“ povie, v ktorej dlaždici je.
+- Správa: editor bez predvolieb (názvy povinné, návrh z iného konfigurátora a miesto prvého kusu bez predvoľby), po
+  uložení veta, ktoré zákazky si nechajú starú podobu; položka iného konfigurátora s cenou „tu“; predpoklady štartov
+  pod štartom; sekcia používaná dlaždicou sa nezmaže (veta a „Otvoriť Dlaždice a voľby“), deaktivácia povie pravdu;
+  import s „09“, aliasmi dodávateľa a budúcou cenou; údaje firmy povedia, pre ktoré rozpracované zákazky platia, a majú
+  Vrátiť; logo aj WebP.
+
+**Po nasadení raz:** Správa → Agent → Zvyklosti → **„Prepočítať“** – čakajúce návrhy skriptov spred k24 zložené
+z položiek dlaždíc zmiznú až pri prepočte (alebo pri ďalšom odoslaní ponuky); dovtedy majú na karte vetu „Tieto
+položky dávajú dlaždice …“.
+
+**Návrat na vydanie pred k24 (`20261201-002204-95d9472`):** meno priečinka vydania vždy over `ls /srv/macguyver/releases`
+a potom `scripts/navrat.sh 20261201-002204-95d9472` **bez obnovy databázy a bez SQL** – k24 nemá migráciu ani nové polia
+volieb, definícií, krokov skriptu či operácií. Staré vydanie prečíta aj to, čo zapíše k24 (overené porovnaním kódu dát,
+schém a operácií medzi 95d9472 a k24; staré vydanie nad novými dátami spustené nebolo):
+- `miestnost.znacky` vlastnej miestnosti sú značky zo šablón – 95d9472 ju berie ako miestnosť toho druhu (štart ju
+  zoberie), voľbu druhu iba neukáže;
+- konfigurátor na novšej revízii je bežný konfigurátor na aktívnej revízii; 95d9472 ho z nej už nepresunie (strážca),
+  nič netreba vracať;
+- nové definície sú bežné definície (schéma bez zmeny), id `k` / `d` spĺňajú tvar id;
+- Vrátiť údajov firmy je záznam `firma.udaje` (História zmien ho ukáže ako každé uloženie údajov);
+- logo prevedené z WebP je PNG;
+- dôvod `neprihlaseny` sa nikam neukladá (staré vydanie ho nikdy nevráti; prehliadač po návrate dostane nový kód).
+Návratom zmiznú iba činy k24 (Pridať to isté, druh miestnosti, Vrátiť pri firme, našepkávanie …) a stráž pred
+zmazaním sekcie; dáta ostanú. Pozor: staré vydanie pri skončenom prihlásení server action znova presmeruje (neuložené
+zmeny v prehliadači sa stratia – správanie k23).
+
+Čo overiť po nasadení: v logu nasadenia „Nič nebolo treba doplniť.“ a žiadna migrácia; prihlásiť sa ako správca –
+Správa → Používatelia (rola „Správca“, „Nový používateľ“ bez roly – **nikoho nezakladať**); Zákazky – VZOR so štítkom
+„vzor firmy“, v otvorenom VZOR-e pás vzoru (**nič v ňom nemeniť**); v rozpracovanej zákazke s 03 / 09 a jednou kúpeľňou
+karta štartu bez vety o Kúpeľni 2; Ponuka – Kontrola pred odoslaním bez nových bodov pri zákazke bez druhej kúpeľne;
+Správa → Konfigurátory → 01 → Sekcie ponuky – otvoriť sekciu, ktorú používa dlaždica (veta a „Otvoriť Dlaždice
+a voľby“, **nič nemazať**); Správa → Agent → Zvyklosti → „Prepočítať“ (raz – pozri vyššie); **logo WebP** – Firmy
+a ponuka → ⋯ pri firme → Vytvoriť kópiu, v kópii nahrať logo `.webp` → „Logo je uložené.“, kópiu zmazať (overí Chromium
+v ostrej rovnako ako PDF; keby Chromium chýbalo, nefunguje ani PDF a logo povie „… uložte ako PNG alebo JPG …“);
+stiahnuť PDF jednej zákazky; stráž – z terminálu servera POST s hlavičkou `Next-Action` bez cookie na `/zakazky`
+(`curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Next-Action: 7f0000000000000000000000000000000000000000' -H 'Origin:
+https://macguyver.napadovo.sk' https://macguyver.napadovo.sk/zakazky` → 409, nie 500); obnoviť Skladanie a Ponuku
+(Ctrl R) – konzola bez chýb.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

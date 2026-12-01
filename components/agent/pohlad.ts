@@ -40,7 +40,7 @@ export function rezimSkriptov(o: ObrazovkaAgenta, rola: Rola): RezimSkriptov {
  * urobí sám cez „Spravovať skripty“).
  */
 export function vetaVypnutychSkriptov(vypnute: number, admin: boolean): string {
-  return `Skripty firmy sú vypnuté (${vypnute}) – ${admin ? 'zapnete ich v Správe' : 'zapne ich administrátor v Správe'}.`
+  return `Skripty firmy sú vypnuté (${vypnute}) – ${admin ? 'zapnete ich v Správe' : 'zapne ich správca v Správe'}.`
 }
 
 /**

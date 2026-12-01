@@ -4,8 +4,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { cx } from '@/components/ui/cx'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { useOtvorNajnovsiu } from '@/components/zakazky/NovaVerzia'
+import { adresaPrihlaseniaVNovejKarte } from '@/lib/auth/cesty'
 import { stavPriListe, TEXTY, vetaZamknutia, type Hlaska, type Obchod } from '@/lib/store'
 import { useObchodAkJe, useRozpocet } from '@/lib/store/react'
+import { useEmailRamu } from './RamKontext'
 import { nastavStavZoServera, useStavZoServera, type StavZoServera } from './stavZoServera'
 
 /** Tichý čin v riadku stavu („Skúsiť znova“): podčiarknutý text, cieľ dotyku 44 px bez zvýšenia riadku. */
@@ -44,7 +46,8 @@ function useFazaUkladania(obchod: Obchod): { dlho: boolean; prave: boolean } {
       if (stav === predosly) return
       predosly = stav
       window.clearTimeout(casovac)
-      if (stav === 'chyba') {
+      if (stav === 'chyba' || stav === 'neprihlaseny') {
+        // po chybe aj po skončenom prihlásení povie riadok „Uložené“, keď sa zmeny napokon uložia
         ukazane = true
         setFaza('nic')
       } else if (stav === 'uklada') {
@@ -104,6 +107,10 @@ function hlasenieHlasky(
  * Tichý riadok stavu ukladania pri spodnej lište – na každej šírke tam, kde je suma (kolo k23 a-A2): „Neuložené (3) –
  * bez pripojenia · Skúsiť znova“, pri dlhom ukladaní „Ukladá sa…“, po uložení krátko „Uložené“, inak prázdny (živá
  * oblasť `data-rz="stav-ulozenia"` ostáva v DOM). Mimo obchodu nič.
+ *
+ * Prihlásenie skončilo (kolo k24 a-A3): „Prihlásenie skončilo – zmeny sa neuložili · Prihlásiť sa“ – odkaz otvorí
+ * prihlásenie v **novej karte** (s e-mailom prihláseného); zmeny tu ostávajú a po návrate do karty sa uložia samy
+ * (`SynchronizaciaZakazky`).
  */
 export function RiadokUlozenia() {
   const obchod = useObchodAkJe()
@@ -114,6 +121,7 @@ function RiadokUlozeniaObchodu({ obchod }: { obchod: Obchod }) {
   const ukladanie = useRozpocet((s) => s.ukladanie)
   const bezPripojenia = useBezPripojenia()
   const faza = useFazaUkladania(obchod)
+  const email = useEmailRamu()
   const riadok = stavPriListe(ukladanie, { bezPripojenia, ...faza })
   return (
     <div role="status" data-rz="stav-ulozenia" data-stav={ukladanie.stav} className="contents">
@@ -126,6 +134,15 @@ function RiadokUlozeniaObchodu({ obchod }: { obchod: Obchod }) {
               <button type="button" onClick={() => obchod.zopakujUlozenie()} className={ODKAZ}>
                 {TEXTY.skusitZnova}
               </button>
+            </>
+          )}
+          {riadok.prihlasit && (
+            <>
+              <span aria-hidden="true">·</span>
+              <a href={adresaPrihlaseniaVNovejKarte(email)} target="_blank" rel="noopener" data-rz="prihlasit-sa" className={ODKAZ}>
+                {TEXTY.prihlasitSa}
+                <span className="sr-only"> (v novej karte)</span>
+              </a>
             </>
           )}
         </p>

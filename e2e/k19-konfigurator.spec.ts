@@ -92,10 +92,11 @@ test('A1, A2, B3: staršia zákazka (VZOR) – pôvodné položky pri štartoch,
   await cakajNaUlozenie(page)
   expect((await stavModulu(id, 'stavba-praca')).dlazdice).toEqual([])
 
-  // A1: prvá dlaždica – rovnaký dovetok; ďalšia už bez neho
+  // A1: prvá dlaždica povie o pôvodných položkách; ďalšia už bez nich. Kolo k24 (a-B2): Parapety sú vo VZOR-e medzi
+  // pôvodnými položkami (tá istá položka cenníka) – oznam povie, že sú teraz v ponuke dvakrát (prednosť pred dovetkom k19)
   await hlavickaDlazdice(page, 'parapety').click()
   await cakajNaUlozenie(page)
-  await expect(lista(page).oznam).toContainText(obsahuje(`Pridané: Parapety. Pôvodné položky (51 · ${suma}) ostali`))
+  await expect(lista(page).oznam).toContainText(obsahuje('Parapety už je medzi pôvodnými položkami (2 ks) – teraz je v ponuke dvakrát'))
   await expect(page.locator('[data-rz="rychle-starty"]')).toHaveCount(0)
 
   // A2: spätná súvislosť pri Oknách (cieľ má pôvodné položky) netvrdí „chýba“

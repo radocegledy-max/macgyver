@@ -75,13 +75,19 @@ describe('čítanie súborov', () => {
     expect(dekodujCsv(new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from('Názov', 'utf8')]))).toBe('Názov')
     // „Kód;Názov“ vo Windows-1250 (ó = 0xF3, á = 0xE1)
     expect(dekodujCsv(new Uint8Array([0x4b, 0xf3, 0x64, 0x3b, 0x4e, 0xe1, 0x7a, 0x6f, 0x76]))).toBe('Kód;Názov')
-    expect(() => citajCsv(new TextEncoder().encode('a;b\n1;2'))).toThrow('chýba hlavička')
+    // k24 b-C6: hláška vymenuje stĺpce, ktoré súbor má
+    expect(() => citajCsv(new TextEncoder().encode('a;b\n1;2'))).toThrow('V súbore chýba stĺpec „Názov“. Prvý riadok má stĺpce „a“, „b“ – stĺpec s názvom položky premenujte na „Názov“')
     const t = citajCsv(new TextEncoder().encode('Cenník firmy\n\nNázov;MJ\nA;ks\n;\n'))
     expect(t).toMatchObject({ hlavicka: ['Názov', 'MJ'], riadokHlavicky: 3, riadky: [{ riadok: 4, bunky: ['A', 'ks'] }] })
     expect(modulZTextu('Stavba – práca')).toBe('stavba-praca')
     expect(modulZTextu('stavba-praca')).toBe('stavba-praca')
     expect(modulZTextu('Batérie / sanita / obklad / dlažba / radiátory')).toBe('baterie-sanita-obklad-dlazba-radiatory')
     expect(modulZTextu('nič')).toBeNull()
+    // k24 b-B4: číslo (aj bez nuly) a „09 Názov“ ako vo filtri cenníka (aj začiatok názvu s „…“); iný názov pri čísle nie
+    expect(['09', '9', ' 09 ', '9.', '09 Batérie / sanita / obklad / dlažba / radiátory', '09 batérie / sanita …', '09 Batérie...'].map(modulZTextu)).toEqual(Array(7).fill('baterie-sanita-obklad-dlazba-radiatory'))
+    expect(modulZTextu('1')).toBe('stavba-praca')
+    expect(modulZTextu('18 Režijné náklady')).toBe('rezijne-naklady')
+    expect(['0', '19', '009', '100', '09 Podlaha', '9 x'].map(modulZTextu)).toEqual([null, null, 'baterie-sanita-obklad-dlazba-radiatory', null, null, null])
   })
 })
 
@@ -212,9 +218,9 @@ describe('import', () => {
     // nové riadky bez jednoznačnej chýbajúcej položky – premenovanie sa neponúkne (k21 B9)
     expect(n.premenovania).toEqual([])
     expect(n.chybne).toEqual([
-      { riadok: 14, nazov: 'Neznámy modul', dovod: 'Neznámy konfigurátor „Bazény“.' },
+      { riadok: 14, nazov: 'Neznámy modul', dovod: 'Konfigurátor „Bazény“ nepoznám – napíšte číslo 01 – 18 alebo názov, napríklad „09“.' },
       { riadok: 15, nazov: 'Duplicitný kód', dovod: 'Kód „NOVA-1“ je v súbore aj v riadku 13.' },
-      { riadok: 16, nazov: 'Zlá cena', dovod: 'Nákup / MJ „desať“ nie je platné nezáporné číslo.' },
+      { riadok: 16, nazov: 'Zlá cena', dovod: 'Nákup / MJ: „desať“ nie je cena – napíšte číslo, napríklad 12,50.' },
       { riadok: 20, nazov: 'Dlhý dodávateľ', dovod: 'Názov dodávateľa má viac ako 200 znakov.' },
     ])
     // náhľad nič nezapísal

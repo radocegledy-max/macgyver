@@ -6,6 +6,7 @@ import { cx } from '@/components/ui/cx'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { RIADOK_CIN, TABULKA_NAD_RIADKOM, TabulkaBunka, TabulkaRiadok } from '@/components/ui/Tabulka'
+import { jeVzorFirmy, STITOK_VZORU } from '@/lib/data/vzor'
 import type { StavZakazky } from '@/lib/db/typy'
 import { eur } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
@@ -50,8 +51,10 @@ export function StitokStavu({ stav, verzia = null, className }: { stav: StavZaka
 
 export type RiadokZakazkyProps = {
   karta: KartaZakazky
-  /** rola smie meniť stav a archivovať (Admin, Rozpočtár) */
+  /** rola smie meniť stav (Admin, Rozpočtár) */
   upravy: boolean
+  /** smie zákazku archivovať (vzor firmy iba správca – kolo k24 a-A2); bez údaja ako `upravy` */
+  archivovat?: boolean
   /** klik na riadok: aktivuje zákazku a otvorí ju tam, kde pokračovať (`cielOtvorenia`) */
   onOtvor: () => void
   zaneprazdnena: boolean
@@ -69,18 +72,16 @@ export type RiadokZakazkyProps = {
  * Údaje a verzie, Zmeniť stav (dialóg s doterajšími potvrdeniami) a Archivovať. Rola Len na čítanie má v ponuke iba
  * Údaje a verzie. Pod 768 px je stav pod názvom a posledná zmena sa nezobrazuje. Pri viacerých firmách (kolo k9) je za
  * názvom tichý stĺpec Firma (firma, ktorá ponuku vystavuje); pod 768 px je firma tichým riadkom pod štítkom stavu.
+ * Vzor firmy má pod názvom tichý štítok „vzor firmy“ (kolo k24 a-A2); Archivovať je v ponuke iba s `archivovat`.
  */
-export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlasenie, onArchivuj, sFirmou = false }: RiadokZakazkyProps) {
+export function RiadokZakazky({ karta: k, upravy, archivovat = upravy, onOtvor, zaneprazdnena, onHlasenie, onArchivuj, sFirmou = false }: RiadokZakazkyProps) {
   const [stav, setStav] = useState(false)
+  const vzor = jeVzorFirmy(k.id)
   const polozky: PolozkaPonuky[] = [
     { druh: 'odkaz', text: 'Údaje a verzie', href: TRASY.zakazka(k.id), rz: 'udaje-zakazky' },
-    ...(upravy
-      ? ([
-          { text: 'Zmeniť stav', onClick: () => setStav(true), rz: 'zmenit-stav' },
-          // archivácia sa dá vrátiť („Vrátiť“ v hláške, „Obnoviť“ v archíve) – nie je nebezpečná, bez červenej
-          { text: 'Archivovať', onClick: onArchivuj, rz: 'archivovat' },
-        ] satisfies PolozkaPonuky[])
-      : []),
+    ...(upravy ? ([{ text: 'Zmeniť stav', onClick: () => setStav(true), rz: 'zmenit-stav' }] satisfies PolozkaPonuky[]) : []),
+    // archivácia sa dá vrátiť („Vrátiť“ v hláške, „Obnoviť“ v archíve) – nie je nebezpečná, bez červenej
+    ...(archivovat ? ([{ text: 'Archivovať', onClick: onArchivuj, rz: 'archivovat' }] satisfies PolozkaPonuky[]) : []),
   ]
   const [kedy, kto] = k.zmenene.split(' · ')
   return (
@@ -98,6 +99,11 @@ export function RiadokZakazky({ karta: k, upravy, onOtvor, zaneprazdnena, onHlas
             {popisRiadkuZakazky(k)}
           </span>
         </button>
+        {vzor && (
+          <Chip tone="neutral" data-rz="stitok-vzoru" className="mt-1">
+            {STITOK_VZORU}
+          </Chip>
+        )}
         <StitokStavu stav={k.stav} verzia={rozpracovanaVerzia(k)} className="mt-1.5 md:hidden" />
         {sFirmou && (
           // úzky stĺpec na mobile: firma v jednom riadku (celý názov ostáva v texte riadku)

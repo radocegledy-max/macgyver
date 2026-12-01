@@ -14,6 +14,8 @@ import { nastavStavZoServera } from './stavZoServera'
  * - **Bez signálu (a-A2):** po udalosti `online` a po návrate do karty sa neuložené zmeny uložia samy (`zopakujUlozenie`);
  *   kým niečo čaká na uloženie, zatvorenie alebo obnovenie stránky sa opýta prehliadačom (`beforeunload`). Fronta,
  *   ktorá by prežila obnovenie, sa nerobí.
+ * - **Prihlásenie skončilo (kolo k24 a-A3):** zmeny čakajú v obchode (stav `neprihlaseny`) – po návrate do karty (aj
+ *   `focus` okna, keď prihlásenie bolo v inom okne) ich obchod pošle znova; po prihlásení v novej karte sa tak uložia.
  * - **Dvaja naraz (a-A3):** pri prechode na inú obrazovku zákazky a pri návrate do karty načíta stav zákazky zo servera
  *   (`nacitajStavZakazky`) – čerstvý rozpočet obchod prevezme, iba keď nič nečaká a od žiadosti sa nič nezmenilo
  *   (`prevezmiStav` – žiadne bliknutie ani strata pozície); riadok „upravoval aj“ v hlavičke zákazky. Pri prvom
@@ -31,18 +33,21 @@ export function SynchronizaciaZakazky({ vZakazke }: { vZakazke: boolean }) {
   // verzia, ktorú server odmietol ako uzamknutú (hláška „zamietnute“ s dôvodom zamknute)
   const zamknuta = useRozpocet((s) => (s.hlaska?.dovod === 'zamknute' ? s.verziaRozpoctuId : null))
 
-  // a-A2: samo-uloženie po návrate siete a do karty
+  // a-A2: samo-uloženie po návrate siete a do karty; k24 a-A3: aj po prihlásení v inej karte (návrat, focus okna)
   useEffect(() => {
     const zopakuj = () => {
-      if (obchod.stav().ukladanie.stav === 'chyba') obchod.zopakujUlozenie()
+      const stav = obchod.stav().ukladanie.stav
+      if (stav === 'chyba' || stav === 'neprihlaseny') obchod.zopakujUlozenie()
     }
     const viditelna = () => {
       if (document.visibilityState === 'visible') zopakuj()
     }
     window.addEventListener('online', zopakuj)
+    window.addEventListener('focus', zopakuj)
     document.addEventListener('visibilitychange', viditelna)
     return () => {
       window.removeEventListener('online', zopakuj)
+      window.removeEventListener('focus', zopakuj)
       document.removeEventListener('visibilitychange', viditelna)
     }
   }, [obchod])

@@ -107,7 +107,7 @@ describe('GET /api/export/xlsx', () => {
     ako('citatel')
     const zakazane = await xlsxGet(ziadost('/api/export/xlsx'))
     expect(zakazane.status).toBe(403)
-    expect(await zakazane.json()).toEqual({ chyba: 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba Admin alebo Rozpočtár.' })
+    expect(await zakazane.json()).toEqual({ chyba: 'Interný export s nákupnými cenami a prirážkami môže stiahnuť iba správca alebo rozpočtár.' })
     for (const rola of ['rozpoctar', 'admin'] as const) {
       ako(rola)
       const o = await xlsxGet(ziadost('/api/export/xlsx'))

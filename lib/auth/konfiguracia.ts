@@ -183,8 +183,8 @@ export function vytvorAuth({ db, baseURL, secret, trustedOrigins, bezpecneCookie
         roles: roly,
         defaultRole: PREDVOLENA_ROLA,
         adminRoles: ['admin'],
-        defaultBanReason: 'Deaktivovaný administrátorom',
-        bannedUserMessage: 'Účet je deaktivovaný. Obráťte sa na administrátora.',
+        defaultBanReason: 'Deaktivovaný správcom',
+        bannedUserMessage: 'Účet je deaktivovaný. Obráťte sa na správcu.',
       }),
       poslednePrihlasenie(db),
       // musí byť posledný: cookies z auth.api v server actions a route handleroch (predĺženie relácie);

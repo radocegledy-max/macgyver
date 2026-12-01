@@ -48,6 +48,22 @@ export function vetaPolozky(p: PolozkaKroku, mj: string, nazovVymery: (kod: stri
   return `${p.nazov || 'Položka bez názvu'} – ${textMnozstva(p.pravidlo, mj, nazovVymery)}`
 }
 
+/**
+ * Položky kroku skriptu zo zvyklosti, ktoré dávajú dlaždice konfigurátora (kolo k24 b-A5): skript zo zvyklosti ich
+ * v novej zákazke nepridá (`vetyVDlazdici`). Všetky → „Tieto položky dávajú dlaždice – v nových zákazkách ich skript
+ * nepridá.“; časť menom („Položky „HÁČIKY“ a „Zrkadlo“ dávajú dlaždice – …“, jedna „Položku „HÁČIKY“ dáva dlaždica –
+ * v nových zákazkách ju skript nepridá.“); žiadna = null.
+ */
+export function vetaPoloziekDlazdic(polozky: readonly Pick<PolozkaKroku, 'katalogPolozkaId' | 'nazov'>[], katalogy: readonly string[] | undefined): string | null {
+  const tie = polozky.filter((p) => katalogy?.includes(p.katalogPolozkaId))
+  if (tie.length === 0) return null
+  const jedna = tie.length === 1
+  const koniec = `v nových zákazkách ${jedna ? 'ju' : 'ich'} skript nepridá.`
+  if (tie.length === polozky.length) return jedna ? `Túto položku dáva dlaždica – ${koniec}` : `Tieto položky dávajú dlaždice – ${koniec}`
+  const mena = zoznam(tie.map((p) => `„${p.nazov || 'Položka bez názvu'}“`))
+  return jedna ? `Položku ${mena} dáva dlaždica – ${koniec}` : `Položky ${mena} dávajú dlaždice – ${koniec}`
+}
+
 /** Množstvo položky skriptu slovami („ako v cenníku“, „vždy 2 ks“, „z výmery Plocha stien × 1,1“). */
 export function textMnozstva(pravidlo: PravidloMnozstva, mj: string, nazovVymery: (kod: string) => string): string {
   return pravidlo.druh === 'pevne' ? `vždy ${textPravidla(pravidlo, mj, nazovVymery)}` : textPravidla(pravidlo, mj, nazovVymery)

@@ -58,7 +58,7 @@ export function Ciselniky({ jednotky, miestnosti, znacky, vypocet, upravy }: Cis
     <div>
       <HlavickaSpravy
         obrazovka={obrazovkaSpravy('ciselniky')}
-        pod={!upravy && <p className="mt-1.5 text-[13px] font-medium text-ink-2">Iba na čítanie – upravuje administrátor.</p>}
+        pod={!upravy && <p className="mt-1.5 text-[13px] font-medium text-ink-2">Iba na čítanie – upravuje správca.</p>}
       />
       <Zalozky nazov="Jednotky a miestnosti" zaklad={zaklad} zalozky={ZALOZKY} aktivna={aktivna} onVyber={vyber} className="mt-3.5" />
       <div {...panel('jednotky')} data-rz="panel-jednotky">

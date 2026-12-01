@@ -44,7 +44,7 @@ import type {
   ZhodaPoctov,
 } from '@/lib/kalkulacia/konfigurator/typy'
 import { MODULY } from '@/lib/moduly'
-import { mapovaniePodlaNazvu } from './formular'
+import { mapovaniePodlaNazvu, novePrepojenie, zmenZdrojPrepojenia } from './formular'
 import { bezPoli, idZNazvu, miestoDlazdice, nastavKarty, nazovKartyZPolozky, novyParameter, vsetkyDlazdice, type MiestoDlazdice } from './upravy'
 import { pracaSkupiny, type ZdrojDefinicieSpravy } from './zdroje'
 
@@ -213,13 +213,85 @@ export function parametreTu(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>): Pa
 export function novePrepojenieK17(dl: Pick<Dlazdica, 'nazov' | 'mnozstvo' | 'parametre' | 'kartyVolieb'>, ina: ZdrojDefinicieSpravy): Prepojenie | null {
   const moznosti = dlazdiceTam(dl, ina)
   const tam = moznosti.find((x) => normalizujSlovo(x.dlazdica.nazov) === normalizujSlovo(dl.nazov)) ?? moznosti[0]
-  if (!tam) return null
-  const zaklad = { modul: ina.kod, dlazdica: tam.dlazdica.id, veta: `V konfigurátore ${ina.nazov} je ${tam.dlazdica.nazov.toLowerCase()}`.slice(0, 200), tlacidlo: 'Pridať do tých istých miestností' }
+  return tam ? prepojenieZTam(dl, ina, tam) : null
+}
+
+/** Návrh z dlaždice tam: parameter tu = parameter kariet alebo prvý s voľbami, mapovanie podľa názvov. */
+function prepojenieZTam(dl: Pick<Dlazdica, 'parametre' | 'kartyVolieb'>, ina: Pick<ZdrojDefinicieSpravy, 'kod' | 'nazov'>, tam: DlazdicaTam): Prepojenie {
+  const zaklad = { modul: ina.kod, dlazdica: tam.dlazdica.id, veta: vetaPrepojenia(ina.nazov, tam.dlazdica.nazov, false), tlacidlo: 'Pridať do tých istých miestností' }
   const tu = parametreTu(dl)[0]
   const podla = tam.parametre[0]
   if (!tu) return { ...zaklad, volby: {}, inak: null }
   if (!podla) return { ...zaklad, parameter: tu.id, volby: {}, inak: tu.volby[0]?.id ?? null }
   return { ...zaklad, podla: podla.id, parameter: tu.id, volby: mapovaniePodlaNazvu(podla.volby, tu.volby), inak: null }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// k24 b-A1 – návrh z iného konfigurátora bez predvoľby, veta za výberom
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Text tlačidla nového návrhu: dlaždica z miestností (05) menuje voľby, vec a plochy práce „Pridať …“ (ako doteraz). */
+const tlacidloNavrhu = (dl: Pick<Dlazdica, 'mnozstvo'>) => (dl.mnozstvo.druh === 'miestnosti' ? '{volby} do tých istých miestností' : 'Pridať do tých istých miestností')
+
+/**
+ * Nový návrh z iného konfigurátora (kolo k24 b-A1, R7 – nič predoznačené): konfigurátor ani vec tam nie sú vybrané,
+ * veta pásu je prázdna – zloží sa z výberu (`prepojenieNaVec`). Kým ich Admin nevyberie, dlaždica sa neuloží
+ * (`chybyDefinicie`).
+ */
+export function prazdnePrepojenie(dl: Pick<Dlazdica, 'mnozstvo'>): Prepojenie {
+  return { modul: '', dlazdica: '', volby: {}, inak: null, veta: '', tlacidlo: tlacidloNavrhu(dl) }
+}
+
+/** Veta pásu, ktorú skladá aplikácia: „V konfigurátore Zdravotechnika je wc závesné“, pri dlaždici z miestností „… sa robí …“. */
+export function vetaPrepojenia(nazovKonfiguratora: string, nazovTam: string, praca: boolean): string {
+  return `V konfigurátore ${nazovKonfiguratora} ${praca ? 'sa robí' : 'je'} ${nazovTam.toLowerCase()}`.slice(0, 200)
+}
+
+/**
+ * Veta pásu ide za výberom (kolo k24 b-A1, ako `nazovRiadkuIdeZaDlazdicou`): je prázdna alebo ju aplikácia zložila
+ * z doterajšieho konfigurátora a veci tam – Admin ju sám neprepísal.
+ */
+export function vetaIdeZaVyberom(pr: Pick<Prepojenie, 'veta' | 'modul' | 'dlazdica'>, ine: readonly ZdrojDefinicieSpravy[]): boolean {
+  if (pr.veta.trim() === '') return true
+  const ina = ine.find((x) => x.kod === pr.modul)
+  const tam = ina ? miestoDlazdice(ina.definicia, pr.dlazdica)?.dlazdica : undefined
+  return ina !== undefined && tam !== undefined && (pr.veta === vetaPrepojenia(ina.nazov, tam.nazov, false) || pr.veta === vetaPrepojenia(ina.nazov, tam.nazov, true))
+}
+
+/**
+ * Iný konfigurátor návrhu (kolo k24 b-A1): vec tam ešte nie je vybraná (mapovanie volieb preč – patrilo starej veci),
+ * veta za výberom je prázdna; text tlačidla, frázy a pevné voľby tu ostávajú.
+ */
+export function zmenKonfiguratorPrepojenia(pr: Prepojenie, kod: string, ine: readonly ZdrojDefinicieSpravy[]): Prepojenie {
+  const zaVyberom = vetaIdeZaVyberom(pr, ine)
+  return { ...bezPoli(pr, 'podla', 'parameter', 'podlaMiestnosti'), modul: kod, dlazdica: '', volby: {}, inak: null, veta: zaVyberom ? '' : pr.veta }
+}
+
+/**
+ * Vec (práca) tam vybraná (kolo k24 b-A1): návrh ako doteraz pri tejto dlaždici tam (parameter tu, „podľa“ a mapovanie
+ * podľa názvov – `novePrepojenieK17` / `novePrepojenie`), veta za výberom zložená z konfigurátora a veci, kým ju Admin
+ * neprepísal; text tlačidla, frázy a pevné voľby ostávajú. Dlaždica, z ktorej sa navrhovať nedá = null.
+ */
+export function prepojenieNaVec(dl: Pick<Dlazdica, 'nazov' | 'mnozstvo' | 'parametre' | 'kartyVolieb'>, pr: Prepojenie, ina: ZdrojDefinicieSpravy, tamId: Id, ine: readonly ZdrojDefinicieSpravy[]): Prepojenie | null {
+  const zaVyberom = vetaIdeZaVyberom(pr, ine)
+  const praca = dl.mnozstvo.druh === 'miestnosti'
+  let novy: Prepojenie | null
+  if (praca) {
+    const z = novePrepojenie(dl, ina)
+    novy = z ? zmenZdrojPrepojenia(z, dl, ina.definicia, tamId) : null
+  } else {
+    const tam = dlazdiceTam(dl, ina).find((x) => x.dlazdica.id === tamId)
+    novy = tam ? prepojenieZTam(dl, ina, tam) : null
+  }
+  const tam = miestoDlazdice(ina.definicia, tamId)?.dlazdica
+  if (!novy || !tam) return null
+  return {
+    ...novy,
+    veta: zaVyberom ? vetaPrepojenia(ina.nazov, tam.nazov, praca) : pr.veta,
+    tlacidlo: pr.tlacidlo.trim() === '' ? novy.tlacidlo : pr.tlacidlo,
+    ...(pr.frazy ? { frazy: pr.frazy } : {}),
+    ...(pr.parametre && novy.parameter === pr.parameter ? { parametre: pr.parametre } : {}),
+  }
 }
 
 /** Iná dlaždica tam: „podľa“ a mapovanie sa prepočítajú (staré id voľby tam by nesedeli), parametre tu ostávajú. */

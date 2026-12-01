@@ -10,6 +10,9 @@ export const TEXTY = {
   ulozene: 'Všetky zmeny sú uložené.',
   uklada: 'Ukladá sa…',
   chyba: 'Zmeny sa nepodarilo uložiť. Skontrolujte pripojenie a skúste to znova.',
+  /** prihlásenie skončilo – zmeny čakajú v prehliadači (kolo k24 a-A3); pri lište bez bodky a s „Prihlásiť sa“ */
+  neprihlaseny: 'Prihlásenie skončilo – zmeny sa neuložili',
+  prihlasitSa: 'Prihlásiť sa',
   zamknute: 'Táto verzia rozpočtu je odoslaná a je iba na čítanie. Zmeny urobte v novej verzii.',
   /** odoslaná verzia, keď už novšia existuje – nie „v novej verzii“, pás má odkaz na najnovšiu (kolo k22 A2) */
   zamknuteNovsia: 'Táto verzia rozpočtu je odoslaná a je iba na čítanie. Zmeny sa robia v najnovšej verzii.',
@@ -144,18 +147,23 @@ export function vetaZamknutia(z: ZamknutieVerzie): string {
   return `Verziu ${z.cislo} medzitým odoslal klientovi ${ktoSlovom(z.odoslal)} – vaša posledná zmena sa neuložila.`
 }
 
-/** Riadok stavu ukladania pri spodnej lište (kolo k23 a-A2): text a či ponúknuť „Skúsiť znova“. */
-export type StavPriListe = { text: string; skusitZnova: boolean }
+/**
+ * Riadok stavu ukladania pri spodnej lište (kolo k23 a-A2): text a či ponúknuť „Skúsiť znova“; `prihlasit` = „Prihlásiť
+ * sa“ (prihlásenie skončilo – kolo k24 a-A3).
+ */
+export type StavPriListe = { text: string; skusitZnova: boolean; prihlasit?: true }
 
 /**
  * Stav ukladania pri spodnej lište – tichý text, žiadny poplach (kolo k23 a-A2): chyba → „Neuložené (3) – bez
  * pripojenia“ so „Skúsiť znova“; ukladanie, ktoré trvá (`dlho` – po chvíli alebo po chybe) → „Ukladá sa…“; krátko po
- * uložení toho, čo bolo vidno (`prave`) → „Uložené“; bežné rýchle uloženie nič (obrazovka nebliká).
+ * uložení toho, čo bolo vidno (`prave`) → „Uložené“; bežné rýchle uloženie nič (obrazovka nebliká). Prihlásenie skončilo
+ * (kolo k24 a-A3) → „Prihlásenie skončilo – zmeny sa neuložili“ s „Prihlásiť sa“, kým sa zmeny neuložia.
  */
 export function stavPriListe(
   u: { stav: string; zmeny: number },
   { bezPripojenia, dlho, prave }: { bezPripojenia: boolean; dlho: boolean; prave: boolean },
 ): StavPriListe | null {
+  if (u.stav === 'neprihlaseny') return { text: TEXTY.neprihlaseny, skusitZnova: false, prihlasit: true }
   if (u.stav === 'chyba') return { text: textNeulozenych(u.zmeny, bezPripojenia), skusitZnova: true }
   if (u.stav === 'uklada' && dlho) return { text: TEXTY.uklada, skusitZnova: false }
   if (u.stav === 'ulozene' && prave) return { text: TEXTY.ulozeneKratko, skusitZnova: false }

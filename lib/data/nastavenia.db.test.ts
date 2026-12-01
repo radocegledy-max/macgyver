@@ -88,7 +88,7 @@ describe('oprávnenie', () => {
     const v = await verzia()
     for (const rola of ['rozpoctar', 'citatel'] as const) {
       ako(rola)
-      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
       expect(await udajeNastaveni()).toEqual(pristup)
       // údaje firmy, logo a texty ponuky sú od kola k9 pri firmách (lib/data/firmy.db.test.ts)
       // sadzba DPH a prirážky sa ukladajú v Správe → Ceny a prirážky (bývalé „Nastavenia rozpočtov“)

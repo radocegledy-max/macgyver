@@ -182,6 +182,9 @@ test('A3: štart v zákazke bez miestností → „Pridať miestnosti“ v konfi
   if ((await riadok.getAttribute('aria-expanded')) !== 'true') await riadok.click()
   const vsetky = dlazdica(page, 'omietka').locator('[data-rz="kde-vsetky"]')
   await expect(vsetky).toBeVisible()
+  // kolo k24 (a-B4): pri 390 je pás miestností zbalený – editor výskytu môže siahať pod spodnú lištu; meria sa až
+  // v okne (klik by inak okno posunul a meranie by nebolo o tom, či obsah poskočí)
+  await vsetky.scrollIntoViewIfNeeded()
   const y = (await vsetky.boundingBox())?.y
   await vsetky.click()
   await cakajNaUlozenie(page)

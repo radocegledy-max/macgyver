@@ -13,10 +13,13 @@ import {
   oznamPlati,
   dovetokZavislych,
   oznamVypnutia,
+  oznamZapnutia,
   oznamZruseniaVyberu,
   pohladVyberu,
   popisDlazdice,
   prepnutieDlazdice,
+  rozdielPonuky,
+  textOznamuVyberu,
   textVybranych,
   ukazZrusitVyber,
   vetaIbaNaCitanie,
@@ -87,11 +90,14 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
     expect(pohladVyberu({ moduly: prazdne(['podlaha', 'dvere']) }).stav).toBe(s('Vybrané: 2_konfigurátory'))
   })
 
-  it('popis dlaždice a oznam po vypnutí (1 položka ostáva uložená, 3 položky ostávajú uložené, 5 položiek ostáva uložených)', () => {
+  it('popis dlaždice a oznam po vypnutí a zapnutí (kolo k24 a-B1 – čo sa stalo a rozdiel ponuky)', () => {
     expect([popisDlazdice(0), popisDlazdice(1), popisDlazdice(3), popisDlazdice(12)]).toEqual([null, s('1_položka'), s('3_položky'), s('12_položiek')])
-    expect(oznamVypnutia('Podlaha', 1)).toBe(s('Konfigurátor Podlaha je vypnutý · 1_položka ostáva uložená'))
-    expect(oznamVypnutia('Okná', 3)).toBe(s('Konfigurátor Okná je vypnutý · 3_položky ostávajú uložené'))
-    expect(oznamVypnutia('Dvere', 5)).toBe(s('Konfigurátor Dvere je vypnutý · 5_položiek ostáva uložených'))
+    expect(oznamVypnutia('Stavba – práca', '-9346.59')).toBe(s('Konfigurátor Stavba – práca nepôjde do ponuky ani PDF (−9_346,59_€) · položky ostávajú uložené'))
+    expect(oznamVypnutia('Okná')).toBe('Konfigurátor Okná nepôjde do ponuky ani PDF · položky ostávajú uložené')
+    expect(oznamZapnutia('Stavba – práca', '9346.59')).toBe(s('Konfigurátor Stavba – práca je znova v ponuke (+9_346,59_€)'))
+    expect(oznamZapnutia('Okná')).toBe('Konfigurátor Okná je znova v ponuke')
+    // rozdiel ponuky bez DPH z enginu (pred a po)
+    expect(rozdielPonuky({ dph: { zaklad: '66527.76' } } as Parameters<typeof rozdielPonuky>[0], { dph: { zaklad: '57181.17' } } as Parameters<typeof rozdielPonuky>[1])).toBe('-9346.59')
     // vypnutie konfigurátora prác: položky materiálu, ktoré sa z neho rátajú, z rozpočtu zmizli (po zapnutí sa vrátia)
     const m = (kod: string, nazov: string, n: number) => ({ kod, nazov, polozky: Array.from({ length: n }) })
     const pred = [m('stavba-praca', 'Stavba – práca', 30), m('stavba-material', 'Stavba – materiál', 21), m('okna', 'Okná', 2)]
@@ -134,18 +140,27 @@ describe('pohľad kroku 1 – výber konfigurátorov (Koncept 3 §4.2)', () => {
 describe('zmena výberu bez otázky: prepnutie, Zrušiť výber, oznam a Vrátiť', () => {
   const d = (kod: string, vybrana: boolean, pocet: number) => ({ kod, nazov: 'Podlaha', vybrana, pocet })
 
-  it('prepnutie dlaždice = jedna operácia; oznam iba pri vypnutí konfigurátora s položkami', () => {
+  it('prepnutie dlaždice = jedna operácia; oznam pri vypnutí aj zapnutí konfigurátora s položkami (kolo k24 a-B1)', () => {
     expect(prepnutieDlazdice(d('podlaha', true, 4))).toEqual({
       kody: ['podlaha'],
       operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: false } }],
-      oznam: s('Konfigurátor Podlaha je vypnutý · 4_položky ostávajú uložené'),
+      oznam: 'Konfigurátor Podlaha nepôjde do ponuky ani PDF · položky ostávajú uložené',
+      prepnutie: { nazov: 'Podlaha', zapnutie: false },
     })
-    expect(prepnutieDlazdice(d('podlaha', true, 0)).oznam).toBeNull()
+    expect(prepnutieDlazdice(d('podlaha', true, 0))).toEqual({ kody: ['podlaha'], operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: false } }], oznam: null })
     expect(prepnutieDlazdice(d('podlaha', false, 4))).toEqual({
       kody: ['podlaha'],
       operacie: [{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: true } }],
-      oznam: null,
+      oznam: 'Konfigurátor Podlaha je znova v ponuke',
+      prepnutie: { nazov: 'Podlaha', zapnutie: true },
     })
+    // zapnutie konfigurátora bez položiek (nová zákazka) bez oznamu
+    expect(prepnutieDlazdice(d('podlaha', false, 0)).oznam).toBeNull()
+    // text oznamu so sumou z enginu; Zrušiť výber a zmena bez oznamu bez zmeny
+    expect(textOznamuVyberu(prepnutieDlazdice(d('podlaha', true, 4)), '-120.5')).toBe(s('Konfigurátor Podlaha nepôjde do ponuky ani PDF (−120,50_€) · položky ostávajú uložené'))
+    expect(textOznamuVyberu(prepnutieDlazdice(d('podlaha', false, 4)), '120.5')).toBe(s('Konfigurátor Podlaha je znova v ponuke (+120,50_€)'))
+    expect(textOznamuVyberu(prepnutieDlazdice(d('podlaha', true, 0)), '0')).toBeNull()
+    expect(textOznamuVyberu(zrusenieVyberu(prazdne(['podlaha'])), '0')).toBe('Výber zrušený')
   })
 
   it('Zrušiť výber vypne všetky zapnuté (jedna dávka); oznam podľa toho, či mali položky', () => {
@@ -167,6 +182,12 @@ describe('zmena výberu bez otázky: prepnutie, Zrušiť výber, oznam a Vráti�
     expect(oznamPlati([], m)).toBe(false)
     expect(vratenieVyberu(['podlaha', 'dvere'], m)).toEqual([{ typ: 'modul.uprav', modul: 'podlaha', zmeny: { zapnuty: true } }])
     expect(vratenieVyberu(['dvere'], m)).toEqual([])
+    // oznam zapnutia (kolo k24 a-B1): platí, kým sú všetky zapnuté; Vrátiť ich znova vypne
+    expect(oznamPlati(['dvere'], m, true)).toBe(true)
+    expect(oznamPlati(['podlaha'], m, true)).toBe(false)
+    expect(oznamPlati([], m, true)).toBe(false)
+    expect(vratenieVyberu(['dvere'], m, true)).toEqual([{ typ: 'modul.uprav', modul: 'dvere', zmeny: { zapnuty: false } }])
+    expect(vratenieVyberu(['podlaha'], m, true)).toEqual([])
   })
 
   it('vzorová zákazka v obchode: Zrušiť výber je jeden krok histórie (jedno Vrátiť zmenu vráti všetkých), Vrátiť z oznamu tiež', async () => {

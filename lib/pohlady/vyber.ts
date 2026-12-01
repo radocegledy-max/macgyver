@@ -7,11 +7,14 @@
  * hneď, bez otázky (vypnutie nič nemaže); vypnutie konfigurátora s položkami a „Zrušiť výber“ ukážu oznam s „Vrátiť“.
  */
 import { ikonaModulu } from '@/lib/assety'
+import type { Cislo, VysledokZakazky } from '@/lib/kalkulacia'
+import { cislo, d } from '@/lib/kalkulacia/desatinne'
 import { plural } from '@/lib/kalkulacia/format'
 import { MODULY, SKUPINY, type ModulKatalog, type Skupina } from '@/lib/moduly'
 import type { Operacia } from '@/lib/operacie'
 import type { RezimUprav } from '@/lib/store'
 import { zmenaVPonuke } from './ponuka'
+import { rozdielEur } from './zakazky'
 
 /** Poradie a skrytie dlaždice zo Správy → Konfigurátory (`zobrazenieKonfiguratorov`; ďalšie polia sa ignorujú). */
 export type ZobrazenieDlazdice = { kod: string; poradie: number; skryty: boolean }
@@ -81,13 +84,41 @@ export function popisDlazdice(pocet: number): string | null {
 }
 
 /**
- * Oznam po vypnutí konfigurátora s položkami (bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky):
- * „Konfigurátor Podlaha je vypnutý · 1 položka ostáva uložená“, „… · 4 položky ostávajú uložené“, „… · 5 položiek
- * ostáva uložených“ („Konfigurátor“ – rod nezávisí od názvu).
+ * Oznam po vypnutí konfigurátora s položkami (bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky). Kolo k24
+ * (a-B1): povie, čo sa stalo, a o koľko sa zmenila ponuka bez DPH – „Konfigurátor Stavba – práca nepôjde do ponuky ani
+ * PDF (−9 346,59 €) · položky ostávajú uložené“ (rozdiel z enginu – `rozdielPonuky`; bez neho bez zátvorky).
+ * „Konfigurátor“ – sloveso nezávisí od názvu („Okná“, „Dvere“ sú v množnom čísle).
  */
-export function oznamVypnutia(nazov: string, pocet: number): string {
-  const ostava = pocet === 1 ? 'ostáva uložená' : pocet >= 2 && pocet <= 4 ? 'ostávajú uložené' : 'ostáva uložených'
-  return `Konfigurátor ${nazov} je vypnutý · ${plural(pocet, 'položka', 'položky', 'položiek')} ${ostava}`
+export function oznamVypnutia(nazov: string, rozdiel: Cislo | null = null): string {
+  return `Konfigurátor ${nazov} nepôjde do ponuky ani PDF${rozdiel === null ? '' : ` (${rozdielOznamu(rozdiel)})`} · položky ostávajú uložené`
+}
+
+/**
+ * Rozdiel ponuky v ozname vypnutia a zapnutia: „+9 346,59 €“, „−9 346,59 €“ – typografické mínus (U+2212) ako vety
+ * agenta (`vetyVysledku`), fáza C k24. Iba text na zobrazenie – čítanie čísel (`parseNum`) „−“ prevádza naspäť.
+ */
+export function rozdielOznamu(rozdiel: Cislo): string {
+  return rozdielEur(rozdiel).replace(/^-/, '−')
+}
+
+/** Oznam po zapnutí konfigurátora s položkami (kolo k24, a-B1): „Konfigurátor Stavba – práca je znova v ponuke (+9 346,59 €)“. */
+export function oznamZapnutia(nazov: string, rozdiel: Cislo | null = null): string {
+  return `Konfigurátor ${nazov} je znova v ponuke${rozdiel === null ? '' : ` (${rozdielOznamu(rozdiel)})`}`
+}
+
+/**
+ * O koľko sa zmenila ponuka bez DPH (`dph.zaklad` enginu – to isté číslo ako „Zákazka spolu“ a Spolu bez DPH v Ponuke):
+ * výsledok enginu po zmene mínus pred ňou (kolo k24, a-B1 – obrazovka nič nepočíta).
+ */
+export function rozdielPonuky(pred: Pick<VysledokZakazky, 'dph'>, po: Pick<VysledokZakazky, 'dph'>): Cislo {
+  return cislo(d(po.dph.zaklad).minus(d(pred.dph.zaklad)))
+}
+
+/** Text oznamu zmeny výberu: prepnutie jedného konfigurátora s rozdielom ponuky (a-B1), inak text zmeny (alebo null). */
+export function textOznamuVyberu(z: Pick<ZmenaVyberu, 'oznam' | 'prepnutie'>, rozdiel: Cislo): string | null {
+  if (z.oznam === null) return null
+  if (!z.prepnutie) return z.oznam
+  return z.prepnutie.zapnutie ? oznamZapnutia(z.prepnutie.nazov, rozdiel) : oznamVypnutia(z.prepnutie.nazov, rozdiel)
 }
 
 /**
@@ -118,16 +149,23 @@ export function ukazZrusitVyber(vybranych: number, rezim: RezimUprav): boolean {
 
 /**
  * Zmena výberu v kroku 1: operácie (jedna dávka = jeden krok Vrátiť zmenu), dotknuté konfigurátory a text oznamu
- * s „Vrátiť“ (null = bez oznamu – zapnutie alebo vypnutie konfigurátora bez položiek).
+ * s „Vrátiť“ (null = bez oznamu – zapnutie alebo vypnutie konfigurátora bez položiek). `prepnutie` (kolo k24, a-B1) =
+ * jeden konfigurátor s položkami vypnutý alebo zapnutý – obrazovka po zmene doplní do oznamu rozdiel ponuky
+ * (`textOznamuVyberu`).
  */
-export type ZmenaVyberu = { kody: string[]; operacie: Operacia[]; oznam: string | null }
+export type ZmenaVyberu = { kody: string[]; operacie: Operacia[]; oznam: string | null; prepnutie?: { nazov: string; zapnutie: boolean } }
 
-/** Klik na dlaždicu: prepne výber hneď, bez otázky; vypnutie konfigurátora s položkami ukáže oznam. */
+/**
+ * Klik na dlaždicu: prepne výber hneď, bez otázky; vypnutie aj zapnutie konfigurátora s položkami ukáže oznam (kolo
+ * k24, a-B1 – zapnutie predtým mlčalo). Konfigurátor bez položiek (nová zákazka) bez oznamu.
+ */
 export function prepnutieDlazdice(d: Pick<DlazdicaKroku, 'kod' | 'nazov' | 'vybrana' | 'pocet'>): ZmenaVyberu {
+  const sPolozkami = d.pocet > 0
   return {
     kody: [d.kod],
     operacie: zmenaVPonuke(d.kod, !d.vybrana),
-    oznam: d.vybrana && d.pocet > 0 ? oznamVypnutia(d.nazov, d.pocet) : null,
+    oznam: sPolozkami ? (d.vybrana ? oznamVypnutia(d.nazov) : oznamZapnutia(d.nazov)) : null,
+    ...(sPolozkami ? { prepnutie: { nazov: d.nazov, zapnutie: !d.vybrana } } : {}),
   }
 }
 
@@ -141,14 +179,21 @@ export function zrusenieVyberu(moduly: readonly ModulVyberu[]): ZmenaVyberu {
   }
 }
 
-/** Oznam platí, kým je aspoň jeden z jeho konfigurátorov vypnutý (Vrátiť zmenu / Ctrl Z ho inak spraví zbytočným). */
-export function oznamPlati(kody: readonly string[], moduly: readonly ModulVyberu[]): boolean {
+/**
+ * Oznam platí, kým je aspoň jeden z jeho konfigurátorov vypnutý (Vrátiť zmenu / Ctrl Z ho inak spraví zbytočným); oznam
+ * zapnutia (kolo k24, a-B1 – `zapnutie`), kým sú všetky zapnuté.
+ */
+export function oznamPlati(kody: readonly string[], moduly: readonly ModulVyberu[], zapnutie = false): boolean {
+  if (zapnutie) return kody.length > 0 && kody.every((kod) => moduly.some((m) => m.kod === kod && m.zapnuty))
   return moduly.some((m) => !m.zapnuty && kody.includes(m.kod))
 }
 
-/** „Vrátiť“ v ozname: znova zapne tie z konfigurátorov oznamu, ktoré sú stále vypnuté (jedna dávka). */
-export function vratenieVyberu(kody: readonly string[], moduly: readonly ModulVyberu[]): Operacia[] {
-  return moduly.filter((m) => !m.zapnuty && kody.includes(m.kod)).flatMap((m) => zmenaVPonuke(m.kod, true))
+/**
+ * „Vrátiť“ v ozname: znova zapne tie z konfigurátorov oznamu, ktoré sú stále vypnuté (jedna dávka); pri ozname zapnutia
+ * (kolo k24, a-B1) ich znova vypne.
+ */
+export function vratenieVyberu(kody: readonly string[], moduly: readonly ModulVyberu[], zapnutie = false): Operacia[] {
+  return moduly.filter((m) => m.zapnuty === zapnutie && kody.includes(m.kod)).flatMap((m) => zmenaVPonuke(m.kod, !zapnutie))
 }
 
 /**

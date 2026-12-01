@@ -15,9 +15,10 @@ import { nahrajLogoFirmy, odstranLogoFirmy, ulozUdajeFirmy } from '@/lib/data/fi
 import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { udajeFirmySchema, type Firma, type UdajeFirmy } from '@/lib/firmy/vstupy'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
+import { FORMATY_LOGA } from '@/lib/nastavenia/formaty-loga'
 import type { ViesJson } from '@/lib/vies/typy'
 import { chybaPredponyVoFormulari, PolePredpony } from './PolePredpony'
-import { vetaPlatitela, type Obnovenie } from './texty'
+import { TEXT_VRATENIA_FIRMY, textUlozeniaFirmy, vetaPlatitela, type Obnovenie } from './texty'
 
 export type PropsCasti = {
   firma: Firma
@@ -36,7 +37,8 @@ const rozdielneUdaje = (a: UdajeFirmy, b: UdajeFirmy) => POLIA_FIRMY.some((k) =>
  * istej schémy ako na serveri (focus na prvé pole s chybou; predpona inej firmy sa ohlási hneď pri písaní),
  * „Neuložené zmeny“ (aj nové overenie VIES, ktoré sa uloží s údajmi) a pri súbežnej úprave „Načítať znova“. „Použiť
  * názov a adresu“ z VIES vyplní Názov firmy a Adresu (vyplnené inak ukáže rozdiel). Nezmenený formulár prevezme
- * čerstvé údaje, keď ich načíta iná časť stránky.
+ * čerstvé údaje, keď ich načíta iná časť stránky. Kolo k24 b-C8: oznam po uložení povie, pre ktoré rozpracované
+ * zákazky zmena platí hneď, a „Vrátiť“ uloží predošlé údaje (bez potvrdzovacej otázky).
  */
 export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: PropsCasti & { cislovanie: CislovanieFiriem }) {
   const id = useId()
@@ -87,6 +89,17 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: Pr
     setHlasenie({ druh: 'ok', text: 'Údaje sú načítané znova. Ak treba, zmeny zopakujte.' })
   }
 
+  /** „Vrátiť“ po uložení: predošlé údaje firmy (verzia riadku po uložení). */
+  const vrat = async (predosle: Firma, verzia: number) => {
+    setHlasenie({ druh: 'pracuje', text: 'Vracia sa…' })
+    const o = await ulozUdajeFirmy(f.id, { ...predosle.udaje, vies: predosle.vies, platitelDph: predosle.platitelDph, predponaCisla: predosle.predponaCisla }, verzia)
+    if (!o.ok) return setHlasenie({ druh: 'chyba', text: o.sprava, akcia: o.dovod === 'konflikt' ? { text: 'Načítať znova', onClick: () => void nacitajZnova() } : undefined })
+    prevezmi(o.firma)
+    onUlozene(o.firma)
+    setChyby({})
+    setHlasenie({ druh: 'ok', text: TEXT_VRATENIA_FIRMY })
+  }
+
   const uloz = async () => {
     if (hlasenie?.druh === 'pracuje') return
     const vstup = { ...udaje, vies, platitelDph, predponaCisla: predpona }
@@ -109,7 +122,10 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: Pr
     }
     prevezmi(o.firma)
     onUlozene(o.firma)
-    setHlasenie({ druh: 'ok', text: 'Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.' })
+    // zmena platí hneď (aj v rozpracovaných ponukách) – namiesto potvrdenia „Vrátiť“ (k24 b-C8)
+    const predosle = f
+    const zmenena = o.firma.verziaRiadku !== f.verziaRiadku
+    setHlasenie({ druh: 'ok', text: textUlozeniaFirmy(o.zakazky), akcia: zmenena ? { text: 'Vrátiť', onClick: () => void vrat(predosle, o.firma.verziaRiadku) } : undefined })
   }
 
   return (
@@ -179,11 +195,11 @@ export function CastUdajovFirmy({ firma: f, onUlozene, onObnov, cislovanie }: Pr
 }
 
 /** Typy, ktoré ponúkne výber súboru (server typ aj tak overí z obsahu súboru). */
-const PRIJIMA = 'image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg'
+const PRIJIMA = 'image/jpeg,image/png,image/webp,image/svg+xml,.jpg,.jpeg,.png,.webp,.svg'
 
 /**
- * Logo firmy do PDF ponuky: náhľad (ako v náhľade pre klienta), nahranie hneď po výbere súboru (SVG uloží server ako
- * PNG) a odstránenie – v ponuke potom bude znova zástupný text.
+ * Logo firmy do PDF ponuky: náhľad (ako v náhľade pre klienta), nahranie hneď po výbere súboru (SVG a WebP uloží server
+ * ako PNG – kolo k24 b-C10) a odstránenie – v ponuke potom bude znova zástupný text.
  */
 export function CastLoga({ firma: f, onUlozene, onObnov }: PropsCasti) {
   const id = useId()
@@ -207,7 +223,7 @@ export function CastLoga({ firma: f, onUlozene, onObnov }: PropsCasti) {
     })
 
   const nahraj = async (s: File) => {
-    setHlasenie({ druh: 'pracuje', text: s.type === 'image/svg+xml' ? 'Logo sa spracúva…' : 'Logo sa nahráva…' })
+    setHlasenie({ druh: 'pracuje', text: s.type === 'image/svg+xml' || s.type === 'image/webp' ? 'Logo sa spracúva…' : 'Logo sa nahráva…' })
     const formular = new FormData()
     formular.set('id', f.id)
     formular.set('logo', s)
@@ -229,7 +245,7 @@ export function CastLoga({ firma: f, onUlozene, onObnov }: PropsCasti) {
   }
 
   return (
-    <BoxCasti id="logo" nadpis="Logo" popis="V hlavičke ponuky – PNG, JPG alebo SVG do 512 kB.">
+    <BoxCasti id="logo" nadpis="Logo" popis={`V hlavičke ponuky – ${FORMATY_LOGA} do 512 kB.`}>
       <TeloBoxu>
         <div className="grid min-h-24 place-items-center rounded-xl bg-hlavicka p-3 ramik">
           {f.logo ? (
@@ -263,7 +279,7 @@ export function CastLoga({ firma: f, onUlozene, onObnov }: PropsCasti) {
               if (s) void nahraj(s)
             }}
           />
-          <span className="text-[13px] font-medium text-ink-2">SVG sa z bezpečnostných dôvodov uloží ako obrázok PNG.</span>
+          <span className="text-[13px] font-medium text-ink-2">SVG (z bezpečnostných dôvodov) a WebP sa uložia ako obrázok PNG.</span>
         </div>
         {f.logo && (
           <Button variant="quiet" size="md" disabled={pracuje} onClick={() => void odstran()} className="-ml-2 mt-2">

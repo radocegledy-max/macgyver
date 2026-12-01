@@ -66,8 +66,9 @@ export function ObsahPanela({ sprava, pouzivatel, zakazka }: BocnyPanelProps) {
   const cesta = usePathname()
   const shell = useUdajeShellu()
   const vZakazke = jeTrasaZakazky(cesta) && shell.zakazka !== null
+  // pod 1 024 px je obsah v zásuvke, ktorá sa posúva celá – nič sa nezmenšuje pod obsah (kolo k24 a-C4)
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col max-lg:min-h-fit">
       <Logo className="self-start" />
       {vZakazke ? <NavigaciaZakazky zakazka={zakazka} cesta={cesta} /> : <NavigaciaMimo sprava={sprava} cesta={cesta} />}
       <div data-rz="spodok-panela" className="mt-auto shrink-0 border-t border-panel-line pt-5">
@@ -200,12 +201,12 @@ function KrokyZakazky({ aktivny, cesta }: { aktivny: CisloKroku; cesta: string }
   const vyplnenych = useRozpocet((s) => pocetVyplnenychVymer(s.rozpocet.vymery, s.vysledok.vymery.hodnoty))
   const udaje: Record<CisloKroku, string> = { 1: textVybranych(vybranych), 2: textKrokuVymery(miestnosti, vyplnenych), 3: '', 4: '' }
   return (
-    <nav aria-label="Postup zákazky" data-rz="kroky-panela" className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col px-1 pb-4">
-      <ol className="flex min-h-0 flex-1 flex-col gap-0.5">
+    <nav aria-label="Postup zákazky" data-rz="kroky-panela" className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col px-1 pb-4 max-lg:min-h-fit">
+      <ol className="flex min-h-0 flex-1 flex-col gap-0.5 max-lg:min-h-fit">
         {KROKY.map((k) => {
           const stav = stavKroku(k.cislo, aktivny)
           return (
-            <li key={k.cislo} className={k.cislo === 3 ? 'flex min-h-0 shrink flex-col' : 'shrink-0'}>
+            <li key={k.cislo} className={k.cislo === 3 ? 'flex min-h-0 shrink flex-col max-lg:min-h-fit' : 'shrink-0'}>
               <Link
                 href={adresaKroku(k.cislo, prvy)}
                 aria-current={stav === 'aktualny' ? 'step' : undefined}
@@ -257,6 +258,9 @@ export function KruhKroku({ cislo, stav, className }: { cislo: CisloKroku; stav:
  * kým nie je na konci, spodok boxu jemne prechádza do farby panela a pod boxom je tichý text „a ďalších 11“ (koľko
  * konfigurátorov pod viditeľnou časťou nevidno celých – kolo k19 C5; na konci zoznamu prázdny riadok, aby sa výška
  * boxu pri posune nemenila; čítačka má celý zoznam, text je iba vizuálny).
+ *
+ * Pod 1 024 px (zásuvka hornej lišty) zoznam nemá vlastný box: rastie s obsahom a posúva sa celá zásuvka, takže
+ * „a ďalších N“ nevzniká (kolo k24 a-C4 – pri 18 konfigurátoroch na telefóne nebolo jasné, že sa zoznam posúva).
  */
 function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
@@ -308,7 +312,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
         data-rz="konfiguratory-panela"
         data-dalsie={dalsie || undefined}
         className={cx(
-          'relative -mr-1 mb-1.5 ml-3 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin]',
+          'relative -mr-1 mb-1.5 ml-3 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin] max-lg:min-h-fit max-lg:overflow-visible',
           dalsie && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]',
         )}
       >

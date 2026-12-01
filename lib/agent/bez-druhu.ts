@@ -12,7 +12,7 @@
 import { najdiDlazdicu, rozdelenieNavrhu, vyberMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import type { DefiniciaKonfiguratora, NavrhMnozstva, SablonaMiestnosti, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost } from '@/lib/kalkulacia/typy'
-import { druhyRucnejMiestnosti, rucneBezDruhu as rucneBezDruhuZakazky } from '@/lib/konfigurator/dynamicky/nepridane'
+import { druhyRucnejMiestnosti, rucneBezDruhu as rucneBezDruhuZakazky, VETA_KDE_DRUH } from '@/lib/konfigurator/dynamicky/nepridane'
 import type { KartaPridana, KusyPrikazu } from '@/lib/konfigurator/dynamicky/prace'
 import { zoznam } from './texty'
 
@@ -79,12 +79,12 @@ export function vetaBezDruhuPrikazu(
 }
 
 /**
- * „Šatník nemá druh miestnosti – vynechal som ju, pridajte ju ťuknutím.“, viac „Šatník a Pracovňa nemajú druh miestnosti –
- * vynechal som ich, pridajte ich ťuknutím.“ (zámeno ako pri štarte – „ju“ = miestnosť). Žiadna = null.
+ * „Šatník nemá druh – vynechal som ju. Druh nastavíte vo Výmerách.“, viac „Šatník a Pracovňa nemajú druh – vynechal som
+ * ich. …“ (zámeno ako pri štarte – „ju“ = miestnosť; kolo k24 a-B3 – kratšie a s tým, kde sa druh nastaví). Žiadna = null.
  */
 export function vetaBezDruhuAgenta(miestnosti: readonly Pick<Miestnost, 'kod' | 'nazov'>[]): string | null {
   const jedinecne = miestnosti.filter((m, i) => miestnosti.findIndex((x) => x.kod === m.kod) === i)
   if (jedinecne.length === 0) return null
   const jedna = jedinecne.length === 1
-  return `${zoznam(jedinecne.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – vynechal som ${jedna ? 'ju' : 'ich'}, pridajte ${jedna ? 'ju' : 'ich'} ťuknutím.`
+  return `${zoznam(jedinecne.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh – vynechal som ${jedna ? 'ju' : 'ich'}. ${VETA_KDE_DRUH}.`
 }

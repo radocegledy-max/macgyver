@@ -203,6 +203,11 @@ export type RiadokImportuNovy = {
   upozornenia: string[]
   /** rabat ceny je predvolený rabat dodávateľa (v súbore nebol); null = nie */
   rabatDodavatela: RabatDodavatelaImportu | null
+  /**
+   * cena platí až od budúceho dňa (kolo k24 b-B5) – nákup po rabate a predaj, ktoré vtedy vzniknú; dovtedy je nová
+   * položka bez ceny. Chýba = cena platí hneď (alebo bez ceny).
+   */
+  buduca?: { platnostOd: string; nakupMj: Cislo | null; predajMj: Cislo | null }
 }
 
 /** Predvolený rabat dodávateľa, ktorý import použil pri cenníkovej cene bez rabatu. */
@@ -343,9 +348,18 @@ export type SablonaSekcie = {
   aktivna: boolean
   /** položky cenníka modulu v tejto sekcii (aj archivované) */
   pocetPoloziek: number
+  /** kroky, dlaždice a súčasti aktívnej definície konfigurátora, ktoré do sekcie posielajú riadky (kolo k24 b-A3) */
+  pouzitie: PouzitieSekcie[]
   verziaRiadku: number
   zmenene: Zmenene
 }
+
+/**
+ * Čo v aktívnej definícii konfigurátora posiela riadky do sekcie šablóny (kolo k24 b-A3, b-A4): krok (jeho sekcia platí
+ * pre dlaždice a vlastné položky bez vlastnej sekcie), dlaždica alebo súčasť s vlastnou sekciou. `krokId` = krok,
+ * v ktorom je (odkaz do Dlaždíc a volieb); `dlazdica` = dlaždica súčasti.
+ */
+export type PouzitieSekcie = { druh: 'krok' | 'dlazdica' | 'sucast'; nazov: string; krokId: string; dlazdica: string | null }
 
 /**
  * Šablóna miestnosti (Správa → Jednotky a miestnosti → Miestnosti): kód a názov, predvolené rozmery v m (null = bez

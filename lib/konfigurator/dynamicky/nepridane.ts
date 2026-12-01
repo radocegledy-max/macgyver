@@ -18,9 +18,14 @@
  *   vynecháva, pridajte ju ťuknutím“). Druh jej štart nedáva (otázka pre zadávateľa). Kolo k22 (B1): iba výber, ktorý ide
  *   do všetkých miestností druhu, aký by ručná miestnosť mohla mať (`druhyRucnejMiestnosti` – izby), nie do kúpeľne,
  *   kuchyne, chodby ani WC; a ráta sa aj počet z návrhu podľa značky („Interiérové dvere · podľa miestností: 6“ bez
- *   Šatníka – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“).
+ *   Šatníka – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“). Kolo k24 (a-B3, R6): druh sa dá
+ *   nastaviť vo Výmerách – vety sú kratšie („Šatník nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách“);
+ * - **miestnosti rovnakého druhu** (kolo k24 a-A1, R3) – štart dal vec prvej miestnosti druhu (Kúpeľňa) a ďalšie
+ *   (Kúpeľňa 2) ju nemajú: „Kúpeľňa 2 a WC 2 nedostanú nič – štart dáva veci iba do prvej miestnosti rovnakého druhu“
+ *   (`chybajuceVDruhu` v `druh.ts`; pravidlo „prvá miestnosť kritéria“ ostáva).
  *
- * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová).
+ * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová; miestnosti rovnakého druhu
+ * v minulom čase po ťuku).
  */
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo } from '@/lib/kalkulacia/format'
@@ -28,6 +33,7 @@ import { aktivneDlazdice, jePridana, najdiDlazdicu, pridajZoStartu, rozdelenieNa
 import type { DefiniciaKonfiguratora, Dlazdica, Id, KonfigModulu, NavrhMnozstva, ObsahZakazky, RychlyStart, SablonaMiestnosti, StavDlazdice, ZdrojPrac } from '@/lib/kalkulacia/konfigurator/typy'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia/typy'
 import { modulPodlaKodu } from '@/lib/moduly'
+import { chybajuceVDruhu, vetaRovnakehoDruhu } from './druh'
 
 type VysledokStartu = ReturnType<typeof pridajZoStartu>
 
@@ -78,6 +84,11 @@ export type CastNepridania =
    * a počet, ktorý štart dal) ich neráta (kolo k22 B1 – Interiérové dvere „podľa miestností: 6“ bez Šatníka)
    */
   | { druh: 'bezDruhuVPocte'; miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[]; dlazdice: { dlazdica: Dlazdica; pocet: string }[] }
+  /**
+   * kolo k24 (a-A1): ďalšie miestnosti rovnakého druhu (`miestnosti`), ktoré nedostali to, čo štart dal prvej miestnosti
+   * toho druhu (`vzory` – `chybajuceVDruhu`); `nic` = zo štartu nedostali vôbec nič
+   */
+  | { druh: 'rovnakyDruh'; miestnosti: Pick<Miestnost, 'kod' | 'nazov'>[]; vzory: Pick<Miestnost, 'kod' | 'nazov'>[]; nic: boolean }
 
 export type NepridaneZoStartu = {
   /** štart by nepridal nič */
@@ -291,6 +302,16 @@ export function nepridaneZoStartu(z: VstupNepridania, start: RychlyStart, p?: Vy
     if (nulove.length > 0) casti.push({ druh: 'nulove', dlazdice: nulove })
   }
 
+  // 5b. miestnosti rovnakého druhu bez vecí, ktoré štart dal prvej miestnosti toho druhu (kolo k24 a-A1 – Kúpeľňa 2 a WC 2
+  // pri „kompletnej“ kúpeľni); pravidlo „prvá miestnosť kritéria“ ostáva, iba sa povie. „nič“ iba keď sa dá zistiť po
+  // miestnostiach (plochy práce iného konfigurátora – 09 dlažba – miestnosti nemajú, vtedy „to, čo …“)
+  const vDruhu = vysledok.pridane.length > 0 ? chybajuceVDruhu(z.definicia, vysledok.konfig, z.miestnosti, pridane) : null
+  if (vDruhu) {
+    const poMiestnostiach = [...pridane].every((id) => (vysledok.konfig.dlazdice[id]?.vyskyty ?? []).every((v) => !v.plochy || v.plochy.length === 0))
+    const nic = poMiestnostiach && vDruhu.miestnosti.every((m) => [...pridane].every((id) => !(mnozstva(vysledok.konfig.dlazdice[id]).get(m.kod) ?? d('0')).gt(0)))
+    casti.push({ druh: 'rovnakyDruh', miestnosti: vDruhu.miestnosti, vzory: vDruhu.vzory, nic })
+  }
+
   // 6. ručné miestnosti bez druhu, ktoré výber podľa druhu vynechal (kolo k21 B11), a počty z návrhu, ktoré ich nerátajú
   // (kolo k22 B1)
   const bezDruhu = miestnostiBezDruhu(z, start, vysledok, pridane)
@@ -432,7 +453,7 @@ export function vetaNavrhuBezDruhu(miestnosti: readonly Miestnost[], sablony: re
   const nazvy = [...miestnosti].sort((a, b) => a.poradie - b.poradie).filter((m) => rata.has(m.kod)).map((m) => m.nazov)
   const jedna = bez.length === 1
   const ktore = nazvy.length > 0 ? `Rátajú sa: ${zoznam(nazvy)}. ` : ''
-  return `${ktore}${kratkyZoznam(bez.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – ${jedna ? 'neráta' : 'nerátajú'} sa.`
+  return `${ktore}${kratkyZoznam(bez.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh – ${jedna ? 'neráta' : 'nerátajú'} sa. ${VETA_KDE_DRUH}.`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -464,24 +485,30 @@ const vetaPovodnehoZdroja = (nazov: string) => `v konfigurátore ${nazov} nie je
 const oznacena = (sablony: readonly string[]) => `v zákazke nie je miestnosť označená ako ${zoznam(sablony.map(malym), 'ani')}`
 
 /**
- * Ručné miestnosti bez druhu, ktoré štart vynecháva (kolo k21 B11): „Pracovňa nemá druh miestnosti – štart ju vynecháva,
- * pridajte ju ťuknutím“, viac „Pracovňa a Šatník nemajú druh miestnosti – štart ich vynecháva, pridajte ich ťuknutím“
- * (karta pred ťukom aj oznam po ňom – rovnaké slová).
+ * Kde sa druh vlastnej miestnosti nastaví (kolo k24 a-B3, R6 – voľba „Ako s ňou majú počítať štarty?“ v editore
+ * miestností): veta za vetami o miestnostiach bez druhu – karta štartu, oznam, Dvere aj panel Agent.
+ */
+export const VETA_KDE_DRUH = 'Druh nastavíte vo Výmerách'
+
+/**
+ * Ručné miestnosti bez druhu, ktoré štart vynecháva (kolo k21 B11, kolo k24 kratšie – a-B3): „Pracovňa nemá druh – štart
+ * ju vynecháva“, viac „Pracovňa a Šatník nemajú druh – štart ich vynecháva“ (karta pred ťukom aj oznam po ňom – rovnaké
+ * slová; kde druh nastaviť povie `VETA_KDE_DRUH` raz za vetami).
  */
 export function vetaBezDruhu(miestnosti: readonly Pick<Miestnost, 'nazov'>[]): string {
   const jedna = miestnosti.length === 1
-  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – štart ${jedna ? 'ju' : 'ich'} vynecháva, pridajte ${jedna ? 'ju' : 'ich'} ťuknutím`
+  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh – štart ${jedna ? 'ju' : 'ich'} vynecháva`
 }
 
 /**
- * Ručné miestnosti bez druhu, ktoré počet z návrhu neráta (kolo k22 B1): „Šatník nemá druh miestnosti – v počte
- * Interiérové dvere (6) sa neráta“, viac „Šatník a Pracovňa nemajú druh miestnosti – v počtoch Interiérové dvere (6)
- * a Osadenie (6) sa nerátajú“ (karta pred ťukom aj oznam po ňom – rovnaké slová; názov dlaždice bez skloňovania).
+ * Ručné miestnosti bez druhu, ktoré počet z návrhu neráta (kolo k22 B1, kolo k24 kratšie): „Šatník nemá druh – v počte
+ * Interiérové dvere (6) sa neráta“, viac „Šatník a Pracovňa nemajú druh – v počtoch Interiérové dvere (6) a Osadenie (6)
+ * sa nerátajú“ (karta pred ťukom aj oznam po ňom – rovnaké slová; názov dlaždice bez skloňovania).
  */
 export function vetaBezDruhuVPocte(miestnosti: readonly Pick<Miestnost, 'nazov'>[], dlazdice: readonly { dlazdica: Pick<Dlazdica, 'nazov'>; pocet: string }[]): string {
   const jedna = miestnosti.length === 1
   const pocty = zoznam(dlazdice.map((x) => `${x.dlazdica.nazov} (${fcislo(x.pocet, 0, 3)})`))
-  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh miestnosti – v ${dlazdice.length === 1 ? 'počte' : 'počtoch'} ${pocty} sa ${jedna ? 'neráta' : 'nerátajú'}`
+  return `${kratkyZoznam(miestnosti.map((m) => m.nazov))} ${jedna ? 'nemá' : 'nemajú'} druh – v ${dlazdice.length === 1 ? 'počte' : 'počtoch'} ${pocty} sa ${jedna ? 'neráta' : 'nerátajú'}`
 }
 
 /** Dôvod za pomlčkou: „zákazka nemá miestnosť s oknom“, „v zákazke nie je miestnosť označená ako spálňa“. */
@@ -512,16 +539,21 @@ export function textDovodu(dovod: DovodNepridania): string {
  * `nedostupny` = štart by nepridal nič – veta definície (`RychlyStart.bezMiesta`), pri chýbajúcom označení „V zákazke
  * nie je miestnosť označená ako kuchyňa.“ (veta definície „Zákazka nemá kuchyňu.“ by bola nepravdivá), inak „Najprv
  * pridajte …“. Ručná miestnosť bez druhu (kolo k21 B11) vetou `vetaBezDruhu` – za ostatnými, pri stíšenej karte za
- * vetou, čo treba urobiť. Bez ničoho null / null.
+ * vetou, čo treba urobiť. Kolo k24 (a-A1): miestnosti rovnakého druhu bez vecí zo štartu (`vetaRovnakehoDruhu`) – karta
+ * v budúcom čase (`cas: 'pred'`), oznam po ťuku a panel Agent v minulom (`'po'`). Bez ničoho null / null.
  */
-export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'povodneZdroja'>, start: Pick<RychlyStart, 'bezMiesta'>): { nepridane: string | null; nedostupny: string | null } {
+export function vetyNepridania(
+  n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'povodneZdroja'>,
+  start: Pick<RychlyStart, 'bezMiesta'>,
+  cas: 'pred' | 'po' = 'pred',
+): { nepridane: string | null; nedostupny: string | null } {
   if (n.casti.length === 0) return { nepridane: null, nedostupny: null }
   if (n.nic) {
     // ručná miestnosť bez druhu (kolo k21 B11): veta za vetou, čo treba urobiť
     const bez = n.casti.flatMap((c) => (c.druh === 'bezDruhu' ? c.miestnosti : []))
     const ine = n.casti.filter((c) => c.druh !== 'bezDruhu' && c.druh !== 'bezDruhuVPocte')
     const v = vetyNedostupneho({ ...n, casti: ine }, start)
-    return { nepridane: null, nedostupny: bez.length === 0 ? v : `${v ?? ''}${v ? ' ' : ''}${vetaBezDruhu(bez)}.` }
+    return { nepridane: null, nedostupny: bez.length === 0 ? v : `${v ?? ''}${v ? ' ' : ''}${vetaBezDruhu(bez)}. ${VETA_KDE_DRUH}.` }
   }
   const dlazdice = n.casti.flatMap((c) => (c.druh === 'dlazdice' ? [`${zoznam(c.dlazdice.map((x) => x.nazov))} – ${textDovodu(c.dovod)}`] : []))
   const vety = dlazdice.length > 0 ? [`Nepridané: ${dlazdice.join('; ')}`] : []
@@ -529,9 +561,12 @@ export function vetyNepridania(n: Pick<NepridaneZoStartu, 'nic' | 'casti' | 'pov
     // miestnosť je v zákazke – chýba iba jej označenie („Do miestnosti Spálňa sa nepridá – nie je označená ako spálňa“)
     if (c.druh === 'miestnost') vety.push(`Do miestnosti ${c.miestnost.nazov} sa ${c.nic ? 'nepridá' : 'pridá menej'} – nie je označená ako ${malym(c.sablona)}`)
     else if (c.druh === 'nulove') vety.push(`Bez výmery: ${kratkyZoznam(c.dlazdice.map((x) => x.nazov))} – zákazka nemá miestnosti`)
+    else if (c.druh === 'rovnakyDruh') vety.push(vetaRovnakehoDruhu(c, cas))
     else if (c.druh === 'bezDruhu') vety.push(vetaBezDruhu(c.miestnosti))
     else if (c.druh === 'bezDruhuVPocte') vety.push(vetaBezDruhuVPocte(c.miestnosti, c.dlazdice))
   }
+  // kde sa druh nastaví – raz za vetami o miestnostiach bez druhu (kolo k24 a-B3)
+  if (n.casti.some((c) => c.druh === 'bezDruhu' || c.druh === 'bezDruhuVPocte')) vety.push(VETA_KDE_DRUH)
   return { nepridane: vety.join('. '), nedostupny: null }
 }
 

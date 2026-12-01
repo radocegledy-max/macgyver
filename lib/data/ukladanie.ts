@@ -4,7 +4,8 @@
  * Ukladanie operácií – server action pre obchod na klientovi (`Ulozit` z lib/operacie/protokol.ts) aj pre AI
  * (prijatý návrh = dávka so zdrojom `ai` a `navrhId`). Podrobnosti v lib/data/jadro/ukladanie.ts.
  */
-import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { KONIEC_PRIHLASENIA } from '@/lib/auth/hlasky'
+import { smieUpravovat, ziskajPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { davkaSchema, mapaChyb, textChyby, type Davka, type VysledokUlozenia } from '@/lib/operacie'
 import { ulozDavkuDb } from './jadro/ukladanie'
@@ -19,12 +20,15 @@ function jePrechodna(kod: string | undefined): boolean {
  * Uloží dávku operácií v jednej transakcii s kontrolou verzií riadkov a AuditLogom.
  *
  * Odpoveď podľa protokolu: `{ ok: true, verzie }` · `konflikt` (kto, kedy, aktuálny stav) · `zamknute` (odoslaná
- * verzia) · `pristup` (rola Len na čítanie) · `neplatne` (dávka neprešla schémou alebo operáciou). Prechodná chyba
+ * verzia) · `pristup` (rola Len na čítanie) · `neplatne` (dávka neprešla schémou alebo operáciou) · `neprihlaseny`
+ * (prihlásenie skončilo alebo čaká na zmenu dočasného hesla – nič sa neuloží, nič sa nepresmeruje; obchod zmeny podrží,
+ * kolo k24 a-A3). Prechodná chyba
  * databázy je výnimka bez vnútorných detailov – obchod ju berie ako chybu siete a dávku zopakuje (rovnaké id dávky
  * zmenu nevykoná druhýkrát).
  */
 export async function ulozDavku(davka: Davka): Promise<VysledokUlozenia> {
-  const pouzivatel = await vyzadujPouzivatela()
+  const pouzivatel = await ziskajPouzivatela()
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return { ok: false, dovod: 'neprihlaseny', sprava: KONIEC_PRIHLASENIA }
   if (!(await smieUpravovat(pouzivatel))) {
     return { ok: false, dovod: 'pristup', sprava: 'Máte prístup iba na čítanie – zmeny nie je možné uložiť.' }
   }

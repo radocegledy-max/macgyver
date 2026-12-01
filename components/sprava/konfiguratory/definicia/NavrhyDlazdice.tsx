@@ -6,7 +6,7 @@ import { Pole, VyberPola } from '@/components/ui/Pole'
 import { textPodmienkyStavu, ukazkaTlacidlaNavrhu, ZASTUPNY_VOLBY } from '@/lib/sprava/definicia/texty'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, NavrhMiestnosti, PoznamkaVyskytu, Prepojenie, VyberMiestnosti } from '@/lib/kalkulacia/konfigurator/typy'
 import { BEZ_VOLBY, vyskytySPrepojenia } from '@/lib/kalkulacia/konfigurator/volby'
-import { kymNiePridana, nastavKym, nastavMapovanie, nastavNavrhy, nastavOkrem, nastavPoznamky, novaPoznamka, novePrepojenie, novyNavrhMiestnosti, zmenZdrojPrepojenia } from '@/lib/sprava/definicia/formular'
+import { kymNiePridana, nastavKym, nastavMapovanie, nastavNavrhy, nastavOkrem, nastavPoznamky, novaPoznamka, novyNavrhMiestnosti, zmenZdrojPrepojenia } from '@/lib/sprava/definicia/formular'
 import {
   dlazdiceTam,
   hodnotaMapovania,
@@ -19,10 +19,15 @@ import {
   nastavPodla,
   nastavPodlaMiestnosti,
   novaVetaVzdy,
-  novePrepojenieK17,
   parametreTu,
+  prazdnePrepojenie,
+  prepojenieNaVec,
+  vetaIdeZaVyberom,
+  vetaPrepojenia,
   zmenDlazdicuTam,
+  zmenKonfiguratorPrepojenia,
 } from '@/lib/sprava/definicia/k17'
+import { CHYBA_KONFIGURATORA_NAVRHU, CHYBA_VETY_NAVRHU, chybaVeciNavrhu } from '@/lib/sprava/definicia/chyby'
 import { ineNahladu, miestnostiNahladu, nahladNavrhu, predpokladPrepojenia, textPredpokladu, uvodNahladu } from '@/lib/sprava/definicia/nahlad'
 import { bezPoli, posunVZozname, sFrazami, vsetkyDlazdice, znackyPravidiel } from '@/lib/sprava/definicia/upravy'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
@@ -192,7 +197,9 @@ function PrepojenieEditor({
   const tu = pr?.parameter !== undefined ? dl.parametre.find((p) => p.id === pr.parameter) : undefined
   const volbyTu = tu && 'volby' in tu ? tu.volby : []
   const nastav = (x: Prepojenie) => zmen({ ...dl, prepojenie: x })
-  const nove = (x: ZdrojDefinicieSpravy) => (dl.mnozstvo.druh === 'miestnosti' ? novePrepojenie(dl, x) : novePrepojenieK17(dl, x))
+  // k24 b-A1: konfigurátor a vec tam vyberá Admin (nič predoznačené), veta pásu ide za výberom, kým ju neprepíše
+  const vybrane = pr !== undefined && pr.modul !== '' && pr.dlazdica !== ''
+  const praca = dl.mnozstvo.druh === 'miestnosti'
   const skupiny = useMemo(() => (pr ? vyskytySPrepojenia(dl, stavIne, miestnosti) : []), [pr, dl, stavIne, miestnosti])
   const nazvy = new Map(miestnosti.map((m) => [m.kod, m.nazov || m.kod]))
   const sOstatnymi = pr !== undefined && (pr.inak !== null || pr.podlaMiestnosti !== undefined)
@@ -224,8 +231,7 @@ function PrepojenieEditor({
         checked={pr !== undefined}
         onZmen={(x) => {
           if (!x) return zmen(bezPoli(dl, 'prepojenie'))
-          const p = moznosti[0] ? nove(moznosti[0]) : null
-          if (p) zmen({ ...dl, prepojenie: p })
+          if (moznosti.length > 0) zmen({ ...dl, prepojenie: prazdnePrepojenie(dl) })
         }}
         rz="prepojenie-zaskrtnutie"
       />
@@ -237,37 +243,50 @@ function PrepojenieEditor({
               value={pr.modul}
               onChange={(e) => {
                 const x = moznosti.find((y) => y.kod === e.currentTarget.value)
-                const p = x ? nove(x) : null
-                if (p) nastav({ ...p, veta: pr.veta, tlacidlo: pr.tlacidlo, ...(pr.frazy ? { frazy: pr.frazy } : {}) })
+                if (x && x.kod !== pr.modul) nastav(zmenKonfiguratorPrepojenia(pr, x.kod, ine))
               }}
+              chyba={pr.modul === '' ? CHYBA_KONFIGURATORA_NAVRHU : undefined}
               data-rz="prepojenie-konfigurator"
             >
-              {!ina && <option value={pr.modul}>konfigurátor, ktorý už nie je</option>}
+              {pr.modul === '' && <option value="">— vyberte konfigurátor —</option>}
+              {!ina && pr.modul !== '' && <option value={pr.modul}>konfigurátor, ktorý už nie je</option>}
               {moznosti.map((x) => (
                 <option key={x.kod} value={x.kod}>
                   {x.nazov}
                 </option>
               ))}
             </VyberPola>
-            <VyberPola
-              popis={vec ? 'Vec tam' : 'Práca tam'}
-              value={pr.dlazdica}
-              onChange={(e) => {
-                if (!ina) return
-                const t = tamDlazdice.find((x) => x.dlazdica.id === e.currentTarget.value)
-                if (dl.mnozstvo.druh === 'miestnosti') nastav(zmenZdrojPrepojenia(pr, dl, ina.definicia, e.currentTarget.value))
-                else if (t) nastav(zmenDlazdicuTam(pr, dl, t))
-              }}
-              data-rz="prepojenie-dlazdica"
-            >
-              {!tam && <option value={pr.dlazdica}>dlaždica, ktorá už nie je</option>}
-              {tamDlazdice.map((x) => (
-                <option key={x.dlazdica.id} value={x.dlazdica.id}>
-                  {x.dlazdica.nazov}
-                </option>
-              ))}
-            </VyberPola>
-            {(pr.parameter !== undefined || !k17) && (
+            {pr.modul !== '' && (
+              <VyberPola
+                popis={vec ? 'Vec tam' : 'Práca tam'}
+                value={pr.dlazdica}
+                onChange={(e) => {
+                  if (!ina) return
+                  const id = e.currentTarget.value
+                  const t = tamDlazdice.find((x) => x.dlazdica.id === id)
+                  if (!t) return
+                  // prvý výber veci: návrh ako doteraz pri tejto veci; ďalší: parameter tu ostáva, mapovanie sa prepočíta
+                  if (pr.dlazdica === '') {
+                    const p = prepojenieNaVec(dl, pr, ina, id, ine)
+                    if (p) nastav(p)
+                    return
+                  }
+                  const x = dl.mnozstvo.druh === 'miestnosti' ? zmenZdrojPrepojenia(pr, dl, ina.definicia, id) : zmenDlazdicuTam(pr, dl, t)
+                  nastav(vetaIdeZaVyberom(pr, ine) ? { ...x, veta: vetaPrepojenia(ina.nazov, t.dlazdica.nazov, praca) } : x)
+                }}
+                chyba={pr.dlazdica === '' ? chybaVeciNavrhu(vec) : undefined}
+                data-rz="prepojenie-dlazdica"
+              >
+                {pr.dlazdica === '' && <option value="">{vec ? '— vyberte vec —' : '— vyberte prácu —'}</option>}
+                {!tam && pr.dlazdica !== '' && <option value={pr.dlazdica}>dlaždica, ktorá už nie je</option>}
+                {tamDlazdice.map((x) => (
+                  <option key={x.dlazdica.id} value={x.dlazdica.id}>
+                    {x.dlazdica.nazov}
+                  </option>
+                ))}
+              </VyberPola>
+            )}
+            {vybrane && (pr.parameter !== undefined || !k17) && (
               <VyberPola
                 popis="Podľa voľby tam"
                 value={pr.podla ?? ''}
@@ -288,27 +307,29 @@ function PrepojenieEditor({
                 ))}
               </VyberPola>
             )}
-            <VyberPola
-              popis="Čo sa navrhne tu"
-              value={pr.parameter ?? ''}
-              onChange={(e) => {
-                const x = e.currentTarget.value
-                if (k17) nastav(nastavParameterTu(pr, dl, x || null))
-                else nastav({ ...pr, parameter: x, volby: {}, inak: null })
-              }}
-              napoveda={vec ? 'Parameter s voľbami veci (typ, výrobok) – alebo nič, keď vec voľbu nemá (vešiak).' : 'Parameter s kartami (výrobok).'}
-              data-rz="prepojenie-parameter"
-            >
-              {pr.parameter !== undefined && !tu && <option value={pr.parameter}>parameter, ktorý už nie je</option>}
-              {k17 && vec && <option value="">nič – vec bez voľby</option>}
-              {(k17 ? moznostiTu : dl.parametre.filter((p) => p.typ === 'cena')).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nazov}
-                </option>
-              ))}
-            </VyberPola>
+            {vybrane && (
+              <VyberPola
+                popis="Čo sa navrhne tu"
+                value={pr.parameter ?? ''}
+                onChange={(e) => {
+                  const x = e.currentTarget.value
+                  if (k17) nastav(nastavParameterTu(pr, dl, x || null))
+                  else nastav({ ...pr, parameter: x, volby: {}, inak: null })
+                }}
+                napoveda={vec ? 'Parameter s voľbami veci (typ, výrobok) – alebo nič, keď vec voľbu nemá (vešiak).' : 'Parameter s kartami (výrobok).'}
+                data-rz="prepojenie-parameter"
+              >
+                {pr.parameter !== undefined && !tu && <option value={pr.parameter}>parameter, ktorý už nie je</option>}
+                {k17 && vec && <option value="">nič – vec bez voľby</option>}
+                {(k17 ? moznostiTu : dl.parametre.filter((p) => p.typ === 'cena')).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nazov}
+                  </option>
+                ))}
+              </VyberPola>
+            )}
           </div>
-          {pr.parameter === undefined ? (
+          {!vybrane ? null : pr.parameter === undefined ? (
             <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="bez-parametra">
               Navrhne sa každá vec tam – do tej istej miestnosti, s voľbami ako pri pridaní.
             </p>
@@ -359,59 +380,72 @@ function PrepojenieEditor({
               </ul>
             </fieldset>
           )}
-          {k17 && pr.parameter !== undefined && <PodlaMiestnosti pr={pr} nastav={nastav} volbyTu={volbyTu} znacky={znacky} />}
-          {k17 && (vec || pr.parametre !== undefined) && <PevneVolby dl={dl} pr={pr} nastav={nastav} />}
-          <Pole popis="Veta v páse návrhu" value={pr.veta} maxLength={200} onChange={(e) => nastav({ ...pr, veta: e.currentTarget.value })} napoveda="V zákazke: „<veta> v miestnostiach Obývačka, Spálňa … (53,24 m²).“" data-rz="veta-prepojenia" />
-          {/* „{volby}“ ľudsky: čo z neho v zákazke vznikne; bez neho tlačidlo nemenuje, čo navrhne (k23 b-C5) */}
-          <Pole
-            popis="Text tlačidla"
-            value={pr.tlacidlo}
-            maxLength={80}
-            onChange={(e) => nastav({ ...pr, tlacidlo: e.currentTarget.value })}
-            napoveda={
-              pr.tlacidlo.includes(ZASTUPNY_VOLBY) ? (
-                <>
-                  Na miesto „{ZASTUPNY_VOLBY}“ dá zákazka názvy navrhnutých volieb. Rozpočtár uvidí napríklad tlačidlo{' '}
-                  <strong className="font-bold text-ink" data-rz="ukazka-tlacidla">
-                    {ukazkaTlacidlaNavrhu(pr.tlacidlo, volbyTu.filter((v) => Object.values(pr.volby).includes(v.id)).slice(0, 1))}
-                  </strong>
-                  .
-                </>
-              ) : (
-                <>Rozpočtár uvidí tlačidlo „{pr.tlacidlo.trim() || '…'}“.</>
-              )
-            }
-            data-rz="tlacidlo-prepojenia"
-          />
-          {!pr.tlacidlo.includes(ZASTUPNY_VOLBY) && (
-            <div className="-mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-warn-ink" data-rz="tlacidlo-bez-volieb">
-              <span>Tlačidlo nepovie, čo navrhne – chýba v ňom „{ZASTUPNY_VOLBY}“ (názvy navrhnutých volieb).</span>
-              <Button variant="link" size="tight" onClick={() => nastav({ ...pr, tlacidlo: `${ZASTUPNY_VOLBY} ${pr.tlacidlo.trim()}`.trim().slice(0, 80) })}>
-                Vrátiť názvy volieb
-              </Button>
-            </div>
+          {vybrane && k17 && pr.parameter !== undefined && <PodlaMiestnosti pr={pr} nastav={nastav} volbyTu={volbyTu} znacky={znacky} />}
+          {vybrane && k17 && (vec || pr.parametre !== undefined) && <PevneVolby dl={dl} pr={pr} nastav={nastav} />}
+          {vybrane && (
+            <>
+              <Pole
+                popis="Veta v páse návrhu"
+                value={pr.veta}
+                maxLength={200}
+                onChange={(e) => nastav({ ...pr, veta: e.currentTarget.value })}
+                napoveda={`V zákazke: „<veta> v miestnostiach Obývačka, Spálňa … (53,24 m²).“${vetaIdeZaVyberom(pr, ine) ? ' Kým ju neprepíšete, skladá sa z vybraného konfigurátora a veci.' : ''}`}
+                chyba={pr.veta.trim() === '' ? CHYBA_VETY_NAVRHU : undefined}
+                data-rz="veta-prepojenia"
+              />
+              {/* „{volby}“ ľudsky: čo z neho v zákazke vznikne; bez neho tlačidlo nemenuje, čo navrhne (k23 b-C5) */}
+              <Pole
+                popis="Text tlačidla"
+                value={pr.tlacidlo}
+                maxLength={80}
+                onChange={(e) => nastav({ ...pr, tlacidlo: e.currentTarget.value })}
+                napoveda={
+                  pr.tlacidlo.includes(ZASTUPNY_VOLBY) ? (
+                    <>
+                      Na miesto „{ZASTUPNY_VOLBY}“ dá zákazka názvy navrhnutých volieb. Rozpočtár uvidí napríklad tlačidlo{' '}
+                      <strong className="font-bold text-ink" data-rz="ukazka-tlacidla">
+                        {ukazkaTlacidlaNavrhu(pr.tlacidlo, volbyTu.filter((v) => Object.values(pr.volby).includes(v.id)).slice(0, 1))}
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>Rozpočtár uvidí tlačidlo „{pr.tlacidlo.trim() || '…'}“.</>
+                  )
+                }
+                data-rz="tlacidlo-prepojenia"
+              />
+              {/* k24 b-C3: rada o „{volby}“ iba pri návrhu s parametrom s voľbami – vec bez voľby ich nemá čím nahradiť */}
+              {!pr.tlacidlo.includes(ZASTUPNY_VOLBY) && pr.parameter !== undefined && volbyTu.length > 0 && (
+                <div className="-mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold text-warn-ink" data-rz="tlacidlo-bez-volieb">
+                  <span>Tlačidlo nepovie, čo navrhne – chýba v ňom „{ZASTUPNY_VOLBY}“ (názvy navrhnutých volieb).</span>
+                  <Button variant="link" size="tight" onClick={() => nastav({ ...pr, tlacidlo: `${ZASTUPNY_VOLBY} ${pr.tlacidlo.trim()}`.trim().slice(0, 80) })}>
+                    Vrátiť názvy volieb
+                  </Button>
+                </div>
+              )}
+              <PoleFraz
+                popis="Frázy pre agenta (nepovinné)"
+                hodnota={pr.frazy ?? []}
+                onZmen={(f) => nastav(sFrazami(pr, 'frazy', f))}
+                napoveda="Napríklad „podlaha ako pokládka“ – agent vtedy spraví to isté ako tlačidlo. Oddeľte čiarkou."
+              />
+              <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-prepojenia">
+                {predpoklad ? textPredpokladu(predpoklad) : 'Náhľad sa ukáže, keď iný konfigurátor bude mať vybranú dlaždicu.'}
+                {skupiny.length > 0 && (
+                  <>
+                    {' '}
+                    Navrhne sa:{' '}
+                    <strong className="font-bold text-ink">
+                      {skupiny.map((g) => `${nazovVolby(g.volba)} – ${g.kody.map((k) => nazvy.get(k) ?? k).join(', ') || 'inde'}`).join('; ')}
+                    </strong>
+                    .
+                  </>
+                )}
+                {/* bez miestností tam sa nenavrhne nič už podľa prvej vety – tabuľka za to nemôže (k21 B6) */}
+                {predpoklad && skupiny.length === 0 && (predpoklad.miestnosti.length > 0 || predpoklad.bezMiestnosti) && ' Pri tejto voľbe sa nenavrhne nič – skontrolujte tabuľku vyššie.'}
+              </p>
+            </>
           )}
-          <PoleFraz
-            popis="Frázy pre agenta (nepovinné)"
-            hodnota={pr.frazy ?? []}
-            onZmen={(f) => nastav(sFrazami(pr, 'frazy', f))}
-            napoveda="Napríklad „podlaha ako pokládka“ – agent vtedy spraví to isté ako tlačidlo. Oddeľte čiarkou."
-          />
-          <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-prepojenia">
-            {predpoklad ? textPredpokladu(predpoklad) : 'Náhľad sa ukáže, keď iný konfigurátor bude mať vybranú dlaždicu.'}
-            {skupiny.length > 0 && (
-              <>
-                {' '}
-                Navrhne sa:{' '}
-                <strong className="font-bold text-ink">
-                  {skupiny.map((g) => `${nazovVolby(g.volba)} – ${g.kody.map((k) => nazvy.get(k) ?? k).join(', ') || 'inde'}`).join('; ')}
-                </strong>
-                .
-              </>
-            )}
-            {/* bez miestností tam sa nenavrhne nič už podľa prvej vety – tabuľka za to nemôže (k21 B6) */}
-            {predpoklad && skupiny.length === 0 && (predpoklad.miestnosti.length > 0 || predpoklad.bezMiestnosti) && ' Pri tejto voľbe sa nenavrhne nič – skontrolujte tabuľku vyššie.'}
-          </p>
         </div>
       )}
     </Blok>

@@ -38,9 +38,12 @@ import {
   type VetyVysledku,
 } from '@/lib/agent/texty'
 import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaBezVolieb, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { sucastiDlazdic, vetaSucasti } from '@/lib/agent/sucasti'
+import { adresaKroku } from '@/lib/konfigurator/ciel'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { vetaKamAgenta } from '@/lib/konfigurator/dynamicky/kam'
+import { chybajuceVDruhu, oznamDruhu, pridajToIste, tlacidloDruhu, type ChybaDruhu } from '@/lib/konfigurator/dynamicky/druh'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { povodnePolozky as povodneModuluPohladu, vetaPovodnychOznamu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -186,7 +189,11 @@ export type VysledokAgenta =
    * `prikaz` (kolo k23 a-B5) = príkaz, ktorý zákazku zmenil bez AI – pole sa po ňom vyprázdni (dvojťuk ho nezopakuje)
    * a príkaz ostane vo výsledku
    */
-  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean; prikaz?: string }
+  /**
+   * `cin` (kolo k24, fáza C – a-A1) = druhý čin vo výsledku: štart frázou, ktorý dal veci iba do prvej miestnosti druhu,
+   * ponúkne „Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“ – ten istý čin ako oznam po ťuku na kartu a Kontrola
+   */
+  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean; prikaz?: string; cin?: { text: string; onClick: () => void } }
   | { druh: 'volby'; ai: boolean; text: string; volby: Volba[] }
   /** príkaz poradcu (AI alebo cieľ bez AI): priebeh, návrh s Prijať / Zamietnuť, odpoveď */
   | { druh: 'ai'; ai: boolean; prikaz: string; stav: StavPrikazu; kod: string | null }
@@ -529,6 +536,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   )
   /** položky cenníka dlaždíc otvoreného konfigurátora (kolo k20, B6) – istá zhoda „odober <dlaždica>“ v pôvodných položkách */
   const katalogDlazdic = useMemo(() => (praceObrazovky ? katalogyDlazdic(praceObrazovky.definicia) : null), [praceObrazovky])
+  /** súčasti dlaždíc otvoreného konfigurátora (kolo k24, a-B7) – „zmeň penetráciu …“ povie, v ktorej dlaždici je */
+  const sucastiObrazovky = useMemo(() => (praceObrazovky && dlazdiceObrazovky ? sucastiDlazdic(praceObrazovky.definicia, dlazdiceObrazovky) : null), [praceObrazovky, dlazdiceObrazovky])
   /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
     (s: StavAgenta | null): KontextPrikazu => {
@@ -556,9 +565,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         // kolo k19 (S2): „odober …“ nájde aj pôvodné položky modulu podľa názvu; kolo k20 (B6): najprv podľa položky
         // cenníka dlaždice
         ...(povodne.length > 0 ? { povodne, ...(katalogDlazdic ? { katalogDlazdic } : {}) } : {}),
+        ...(sucastiObrazovky && sucastiObrazovky.length > 0 ? { sucasti: sucastiObrazovky } : {}),
       }
     },
-    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu, katalogDlazdic],
+    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu, katalogDlazdic, sucastiObrazovky],
   )
   // príklad „pridaj <práca>“: skutočná dlaždica otvoreného dynamického konfigurátora, ktorú pravidlo naozaj zapne
   const krokObrazovky = obsluhaDlazdic?.krok ?? null
@@ -846,7 +856,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
     async (typ: TypTextu, text: string) => {
       const nazov = NAZOV_TEXTU[typ]
       if (!spusta) {
-        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Texty pre klienta pripravuje administrátor a rozpočtár.'), vratit: null })
+        setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Texty pre klienta pripravuje správca a rozpočtár.'), vratit: null })
         return
       }
       if (typ === 'zhrnutie_zmien') {
@@ -1111,7 +1121,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
-      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null; uz: string[] } = { v: null, obsah: undefined, nepridane: null, uz: [] }
+      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null; uz: string[]; druh: ChybaDruhu | null } = { v: null, obsah: undefined, nepridane: null, uz: [], druh: null }
       const vysledokUpravy = o.uprav((k0, konfig) => {
         const k = sKontextom(k0, o.definicia)
         drz.obsah = k.obsah
@@ -1128,11 +1138,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           // iné konfigurátory s pôvodnými položkami – tá istá veta ako karta (fáza C k19)
           const povodneIne = new Set(obchod.stav().rozpocet.moduly.filter((m) => m.kod !== o.kod && m.polozky.some((p) => p.konfigKluc === null)).map((m) => m.kod))
           const np = nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony, povodneIne }, start, x)
-          const n = vetyNepridania(np, start)
+          const n = vetyNepridania(np, start, 'po')
           drz.nepridane = n.nepridane !== null ? `${n.nepridane}.` : n.nedostupny
           // zapnuté karty prepojenia, ktorým štart nič nepridal (Dlažba, Obklad po „kúpeľňa s vaňou“) – „Už sú
           // v zákazke“, nie „Nepridané“ (kolo k19 A3, fáza C)
           drz.uz = np.uz.map((d) => d.nazov)
+          // miestnosti rovnakého druhu bez vecí prvej – čin „Pridať to isté“ ako oznam po ťuku na kartu (fáza C k24)
+          if (x.pridane.length > 0) drz.druh = chybajuceVDruhu(k.definicia, x.konfig, k.miestnosti)
         }
         const prvy = x.pridane[0]
         const vyskyt = prvy ? x.konfig.dlazdice[prvy.dlazdica]?.vyskyty[0]?.id : undefined
@@ -1173,7 +1185,18 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const modulPo = stavPo.rozpocet.moduly.find((m) => m.kod === o.kod)
       const vmPo = stavPo.vysledok.moduly[o.kod]
       const povodne = modulPo && vmPo && pridane.length > 0 ? povodneModuluPohladu(modulPo.polozky, vmPo) : null
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null })
+      // „Pridať to isté aj do …“ – jedna zmena s Vrátiť (pridajToIste nedá nič tam, kde už vec je)
+      const ch = ulozene ? drz.druh : null
+      const cin = ch
+        ? {
+            text: tlacidloDruhu(ch),
+            onClick: () => {
+              const u = o.uprav?.((_k, konfig) => ({ konfig: pridajToIste(konfig, ch), ukaz: null }))
+              if (u === 'ulozene') setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: vety(`${oznamDruhu(ch)}.`), vratit: obchod.poslednyKrok() })
+            },
+          }
+        : null
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null, ...(cin ? { cin } : {}) })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, sKontextom, uloha],
@@ -1438,6 +1461,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
+      // kolo k24 (a-B7): vec je iba súčasťou dlaždíc – veta, v ktorej dlaždici je, a „Otvoriť“ na jej krok (nič sa nemení)
+      if (r.druh === 'zmenit' && r.sucast) {
+        const prva = r.sucast.dlazdice[0]
+        setVysledok({ druh: 'volby', ai: false, text: vetaSucasti(r.sucast), volby: prva ? [{ kluc: 'otvorit', nazov: 'Otvoriť', akcia: { druh: 'odkaz', href: adresaKroku(o.kod, o.definicia, prva.krok) } }] : [] })
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
+        return
+      }
       // pôvodné položky modulu (kolo k19, S2): „odober …“ ich nájde, keď vec v konfigurátore nie je
       const povodne = r.druh === 'odobrat' ? povodneModulu(o.kod) : []
       const drz: { v: VysledokUpravy | null } = { v: null }
@@ -1645,7 +1675,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           return spustiAi(text, prikazAiObrazovky, true)
         case 'ulozitSkript':
           if (!spusta) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Skripty ukladá administrátor a rozpočtár.'), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Skripty ukladá správca a rozpočtár.'), vratit: null })
             return
           }
           setUlozenie({ nazov: r.nazov })
@@ -1655,7 +1685,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         case 'novaZakazka':
         case 'sprievodca': {
           if (!spusta) {
-            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Novú zákazku zakladá administrátor a rozpočtár.'), vratit: null })
+            setVysledok({ druh: 'vety', ai: false, ton: 'upozornenie', vety: vety('Novú zákazku zakladá správca a rozpočtár.'), vratit: null })
             return
           }
           const href = r.druh === 'sprievodca' ? `${TRASY.novy}?popis=${encodeURIComponent(r.popis)}` : `${TRASY.novaZakazka}${r.nazov ? `&nazov=${encodeURIComponent(r.nazov)}` : ''}`

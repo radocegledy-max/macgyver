@@ -96,3 +96,33 @@ describe('EditorMiestnosti', () => {
     expect(html()).not.toContain('nezvycajny-rozmer')
   })
 })
+
+describe('EditorMiestnosti – druh vlastnej miestnosti (kolo k24 a-B3)', () => {
+  const SABLONY: SablonaMiestnosti[] = [
+    { id: 'a', kod: 'kupelna', nazov: 'Kúpeľňa', poradie: 1, dlzka: '2.4', sirka: '1.8', dvere: 1, okna: 0, znacky: ['mokra', 'kupelna'], vNovejZakazke: false },
+    { id: 'b', kod: 'spalna', nazov: 'Spálňa', poradie: 2, dlzka: '4', sirka: '3.4', dvere: 1, okna: 1, znacky: ['izba'], vNovejZakazke: false },
+    { id: 'c', kod: 'detska', nazov: 'Detská izba', poradie: 3, dlzka: '3.6', sirka: '3', dvere: 1, okna: 1, znacky: ['izba'], vNovejZakazke: false },
+  ]
+  const kupelna = { ...mi('m1', 'Kúpeľňa', '2.4', '1.8'), znacky: ['mokra', 'kupelna'] }
+  const satnik = mi('m2', 'Šatník', '2', '1.6')
+
+  it('vlastná miestnosť má tichú voľbu „Ako s ňou majú počítať štarty?“ s druhmi zo šablón a „nijako“, nič zvolené', () => {
+    const h = renderToStaticMarkup(<EditorMiestnosti miestnosti={[kupelna, satnik]} vypocet={V} sablona={SABLONY} upravy onZmena={nic} />)
+    expect(h.match(/data-rz="druh-miestnosti"/g)).toHaveLength(1)
+    expect(h).toMatch(/data-miestnost="m2"[\s\S]*Ako s ňou majú počítať štarty\?/)
+    // čipy druhov: Kúpeľňa (jediná šablóna so sadou), Izba (Spálňa aj Detská izba)
+    expect(h).toContain('value="kupelna,mokra"/><span>Kúpeľňa</span>')
+    expect(h).toContain('value="izba"/><span>Izba</span>')
+    expect(h).toContain('nijako')
+    // nič predoznačené
+    expect(h).not.toMatch(/data-rz="druh[^"]*" data-zvolena/)
+  })
+
+  it('zvolený druh je zvolený; miestnosť zo šablóny, iba na čítanie a bez šablón so značkami voľbu nemajú', () => {
+    const h = renderToStaticMarkup(<EditorMiestnosti miestnosti={[{ ...satnik, znacky: ['izba'] }]} vypocet={V} sablona={SABLONY} upravy onZmena={nic} />)
+    expect(h).toMatch(/data-rz="druh" data-zvolena="true"/)
+    expect(renderToStaticMarkup(<EditorMiestnosti miestnosti={[kupelna]} vypocet={V} sablona={SABLONY} upravy onZmena={nic} />)).not.toContain('druh-miestnosti')
+    expect(renderToStaticMarkup(<EditorMiestnosti miestnosti={[satnik]} vypocet={V} sablona={SABLONY} upravy={false} onZmena={nic} />)).not.toContain('druh-miestnosti')
+    expect(renderToStaticMarkup(<EditorMiestnosti miestnosti={[satnik]} vypocet={V} sablona={[]} upravy onZmena={nic} />)).not.toContain('druh-miestnosti')
+  })
+})

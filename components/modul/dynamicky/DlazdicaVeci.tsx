@@ -10,7 +10,7 @@ import { jeVecVMriezke } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, VysledokVyskytu } from '@/lib/kalkulacia/konfigurator/typy'
 import { jeZapnuta, prepniDlazdicu, pridajVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
 import { dovetokKam, kamPridane } from '@/lib/konfigurator/dynamicky/kam'
-import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, oznamPrvejDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { cenaZaKus, hlavickaDoplnku, jeVec, kusyDlazdice, oznamZapnutiaDlazdice, teloHned, textZapnutej, textZapnutejVeci, vecBezVyberu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { BOX_DLAZDICE, BOX_ZAPNUTEJ, HLAVICKA, ObsahHlavicky, selDlazdice } from './DlazdicaPrace'
 import { useBezCenyVeci, useSumaVeci } from './EditorVeci'
 import { useDynamicky } from './KontextDynamicky'
@@ -27,7 +27,7 @@ import { VyskytDlazdice } from './VyskytDlazdice'
  * Obývačka – Obývačka už má klimatizáciu“ – kolo k22 B5).
  */
 export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
-  const { z, konfig, zmen, akcia, upravy, gen, otvor, definicia } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, gen, otvor, definicia, modul, vm } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
   const suma = useSumaVeci(dl)
@@ -52,8 +52,9 @@ export function DlazdicaVeci({ dl }: { dl: Dlazdica }) {
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
     const hlavicka = selDlazdice(dl.id)
-    // prvá vec v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
-    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
+    // prvá vec v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1); vec, ktorá už je medzi
+    // pôvodnými položkami, povie, že je v ponuke dvakrát (kolo k24 a-B2)
+    const prva = p.zapnuta ? oznamZapnutiaDlazdice(z, dl, modul.polozky, vm) : null
     // kus išiel do miestnosti, ktorá už má inú vec rovnakého druhu (kazetová vedľa nástennej – kolo k22 B5): oznam to
     // povie s Vrátiť; miesto sa nemení
     const kam = p.zapnuta ? kamPridane(definicia, konfig, p.konfig, akcia.miestnosti) : null

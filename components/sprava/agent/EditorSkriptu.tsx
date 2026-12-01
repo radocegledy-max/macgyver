@@ -28,7 +28,7 @@ import { formatujCas } from '@/lib/store/texty'
 import { nazovVymery } from '@/lib/zostavy'
 import { bezKroku, posunKrok, sKrokom } from './formular'
 import { PanelKroku } from './PanelKroku'
-import { nadpisPracKroku, polozkyEditora, praceKroku, riadkyTextov, STITOK_POVODU, textPouzitia, veciEditora, vetaKrokuSpravy, vetaPolozky } from './texty'
+import { nadpisPracKroku, polozkyEditora, praceKroku, riadkyTextov, STITOK_POVODU, textPouzitia, veciEditora, vetaKrokuSpravy, vetaPolozky, vetaPoloziekDlazdic } from './texty'
 
 /** Návrh zo zvyklostí na „Upraviť a prijať“ (predvyplnený koncept). */
 export type NavrhNaUpravu = { id: string; nazov: string; popis: string; frazy: string[]; kroky: KrokSkriptu[]; veta: string; textDokazu: string }
@@ -153,6 +153,8 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
     router.push(`${trasaSkriptu(v.skript.id)}?hlaska=${encodeURIComponent(`Skript „${v.skript.nazov}“ je založený. Agent ho ponúkne v paneli.`)}`)
   }
 
+  // skript zo zvyklosti (aj „Upraviť a prijať“) nepridá položky, ktoré dávajú dlaždice – karta kroku to povie (k24 b-A5)
+  const zoZvyklosti = skript ? skript.povod === 'zvyklost' : navrh !== null
   const nadpis = skript ? skript.nazov : navrh ? 'Upraviť a prijať návrh' : 'Nový skript'
   const popis = skript
     ? [textPouzitia(skript.pouzity, skript.naposledy), STITOK_POVODU[skript.povod] ? `vznikol ${STITOK_POVODU[skript.povod]}` : null].filter(Boolean).join(' · ')
@@ -235,6 +237,7 @@ export function EditorSkriptu(props: EditorSkriptuProps) {
                       pocet={stav.kroky.length}
                       podklady={podklady}
                       nazovKonf={nazovKonf}
+                      zoZvyklosti={zoZvyklosti}
                       pracuje={pracuje}
                       onUprav={() => setPanel({ index: i })}
                       onPosun={(smer) => void zmen({ kroky: posunKrok(stav.kroky, i, smer) }, `Krok ${i + 1} je teraz ${i + smer + 1}. v poradí.`)}
@@ -281,6 +284,7 @@ function RiadokKroku({
   pocet,
   podklady,
   nazovKonf,
+  zoZvyklosti,
   pracuje,
   posledny,
   onUprav,
@@ -292,6 +296,8 @@ function RiadokKroku({
   pocet: number
   podklady: PodkladyEditora
   nazovKonf: (kod: string) => string
+  /** skript zo zvyklosti – položky dlaždíc v novej zákazke nepridá (kolo k24 b-A5) */
+  zoZvyklosti: boolean
   pracuje: boolean
   /** jediný krok uloženého skriptu – odstrániť nejde (skript musí mať aspoň jeden krok) */
   posledny: boolean
@@ -306,6 +312,7 @@ function RiadokKroku({
   const { prace, preskocene: preskocenePrace } =
     k.druh === 'rychlyStart' && k.start.druh === 'vyskyty' ? praceKroku(k.start.vyskyty, podklady.konfiguratory.find((x) => x.kod === k.modul), podklady.miestnosti) : { prace: [], preskocene: 0 }
   const texty = k.druh === 'texty' ? riadkyTextov(k) : []
+  const zDlazdic = zoZvyklosti && k.druh === 'polozky' ? vetaPoloziekDlazdic(k.polozky, podklady.konfiguratory.find((x) => x.kod === k.modul)?.katalogyDlazdic) : null
   return (
     <li className="border-t border-line-2 py-3 first:border-t-0" data-krok={k.druh}>
       <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
@@ -368,6 +375,11 @@ function RiadokKroku({
         {preskocenePrace > 0 && (
           <p className="mt-1">
             <Chip tone="upozornenie">{plural(preskocenePrace, 'práca sa preskočí', 'práce sa preskočia', 'prác sa preskočí')} – konfigurátor {preskocenePrace === 1 ? 'ju' : 'ich'} už neponúka</Chip>
+          </p>
+        )}
+        {zDlazdic && (
+          <p className="mt-1 text-[13px] font-medium text-warn-ink" data-rz="polozky-dlazdic">
+            {zDlazdic}
           </p>
         )}
         {k.druh === 'polozky' && (

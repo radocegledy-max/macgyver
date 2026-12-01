@@ -36,7 +36,7 @@ describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => 
   const d17 = definicia17()
 
   it('17 „Do každej izby“: Pracovňa (bez značky aj šablóny) vypadne a karta to povie; „Obývačka a spálňa“ nie (kolo k22 B1)', () => {
-    const veta = 'Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím'
+    const veta = 'Pracovňa nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách'
     expect(vety(zaklad(d17, prazdnyKonfig17(), [...SO_SABLONAMI, pracovna()]))).toEqual([
       // výber pre konkrétne miestnosti (obývačka, spálňa) – ručná miestnosť taká nebude, veta by bola zbytočná (k22 B1)
       ['obyvackaSpalna', null, null],
@@ -60,16 +60,16 @@ describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => 
 
   it('miestnosť, do ktorej štart niečo dal, nevypadla (01 Kompletná dá Pracovni maľbu aj podlahu); viac miestností jednou vetou', () => {
     // nevypadla celá – iba počet dverí z návrhu podľa značky ju neráta (kolo k22 B1)
-    expect(vety(zaklad(definicia01(), prazdnyKonfig(), [...SO_SABLONAMI, pracovna()]))[0]).toEqual(['kompletna', 'Pracovňa nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta', null])
+    expect(vety(zaklad(definicia01(), prazdnyKonfig(), [...SO_SABLONAMI, pracovna()]))[0]).toEqual(['kompletna', 'Pracovňa nemá druh – v počte Interiérové dvere (6) sa neráta. Druh nastavíte vo Výmerách', null])
     const dve = [...SO_SABLONAMI, pracovna(), pracovna('m9', 'Šatník', 9)]
-    expect(vety(zaklad(d17, prazdnyKonfig17(), dve))[1]).toEqual(['izby', 'Pracovňa a Šatník nemajú druh miestnosti – štart ich vynecháva, pridajte ich ťuknutím', null])
+    expect(vety(zaklad(d17, prazdnyKonfig17(), dve))[1]).toEqual(['izby', 'Pracovňa a Šatník nemajú druh – štart ich vynecháva. Druh nastavíte vo Výmerách', null])
   })
 
   it('iba ručné miestnosti: stíšená karta povie vetu definície a za ňou, čo s ručnou miestnosťou', () => {
-    expect(vety(zaklad(d17, prazdnyKonfig17(), [pracovna('m1', 'Pracovňa', 1)]))[1]).toEqual(['izby', null, 'Zákazka nemá izby. Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím.'])
+    expect(vety(zaklad(d17, prazdnyKonfig17(), [pracovna('m1', 'Pracovňa', 1)]))[1]).toEqual(['izby', null, 'Zákazka nemá izby. Pracovňa nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách.'])
     // bez vety definície (a bez iného dôvodu) iba veta o druhu
     const n = vetyNepridania({ nic: true, casti: [{ druh: 'bezDruhu', miestnosti: [{ kod: 'm1', nazov: 'Pracovňa' }] }] }, {})
-    expect(n).toEqual({ nepridane: null, nedostupny: 'Pracovňa nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím.' })
+    expect(n).toEqual({ nepridane: null, nedostupny: 'Pracovňa nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách.' })
   })
 
   it('výber podľa druhu v predvolených miestnostiach dlaždice a v návrhu kusov – všeobecne, nie iba 17', () => {
@@ -82,7 +82,7 @@ describe('B11 – ručná miestnosť bez druhu pri štarte podľa druhu', () => 
     const s = d11.rychleStarty.find((x) => x.id === 'interierove')!
     const p = nepridaneZoStartu({ definicia: d11, konfig: prazdnyKonfig11(), miestnosti: [...SO_SABLONAMI, pracovna()], vypocet: V, sablony: SABLONY }, s)
     expect(p.casti).toEqual([{ druh: 'bezDruhu', miestnosti: [{ kod: 'm8', nazov: 'Pracovňa' }] }])
-    expect(vetaBezDruhu([{ nazov: 'A' }, { nazov: 'B' }, { nazov: 'C' }, { nazov: 'D' }, { nazov: 'E' }])).toBe('A, B, C a ďalšie 2 nemajú druh miestnosti – štart ich vynecháva, pridajte ich ťuknutím')
+    expect(vetaBezDruhu([{ nazov: 'A' }, { nazov: 'B' }, { nazov: 'C' }, { nazov: 'D' }, { nazov: 'E' }])).toBe('A, B, C a ďalšie 2 nemajú druh – štart ich vynecháva')
   })
 })
 

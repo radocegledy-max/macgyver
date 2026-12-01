@@ -5,6 +5,8 @@
 import type { Firma } from '@/lib/firmy/vstupy'
 import { plural } from '@/lib/kalkulacia/format'
 import { ZASTUPNE } from '@/lib/klient/zobrazenie'
+import type { RozpracovanaZakazka } from '@/lib/sprava/typy'
+import { zoznamZakaziek } from '../cennik/formular'
 
 /** Čerstvá firma zo servera (po konflikte súbežnej úpravy – „Načítať znova“). */
 export type Obnovenie = { ok: true; firma: Firma } | { ok: false; sprava: string }
@@ -103,3 +105,16 @@ export const HLASKA_NOVEJ: Readonly<Record<'pridana' | 'kopia', string>> = {
   pridana: 'Firma je pridaná. Doplňte jej údaje a logo.',
   kopia: 'Kópia je vytvorená. Zmeňte názov a údaje, ktorými sa firmy líšia.',
 }
+
+/**
+ * Oznam po uložení údajov firmy (kolo k24 b-C8): koho sa zmena týka – „Údaje firmy sú uložené. Platí hneď pre
+ * 2 rozpracované zákazky: P6b R, Novák v2.“ (zmena údajov v PDF alebo platiteľa DPH); bez nich ako doteraz „… Nové PDF
+ * ponuky ich už obsahuje.“
+ */
+export function textUlozeniaFirmy(zakazky: readonly RozpracovanaZakazka[] | undefined): string {
+  if (!zakazky || zakazky.length === 0) return 'Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.'
+  return `Údaje firmy sú uložené. Platí hneď pre ${plural(zakazky.length, 'rozpracovanú zákazku', 'rozpracované zákazky', 'rozpracovaných zákaziek')}: ${zoznamZakaziek(zakazky)}.`
+}
+
+/** Oznam po „Vrátiť“ uloženia údajov firmy (kolo k24 b-C8). */
+export const TEXT_VRATENIA_FIRMY = 'Údaje firmy sú vrátené – platia doterajšie.'

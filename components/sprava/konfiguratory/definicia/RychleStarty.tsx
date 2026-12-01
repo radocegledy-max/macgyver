@@ -14,7 +14,7 @@ import { fcislo, plural } from '@/lib/kalkulacia/format'
 import type { DefiniciaKonfiguratora, Dlazdica, HodnotaStartu, Id, RychlyStart, VyskytStartu } from '@/lib/kalkulacia/konfigurator/typy'
 import { CHYBA_IKONY_STARTU, CHYBA_NAZVU_STARTU, chybyDefinicie, textChyby, upozorneniaDefinicie, zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import { kdeMiestnostiStartu, kdeStartu, kusyStartu, nastavAkVyskytu, nastavBezMiesta, nastavKusyStartu, zmenKdeMiestnosti, zmenKdeStartu, type KdeMiestnosti, type KdeStartu } from '@/lib/sprava/definicia/formular'
-import { ineNahladu, miestnostiNahladu, nahladStartu, nahladVyskytuStartu, textPredpokladu, uvodNahladu, zavisiOdPrac, zavisiOdZakazky, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
+import { ineNahladu, miestnostiNahladu, nahladStartu, nahladVyskytuStartu, textPredpokladu, predpokladyStartu, uvodNahladu, zavisiOdPrac, zavisiOdZakazky, type NahladStartu } from '@/lib/sprava/definicia/nahlad'
 import { maPoliaK17 } from '@/lib/sprava/definicia/k17'
 import { textInde, textKamIdePrvyKus, textPredvolenej, textVyberu } from '@/lib/sprava/definicia/texty'
 import { bezPoli, maKarty, miestoDlazdice, nahradRychlyStart, novyRychlyStart, novyVyskytStartu, odstranRychlyStart, posunRychlyStart, posunVZozname, pridajRychlyStart, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
@@ -54,7 +54,7 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
   const popis =
     zavisia > 0 && zavisia === definicia.rychleStarty.length
       ? '„Začnite jedným klikom“ v zákazke – materiál k prácam naraz. Počet položiek a suma závisia od prác v zákazke – ukážu sa až tam.'
-      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.${ine.predpoklady.length > 0 && definicia.rychleStarty.some((r) => r.vyskyty.some((v) => v.podlaPrepojenia)) ? ` Štart podľa iného konfigurátora ${ine.predpoklady.map((x) => textPredpokladu(x).replace(/^Predpokladá/, 'predpokladá')).join(' ')}` : ''}`
+      : `„Začnite jedným klikom“ v zákazke – výber dlaždíc naraz. Počet položiek a suma sú na ${plural(plocha, 'miestnosti', 'miestnostiach', 'miestnostiach')} zo šablóny (Správa › Jednotky a miestnosti)${zavisia > 0 ? '; materiál k práci závisí od prác v zákazke' : ''}.`
   return (
     <BoxCasti
       nadpis="Rýchle štarty"
@@ -65,35 +65,49 @@ export function RychleStartyEditora({ onOtvor }: { onOtvor: (id: Id | null) => v
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Rýchle štarty">
           {definicia.rychleStarty.map((r, i) => {
             const n = nahlady[r.id] as NahladStartu | null
+            // k24 b-C4: čo štart podľa iného konfigurátora predpokladá – pod jeho kartou, celé vety
+            const predpoklady = predpokladyStartu(definicia, r, ine.predpoklady)
             return (
-              <li key={r.id} className="relative" data-start={r.nazov}>
-                <button type="button" aria-haspopup="dialog" onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
-                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-                    <IkonaDlazdice ikona={r.ikona} size={20} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-bold leading-tight text-ink">
-                      <span className="sr-only">Upraviť rýchly štart </span>
-                      {r.nazov}
+              <li key={r.id} data-start={r.nazov}>
+                <div className="relative">
+                  <button type="button" aria-haspopup="dialog" onClick={() => onOtvor(r.id)} className="flex min-h-[76px] w-full items-center gap-3.5 rounded-card border border-line bg-card py-3 pl-3.5 pr-14 text-left transition-colors duration-150 hover:border-accent">
+                    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                      <IkonaDlazdice ikona={r.ikona} size={20} />
                     </span>
-                    <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
-                      {n ? textNahladu(n) : zavisiOdZakazky(r) ? ZAVISI_ZAKAZKA : ZAVISI}
-                      {n && n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold leading-tight text-ink">
+                        <span className="sr-only">Upraviť rýchly štart </span>
+                        {r.nazov}
+                      </span>
+                      <span className="mt-0.5 block text-sm font-medium text-ink-2 num" data-rz="nahlad-startu">
+                        {n ? textNahladu(n) : zavisiOdZakazky(r) ? ZAVISI_ZAKAZKA : ZAVISI}
+                        {n && n.bezCeny > 0 && ` · ${n.bezCeny} bez ceny`}
+                      </span>
                     </span>
+                  </button>
+                  <span className="absolute inset-y-0 right-2 flex items-center">
+                    <PonukaAkcii
+                      nazov={`Ďalšie akcie – ${r.nazov}`}
+                      polozky={[
+                        { text: 'Upraviť', onClick: () => onOtvor(r.id) },
+                        { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => void posun(r, -1) },
+                        { text: 'Posunúť nižšie', disabled: i === definicia.rychleStarty.length - 1, onClick: () => void posun(r, 1) },
+                        { druh: 'oddelovac' },
+                        { text: 'Odstrániť', nebezpecna: true, onClick: () => void uloz(odstranRychlyStart(definicia, r.id), { oznam: `Rýchly štart „${r.nazov}“ je odstránený.`, vratit: definicia }) },
+                      ]}
+                    />
                   </span>
-                </button>
-                <span className="absolute inset-y-0 right-2 flex items-center">
-                  <PonukaAkcii
-                    nazov={`Ďalšie akcie – ${r.nazov}`}
-                    polozky={[
-                      { text: 'Upraviť', onClick: () => onOtvor(r.id) },
-                      { text: 'Posunúť vyššie', disabled: i === 0, onClick: () => void posun(r, -1) },
-                      { text: 'Posunúť nižšie', disabled: i === definicia.rychleStarty.length - 1, onClick: () => void posun(r, 1) },
-                      { druh: 'oddelovac' },
-                      { text: 'Odstrániť', nebezpecna: true, onClick: () => void uloz(odstranRychlyStart(definicia, r.id), { oznam: `Rýchly štart „${r.nazov}“ je odstránený.`, vratit: definicia }) },
-                    ]}
-                  />
-                </span>
+                </div>
+                {predpoklady.length > 0 && (
+                  <ul className="mt-1.5 grid gap-1 pl-1 text-[13px] font-medium text-ink-2" aria-label={`Čo predpokladá štart ${r.nazov}`} data-rz="predpoklady-startu">
+                    {predpoklady.map((p) => (
+                      <li key={`${p.modul}:${p.dlazdicaId}`} className="flex gap-1.5">
+                        <span aria-hidden="true">·</span>
+                        <span className="min-w-0">{textPredpokladu(p)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             )
           })}

@@ -7,6 +7,11 @@ import { novyRozpocet } from '@/lib/testy/tvorba'
 import {
   cipySablony,
   dalsiKodMiestnosti,
+  druhyMiestnosti,
+  jeVlastnaMiestnost,
+  oznamDruhu,
+  zmenaDruhu,
+  zvolenyDruh,
   HRANICE_ROZMERU,
   nezvyclajnyRozmer,
   opravaRozmeru,
@@ -263,5 +268,52 @@ describe('nezvyčajne veľký rozmer (kolo k23 a-B7)', () => {
   })
   it('oprava je jedna zmena miestnosti', () => {
     expect(opravaRozmeru({ kod: 'm2' }, { pole: 'dlzka', hodnota: '148', navrh: '1.48' })).toEqual({ typ: 'miestnost.uprav', kod: 'm2', zmeny: { dlzka: '1.48' } })
+  })
+})
+
+describe('druh vlastnej miestnosti (kolo k24 a-B3, R6)', () => {
+  /** šablóny firmy ako v ostrej: Spálňa a Detská izba majú tú istú sadu `izba`, Chodba bez značiek */
+  const SABLONY = [
+    { nazov: 'Obývačka', znacky: ['izba', 'obyvacka'] },
+    { nazov: 'Kuchyňa', znacky: ['kuchyna', 'izba'] },
+    { nazov: 'Spálňa', znacky: ['izba'] },
+    { nazov: 'Detská izba', znacky: ['izba'] },
+    { nazov: 'Kúpeľňa', znacky: ['mokra', 'kupelna', 'izba'] },
+    { nazov: 'WC', znacky: ['mokra', 'izba', 'wc'] },
+    { nazov: 'Chodba', znacky: [] },
+    { nazov: '', znacky: ['x'] },
+  ]
+  const ludsky = (z: string) => ({ izba: 'izba', mokra: 'mokrá miestnosť' })[z] ?? z
+  const druhy = druhyMiestnosti(SABLONY, ludsky)
+
+  it('druhy zo šablón: každá sada raz, v poradí; jedna šablóna = jej názov, viac = značky ľudsky; bez značiek a bez názvu nie', () => {
+    expect(druhy.map((x) => x.nazov)).toEqual(['Obývačka', 'Kuchyňa', 'Izba', 'Kúpeľňa', 'WC'])
+    expect(druhy[2]).toEqual({ kluc: 'izba', znacky: ['izba'], nazov: 'Izba' })
+    expect(druhy[3]?.znacky).toEqual(['mokra', 'kupelna', 'izba'])
+    expect(druhyMiestnosti([], ludsky)).toEqual([])
+  })
+
+  it('voľbu má iba miestnosť s vlastným názvom; zvolený druh podľa sady značiek (nič predoznačené)', () => {
+    expect(jeVlastnaMiestnost({ nazov: 'Šatník' }, SABLONY)).toBe(true)
+    expect(jeVlastnaMiestnost({ nazov: 'Miestnosť 8' }, SABLONY)).toBe(true)
+    expect(jeVlastnaMiestnost({ nazov: 'Kúpeľňa 2' }, SABLONY)).toBe(false)
+    expect(jeVlastnaMiestnost({ nazov: 'spálňa' }, SABLONY)).toBe(false)
+    expect(zvolenyDruh({ znacky: [] }, druhy)).toBeNull()
+    expect(zvolenyDruh({ znacky: ['izba'] }, druhy)).toBe('izba')
+    expect(zvolenyDruh({ znacky: ['wc', 'mokra', 'izba'] }, druhy)).toBe(druhy[4]?.kluc)
+    expect(zvolenyDruh({ znacky: ['vlastna'] }, druhy)).toBeNull()
+  })
+
+  it('zmena druhu = `miestnost.uprav { znacky }` (bez migrácie), „nijako“ = bez značiek; bez zmeny nič; oznam', () => {
+    const m = mi('m8', 'Šatník', '2', '1.6')
+    expect(zmenaDruhu(m, druhy[2]!)).toEqual({ typ: 'miestnost.uprav', kod: 'm8', zmeny: { znacky: ['izba'] } })
+    expect(zmenaDruhu({ ...m, znacky: ['izba'] }, druhy[2]!)).toBeNull()
+    expect(zmenaDruhu({ ...m, znacky: ['izba'] }, null)).toEqual({ typ: 'miestnost.uprav', kod: 'm8', zmeny: { znacky: [] } })
+    expect(zmenaDruhu(m, null)).toBeNull()
+    // operácia prejde schémou a uloží značky
+    const r = aplikujDavku({ ...novyRozpocet(), miestnosti: [m] }, [zmenaDruhu(m, druhy[2]!)!])
+    expect(r.ok && r.rozpocet.miestnosti[0]?.znacky).toEqual(['izba'])
+    expect(oznamDruhu('Šatník', druhy[2]!)).toBe('Šatník – štarty s ňou počítajú ako: Izba')
+    expect(oznamDruhu('Šatník', null)).toBe('Šatník – bez druhu, štarty ju vynechajú')
   })
 })

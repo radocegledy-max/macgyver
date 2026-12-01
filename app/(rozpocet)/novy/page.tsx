@@ -24,7 +24,7 @@ export default async function NovyStranka({ searchParams }: PageProps<'/novy'>) 
       <HlavickaObrazovky nadtitul={<KontextSprievodcu />} nadpis="Máte prístup len na čítanie" />
       <TichyBlok ikona="pouzivatel" className="mt-6 max-w-[760px]">
         <p className="min-w-0 flex-[1_1_320px] text-sm font-medium text-ink-2">
-          Novú zákazku môže založiť Admin alebo Rozpočtár. Existujúce zákazky si môžete pozrieť v Zákazkách.
+          Novú zákazku môže založiť správca alebo rozpočtár. Existujúce zákazky si môžete pozrieť v Zákazkách.
         </p>
         <ButtonLink href={TRASY.zakazky} variant="secondary">
           Na zákazky

@@ -88,7 +88,7 @@ export function TextyPonuky({ texty, konfiguratory, admin, firmaId, otvorene, on
                 Upraviť v Správe
               </Link>
             ) : (
-              'Mení ich administrátor v Správe.'
+              'Mení ich správca v Správe.'
             )}
           </p>
         </section>

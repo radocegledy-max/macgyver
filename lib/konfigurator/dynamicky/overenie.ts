@@ -7,7 +7,9 @@
  *   ktoré určuje generátor, alebo množinu podľa `konfigKluc`), musí mať generované riadky presne podľa `generujModul`;
  * - modul bez volieb nesmie dostať generovaný riadok (falošný `konfigKluc`);
  * - `definiciaId` sa mení iba povolenými prechodmi: z null na aktívnu revíziu modulu, bez zmeny, alebo späť na null
- *   (Vrátiť prvého kliku), keď modulu neostane žiadny generovaný riadok; revízia patrí kódu modulu.
+ *   (Vrátiť prvého kliku), keď modulu neostane žiadny generovaný riadok; revízia patrí kódu modulu. Kolo k24 (b-B3):
+ *   konfigurátor bez obsahu z dlaždíc pred zmenou alebo po nej (`bezObsahuZDlazdic` – prvá zmena prázdneho, „Začať odznova“
+ *   a jeho Vrátiť) smie prejsť na inú revíziu toho istého modulu; riadky sa aj tak overia podľa nej.
  *
  * Poznámka pre klienta, interná poznámka, výkres, sekcia a poradie generovaného riadku sa meniť smú (rozhodnutie 8).
  * Riadky bez `konfigKluc` sa nekontrolujú.
@@ -17,6 +19,7 @@ import { generujModul, POLIA_GENEROVANE, polozkaZRiadku } from '@/lib/kalkulacia
 import { zdrojeDefinicie, zdrojeGenerovania } from '@/lib/kalkulacia/konfigurator/praca'
 import type { Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { rovnake } from '@/lib/operacie'
+import { bezObsahuZDlazdic } from './podoba'
 import type { Definicie } from './zosuladenie'
 
 export const CHYBA_GENEROVANEHO = 'Riadok vzniká z voľby konfigurátora – zmeňte voľbu.'
@@ -112,7 +115,9 @@ export function chybaStrazcu(stary: Rozpocet, novy: Rozpocet, definicie: Definic
       continue
     }
     if (predtym === null && aktivne[m.kod] !== teraz) return chyba('Konfigurátor má novšiu podobu – načítajte stránku znova.')
-    if (predtym !== null && predtym !== teraz) return chyba('Zákazka ostáva na svojej podobe konfigurátora – revíziu nemožno zmeniť.')
+    // prázdny konfigurátor (bez obsahu z dlaždíc pred zmenou alebo po nej) smie prejsť na inú podobu (kolo k24 b-B3)
+    const prazdny = (s?.konfig ? bezObsahuZDlazdic(s.konfig) : false) || bezObsahuZDlazdic(m.konfig as NonNullable<Modul['konfig']>)
+    if (predtym !== null && predtym !== teraz && !prazdny) return chyba('Zákazka ostáva na svojej podobe konfigurátora – revíziu nemožno zmeniť.')
     const definicia = definicie[teraz]
     if (!definicia || definicia.modulKod !== m.kod) return chyba('Definícia konfigurátora pre tento modul neexistuje.')
     const zdroje = zdrojeGenerovania(novy, definicie, definicia)

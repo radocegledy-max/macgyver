@@ -120,7 +120,7 @@ test('celá cesta rozpočtára: prázdna zákazka → konfigurátory → výmery
   // laminát pre položku a zostavu Režijných nákladov; vyplnenie založí iba ju (kolo k8 – žiadne výmery vzorového
   // bytu navyše)
   await expect(page).toHaveURL(/\/vymery$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Aké sú výmery bytu?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Aké sú miestnosti a výmery?' })).toBeVisible()
   await expect(page.locator('[data-rz="polia-vymer"] input')).toHaveCount(1)
   await expect(poleVymery(page, 'Plocha stien')).toHaveCount(0)
   await expect(poleVymery(page, 'Maľba biela')).toHaveCount(0)

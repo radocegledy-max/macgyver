@@ -19,7 +19,8 @@ import { bezPoli, dlazdicaKariet, maKarty, maVeci, odkazyNa, odstranDlazdicu, po
 import { polozkyPreDefiniciu } from '@/lib/sprava/akcie-definicie'
 import { zdrojeOverenia } from '@/lib/sprava/definicia/chyby'
 import type { ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
-import { ulozDefiniciu } from '@/lib/sprava/akcie-definicie'
+import { ulozDefiniciu, zakazkyNaStarejPodobe } from '@/lib/sprava/akcie-definicie'
+import { vetaStarejPodoby } from '@/lib/sprava/definicia/podoba'
 import { formatujCas } from '@/lib/store/texty'
 import { useStavZoServera } from '../../useStavZoServera'
 import { KartaDlazdice, KartaVlastnejPrace } from './KartaDlazdice'
@@ -95,15 +96,22 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
           }
           verzia.current = v.verziaRiadku
           setStav((s) => ({ ...s, definicia: v.definicia, definiciaId: v.definiciaId, revizia: v.revizia, verziaRiadku: v.verziaRiadku, zmenene: v.zmenene, pouziva: v.novaRevizia ? 0 : s.pouziva }))
+          // k24 b-B3 (R8), b-B6: po zmene veta menuje rozpracované zákazky, ktoré si nechajú starú podobu (aj keď sa
+          // menila už nová, nepoužitá revízia – odstránenie kroku po odstránení dlaždice)
+          let podoba: string | null = null
+          if (v.zmeny > 0 || v.novaRevizia) {
+            const z = await zakazkyNaStarejPodobe(stav.modulKod).catch(() => null)
+            podoba = vetaStarejPodoby(z?.ok ? z.zakazky : [], v.novaRevizia)
+          }
           if (moznosti.oznam) {
             const vratit = moznosti.vratit
             setOznam({
               druh: 'ok',
-              text: `${moznosti.oznam}${v.novaRevizia && !moznosti.bezDovetku ? ' Existujúce zákazky si nechali pôvodnú podobu.' : ''}`,
+              text: `${moznosti.oznam}${podoba && !moznosti.bezDovetku ? ` ${podoba}` : ''}`,
               akcia: vratit ? { text: 'Vrátiť', onClick: () => void ulozRef.current?.(vratit, { oznam: 'Zmena je vrátená.' }) } : undefined,
             })
           }
-          resolve({ ok: true, varovania: v.varovania, zmeny: v.zmeny, novaRevizia: v.novaRevizia })
+          resolve({ ok: true, varovania: v.varovania, zmeny: v.zmeny, novaRevizia: v.novaRevizia, podoba })
         })
       }),
     [router, setStav, stav.modulKod],
@@ -517,7 +525,7 @@ function PrepisPodlaPolozky({ def, uloz }: { def: DefiniciaKonfiguratora; uloz: 
     if (!zmenene) return setHlasenie({ druh: 'ok', text: 'Nič sa nezmenilo.' })
     setHlasenie({ druh: 'pracuje', text: 'Ukladá sa…' })
     const v = await uloz(definiciaSVolbamiCien(def, x))
-    setHlasenie(v.ok ? { druh: 'ok', text: v.novaRevizia ? 'Uložené. Rozpracované zákazky ostávajú na svojej podobe.' : 'Uložené.' } : { druh: 'chyba', text: v.sprava })
+    setHlasenie(v.ok ? { druh: 'ok', text: ['Uložené.', v.podoba].filter(Boolean).join(' ') } : { druh: 'chyba', text: v.sprava })
   }
   return (
     <BoxCasti

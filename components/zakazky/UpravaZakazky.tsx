@@ -13,6 +13,7 @@ import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { maFiremneUdaje, type KartaZakazky } from '@/lib/pohlady/zakazky'
 import type { ViesJson } from '@/lib/vies/typy'
 import { dicSchema, icDphSchema, icoSchema } from '@/lib/vies/vstupy'
+import { PoleKlienta } from './PoleKlienta'
 import { VyberFirmy } from './VyberFirmy'
 
 /** Pole, ktoré dostane focus po otvorení (Ponuka → „Doplniť“ v kontrole pred odoslaním). */
@@ -49,6 +50,10 @@ function chybyFiremnych(u: { ico: string; dic: string; icDph: string }): ChybyFi
  *
  * Admin tu navyše zapína a vypína AI asistenta pre zákazku (PROMPT bod 6). Ostatné roly ho nevidia (server zmenu
  * `aiPovolene` od nich odmietne). Esc a krížik zatvára dialóg (`Dialog`), Zrušiť tiež.
+ *
+ * Kolo k24 a-B6: pole Klient našepkáva klientov z predošlých zákaziek firmy (`PoleKlienta`); výber vyplní meno,
+ * adresu aj kontakty (telefón, e-mail, IČO, DIČ, IČ DPH s overením VIES) – uložia sa až tlačidlom Uložiť a iba v tejto
+ * zákazke.
  */
 export function UpravaZakazky({
   karta,
@@ -146,7 +151,20 @@ export function UpravaZakazky({
       <div className="grid gap-4">
         <Pole popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required {...prvy('nazov')} />
         {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} aktualnaId={karta.firma.id} />}
-        <Pole popis="Klient" value={udaje.meno} onChange={zmen('meno')} placeholder="napr. Ján Novák" {...prvy('meno')} />
+        <PoleKlienta
+          popis="Klient"
+          value={udaje.meno}
+          onChange={(meno) => setUdaje((u) => ({ ...u, meno }))}
+          onVyber={(k) => {
+            setUdaje((u) => ({ ...u, meno: k.meno, adresa: k.adresa, email: k.email, telefon: k.telefon, ico: k.ico, dic: k.dic, icDph: k.icDph }))
+            setVies(k.vies)
+            setChyby({})
+            if (k.ico || k.dic || k.icDph) setFiremne(true)
+          }}
+          okrem={udaje}
+          placeholder="napr. Ján Novák"
+          {...prvy('meno')}
+        />
         <Pole popis="Adresa" value={udaje.adresa} onChange={zmen('adresa')} placeholder="napr. Hlavná 1, Bratislava" {...prvy('adresa')} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Pole popis="E-mail" type="email" inputMode="email" value={udaje.email} onChange={zmen('email')} />

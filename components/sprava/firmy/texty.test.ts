@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { chybajuceUdajeFirmy } from '@/lib/firmy/vstupy'
 import {
+  TEXT_VRATENIA_FIRMY,
+  textUlozeniaFirmy,
   dovodNeodstranenia,
   nazvyChybajucich,
   popisFirmy,
@@ -74,3 +76,16 @@ describe('nová firma', () => {
     expect(vetaPlatitela(false)).toBe('Ponuky tejto firmy sú bez DPH. V ponuke je veta „Dodávateľ nie je platiteľ DPH.“')
   })
 })
+
+describe('kolo k24 b-C8 – údaje firmy: koho sa týka', () => {
+  const z = (nazov: string, verzia = 1) => ({ id: nazov, nazov, verzia })
+  it('rozpracované zákazky menom a počtom v správnom tvare; bez nich doterajšia veta', () => {
+    expect(textUlozeniaFirmy(undefined)).toBe('Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.')
+    expect(textUlozeniaFirmy([])).toBe('Údaje firmy sú uložené. Nové PDF ponuky ich už obsahuje.')
+    expect(textUlozeniaFirmy([z('P6b R')]).replaceAll('\u00a0', ' ')).toBe('Údaje firmy sú uložené. Platí hneď pre 1 rozpracovanú zákazku: P6b R.')
+    expect(textUlozeniaFirmy([z('P6b R'), z('Novák', 2), z('Kováč')]).replaceAll('\u00a0', ' ')).toBe('Údaje firmy sú uložené. Platí hneď pre 3 rozpracované zákazky: P6b R, Novák v2, Kováč.')
+    expect(textUlozeniaFirmy(['A', 'B', 'C', 'D', 'E', 'F'].map((n) => z(n))).replaceAll('\u00a0', ' ')).toBe('Údaje firmy sú uložené. Platí hneď pre 6 rozpracovaných zákaziek: A, B, C, D, E a 1 ďalšia.')
+    expect(TEXT_VRATENIA_FIRMY).toBe('Údaje firmy sú vrátené – platia doterajšie.')
+  })
+})
+

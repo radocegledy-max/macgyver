@@ -19,9 +19,9 @@ const SIRKA_PANELA = '(min-width: 64rem)'
 
 /**
  * Horná lišta pod 1 024 px (Vzhľad B §3 Mobil): bočný panel sa zmení na tmavú lištu – logo, v zákazke názov zákazky
- * (→ údaje zákazky) a tlačidlo **Ponuka**, ktoré vysunie obsah bočného panela ako zásuvku cez celú výšku (modálny
- * `<dialog>`: pasca focusu, Esc, klik vedľa a návrat focusu na tlačidlo). Pod lištou v zákazke tenký pás štyroch
- * krokov (`PasKrokov`). Od 1 024 px sa nekreslí (`lg:hidden`).
+ * (→ údaje zákazky) a tlačidlo ☰ **Otvoriť menu**, ktoré vysunie obsah bočného panela ako zásuvku **Menu** cez celú
+ * výšku (modálny `<dialog>`: pasca focusu, Esc, klik vedľa a návrat focusu na tlačidlo; nie „Ponuka“ – to je krok 4,
+ * kolo k24 b-C9). Pod lištou v zákazke tenký pás štyroch krokov (`PasKrokov`). Od 1 024 px sa nekreslí (`lg:hidden`).
  */
 export function HornaListaMobil(props: BocnyPanelProps) {
   const cesta = usePathname()
@@ -81,7 +81,7 @@ export function HornaListaMobil(props: BocnyPanelProps) {
             className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl text-panel-ink transition-colors duration-150 hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent"
           >
             <Icon name="menu" />
-            <span className="sr-only">Ponuka</span>
+            <span className="sr-only">Otvoriť menu</span>
           </button>
         </div>
         {/* kto zákazku pred chvíľou upravoval (kolo k23 a-A3) – tichý riadok pod názvom zákazky na celú šírku lišty */}
@@ -122,7 +122,7 @@ function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz:
   return (
     <dialog
       ref={dialog}
-      aria-label="Ponuka"
+      aria-label="Menu"
       data-rz="zasuvka"
       onCancel={(e) => {
         e.preventDefault()
@@ -138,7 +138,7 @@ function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz:
         <button
           type="button"
           data-autofocus
-          aria-label="Zavrieť ponuku"
+          aria-label="Zavrieť menu"
           onClick={onZavri}
           className="absolute right-3 top-5 z-10 grid size-11 place-items-center rounded-xl text-panel-ink transition-colors duration-150 hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent"
         >

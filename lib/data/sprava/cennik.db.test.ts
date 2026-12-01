@@ -65,7 +65,7 @@ describe('oprávnenia', () => {
     expect((await detailPolozkyCennika(id)).ok).toBe(true)
     expect((await cennikModulu('stavba-praca')).ok).toBe(true)
     expect((await hladajVCenniku('penetr')).ok).toBe(true)
-    const zapis = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+    const zapis = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
     expect(await zalozPolozkuCennika({ nazov: 'X', modulKod: 'podlaha' })).toEqual(zapis)
     expect(await upravPolozkuCennika(id, { nazov: 'Y' })).toEqual(zapis)
     expect(await archivujPolozkyCennika([id])).toEqual(zapis)

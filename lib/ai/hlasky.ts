@@ -15,7 +15,8 @@ export const HLASKY = {
   /** ANALYZA R27 – jediný vedome zmenený text dizajnu (Stavba; ostatné moduly `hlaskaNerozpoznany`, R56) */
   nerozpoznany: 'Príkaz sa nepodarilo rozpoznať. Skúste napríklad „zaokrúhli predaj na 9 000 €“.',
   pristup: 'Máte prístup len na čítanie – AI návrhy nemôžete vytvárať.',
-  neprihlaseny: 'Prihlásenie vypršalo. Obnovte stránku a prihláste sa znova.',
+  // kolo k24 (fáza C, a-A3): tá istá veta ako uloženie a akcie Správy – „obnovte stránku“ by zahodilo neuložené zmeny
+  neprihlaseny: 'Prihlásenie skončilo – prihláste sa znova.',
   zakazkaNeexistuje: 'Aktívna zákazka neexistuje. Vyberte zákazku v Prehľade zákaziek.',
   modulNeexistuje: 'Konfigurátor neexistuje.',
   zamknute: 'Verzia rozpočtu je odoslaná (uzamknutá) – návrhy na zmenu nie sú možné. Vytvorte novú verziu.',

@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, isNull, ne } from 'drizzle-orm'
 import { z } from '@/lib/zod'
-import { smieUpravovat, vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import { smieUpravovat, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import type { Rola } from '@/lib/auth/role'
 import { db } from '@/lib/db/klient'
 import { agentNavrh, zakazka } from '@/lib/db/schema'
@@ -19,7 +19,7 @@ import { chyba, jeVynimkaNext, odpovedZChyby, type ChybaOdpovede, type Odpoved }
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { minimalnaPrirazkaDb } from '@/lib/data/jadro/nastavenia'
 import { ChybaDat, VZOR_ZAKAZKA_ID } from '@/lib/data/jadro/zakazky'
-import { nastavAktivnu, obnovStranky } from '@/lib/data/spolocne'
+import { nastavAktivnu, obnovStranky, pouzivatelAkcie } from '@/lib/data/spolocne'
 import { detailSkriptuDb, duplikujSkriptDb, upravSkriptDb, volnyNazovSkriptuDb, zalozSkriptDb, zmazSkriptDb, zoznamSkriptovDb, type Skript } from '@/lib/data/agent/skripty'
 import { cennikKonfiguratoraDb, kontextSpusteniaDb } from '@/lib/data/agent/spustenie'
 import { oznacUlohuDb, zapisUlohuDb } from '@/lib/data/agent/ulohy'
@@ -44,8 +44,8 @@ import { skriptZoZakazky, type NavrhSkriptuZoZakazky } from './zo-zakazky'
 // ---------------------------------------------------------------------------------------------------------------
 
 const SPUSTAJU: readonly Rola[] = ['admin', 'rozpoctar']
-const BEZ_SKRIPTOV = chyba('pristup', 'Máte prístup len na čítanie – skripty spúšťa a ukladá administrátor a rozpočtár.')
-const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Skripty v Správe upravuje iba administrátor.')
+const BEZ_SKRIPTOV = chyba('pristup', 'Máte prístup len na čítanie – skripty spúšťa a ukladá správca a rozpočtár.')
+const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Skripty v Správe upravuje iba správca.')
 const SKRIPT_NEEXISTUJE = chyba('neexistuje', 'Skript neexistuje – načítajte stránku znova.')
 const BEZ_ZAKAZKY = chyba('neexistuje', 'Najprv otvorte zákazku – skript pracuje v otvorenej zákazke.')
 const ID = z.uuid()
@@ -57,7 +57,9 @@ async function sPravom<T extends object>(
   akcia: (p: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
   obnovit = false,
 ): Promise<Odpoved<T>> {
-  const p = await vyzadujPouzivatela()
+  // prihlásenie skončilo → veta „Prihlásenie skončilo – prihláste sa znova.“ (nepresmeruje – kolo k24 a-A3)
+  const p = await pouzivatelAkcie()
+  if ('ok' in p) return p
   if (!roly.includes(p.rola)) return bezPrava
   try {
     const v = await akcia(p)

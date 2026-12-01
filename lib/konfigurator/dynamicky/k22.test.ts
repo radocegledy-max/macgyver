@@ -62,7 +62,7 @@ describe('B1 – druh, aký by ručná miestnosť mohla mať', () => {
   })
 
   it('11 „Celý byt“ a 17 „Do každej izby“ (výber do izieb): Šatník vynechaný celý – veta ostáva; „Obývačka a spálňa“ nie', () => {
-    const veta = 'Šatník nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím'
+    const veta = 'Šatník nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách'
     expect(vety(zaklad(definicia11(), prazdnyKonfig11(), S_SATNIKOM)).find(([id]) => id === 'byt')).toEqual(['byt', veta, null])
     const v17 = vety(zaklad(definicia17(), prazdnyKonfig17(), S_SATNIKOM))
     expect(v17.find(([id]) => id === 'izby')).toEqual(['izby', veta, null])
@@ -76,7 +76,7 @@ describe('B1 – druh, aký by ručná miestnosť mohla mať', () => {
     expect(c && c.druh === 'bezDruhuVPocte' && [c.miestnosti, c.dlazdice.map((x) => [x.dlazdica.id, x.pocet])]).toEqual([[{ kod: 'm8', nazov: 'Šatník' }], [['intDvere', '6']]])
     expect(n.casti.some((x) => x.druh === 'bezDruhu')).toBe(false)
     // karta štartu (oznam po ťuku skladá RychleStarty z tej istej vety)
-    expect(vety(zaklad(d, prazdnyKonfig(), S_SATNIKOM))[0]).toEqual(['kompletna', 'Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta', null])
+    expect(vety(zaklad(d, prazdnyKonfig(), S_SATNIKOM))[0]).toEqual(['kompletna', 'Šatník nemá druh – v počte Interiérové dvere (6) sa neráta. Druh nastavíte vo Výmerách', null])
     // bez ručnej miestnosti, bez šablón firmy alebo Šatník bez dverí (návrh „s dverami“ by ho nerátal) – nič
     expect(vety(zaklad(d, prazdnyKonfig(), SO_SABLONAMI))[0]).toEqual(['kompletna', null, null])
     expect(vety(zaklad(d, prazdnyKonfig(), S_SATNIKOM, { sablony: undefined }))[0]).toEqual(['kompletna', null, null])
@@ -84,7 +84,7 @@ describe('B1 – druh, aký by ručná miestnosť mohla mať', () => {
 
   it('vety: viac miestností a viac počtov; stíšená karta ich nemá', () => {
     expect(vetaBezDruhuVPocte([{ nazov: 'Šatník' }, { nazov: 'Pracovňa' }], [{ dlazdica: { nazov: 'Interiérové dvere' }, pocet: '6' }, { dlazdica: { nazov: 'Kovanie' }, pocet: '6' }])).toBe(
-      'Šatník a Pracovňa nemajú druh miestnosti – v počtoch Interiérové dvere (6) a Kovanie (6) sa nerátajú',
+      'Šatník a Pracovňa nemajú druh – v počtoch Interiérové dvere (6) a Kovanie (6) sa nerátajú',
     )
     const n = vetyNepridania({ nic: true, casti: [{ druh: 'bezDruhuVPocte', miestnosti: [{ kod: 'm8', nazov: 'Šatník' }], dlazdice: [] }] }, { bezMiesta: 'Zákazka nemá izby.' })
     expect(n).toEqual({ nepridane: null, nedostupny: 'Zákazka nemá izby.' })
@@ -92,9 +92,9 @@ describe('B1 – druh, aký by ručná miestnosť mohla mať', () => {
 
   it('veta pri počte s čipom návrhu: ktoré miestnosti počet ráta a že Šatník nie', () => {
     const intDvere = definicia01().kroky.flatMap((k) => k.dlazdice).find((x) => x.id === 'intDvere')!
-    expect(vetaNavrhuBezDruhu(S_SATNIKOM, SABLONY, intDvere.navrhMnozstva)).toBe('Rátajú sa: Obývačka, Kuchyňa, Spálňa, Detská izba, Kúpeľňa a WC. Šatník nemá druh miestnosti – neráta sa.')
+    expect(vetaNavrhuBezDruhu(S_SATNIKOM, SABLONY, intDvere.navrhMnozstva)).toBe('Rátajú sa: Obývačka, Kuchyňa, Spálňa, Detská izba, Kúpeľňa a WC. Šatník nemá druh – neráta sa. Druh nastavíte vo Výmerách.')
     const dva = [...S_SATNIKOM, satnik('m9', 'Pracovňa', 9)]
-    expect(vetaNavrhuBezDruhu(dva, SABLONY, intDvere.navrhMnozstva)).toMatch(/Šatník a Pracovňa nemajú druh miestnosti – nerátajú sa\.$/)
+    expect(vetaNavrhuBezDruhu(dva, SABLONY, intDvere.navrhMnozstva)).toMatch(/Šatník a Pracovňa nemajú druh – nerátajú sa\. Druh nastavíte vo Výmerách\.$/)
     expect(vetaNavrhuBezDruhu(SO_SABLONAMI, SABLONY, intDvere.navrhMnozstva)).toBeNull()
     expect(vetaNavrhuBezDruhu(S_SATNIKOM, undefined, intDvere.navrhMnozstva)).toBeNull()
     expect(vetaNavrhuBezDruhu(S_SATNIKOM, SABLONY, { text: 'podľa okien', velicina: 'okna', znacka: null })).toBeNull()

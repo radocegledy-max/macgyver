@@ -21,7 +21,8 @@ const zoznam = (casti: readonly string[]) => (casti.length <= 1 ? (casti[0] ?? '
  * a Chodba (53,24 m²).“ a jedno vedľajšie tlačidlo („Laminát do tých istých miestností“) – `pridajPodlaPrepojenia` jadra
  * jednou zmenou, oznam „Laminát HOME Classic: Obývačka, Spálňa, Detská izba a Chodba“ s Vrátiť, otvorí sa blok pridanej
  * podlahy. Hovorí iba o miestnostiach, ktoré ešte podlahu nemajú; keď ju majú všetky (alebo iný konfigurátor nič
- * nenavrhuje), pás nie je. Iba pri úpravách.
+ * nenavrhuje), pás nie je. Iba pri úpravách. Pod 768 px pri viac ako 3 miestnostiach veta s počtom („… v 6 miestnostiach
+ * (59,64 m²).“ – `PasPrepojeniaPohlad.kratko`, fáza C k24), celá veta ostáva čítačke.
  */
 export function PasPrepojenia({ krok }: { krok: Krok }) {
   const { z, konfig, zmen, akcia, upravy, otvor, definicia } = useDynamicky()
@@ -64,8 +65,16 @@ export function PasPrepojenia({ krok }: { krok: Krok }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-card bg-accent-soft py-2 pl-3.5 pr-2 font-semibold text-accent-ink" data-rz="pas-prepojenia" data-dlazdica={pas.dlazdica}>
       <Icon name="prepoj" size={18} />
-      <span ref={vetaRef} className="-mx-1 min-w-0 flex-1 basis-56 rounded-md px-1 num" data-rz="veta-prepojenia">
-        {pas.veta}
+      {/* pod 768 px pri viac ako 3 miestnostiach veta s počtom (fáza C k24 – prvá karta 05 nad spodnou lištou); celá ostáva čítačke */}
+      <span ref={vetaRef} className="-mx-1 min-w-0 flex-1 basis-56 rounded-md px-1 num">
+        <span data-rz="veta-prepojenia" className={pas.kratko ? 'max-md:sr-only' : undefined}>
+          {pas.veta}
+        </span>
+        {pas.kratko && (
+          <span aria-hidden="true" className="md:hidden" data-rz="veta-prepojenia-kratko">
+            {pas.kratko}
+          </span>
+        )}
       </span>
       <Button variant="secondary" size="sm" className="max-md:whitespace-normal max-md:text-left" onClick={pridaj} data-rz="pridat-prepojenie">
         <Icon name="plus" size={16} />

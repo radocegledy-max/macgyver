@@ -268,7 +268,7 @@ describe('hlavička, stav verzie a texty', () => {
     expect(vetaTerminuVPonuke({ ...sTextom, rezim: 'datumy' })).toBe('V ponuke bude text termínu „cca. 5 týždňov“, nie dátumy.')
     expect(vetaTerminuVPonuke({ ...dohoda, rezim: 'datumy', od: '2027-03-01' })).toBeNull()
     expect(VETA_TEXTU_TERMINU).toBe('Text termínu sa v zákazke nedá zmeniť.')
-    expect(VETA_TEXTU_TERMINU_SPRAVA).toBe('Predvolený text pre nové zákazky nastavuje administrátor v Správe.')
+    expect(VETA_TEXTU_TERMINU_SPRAVA).toBe('Predvolený text pre nové zákazky nastavuje správca v Správe.')
     expect(adresaTextovKonfiguratora('podlaha')).toBe('/sprava/konfiguratory/podlaha?zalozka=texty')
   })
 })

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import type { DefiniciaKonfiguratora } from '@/lib/kalkulacia/konfigurator/typy'
 import type { KrokSkriptu } from './kroky'
 import {
   hashTextu,
+  katalogyDlazdicDefinicie,
   odvodenePravidlo,
   pokryteKodom,
   PRAHY,
@@ -169,3 +171,49 @@ describe('rozbor zvyklostí', () => {
     expect(textDokazu({ pocet: 3, z: 3 }, 'Zrkadlo')).toBe('v 3 z 3 ponúk s položkou „Zrkadlo“')
   })
 })
+
+describe('kolo k24 b-A5 – Zvyklosti a dlaždice', () => {
+  // 1, 3 a 6 vo všetkých 6 ponukách, 2 v 5 zo 6, 4 a 5 v 3 – ako test skriptu vyššie
+  const p = [1, 2, 3, 4, 5, 6].map((i) => ponuka(i, [modul('b', [pol(1), pol(3), pol(6), ...(i <= 5 ? [pol(2)] : []), ...(i <= 3 ? [pol(4), pol(5)] : [])])]))
+  const skript = (k: KontextRozboru) => rozborZvyklosti(p, k).find((x) => x.druh === 'skript')
+  const polozkySkriptu = (n: ReturnType<typeof skript>) => ((n?.obsah as { kroky: KrokSkriptu[] }).kroky[1] as Extract<KrokSkriptu, { druh: 'polozky' }>).polozky.map((x) => x.katalogPolozkaId)
+
+  it('návrh skriptu nezahŕňa položky, ktoré dávajú dlaždice; veta a dôkaz sú zo zvyšku', () => {
+    const n = skript(kontext({ katalogyDlazdic: { b: [ID(1), ID(6)] } }))!
+    expect(polozkySkriptu(n)).toEqual([ID(3), ID(2)])
+    expect(bez(n.veta)).toBe('2 položky v konfigurátore Batérie a sanita dávate do ponuky spolu – skript ich pridá jedným klikom.')
+    expect(n.dokaz).toMatchObject({ pocet: 5, z: 6 })
+    expect(n.dokaz.zakazky).toHaveLength(5)
+    // iný odtlačok ako návrh so všetkými položkami (starý čakajúci návrh prepočet zneplatní)
+    expect(n.odtlacok).not.toBe(skript(kontext())!.odtlacok)
+    // položky dlaždíc iného konfigurátora sa nerátajú
+    expect(polozkySkriptu(skript(kontext({ katalogyDlazdic: { x: [ID(1), ID(3)] } })))).toEqual([ID(1), ID(3), ID(6), ID(2)])
+  })
+
+  it('návrh, ktorému ostane menej ako prah položiek, sa neukáže; „zvyčajne aj“ sa nemení', () => {
+    const bezDlazdic = rozborZvyklosti(p, kontext())
+    const sDlazdicami = rozborZvyklosti(p, kontext({ katalogyDlazdic: { b: [ID(1), ID(2), ID(6)] } }))
+    expect(sDlazdicami.filter((x) => x.druh === 'skript')).toEqual([])
+    expect(PRAHY.polozkySkriptu).toBe(2)
+    expect(sDlazdicami.filter((x) => x.druh === 'zvycajne')).toEqual(bezDlazdic.filter((x) => x.druh === 'zvycajne'))
+  })
+
+  it('položky dlaždíc definície = to, čo skript zo zvyklosti v novej zákazke preskočí (bez skrytej a materiálu z prác)', () => {
+    const kat = (katalog: string) => ({ druh: 'katalog', katalog })
+    const dl = (id: string, cena: object, zmena: object = {}) => ({ id, nazov: id, cena, parametre: [], sucasti: [], mnozstvo: { druh: 'kusy' }, ...zmena })
+    const def = {
+      kroky: [
+        {
+          dlazdice: [
+            dl('montaz', kat(ID(1)), { sucasti: [{ cena: kat(ID(2)) }] }),
+            dl('skryta', kat(ID(3)), { skryta: true }),
+            dl('material', kat(ID(4)), { mnozstvo: { druh: 'zPrace' } }),
+          ],
+          detaily: { dlazdice: [dl('silikon', kat(ID(5)))] },
+        },
+      ],
+    } as unknown as DefiniciaKonfiguratora
+    expect(katalogyDlazdicDefinicie(def).sort()).toEqual([ID(1), ID(2), ID(5)])
+  })
+})
+

@@ -12,7 +12,7 @@ import { MIESTNOSTI_UKAZKY, nastavVolbyModulu, zalozZakazkuSMiestnostami } from 
 import { dlazdica, hlavickaDlazdice, krok, lista, otazkaKroku, otvorDynamicky, otvorRozpocet, volba, zavriRozpocet } from './priprava/k7-skladanie'
 import { aktivnaDefinicia, obnovDefiniciu, rozpocetZakazkyK7, zalohaDefinicie, type ZalohaDefinicie } from './priprava/k7-sprava'
 import { editorStlpca, mriezka, riadokEditora, sekcieRozpoctu, zalozZakazku04 } from './priprava/k15-skladanie'
-import { obnovCennik04, stav04, vlastnaPrirazka, zakazkaS04, zalohaCennika04, type ZalohaCennika04 } from './priprava/k15-sprava'
+import { obnovCennik04, stav04, vlastnaPrirazka, zakazkaS04, zalohaCennika04, zapniDlazdicu04, type ZalohaCennika04 } from './priprava/k15-sprava'
 import { expect, test } from './priprava/test'
 
 /**
@@ -448,11 +448,14 @@ test.describe('Admin: zákazka → Správa', () => {
     expect(chyby).toEqual([])
   })
 
-  test('odkaz „Zvyčajné počty“ zo zákazky otvorí krok s maticou; kuchyňa 7 → 9 → nová zákazka „Vyplniť“ dá 9, rozpracovaná 7', async ({ page }, testInfo) => {
+  test('odkaz „Zvyčajné počty“ zo zákazky otvorí krok s maticou; kuchyňa 7 → 9 → nová a prázdna zákazka „Vyplniť“ dá 9, rozpracovaná s obsahom 7', async ({ page }, testInfo) => {
     iba1440()
     test.setTimeout(180_000)
     const chyby = sledujChyby(page)
     const rozpracovana = await zakazkaS04(nazovZakazky(`${ZAKLAD} rozpracovaná`, testInfo))
+    // kolo k24 (R8): starú podobu si nechá rozpracovaná zákazka, ktorá v konfigurátore niečo má; prázdny dostane novú
+    await zapniDlazdicu04(rozpracovana, 'rozvadzac')
+    const prazdna = await zakazkaS04(nazovZakazky(`${ZAKLAD} prázdna`, testInfo))
     const nova0 = await zalozZakazku04(nazovZakazky(`${ZAKLAD} odkaz`, testInfo))
     await otvorZakazku(page, nova0)
     await otvorDynamicky(page, undefined, KOD)
@@ -464,7 +467,7 @@ test.describe('Admin: zákazka → Správa', () => {
     await expect(bunka).toHaveValue('7')
     await bunka.fill('9')
     await k.getByRole('button', { name: 'Uložiť krok' }).click()
-    await expect(k.getByText('Krok je uložený. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(k.getByText(/^Krok je uložený\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
 
     const nova = await zalozZakazku04(nazovZakazky(`${ZAKLAD} nová`, testInfo))
     await otvorZakazku(page, nova)
@@ -479,6 +482,12 @@ test.describe('Admin: zákazka → Správa', () => {
     await vyplnitTlacidlom(page)
     await expect(await pole(page, 'Zásuvky', 'Kuchyňa')).toHaveValue('7')
     expect(await spolu(page)).toEqual([25, 12, 16, 3])
+
+    await otvorZakazku(page, prazdna)
+    await otvorDynamicky(page, undefined, KOD)
+    await vyplnitTlacidlom(page)
+    await expect(await pole(page, 'Zásuvky', 'Kuchyňa')).toHaveValue('9')
+    expect(await spolu(page)).toEqual([27, 12, 16, 3])
     expect(chyby).toEqual([])
   })
 

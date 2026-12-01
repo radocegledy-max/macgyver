@@ -43,7 +43,7 @@ function data(def: DefiniciaKonfiguratora, zdroje: DataDefinicieSpravy['zdroje']
 
 function html(def: DefiniciaKonfiguratora, dl: Dlazdica, krokId: Id, zdroje: DataDefinicieSpravy['zdroje'] = []): string {
   const d = data(def, zdroje)
-  const k: KontextEditora = { kod: def.modulKod, nazovModulu: 'X', data: d, definicia: def, polozky: {}, ceny: d.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false }) }
+  const k: KontextEditora = { kod: def.modulKod, nazovModulu: 'X', data: d, definicia: def, polozky: {}, ceny: d.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false, podoba: null }) }
   return renderToStaticMarkup(
     <PoskytovatelEditora hodnota={k}>
       <ZakladDlazdice dl={dl} zmen={() => undefined} def={def} krokId={krokId} onKrok={() => undefined} />
@@ -70,8 +70,10 @@ describe('editor definície 03 Zdravotechnika', () => {
     const h = html(def, wc.dlazdica, wc.krok.id)
     expect(h).toContain('<option value="kusyVMiestnostiach" selected="">Kusy po miestnostiach</option>')
     expect(h).toContain('Kam ide prvý kus')
-    expect(h).toContain('<option value="wc" selected="">wc · WC</option>')
-    expect(h).toContain('<option value="kupelna" selected="">kupelna · Kúpeľňa</option>')
+    // k24 b-B2: značky ľudsky (nazovZnacky), nie „wc · WC“
+    expect(h).toContain('<option value="wc" selected="">WC</option>')
+    expect(h).toContain('<option value="kupelna" selected="">Kúpeľňa</option>')
+    expect(h).not.toContain('kupelna · Kúpeľňa')
     expect(h).toContain('Inak pôjde pod „Inde“ (bez miestnosti).')
     expect(h).toMatch(/V miestnostiach zo šablóny pôjde prvý kus do: <strong[^>]*>WC<\/strong> \(WC → kúpeľňa\)/)
     expect(h).toMatch(/<input type="checkbox" class="[^"]*" checked=""\/><span class="min-w-0"><span class="block text-sm font-bold text-ink">Bez hlavného riadku – cenu tvoria súčasti/)

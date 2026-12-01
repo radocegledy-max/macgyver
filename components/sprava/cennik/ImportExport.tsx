@@ -12,7 +12,7 @@ import { exportCennika, nahladImportuCennika, pouziImportCennika, vratZmenuCenni
 import type { NahladImportuCennika, RabatDodavatelaImportu, RiadokImportuPremenovany, RiadokImportuZmeneny, SuborNaStiahnutie, VysledokImportuCennika, ZmenaPolaImportu } from '@/lib/sprava/typy'
 import type { VstupFiltraCennika } from '@/lib/sprava/vstupy'
 import { HLASKA_VELKY_SUBOR, MAX_SUBOR_B, MAX_SUBOR_TEXT } from '@/lib/subory'
-import { noviDodavateliaImportu, poctyNahladuImportu, textBezZmeny, textVratenia, textVysledkuImportu, vetaPredajaZoSuboru, vetaRozpracovanych, vetaUkazok } from './formular'
+import { noviDodavateliaImportu, poctyNahladuImportu, textBezZmeny, textVratenia, textVysledkuImportu, vetaBuducejCeny, vetaPredajaZoSuboru, vetaRozpracovanych, vetaUkazok } from './formular'
 import { NADPIS_BLOKU } from './polia'
 import { cenaMj, nazovModulu, textRabatu } from './stav'
 
@@ -443,6 +443,12 @@ export function ImportCennika({ onHotovo }: ImportCennikaProps) {
                     : ` · nákup ${cenaMj(r.cena.nakupMj)}`}
               </span>
               {r.rabatDodavatela && <RabatDodavatela r={r.rabatDodavatela} />}
+              {/* budúci „Platí od“: dovtedy bez ceny – nákup a predaj, ktoré vtedy budú (k24 b-B5) */}
+              {r.buduca && (
+                <span className="mt-1 block text-warn-ink" data-rz="buduca-cena">
+                  {vetaBuducejCeny(r.buduca)}
+                </span>
+              )}
               {r.upozornenia.map((u) => (
                 <span key={u} className="mt-1 block text-warn-ink">
                   {u}

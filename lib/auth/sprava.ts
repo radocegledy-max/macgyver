@@ -21,7 +21,7 @@ import { vyzadujRolu } from './straz.ts'
  */
 
 /** Hláška poistky posledného admina (aj pre preklad chyby RZ002 z DB). */
-export const HLASKA_POSLEDNY_ADMIN = 'Ste jediný aktívny admin – rolu admina si nemôžete odobrať. Najprv urobte adminom niekoho iného.'
+export const HLASKA_POSLEDNY_ADMIN = 'Ste jediný aktívny správca – rolu správcu si nemôžete odobrať. Najprv urobte správcom niekoho iného.'
 
 export class ChybaSpravyPouzivatelov extends Error {
   constructor(sprava: string) {
@@ -51,7 +51,7 @@ function kodDb(chyba: unknown): string | undefined {
 }
 
 function prelozChybu(chyba: unknown): never {
-  if (kodDb(chyba) === 'RZ002') throw new ChybaSpravyPouzivatelov('Aplikácia musí mať aspoň jedného aktívneho admina.')
+  if (kodDb(chyba) === 'RZ002') throw new ChybaSpravyPouzivatelov('Aplikácia musí mať aspoň jedného aktívneho správcu.')
   if (isAPIError(chyba)) {
     const kod = (chyba.body as { code?: string } | undefined)?.code
     switch (kod) {

@@ -38,7 +38,7 @@ vi.mock('next/headers', async () => (await import('@/lib/data/testy/poziadavka')
 
 let pouzivatelia: PouzivateliaTestu
 let ako: (rola: Rola) => void
-const ZAPIS = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+const ZAPIS = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
 const PRISTUP = { ok: false, dovod: 'pristup', sprava: expect.any(String) }
 
 const verziaNastaveni = async () => (await db().select({ v: nastavenia.verziaRiadku }).from(nastavenia).where(eq(nastavenia.id, 1)))[0]!.v

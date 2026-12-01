@@ -20,7 +20,7 @@ import { MODULY, TRASY } from '@/lib/moduly'
 import { plural } from '@/lib/kalkulacia/format'
 import { trasaSkriptu } from '@/lib/pohlady/sprava'
 import { nazovVymery } from '@/lib/zostavy'
-import { hlaskaPrijatia, hodnotyTextov, nadpisNavrhu, textMnozstva, textPrepoctu, textZakaziekDokazu, vetaKrokuSpravy, vetaPolozky, vetaPrijatia } from './texty'
+import { hlaskaPrijatia, hodnotyTextov, nadpisNavrhu, textMnozstva, textPrepoctu, textZakaziekDokazu, vetaKrokuSpravy, vetaPolozky, vetaPoloziekDlazdic, vetaPrijatia } from './texty'
 
 const STITOK_DRUHU: Readonly<Record<DruhNavrhu, string>> = {
   skript: 'Skript',
@@ -220,6 +220,12 @@ function Navrh({
                       </li>
                     ))}
                   </ul>
+                )}
+                {/* návrh spred k24 s položkami dlaždíc – skript ich nepridá (b-A5); prepočet ho nahradí */}
+                {k.druh === 'polozky' && vetaPoloziekDlazdic(k.polozky, stav.katalogyDlazdic?.[k.modul]) && (
+                  <p className="mt-0.5 font-medium text-warn-ink" data-rz="polozky-dlazdic">
+                    {vetaPoloziekDlazdic(k.polozky, stav.katalogyDlazdic?.[k.modul])}
+                  </p>
                 )}
               </li>
             ))}

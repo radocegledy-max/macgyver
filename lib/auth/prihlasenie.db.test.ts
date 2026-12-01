@@ -5,7 +5,7 @@ import { obmedzeniePokusov, pouzivatel, relacia, ucetPrihlasenia } from '../db/s
 import { vycistiDatabazu } from '../db/testy/pomocky.ts'
 import { cookiesZOdpovede, novaIp, poziadavkaAuth, prihlas, zalozTestovacieho } from './testy/pomocky.ts'
 import { tajomstvoZUri, totpKod } from './testy/totp.ts'
-import { HLAVICKA_CESTY } from './cesty.ts'
+import { HLAVICKA_CESTY, HLAVICKA_SERVER_ACTION } from './cesty.ts'
 import { obnovHesloZoServera, zalozPrvehoAdmina } from './prvy-admin.ts'
 import { auth } from './server.ts'
 import {
@@ -16,7 +16,7 @@ import {
   zalozPouzivatela,
   zmenRolu,
 } from './sprava.ts'
-import { ChybaPristupu, smieUpravovat, vyzadujPouzivatela, vyzadujRolu, vyzadujUpravu, ziskajPouzivatela } from './straz.ts'
+import { ChybaPrihlasenia, ChybaPristupu, smieUpravovat, vyzadujPouzivatela, vyzadujRolu, vyzadujUpravu, ziskajPouzivatela } from './straz.ts'
 
 // Serverové stráže čítajú hlavičky požiadavky cez next/headers – v teste ich podstrčíme.
 const poziadavka = vi.hoisted(() => ({ hlavicky: new Headers() }))
@@ -108,7 +108,8 @@ describe('prihlásenie e-mailom a heslom', () => {
 
     expect(await db().select().from(relacia).where(eq(relacia.userId, u.id))).toEqual([])
     akoPoziadavka(pouzivatelCookie, '/zakazky')
-    expect(await ciel(vyzadujPouzivatela())).toBe('/prihlasenie?spat=%2Fzakazky')
+    // stránka s cookie relácie, ktorá už neplatí: prihlásenie povie prečo (kolo k24 a-A3)
+    expect(await ciel(vyzadujPouzivatela())).toBe('/prihlasenie?spat=%2Fzakazky&dovod=koniec')
 
     const znova = await prihlas(u.email, u.heslo)
     expect(znova.odpoved.status).toBe(403)
@@ -248,6 +249,54 @@ describe('roly a stráže', () => {
       cookie: cookies.citatel!,
     })
     expect(pokus.status).toBe(403)
+  })
+})
+
+describe('server action – koniec prihlásenia nepresmeruje (kolo k24 a-A3)', () => {
+  /** „Aktuálna požiadavka“ je volanie server action (hlavička Next-Action). */
+  function akoServerAction(cookie: string | null, cesta = '/modul/stavba-praca') {
+    akoPoziadavka(cookie, cesta)
+    poziadavka.hlavicky.set(HLAVICKA_SERVER_ACTION, 'a1b2c3')
+  }
+
+  it('platná relácia: používateľ ako na stránke', async () => {
+    const u = await zalozTestovacieho('rozpoctar')
+    akoServerAction((await prihlas(u.email, u.heslo)).cookie)
+    expect(await vyzadujPouzivatela()).toMatchObject({ id: u.id, rola: 'rozpoctar' })
+    expect(await smieUpravovat()).toBe(true)
+  })
+
+  it('bez cookie, zmazaná relácia, vypršaná relácia, deaktivovaný účet, dočasné heslo → výnimka ChybaPrihlasenia (nie presmerovanie)', async () => {
+    akoServerAction(null)
+    expect(await ziskajPouzivatela()).toBeNull()
+    await expect(vyzadujPouzivatela()).rejects.toBeInstanceOf(ChybaPrihlasenia)
+    await expect(vyzadujRolu('admin')).rejects.toThrow('Prihlásenie skončilo – prihláste sa znova.')
+
+    const u = await zalozTestovacieho('rozpoctar')
+    const cookie = (await prihlas(u.email, u.heslo)).cookie
+    await db().delete(relacia).where(eq(relacia.userId, u.id))
+    akoServerAction(cookie)
+    expect(await ziskajPouzivatela()).toBeNull()
+    await expect(vyzadujUpravu()).rejects.toBeInstanceOf(ChybaPrihlasenia)
+
+    const v = await zalozTestovacieho('rozpoctar')
+    const cookieV = (await prihlas(v.email, v.heslo)).cookie
+    await db().update(relacia).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(relacia.userId, v.id))
+    akoServerAction(cookieV)
+    expect(await ziskajPouzivatela()).toBeNull()
+    // relácia v DB ostala – server action ju nemaže (Better Auth by pri tom zmazal aj cookie)
+    expect(await db().select().from(relacia).where(eq(relacia.userId, v.id))).toHaveLength(1)
+
+    const w = await zalozTestovacieho('rozpoctar')
+    const cookieW = (await prihlas(w.email, w.heslo)).cookie
+    await db().update(pouzivatel).set({ banned: true }).where(eq(pouzivatel.id, w.id))
+    akoServerAction(cookieW)
+    expect(await ziskajPouzivatela()).toBeNull()
+
+    const d = await zalozTestovacieho('rozpoctar', { musiZmenitHeslo: true })
+    akoServerAction((await prihlas(d.email, d.heslo)).cookie)
+    await expect(vyzadujPouzivatela()).rejects.toBeInstanceOf(ChybaPrihlasenia)
+    expect(await vyzadujPouzivatela({ povolitZmenuHesla: true })).toMatchObject({ id: d.id, musiZmenitHeslo: true })
   })
 })
 

@@ -5,11 +5,11 @@
  * Vrátiť rozhodnutie, prepínač pravidla „zvyčajne aj“), podklady editora skriptov a štatistika úloh mesiaca pre
  * AI a kredit. Iba Admin. Vstupy overí Zod, odpoveď je `Odpoved<…>` (lib/data/odpovede) so slovenskou hláškou.
  */
-import { vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import type { PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { chyba, jeVynimkaNext, odpovedZChyby, type Odpoved } from '@/lib/data/odpovede'
 import { ChybaDat } from '@/lib/data/jadro/zakazky'
-import { obnovStranky } from '@/lib/data/spolocne'
+import { obnovStranky, pouzivatelAkcie } from '@/lib/data/spolocne'
 import { zoznamSkriptovDb } from '@/lib/data/agent/skripty'
 import { statistikaAgentaDb, type StatistikaAgenta } from '@/lib/data/agent/ulohy'
 import {
@@ -32,13 +32,15 @@ import {
 import { z } from '@/lib/zod'
 import type { KrokSkriptu, VstupSkriptu } from './kroky'
 
-const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Agenta v Správe spravuje iba administrátor.')
+const IBA_ADMIN = chyba('pristup', 'Nemáte oprávnenie. Agenta v Správe spravuje iba správca.')
 const ID = z.uuid()
 const NEEXISTUJE = chyba('neexistuje', 'Návrh už neexistuje – načítajte stránku znova.')
 
 /** Iba Admin; výnimky → slovenská hláška (ChybaDat s dôvodom, inak všeobecná). `obnovit` = po zápise obnoviť stránky. */
 async function admin<T extends object>(kde: string, akcia: (p: PrihlasenyPouzivatel) => Promise<Odpoved<T>>, obnovit = false): Promise<Odpoved<T>> {
-  const p = await vyzadujPouzivatela()
+  // prihlásenie skončilo → veta „Prihlásenie skončilo – prihláste sa znova.“ (nepresmeruje – kolo k24 a-A3)
+  const p = await pouzivatelAkcie()
+  if ('ok' in p) return p
   if (p.rola !== 'admin') return IBA_ADMIN
   try {
     const v = await akcia(p)

@@ -8,8 +8,11 @@ import type { DefiniciaKonfiguratora, SnimkaCeny } from '@/lib/kalkulacia/konfig
 import { menaPreZnacky } from '@/lib/sprava/definicia/znacky'
 import type { MenoZnacky } from '@/lib/sprava/definicia/texty'
 
-/** Výsledok uloženia definície pre panel (konflikt = „Načítať znova“). */
-export type VysledokUlozenia = { ok: true; varovania: string[]; zmeny: number; novaRevizia: boolean } | { ok: false; sprava: string; konflikt: boolean }
+/**
+ * Výsledok uloženia definície pre panel (konflikt = „Načítať znova“). `podoba` = veta, ktoré rozpracované zákazky si
+ * nechajú starú podobu a že prázdne konfigurátory dostanú novú (kolo k24 b-B3 – `vetaStarejPodoby`); null = nič.
+ */
+export type VysledokUlozenia = { ok: true; varovania: string[]; zmeny: number; novaRevizia: boolean; podoba: string | null } | { ok: false; sprava: string; konflikt: boolean }
 
 /** Oznam editora (po uložení, odstránení, poradí) – s „Vrátiť“, keď sa dá vrátiť predošlá podoba. */
 export type OznamEditora = { druh: 'ok' | 'chyba' | 'pracuje'; text: string; vratit?: () => void; nacitat?: boolean }
@@ -29,8 +32,8 @@ export type KontextEditora = {
   pridajPolozky: (polozky: Record<string, PolozkaDefinicieSpravy>, ceny: Record<string, SnimkaCeny>) => void
   /**
    * Uloží celú definíciu (za sebou – rýchle klikanie nič nepreskočí). `oznam` = text po úspechu na stránke,
-   * `vratit` = predošlá podoba (oznam dostane „Vrátiť“), `bezDovetku` = oznam bez vety „Existujúce zákazky si nechali
-   * pôvodnú podobu.“ (skrytie dlaždice ju už povie – kolo k21 C10).
+   * `vratit` = predošlá podoba (oznam dostane „Vrátiť“), `bezDovetku` = oznam bez vety o zákazkách na starej podobe
+   * (skrytie dlaždice ju už povie – kolo k21 C10; od k24 b-B3 veta menuje zákazky – `VysledokUlozenia.podoba`).
    */
   uloz: (def: DefiniciaKonfiguratora, moznosti?: { oznam?: string; vratit?: DefiniciaKonfiguratora; bezDovetku?: boolean }) => Promise<VysledokUlozenia>
   /** oznam na stránke (pod nadpisom Dlaždíc a volieb) – napríklad po zatvorení panela; chýba = nikam */

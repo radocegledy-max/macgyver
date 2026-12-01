@@ -1,8 +1,10 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { ButtonLink } from '@/components/ui/Button'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import type { DruhKonfliktu } from '@/lib/data/odpovede'
+import { adresaPouzitiaSekcie, oznamDeaktivacieSekcie, vetaDeaktivacieSekcie, vetaPouzitiaSekcie } from '@/lib/data/sprava/pouzitie-sekcie'
 import { plural } from '@/lib/kalkulacia/format'
 import { upravSablonuSekcie, zalozSablonuSekcie, zmazSablonuSekcie, zoradSablonySekcii, zoznamSablonSekcii } from '@/lib/sprava/akcie'
 import type { SablonaSekcie } from '@/lib/sprava/typy'
@@ -29,6 +31,8 @@ export type SekcieModuluProps = {
  * Šablóna sekcií jedného konfigurátora (= kroky konfigurátora a sekcie novej zákazky) – zdieľaná obrazovkami
  * Číselníky → Sekcie konfigurátorov a Nastavenia konfigurátora: zoznam v poradí, zmena poradia tlačidlami Hore / Dole
  * (s oznámením), premenovanie (premenuje aj sekciu položiek cenníka), deaktivácia a pridanie novej sekcie na koniec.
+ * Kolo k24 (R7): sekcia, do ktorej posiela riadky krok, dlaždica alebo súčasť aktívnej definície, sa nedá zmazať (veta
+ * s odkazom do Dlaždíc a volieb) a text pri „Deaktivovať“ povie, že v nových zákazkách bude s ich riadkami na konci.
  */
 export function SekcieModulu({ modulKod, nazovModulu, sablony, nastavModul, upravy }: SekcieModuluProps) {
   const sekcie = useMemo(() => sablony.filter((s) => s.modulKod === modulKod), [sablony, modulKod])
@@ -141,11 +145,7 @@ function UpravaSekcie({
       nazov={`Úprava sekcie ${s.nazov}`}
       aktivna={s.aktivna}
       hlasenie={hlasenie}
-      popisStavu={
-        s.aktivna
-          ? 'Neaktívna sekcia sa nedáva do nových zákaziek. Položky cenníka v nej ostanú.'
-          : 'Sekcia sa znova bude dávať do nových zákaziek.'
-      }
+      popisStavu={s.aktivna ? vetaDeaktivacieSekcie(s.pouzitie) : 'Sekcia sa znova bude dávať do nových zákaziek.'}
       onZrus={onZavri}
       onUloz={async () => {
         const v = sablonaSekcieSchema.shape.nazov.safeParse(nazov)
@@ -169,10 +169,21 @@ function UpravaSekcie({
         const o = await upravSablonuSekcie(s.id, { aktivna: !s.aktivna }, s.verziaRiadku)
         if (!o.ok) return chybaOdpovede(o)
         setHlasenie(null)
-        onHotovo(o.sablony, s.aktivna ? `Sekcia „${s.nazov}“ je deaktivovaná.` : `Sekcia „${s.nazov}“ je znova aktívna.`)
+        onHotovo(o.sablony, s.aktivna ? oznamDeaktivacieSekcie(s.nazov, s.pouzitie) : `Sekcia „${s.nazov}“ je znova aktívna.`)
       }}
-      // krok bez položiek cenníka sa dá zmazať (sekcie existujúcich zákaziek sú ich kópie a ostanú)
-      {...(s.pocetPoloziek === 0
+      // sekcia bez položiek cenníka, do ktorej nič neposiela riadky, sa dá zmazať (sekcie existujúcich zákaziek sú ich
+      // kópie a ostanú); posiela do nej dlaždica → veta a odkaz (k24 b-A3 – server ju nezmaže tiež)
+      bezZmazania={
+        s.pocetPoloziek === 0 && s.pouzitie.length > 0 ? (
+          <p className="flex flex-wrap items-center gap-x-2">
+            <span className="min-w-0 flex-[1_1_240px]">{vetaPouzitiaSekcie(s.pouzitie)}</span>
+            <ButtonLink variant="link" size="tight" href={adresaPouzitiaSekcie(s.modulKod, s.pouzitie)} data-rz="odkaz-pouzitia-sekcie">
+              Otvoriť Dlaždice a voľby
+            </ButtonLink>
+          </p>
+        ) : undefined
+      }
+      {...(s.pocetPoloziek === 0 && s.pouzitie.length === 0
         ? {
             coZmazat: `sekciu „${s.nazov}“`,
             onZmaz: async () => {

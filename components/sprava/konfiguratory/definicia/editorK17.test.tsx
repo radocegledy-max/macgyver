@@ -74,7 +74,7 @@ function data(def: DefiniciaKonfiguratora): DataDefinicieSpravy {
 
 function sEditorom(def: DefiniciaKonfiguratora, obsah: React.ReactNode): string {
   const d = data(def)
-  const k: KontextEditora = { kod: def.modulKod, nazovModulu: 'Sanita', data: d, definicia: def, polozky: d.polozky, ceny: d.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false }) }
+  const k: KontextEditora = { kod: def.modulKod, nazovModulu: 'Sanita', data: d, definicia: def, polozky: d.polozky, ceny: d.ceny, pridajPolozky: () => undefined, uloz: async () => ({ ok: true, varovania: [], zmeny: 0, novaRevizia: false, podoba: null }) }
   return renderToStaticMarkup(<PoskytovatelEditora hodnota={k}>{obsah}</PoskytovatelEditora>)
 }
 

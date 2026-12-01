@@ -32,7 +32,7 @@ import {
   jednotkaPoctu,
   jePocetSNavrhom,
   kusy,
-  oznamPrvejDlazdice,
+  oznamZapnutiaDlazdice,
   skladaSaZRiadkov,
   sucastiPohladu,
   textMnozstva,
@@ -149,7 +149,7 @@ export function DlazdicaPrace({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaD
  * stíšená („neráta sa“, Odobrať).
  */
 function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
-  const { z, konfig, zmen, akcia, upravy, gen, prace } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, gen, prace, modul, vm } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const vyskyt = zapnuta ? konfig.dlazdice[dl.id]?.vyskyty[0] : undefined
   const vysledok = vyskyt ? gen.vyskyty[vyskyt.id] : undefined
@@ -165,8 +165,9 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
     const fokus = `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]`
-    // prvá skupina v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
-    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
+    // prvá skupina v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1); vec, ktorá už je medzi
+    // pôvodnými položkami, povie, že je v ponuke dvakrát (kolo k24 a-B2)
+    const prva = p.zapnuta ? oznamZapnutiaDlazdice(z, dl, modul.polozky, vm) : null
     zmen(p.konfig, p.zapnuta ? (prva ? { oznam: prva, fokus } : undefined) : { oznam: `Odobraté: ${dl.nazov}`, fokus })
   }
 
@@ -205,7 +206,7 @@ function DlazdicaSkupiny({ dl }: { dl: Dlazdica }) {
 }
 
 function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: VlastnaDlazdica | null }) {
-  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data, material } = useDynamicky()
+  const { z, konfig, zmen, akcia, upravy, suhrny, gen, otvor, ulozitDoSpravy, kod, data, material, modul, vm } = useDynamicky()
   const zapnuta = jeZapnuta(konfig, dl.id)
   const zlozita = jeZlozita(dl)
   const vyskyty = zapnuta ? (konfig.dlazdice[dl.id]?.vyskyty ?? []) : []
@@ -222,8 +223,9 @@ function DlazdicaPraceZakladna({ dl, vlastna }: { dl: Dlazdica; vlastna: Vlastna
 
   const prepni = () => {
     const p = prepniDlazdicu(akcia, konfig, dl.id)
-    // prvá dlaždica v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1)
-    const prva = p.zapnuta ? oznamPrvejDlazdice(z, dl.nazov) : null
+    // prvá dlaždica v module s pôvodnými položkami: oznam povie, že pôvodné ostali (kolo k19 A1); vec, ktorá už je medzi
+    // pôvodnými položkami (istá zhoda podľa položky cenníka), povie, že je v ponuke dvakrát (kolo k24 a-B2)
+    const prva = p.zapnuta ? oznamZapnutiaDlazdice(z, dl, modul.polozky, vm) : null
     let ok = false
     flushSync(() => {
       ok = zmen(p.konfig, prva ? { oznam: prva, fokus: `[data-rz="hlavicka-dlazdice"][data-dlazdica="${CSS.escape(dl.id)}"]` } : undefined)

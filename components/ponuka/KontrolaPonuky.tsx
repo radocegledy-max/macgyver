@@ -33,6 +33,13 @@ const RIADOK = 'flex w-full gap-3 px-5 py-3 text-left transition-colors duration
  */
 export type NalezSuvislosti = { kluc: string; text: string; oznacenie: string; href: string }
 
+/**
+ * Tichý bod s činom bez dialógu (kolo k24 a-A1): miestnosti rovnakého druhu bez vecí prvej miestnosti toho druhu
+ * („03 Zdravotechnika: Kúpeľňa 2 a WC 2 nemajú to, čo Kúpeľňa a WC: …“ · „Pridať to isté aj do miestností …“) – neblokuje
+ * „Ponuka je pripravená“ (či má „kompletná“ kúpeľňa ísť do každej kúpeľne, je otázka pre zadávateľa).
+ */
+export type NalezDruhu = { kluc: string; oznacenie: string; text: string; cin: string }
+
 export type KontrolaPonukyProps = {
   brzdy: readonly Brzda[]
   hlavicka: readonly NalezHlavicky[]
@@ -52,6 +59,10 @@ export type KontrolaPonukyProps = {
    * zmena s Vrátiť; vynechané = nálezy bez činu
    */
   onCin?: (kluc: 'prenesenie' | 'ceny') => void
+  /** miestnosti rovnakého druhu bez vecí (kolo k24 a-A1) – tiché body s činom; vynechané = žiadne */
+  druhy?: readonly NalezDruhu[]
+  /** čin bodu `druhy` – jedna zmena s Vrátiť */
+  onDruh?: (kluc: string) => void
 }
 
 type Skok = { druh: 'tlacidlo'; onClick: () => void } | { druh: 'odkaz'; href: string }
@@ -130,7 +141,7 @@ export function BodCienVPaneli({ nalez, onCin }: { nalez: NalezHlavicky; onCin: 
  * a focusom na IČ DPH (Admin a Rozpočtár). Všetko v poriadku = zelený riadok „Ponuka je pripravená.“ Rola bez úprav
  * (Čitateľ): „Na doplnenie:“ a skok na chýbajúcu cenu / množstvo „Ukázať“ (kolo k19 C8).
  */
-export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient, onCin }: KontrolaPonukyProps) {
+export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [], upravy, admin, firmaId, onBrzda, onKlient, onCin, druhy = [], onDruh }: KontrolaPonukyProps) {
   // tiché body (kolo k23 a-B9 – prenesenie daňovej povinnosti) sa nerátajú a nebrzdia „Ponuka je pripravená.“
   const hlavicka = vsetkyHlavicky.filter((n) => !n.tichy)
   const tiche = vsetkyHlavicky.filter((n) => n.tichy)
@@ -205,7 +216,7 @@ export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [
                   popisCinu={firma || icDph ? cin : `Doplniť ${klient ? 'meno klienta' : 'adresu klienta'}`}
                 >
                   {n.text}
-                  {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} administrátor v Správe.`)}
+                  {firma && (admin ? '.' : ` – doplní ${n.text.startsWith('Chýba logo') ? 'ho' : 'ich'} správca v Správe.`)}
                 </Nalez>
               )
             }),
@@ -238,7 +249,7 @@ export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [
         </>
       )}
       {/* tichý bod (kolo k23 a-B9): bez bodky upozornenia, čin vedľa vety – iba s úpravami */}
-      {upravy && tiche.length > 0 && (
+      {upravy && tiche.length + druhy.length > 0 && (
         <ul className="border-t border-line-2" aria-label="Odporúčanie pred odoslaním">
           {tiche.map(({ kluc, text, cin }) => (
             <li key={kluc} data-nalez={kluc} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-[13px] font-medium text-ink-2">
@@ -246,6 +257,18 @@ export function KontrolaPonuky({ brzdy, hlavicka: vsetkyHlavicky, suvislosti = [
               {onCin && (kluc === 'prenesenie' || kluc === 'ceny') && (
                 <Button variant="secondary" size="sm" data-rz={`cin-${kluc}`} onClick={() => onCin(kluc)}>
                   {cin}
+                </Button>
+              )}
+            </li>
+          ))}
+          {druhy.map((x) => (
+            <li key={x.kluc} data-nalez={x.kluc} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line-2 px-5 py-3 text-[13px] font-medium text-ink-2 first:border-t-0">
+              <span className="min-w-0 flex-1 basis-48">
+                <span className="font-bold text-ink">{x.oznacenie}:</span> {x.text}
+              </span>
+              {onDruh && (
+                <Button variant="secondary" size="sm" data-rz="cin-druh" onClick={() => onDruh(x.kluc)} className="py-1.5">
+                  {x.cin}
                 </Button>
               )}
             </li>

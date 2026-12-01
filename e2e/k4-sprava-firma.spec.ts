@@ -103,7 +103,7 @@ test.describe('Admin', () => {
     await expect(page.locator('#logo').getByRole('status').filter({ hasText: 'Logo je uložené.' })).toBeVisible()
     await expect(page.locator('img[data-rz="logo-firmy"]')).toHaveAttribute('src', /^data:image\/png;base64,/)
     await page.getByLabel('Nahradiť logo').setInputFiles({ name: 'logo.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') })
-    await expect(page.locator('#logo').getByRole('status').filter({ hasText: 'Logo musí byť obrázok PNG, JPG alebo SVG.' })).toBeVisible()
+    await expect(page.locator('#logo').getByRole('status').filter({ hasText: 'Logo musí byť obrázok JPEG, PNG, WebP alebo SVG.' })).toBeVisible()
 
     // po obnovení stránky ostane uložené; odstránenie loga vráti upozornenie
     await page.reload()

@@ -200,23 +200,29 @@ export function druhMiesta(k: MiestoKusu): DruhMiesta {
   return 'znacka' in k ? 'znacka' : 'okno' in k ? 'okno' : 'kazda'
 }
 
-/** Kritérium daného druhu (značka zostane z predošlého kritéria, inak prvá známa, inak „kupelna“). */
-export function miestoDruhu(druh: DruhMiesta, predosle: MiestoKusu | null, navrhy: readonly string[]): MiestoKusu {
+/**
+ * Kritérium daného druhu: značka zostane z predošlého kritéria, inak je prázdna – Admin ju vyberie sám (kolo k24
+ * b-B2, R7 – nič predoznačené; kým ju nevyberie, `chybyDefinicie` dlaždicu neuloží).
+ */
+export function miestoDruhu(druh: DruhMiesta, predosle: MiestoKusu | null): MiestoKusu {
   if (druh === 'okno') return { okno: true }
   if (druh === 'kazda') return { kazda: true }
-  return { znacka: predosle && 'znacka' in predosle ? predosle.znacka : (navrhy[0] ?? 'kupelna') }
+  return { znacka: predosle && 'znacka' in predosle ? predosle.znacka : '' }
 }
+
+/** Miesto „Miestnosť so značkou“ ešte bez vybranej značky (k24 b-B2). */
+export const bezZnackyMiesta = (k: MiestoKusu) => 'znacka' in k && k.znacka === ''
 
 const klucMiesta = (k: MiestoKusu) => ('znacka' in k ? `z:${k.znacka}` : druhMiesta(k))
 
 /**
- * Ďalšie kritérium „Kam ide prvý kus“: značka, ktorú zoznam ešte nemá (z návrhov), inak miestnosť s oknom, inak
- * ktorákoľvek miestnosť; všetko už je = null (tlačidlo sa neponúkne).
+ * Ďalšie kritérium „Kam ide prvý kus“: miestnosť so značkou bez vybranej značky (kolo k24 b-B2 – Admin ju vyberie
+ * sám), keď je ešte nejaká značka, ktorú zoznam nemá, a žiadne kritérium nečaká na značku; inak miestnosť s oknom,
+ * inak ktorákoľvek miestnosť; všetko už je = null (tlačidlo sa neponúkne).
  */
 export function dalsieMiesto(predvolene: readonly MiestoKusu[], navrhy: readonly string[]): MiestoKusu | null {
   const ma = new Set(predvolene.map(klucMiesta))
-  const znacka = navrhy.find((z) => !ma.has(`z:${z}`))
-  if (znacka !== undefined) return { znacka }
+  if (!ma.has('z:') && navrhy.some((z) => !ma.has(`z:${z}`))) return { znacka: '' }
   if (!ma.has('okno')) return { okno: true }
   if (!ma.has('kazda')) return { kazda: true }
   return null

@@ -164,6 +164,30 @@ function cielInych(ine: VysledokZakazky['moduly'][string]['upozornenia'], polozk
   return 'modul'
 }
 
+/** Najviac názvov nových položiek bez ceny v bode Kontroly (ďalšie „a ďalšie N“). */
+const NAJVIAC_NOVYCH = 3
+
+/**
+ * Položky bez ceny pridané v tejto zákazke v module s pôvodnými položkami (kolo k24 a-B2): riadky konfigurátora
+ * (`konfigKluc` – dlaždice aj vlastné položky) bez ceny – „2 nové bez ceny – Kurenársky materiál, Zrkadlo Float s
+ * opracovaním“ a počet pôvodných bez ceny. Riadok so zadaným predajom bez nákupu
+ * (`chybaNakup`) sa ráta zvlášť ako doteraz. Modul bez pôvodných položiek alebo bez nových bez ceny = null (text ostáva
+ * „N položiek bez ceny“).
+ */
+function novePolozkyBezCeny(
+  m: Pick<Rozpocet['moduly'][number], 'polozky'>,
+  r: Pick<VysledokZakazky['moduly'][string], 'polozky' | 'poradiePoloziek'>,
+): { text: string; povodnych: number } | null {
+  const podlaId = new Map(m.polozky.map((p) => [p.id, p]))
+  if (!m.polozky.some((p) => p.konfigKluc === null)) return null
+  const bez = r.poradiePoloziek.filter((id) => r.polozky[id]?.bezCeny === true && !chybaNakup(r.polozky[id]))
+  const nove = bez.filter((id) => (podlaId.get(id)?.konfigKluc ?? null) !== null)
+  if (nove.length === 0) return null
+  const nazvy = [...new Set(nove.map((id) => podlaId.get(id)?.predmet.trim() || '(bez názvu)'))]
+  const zoznam = nazvy.length <= NAJVIAC_NOVYCH ? nazvy.join(', ') : `${nazvy.slice(0, NAJVIAC_NOVYCH).join(', ')} a ${plural(nazvy.length - NAJVIAC_NOVYCH, 'ďalšia', 'ďalšie', 'ďalších')}`
+  return { text: `${plural(nove.length, 'nová', 'nové', 'nových')} bez ceny – ${zoznam}`, povodnych: bez.length - nove.length }
+}
+
 /** Obsah ponuky z rozpočtu a výsledku enginu (živý obchod na klientovi alebo server). */
 export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakazky): ObsahPonuky {
   const poradie = [...rozpocet.moduly].sort((a, b) => a.poradie - b.poradie)
@@ -203,8 +227,11 @@ export function obsahPonuky(rozpocet: Pick<Rozpocet, 'moduly'>, v: VysledokZakaz
     // (výpočet sa nemení) – Kontrola nepovie „bez ceny“ pri zadanej cene, povie, čo chýba
     const bezNakupu = Object.values(r.polozky).filter(chybaNakup).length
     const bezCeny = r.bezCeny - bezNakupu
+    // kolo k24 (a-B2): v module s pôvodnými položkami sa bez ceny pridané v tejto zákazke (dlaždice, vlastné – riadky
+    // konfigurátora) povedia zvlášť a menom – dve nové sa inak stratia medzi 46 pôvodnými
+    const nove = novePolozkyBezCeny(m, r)
     const casti = [
-      bezCeny > 0 && `${plural(bezCeny, 'položka', 'položky', 'položiek')} bez ceny`,
+      ...(nove ? [nove.text, nove.povodnych > 0 && `${plural(nove.povodnych, 'pôvodná', 'pôvodné', 'pôvodných')} bez ceny`] : [bezCeny > 0 && `${plural(bezCeny, 'položka', 'položky', 'položiek')} bez ceny`]),
       bezNakupu > 0 && vetaChybaNakup(bezNakupu),
       r.bezMnozstva > 0 && (r.bezCeny > 0 ? `${r.bezMnozstva} bez množstva` : `${plural(r.bezMnozstva, 'položka', 'položky', 'položiek')} bez množstva`),
     ].filter(Boolean)
@@ -474,7 +501,7 @@ export function vetaTerminuVPonuke(t: Rozpocet['moduly'][number]['termin']): str
  */
 export const VETA_TEXTU_TERMINU = 'Text termínu sa v zákazke nedá zmeniť.'
 /** Kde sa mení predvolený text termínu – rozpočtár (Admin má namiesto vety odkaz do Správy). */
-export const VETA_TEXTU_TERMINU_SPRAVA = 'Predvolený text pre nové zákazky nastavuje administrátor v Správe.'
+export const VETA_TEXTU_TERMINU_SPRAVA = 'Predvolený text pre nové zákazky nastavuje správca v Správe.'
 
 /** Správa → Konfigurátory → <konfigurátor> → Texty ponuky (predvolené poznámky, termín a splátky novej zákazky). */
 export function adresaTextovKonfiguratora(kod: string): string {

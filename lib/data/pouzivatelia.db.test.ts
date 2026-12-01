@@ -51,7 +51,7 @@ describe('oprávnenie', () => {
     const ciel = pouzivatelia.citatel.id
     for (const rola of ['rozpoctar', 'citatel'] as const) {
       ako(rola)
-      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba administrátor') }
+      const pristup = { ok: false, dovod: 'pristup', sprava: expect.stringContaining('iba správca') }
       expect(await zoznamPouzivatelov()).toEqual(pristup)
       expect(await zalozNovehoPouzivatela({ meno: 'X', email: 'x@test.sk', rola: 'admin' })).toEqual(pristup)
       expect(await zmenRoluPouzivatela(ciel, 'admin')).toEqual(pristup)

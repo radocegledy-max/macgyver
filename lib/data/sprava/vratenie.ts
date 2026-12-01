@@ -61,6 +61,22 @@ export async function rozpracovaneZakazkyDb(tx: DbAleboTransakcia, katalogIds: r
   return riadky.map((r) => ({ id: r.id, nazov: r.nazov, verzia: r.verzia }))
 }
 
+/**
+ * Rozpracované zákazky firmy (kolo k24 b-C8): ponuku vystavuje firma, verzia v stave rozpracovaná, nearchivované, bez
+ * vzorovej – zmena údajov firmy a platiteľa DPH v nich platí hneď (odoslané verzie majú snímku). Poradie a tvar ako
+ * `rozpracovaneZakazkyDb`.
+ */
+export async function rozpracovaneZakazkyFirmyDb(tx: DbAleboTransakcia, firmaId: string): Promise<RozpracovanaZakazka[]> {
+  const riadky = await tx
+    .select({ id: zakazka.id, nazov: zakazka.nazov, verzia: sql<number>`max(${verziaRozpoctu.cislo})::int` })
+    .from(verziaRozpoctu)
+    .innerJoin(zakazka, eq(zakazka.id, verziaRozpoctu.zakazkaId))
+    .where(and(eq(zakazka.firmaId, firmaId), eq(verziaRozpoctu.stav, 'rozpracovana'), isNull(zakazka.archivovanaKedy), ne(zakazka.id, VZOR_ZAKAZKA_ID)))
+    .groupBy(zakazka.id, zakazka.nazov)
+    .orderBy(sql`max(${zakazka.zmenene}) desc`, zakazka.nazov)
+  return riadky.map((r) => ({ id: r.id, nazov: r.nazov, verzia: r.verzia }))
+}
+
 type ZaznamDavky = { entita: string; entitaId: string; pole: string | null; stara: unknown; nova: unknown }
 
 const zJsonu = (t: string | null): unknown => (t === null ? null : JSON.parse(t))

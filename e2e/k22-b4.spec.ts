@@ -65,7 +65,7 @@ test('B1: veta o Šatníku iba pri výbere do izieb; Kompletná povie, že poče
   // 01: štart pre kúpeľňu Šatník nespomína; Kompletná povie počet
   await otvorDynamicky(page)
   await expect(karta(page, 'kupelna').locator('[data-rz="start-nepridane"]')).toHaveCount(0)
-  const veta = 'Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta'
+  const veta = 'Šatník nemá druh – v počte Interiérové dvere (6) sa neráta. Druh nastavíte vo Výmerách'
   await expect(karta(page, 'kompletna').locator('[data-rz="start-nepridane"]')).toHaveText(obsahuje(veta))
   await page.screenshot({ path: `${SNIMKY}/e2e-b1-starty-${testInfo.project.name}.png` })
   await karta(page, 'kompletna').click()
@@ -75,7 +75,7 @@ test('B1: veta o Šatníku iba pri výbere do izieb; Kompletná povie, že poče
   // krok Dvere: pri počte „podľa miestností: 6“ veta, ktoré miestnosti ráta a že Šatník nie
   await otvorDynamicky(page, 3)
   const pri = page.locator('[data-rz="dlazdica"][data-dlazdica="intDvere"] [data-rz="navrh-bez-druhu"]')
-  await expect(pri).toHaveText(obsahuje('Rátajú sa: Obývačka, Kuchyňa, Spálňa, Detská izba, Kúpeľňa a WC. Šatník nemá druh miestnosti – neráta sa.'))
+  await expect(pri).toHaveText(obsahuje('Rátajú sa: Obývačka, Kuchyňa, Spálňa, Detská izba, Kúpeľňa a WC. Šatník nemá druh – neráta sa. Druh nastavíte vo Výmerách.'))
   await expect(page.locator('[data-rz="dlazdica"][data-dlazdica="intDvere"] [data-rz="navrh-mnozstva"]')).toHaveText(obsahuje('podľa miestností: 6'))
   await pri.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${SNIMKY}/e2e-b1-dvere-${testInfo.project.name}.png` })
@@ -87,7 +87,7 @@ test('B1: veta o Šatníku iba pri výbere do izieb; Kompletná povie, že poče
   await otvorDynamicky(page, undefined, KOD_08)
   await expect(karta(page, 'haciky')).not.toContainText('Šatník')
   await otvorDynamicky(page, undefined, KOD_11)
-  const vynechava = 'Šatník nemá druh miestnosti – štart ju vynecháva, pridajte ju ťuknutím'
+  const vynechava = 'Šatník nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách'
   await expect(karta(page, 'byt').locator('[data-rz="start-nepridane"]')).toHaveText(obsahuje(vynechava))
   // panel Agent: názov štartu – tá istá veta
   await otvorPanel(page)

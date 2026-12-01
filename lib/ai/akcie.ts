@@ -8,7 +8,7 @@
  * Žiadna funkcia nevyhodí výnimku kvôli AI: bez kľúča, pri vypnutí, limite alebo výpadku vráti stav
  * `nedostupne` | `vypnute` | `limit` s pokojnou vetou; deterministické časti fungujú ďalej.
  */
-import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pouzivatelAleboNic, smieUpravovat } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { nastavAktivnu, obnovStranky } from '@/lib/data/spolocne'
 import { porovnajVerzie } from '@/lib/data/verzie'
@@ -43,9 +43,23 @@ function chyba(sprava: string): ChybaAi {
   return { stav: 'chyba', sprava }
 }
 
+/** Stav AI bez prihlásenia (server action – fáza C k24): bez údajov, veta o prihlásení. */
+const BEZ_PRIHLASENIA: StavAi = {
+  stav: 'nedostupne',
+  sprava: HLASKY.neprihlaseny,
+  zapnuteVNastaveniach: false,
+  povoleneVZakazke: null,
+  kluc: false,
+  model: '',
+  limity: { tokeny: null, nakladUsd: null },
+  dnes: { tokeny: 0, nakladUsd: '0', volania: 0 },
+}
+
 /** Stav AI pre aktívnu zákazku a prihláseného používateľa (zapnuté, limit, spotreba dnes). */
 export async function stavAi(): Promise<StavAi> {
-  const pouzivatel = await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const pouzivatel = await pouzivatelAleboNic()
+  if (!pouzivatel) return BEZ_PRIHLASENIA
   const aktivny = await nacitajAktivnyRozpocetAkJe()
   return stavAiPre(db(), pouzivatel.id, aktivny?.zakazka.id ?? null)
 }
@@ -91,7 +105,9 @@ export async function cakajuceNavrhy(modulKod?: string): Promise<NavrhAi[]> {
 
 /** Zamietnutie návrhu (UI zároveň volá `obchod.zamietniNavrh(id)`). */
 export async function zamietniNavrh(navrhId: string): Promise<{ ok: true } | ChybaAi> {
-  const pouzivatel = await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const pouzivatel = await pouzivatelAleboNic()
+  if (!pouzivatel) return chyba(HLASKY.neprihlaseny)
   if (!(await smieUpravovat(pouzivatel))) return chyba(HLASKY.pristup)
   if (!RE_UUID.test(navrhId)) return chyba('Návrh neexistuje.')
   return (await zamietniNavrhDb(db(), navrhId.toLowerCase(), pouzivatel.id)) ? { ok: true } : chyba('Návrh neexistuje alebo už bol vybavený.')
@@ -99,7 +115,9 @@ export async function zamietniNavrh(navrhId: string): Promise<{ ok: true } | Chy
 
 /** Použitie plánu sprievodcu: založí zákazku a jednou dávkou použije plán; zákazku aktivuje. */
 export async function pouziPlan(planId: string, volby: VolbyPlanu = {}): Promise<VysledokPouzitiaPlanu> {
-  const pouzivatel = await vyzadujPouzivatela()
+  // server action pri skončenom prihlásení nevyhodí výnimku (HTTP 500) – fáza C k24
+  const pouzivatel = await pouzivatelAleboNic()
+  if (!pouzivatel) return { ok: false, dovod: 'chyba', sprava: HLASKY.neprihlaseny }
   if (!(await smieUpravovat(pouzivatel))) return { ok: false, dovod: 'pristup', sprava: HLASKY.pristup }
   if (!RE_UUID.test(planId)) return { ok: false, dovod: 'neexistuje', sprava: 'Plán neexistuje.' }
   const bezpecne: VolbyPlanu = {

@@ -492,7 +492,7 @@ function VolbyParametra({
           <div>
             <Zaskrtni
               popis={variant ? 'Rozpočtár môže pridať vlastný variant' : 'Rozpočtár môže pridať vlastnú voľbu'}
-              napoveda={variant ? 'Tlačidlo „+ vlastné“ pri variantoch – názov, balenie a cena; Admin ho potom vie uložiť do Správy.' : 'Tlačidlo „+ vlastný …“ pri voľbách; Admin ju potom vie uložiť do Správy.'}
+              napoveda={variant ? 'Tlačidlo „+ vlastné“ pri variantoch – názov, balenie a cena; správca ho potom vie uložiť do Správy.' : 'Tlačidlo „+ vlastný …“ pri voľbách; správca ju potom vie uložiť do Správy.'}
               checked={p.vlastna !== null}
               onZmen={(x) => zmen({ ...p, vlastna: x ? { druh: druhyVlastnej[0]!.druh, text: variant ? 'vlastné' : 'vlastný', znacky: [] } : null } as Parameter)}
             />
@@ -564,6 +564,7 @@ function VolbaCenyPolia({
       {(balenie !== null || v.balenie !== undefined) && (
         <PoleCisla
           popis="V balení (nepovinné)"
+          kladne
           hodnota={v.balenie ?? null}
           prazdne
           placeholder="bez balenia"
@@ -608,6 +609,7 @@ function VolbaVariantuPolia({ v, parameter, dl, onZmen }: { v: VolbaCeny; parame
     <div className="mt-2 grid gap-2 sm:grid-cols-2" data-rz="spotreba-volby">
       <PoleCisla
         popis={p.delit ? `Vystačí na (${riadok.nazov})` : `Spotreba na 1 ${jz} (${riadok.nazov})`}
+        kladne
         hodnota={v.spotreba ?? null}
         prazdne
         placeholder={p.spotreba.replace('.', ',')}
@@ -618,6 +620,7 @@ function VolbaVariantuPolia({ v, parameter, dl, onZmen }: { v: VolbaCeny; parame
       {p.balenie !== null && (
         <PoleCisla
           popis="Balenie"
+          kladne
           hodnota={v.balenie ?? null}
           prazdne
           placeholder={p.balenie.replace('.', ',')}

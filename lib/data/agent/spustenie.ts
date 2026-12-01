@@ -9,6 +9,7 @@ import { katalogPolozka } from '@/lib/db/schema'
 import type { Rozpocet } from '@/lib/kalkulacia'
 import type { DefiniciaKonfiguratora, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie } from '@/lib/konfigurator/dynamicky/definicia'
+import { podobaKonfiguratora } from '@/lib/konfigurator/dynamicky/podoba'
 import type { KrokSkriptu } from '@/lib/agent/kroky'
 import type { CennikKonfiguratora, KontextSpustenia } from '@/lib/agent/spustenie'
 import type { Zostava } from '@/lib/sprava/typy'
@@ -50,7 +51,9 @@ export async function kontextSpusteniaDb(
   )
   const cenyDefinicii: Record<string, Record<Uuid, SnimkaCeny>> = {}
   for (const kod of sDlazdicami) {
-    const id = r.moduly.find((m) => m.kod === kod)?.konfig?.definiciaId ?? d.aktivneDefinicie[kod]
+    // podoba ako obrazovka a skript (prázdny konfigurátor = najnovšia aktívna – kolo k24 R8, fáza C)
+    const konfig = r.moduly.find((m) => m.kod === kod)?.konfig ?? null
+    const id = konfig ? podobaKonfiguratora(konfig, konfig.definiciaId, d.aktivneDefinicie[kod], true, d.definicie) : d.aktivneDefinicie[kod]
     const def = id ? d.definicie[id] : undefined
     if (def) cenyDefinicii[kod] = (await cenyKatalogovDb(tx, katalogyDefinicie(def))).ceny
   }

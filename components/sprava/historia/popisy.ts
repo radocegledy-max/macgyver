@@ -349,7 +349,7 @@ export function popisPola(entita: string, pole: string): string {
   return POLIA_SPRAVY[pole] ?? nazovPola(pole)
 }
 
-const ROLY: Record<string, string> = { admin: 'Admin', rozpoctar: 'Rozpočtár', citatel: 'Len na čítanie' }
+const ROLY: Record<string, string> = { admin: 'Správca', rozpoctar: 'Rozpočtár', citatel: 'Len na čítanie' }
 const PODIELY = new Set(['predvolenaPrirazka', 'prirazka', 'vlastnaPrirazka', 'rabat', 'sadzbaDph', 'predvolenaSadzbaDph', 'minimalnaPrirazka', 'predvolenyRabat'])
 const CENY = new Set(['nakupMj', 'cennikovaCena', 'pevnaCena', 'predajMj'])
 const POLIA_UDAJOV: Record<string, string> = {

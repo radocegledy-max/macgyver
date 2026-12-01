@@ -8,9 +8,11 @@ import { mjL } from '@/lib/kalkulacia/format'
 import type { ClenPlochy, DefiniciaKonfiguratora, Dlazdica, Id, VelicinaMiestnosti, VyberMiestnosti, ZdrojMnozstva } from '@/lib/kalkulacia/konfigurator/typy'
 import { nastavOdvodene, nastavOkrem } from '@/lib/sprava/definicia/formular'
 import { dlazdiceSMiestnostami, maPoliaK17, naPlochyPrace, nastavAj, nastavOkremNavrhu, nastavSlovaNavrhu, pracaPloch, zdrojePloch, type ZdrojPloch } from '@/lib/sprava/definicia/k17'
+import { jeBezVeliciny, novyClen, rovnakeVeliciny, vetaRovnakejVeliciny } from '@/lib/sprava/definicia/veliciny'
 import { NAVRHY_MNOZSTVA, textInde, VELICINY, VELICINY_ODVODENE, VYBERY_MIESTNOSTI, ZDROJE_MNOZSTVA } from '@/lib/sprava/definicia/texty'
 import { bezPoli, bezSkupiny, idZNazvu, jeVec, maKarty, maVeci, naKusyPoMiestnostiach, naSkupinu, nastavBezHlavnehoRiadku, nastavKarty, parametreKariet, posunVZozname, premenujDlazdicu, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy, type ZdrojSkupiny } from '@/lib/sprava/definicia/zdroje'
+import { CHYBA_NAZVU_DLAZDICE, CHYBA_VELICINY } from '@/lib/sprava/definicia/chyby'
 import { CenaEditor } from './CenaEditor'
 import { useEditor } from './kontext'
 import { PodmienkaVyskytuEditor } from './Podmienka'
@@ -29,7 +31,8 @@ export function zname(def: DefiniciaKonfiguratora, sablona: readonly { znacky: r
   }
   for (const { dlazdica } of vsetkyDlazdice(def)) {
     if (dlazdica.mnozstvo.druh === 'miestnosti') vyber(dlazdica.mnozstvo.predvoleneMiestnosti)
-    if (dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') for (const k of dlazdica.mnozstvo.predvolene) if ('znacka' in k) out.add(k.znacka)
+    // nevybraná značka miesta prvého kusu (k24 b-B2) nie je značka
+    if (dlazdica.mnozstvo.druh === 'kusyVMiestnostiach') for (const k of dlazdica.mnozstvo.predvolene) if ('znacka' in k && k.znacka !== '') out.add(k.znacka)
     if (dlazdica.navrhMnozstva?.znacka) out.add(dlazdica.navrhMnozstva.znacka)
   }
   for (const r of def.rychleStarty) r.vyskyty.forEach((v) => vyber(v.miestnosti))
@@ -278,6 +281,7 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
   const skupiny = [...new Set(vsetkyDlazdice(def).map((x) => x.dlazdica.skupinaMiestnosti).filter((x): x is string => x !== null))]
   const parametreVeliciny = (v: VelicinaMiestnosti) => dl.parametre.filter((p) => (v === 'obkladStien' ? p.typ === 'vyska' : v === 'jednaStena' ? p.typ === 'cislo' : false))
   const zmenClen = (i: number, c: ClenPlochy) => m.druh === 'miestnosti' && zmen({ ...dl, mnozstvo: { ...m, cleny: m.cleny.map((x, j) => (j === i ? c : x)) } })
+  const rovnake = m.druh === 'miestnosti' ? rovnakeVeliciny(m.cleny) : new Map<number, number>()
   const nova = { nazov: dl.nazov, mj: dl.mj, sekcia: dl.sekcia ?? krok?.sekcia ?? '' }
   const skupina = m.druh === 'zPrace'
   const ponukaZPrace = data.zdroje.length > 0 && prvaPraca(data.zdroje) !== null
@@ -303,8 +307,16 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
     <div data-rz="zaklad-dlazdice">
       <Blok nadpis="Dlaždica">
         <div className="grid gap-3">
-          {/* k22 A4: prvý text názvu riadku ide za názvom, kým ho Admin sám nezmenil */}
-          <Pole popis="Názov" value={dl.nazov} maxLength={120} onChange={(e) => zmen(premenujDlazdicu(dl, e.currentTarget.value))} data-autofocus="" />
+          {/* k22 A4: prvý text názvu riadku ide za názvom, kým ho Admin sám nezmenil; k24 b-C1: povinný, bez predvoľby */}
+          <Pole
+            popis="Názov"
+            value={dl.nazov}
+            maxLength={120}
+            onChange={(e) => zmen(premenujDlazdicu(dl, e.currentTarget.value))}
+            chyba={dl.nazov.trim() === '' ? CHYBA_NAZVU_DLAZDICE : undefined}
+            data-autofocus=""
+            data-rz="nazov-dlazdice"
+          />
           <VyberIkony ikona={dl.ikona} ikony={ikonyNaVyber(vsetkyDlazdice(def).map((x) => x.dlazdica.ikona))} onZmen={(ikona) => zmen({ ...dl, ikona })} />
           <div className="grid gap-3 sm:grid-cols-2">
             {!skupina && (
@@ -572,6 +584,9 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                 <ol className="mt-1.5 grid gap-2" aria-label="Členy množstva">
                   {m.cleny.map((c, i) => {
                     const pars = parametreVeliciny(c.velicina)
+                    // k24 b-C5: nová veličina bez výberu (povinná); tá istá veličina dvakrát = veta (ráta sa dvakrát)
+                    const bez = jeBezVeliciny(c)
+                    const rovnaka = rovnake.get(i)
                     return (
                       <li key={c.id} className={RIADOK_PANELA} data-rz="clen-mnozstva">
                         <div className="flex items-end gap-2">
@@ -582,8 +597,12 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                               const v = e.currentTarget.value as VelicinaMiestnosti
                               zmenClen(i, { ...c, velicina: v, parameter: parametreVeliciny(v)[0]?.id ?? null })
                             }}
+                            chyba={bez ? CHYBA_VELICINY : undefined}
+                            napoveda={rovnaka !== undefined ? vetaRovnakejVeliciny(c, rovnaka) : undefined}
                             className="min-w-0 flex-1"
+                            data-rz="velicina-clena"
                           >
+                            {bez && <option value="">— vyberte, čo sa počíta —</option>}
                             {VELICINY.map((v) => (
                               <option key={v.velicina} value={v.velicina}>
                                 {v.nazov} – {v.popis}
@@ -622,7 +641,8 @@ export function ZakladDlazdice({ dl, zmen, def, krokId, onKrok }: ZakladDlazdice
                   variant="pridat"
                   size="sm"
                   className="mt-2"
-                  onClick={() => zmen({ ...dl, mnozstvo: { ...m, cleny: [...m.cleny, { id: idZNazvu('strop', m.cleny.map((c) => c.id), 'c'), velicina: 'strop', parameter: null, podmienka: null }] } })}
+                  onClick={() => zmen({ ...dl, mnozstvo: { ...m, cleny: [...m.cleny, novyClen(m.cleny)] } })}
+                  data-rz="pridat-velicinu"
                 >
                   + Veličina
                 </Button>

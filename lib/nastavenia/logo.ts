@@ -6,11 +6,16 @@
  * - SVG sa **neuloží ako SVG**: vykreslí sa v Chromiu (JavaScript vypnutý, sieť zablokovaná, CSP bez skriptov,
  *   obrázok cez `<img>`, kde SVG skripty ani externé zdroje nikdy nebežia) a uloží sa výsledný PNG. Do aplikácie,
  *   náhľadu ani PDF sa teda nikdy nedostane SVG z cudzieho súboru. SVG s DOCTYPE / ENTITY sa odmietne hneď.
+ * - WebP (kolo k24 b-C10 – logo z webu firmy) prevedie na PNG to isté Chromium (bez novej závislosti): vykreslí sa
+ *   v rámci {@link RAMEC_SVG} (nikdy väčší ako pôvodný obrázok) a uloží sa PNG. Keď ho Chromium nevie prečítať, hláška
+ *   povie, ako ho uložiť ako PNG alebo JPG.
  *
  * Iba server (rastrovanie potrebuje Chromium z PLAYWRIGHT_BROWSERS_PATH, rovnaké ako PDF ponuky).
  */
+import type { Page } from 'playwright-core'
 import { ChybaPdf, vykresliPng } from '@/lib/export/pdf/prehliadac'
-import { PODPIS_JPEG, PODPIS_PNG, rozmerJpeg, rozmerPng, zacinaNa } from '@/lib/obrazky/hlavicka'
+import { jeWebp, PODPIS_JPEG, PODPIS_PNG, rozmerJpeg, rozmerPng, rozmerWebp, zacinaNa } from '@/lib/obrazky/hlavicka'
+import { FORMATY_LOGA } from './formaty-loga'
 
 /** Najväčší nahratý súbor (server actions majú limit tela 1 MB vrátane multipart). */
 export const MAX_LOGO_B = 512 * 1024
@@ -20,9 +25,10 @@ export const MAX_ROZMER_PX = 4000
 export const RAMEC_SVG = { sirka: 1200, vyska: 400 } as const
 
 export const HLASKY_LOGA = {
-  prazdne: 'Vyberte súbor s logom (PNG, JPG alebo SVG).',
+  prazdne: `Vyberte súbor s logom (${FORMATY_LOGA}).`,
   velke: 'Logo je väčšie ako 512 kB. Zmenšite ho alebo uložte v inom formáte.',
-  typ: 'Logo musí byť obrázok PNG, JPG alebo SVG.',
+  typ: `Logo musí byť obrázok ${FORMATY_LOGA}.`,
+  webp: 'Logo vo formáte WebP uložte ako PNG alebo JPG (napríklad v Skicári).',
   poskodene: 'Súbor sa nedá prečítať ako obrázok. Skúste ho uložiť znova v grafickom programe.',
   rozmer: `Logo má príliš veľké rozmery (najviac ${MAX_ROZMER_PX} × ${MAX_ROZMER_PX} px).`,
   svgDoctype: 'SVG s definíciou DOCTYPE alebo ENTITY nie je povolené. Uložte logo ako obyčajné SVG alebo PNG.',
@@ -30,10 +36,10 @@ export const HLASKY_LOGA = {
   svgServer: 'SVG sa teraz nepodarilo spracovať. Skúste to o chvíľu znova alebo nahrajte logo ako PNG.',
 } as const
 
-export type DruhLoga = 'png' | 'jpeg' | 'svg'
+export type DruhLoga = 'png' | 'jpeg' | 'webp' | 'svg'
 
 export type RozpoznaneLogo =
-  | { ok: true; druh: 'png' | 'jpeg'; sirka: number; vyska: number }
+  | { ok: true; druh: 'png' | 'jpeg' | 'webp'; sirka: number; vyska: number }
   | { ok: true; druh: 'svg'; text: string; pomer: number }
   | { ok: false; sprava: string }
 
@@ -95,6 +101,12 @@ export function rozpoznajLogo(data: Uint8Array): RozpoznaneLogo {
     if (r.sirka > MAX_ROZMER_PX || r.vyska > MAX_ROZMER_PX) return { ok: false, sprava: HLASKY_LOGA.rozmer }
     return { ok: true, druh: 'jpeg', ...r }
   }
+  if (jeWebp(data)) {
+    const r = rozmerWebp(data)
+    if (!r || r.sirka === 0 || r.vyska === 0) return { ok: false, sprava: HLASKY_LOGA.poskodene }
+    if (r.sirka > MAX_ROZMER_PX || r.vyska > MAX_ROZMER_PX) return { ok: false, sprava: HLASKY_LOGA.rozmer }
+    return { ok: true, druh: 'webp', ...r }
+  }
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(data)
@@ -118,33 +130,45 @@ export function rozmerRastra(pomer: number): { sirka: number; vyska: number } {
     : { sirka: Math.max(1, Math.round(vyska * p)), vyska }
 }
 
-/** HTML stránky, ktorá SVG zobrazí ako obrázok (bez skriptov a sieťových požiadaviek). */
-export function htmlRastra(svg: string, rozmer: { sirka: number; vyska: number }): string {
-  const b64 = Buffer.from(svg, 'utf8').toString('base64')
+/**
+ * Rozmer PNG pre WebP: vojde do {@link RAMEC_SVG} so zachovaným pomerom strán, nikdy väčší ako pôvodný obrázok (PDF
+ * logo zobrazí v 220 × 56 CSS px), aspoň 1 px.
+ */
+export function rozmerRastraWebp(r: { sirka: number; vyska: number }): { sirka: number; vyska: number } {
+  const mierka = Math.min(1, RAMEC_SVG.sirka / r.sirka, RAMEC_SVG.vyska / r.vyska)
+  return { sirka: Math.max(1, Math.round(r.sirka * mierka)), vyska: Math.max(1, Math.round(r.vyska * mierka)) }
+}
+
+/** HTML stránky, ktorá SVG (alebo WebP) zobrazí ako obrázok (bez skriptov a sieťových požiadaviek). */
+export function htmlRastra(obrazok: string | Uint8Array, rozmer: { sirka: number; vyska: number }, typ: 'image/svg+xml' | 'image/webp' = 'image/svg+xml'): string {
+  const b64 = (typeof obrazok === 'string' ? Buffer.from(obrazok, 'utf8') : Buffer.from(obrazok)).toString('base64')
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">` +
     `<style>html,body{margin:0;padding:0;background:transparent}img{display:block;width:${rozmer.sirka}px;height:${rozmer.vyska}px}</style>` +
-    `</head><body><img id="logo" alt="" src="data:image/svg+xml;base64,${b64}"></body></html>`
+    `</head><body><img id="logo" alt="" src="data:${typ};base64,${b64}"></body></html>`
   )
 }
 
+/** Obrázok v `<img id="logo">` sa načítal (aj dekódoval) – inak vykreslenie nič neuloží. */
+const nacitany = async (stranka: Page) =>
+  stranka.locator('#logo').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)
+
 export type SpracovaneLogo = { ok: true; typ: 'image/png' | 'image/jpeg'; data: Buffer } | { ok: false; sprava: string }
 
-/** Overí súbor a pripraví ho na uloženie: PNG / JPEG bez zmeny, SVG → PNG z Chromia. */
+/** Overí súbor a pripraví ho na uloženie: PNG / JPEG bez zmeny, SVG a WebP → PNG z Chromia. */
 export async function spracujLogo(data: Uint8Array): Promise<SpracovaneLogo> {
   const r = rozpoznajLogo(data)
   if (!r.ok) return r
-  if (r.druh !== 'svg') return { ok: true, typ: r.druh === 'png' ? 'image/png' : 'image/jpeg', data: Buffer.from(data) }
-  const rozmer = rozmerRastra(r.pomer)
+  if (r.druh === 'png' || r.druh === 'jpeg') return { ok: true, typ: r.druh === 'png' ? 'image/png' : 'image/jpeg', data: Buffer.from(data) }
+  const svg = r.druh === 'svg'
+  const rozmer = svg ? rozmerRastra(r.pomer) : rozmerRastraWebp(r)
   try {
-    const png = await vykresliPng(htmlRastra(r.text, rozmer), rozmer, async (stranka) =>
-      stranka.locator('#logo').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0),
-    )
-    if (!png) return { ok: false, sprava: HLASKY_LOGA.svgNeplatne }
+    const png = await vykresliPng(svg ? htmlRastra(r.text, rozmer) : htmlRastra(data, rozmer, 'image/webp'), rozmer, nacitany)
+    if (!png) return { ok: false, sprava: svg ? HLASKY_LOGA.svgNeplatne : HLASKY_LOGA.webp }
     return { ok: true, typ: 'image/png', data: png }
   } catch (e) {
-    if (!(e instanceof ChybaPdf)) console.error(`Logo: rastrovanie SVG zlyhalo${e instanceof Error ? ` ${e.name}` : ''}.`)
-    return { ok: false, sprava: HLASKY_LOGA.svgServer }
+    if (!(e instanceof ChybaPdf)) console.error(`Logo: rastrovanie ${svg ? 'SVG' : 'WebP'} zlyhalo${e instanceof Error ? ` ${e.name}` : ''}.`)
+    return { ok: false, sprava: svg ? HLASKY_LOGA.svgServer : HLASKY_LOGA.webp }
   }
 }

@@ -16,9 +16,11 @@ import { plural } from '@/lib/kalkulacia/format'
 import type { Cislo } from '@/lib/kalkulacia'
 import type { MernaJednotka, SablonaMiestnosti, SablonaSekcie } from '@/lib/sprava/typy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
+import { aktivneDefinicieDb, nacitajDefinicie } from '../jadro/definicie'
 import { kanonickeN } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
 import type { KontextZapisu } from './cennik'
+import { pouzitieSekcieVDefinicii, vetaPouzitiaSekcie } from './pouzitie-sekcie'
 import { indexModulu, menaPouzivatelov, overVerziu, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
 /**
@@ -127,7 +129,17 @@ export async function zoradMerneJednotkyDb(tx: DbAleboTransakcia, znacky: readon
 // Šablóny sekcií
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Šablóny sekcií (všetkých modulov alebo jedného) v poradí modulov a šablóny, s počtom položiek cenníka v sekcii. */
+/** Aktívne definície konfigurátorov podľa kódu modulu (konfigurátor bez definície v mape nie je). */
+async function aktivneDefinicieModulovDb(tx: DbAleboTransakcia, kody?: readonly string[]) {
+  const aktivne = await aktivneDefinicieDb(tx, kody)
+  const definicie = await nacitajDefinicie(tx, Object.values(aktivne))
+  return new Map(Object.entries(aktivne).flatMap(([kod, id]) => (definicie[id] ? [[kod, definicie[id]] as const] : [])))
+}
+
+/**
+ * Šablóny sekcií (všetkých modulov alebo jedného) v poradí modulov a šablóny, s počtom položiek cenníka v sekcii a tým,
+ * čo do nej v aktívnej definícii konfigurátora posiela riadky (kolo k24 b-A3 – `pouzitie`).
+ */
 export async function zoznamSablonSekciiDb(tx: DbAleboTransakcia, modulKod?: string): Promise<SablonaSekcie[]> {
   const riadky = await tx
     .select()
@@ -140,6 +152,7 @@ export async function zoznamSablonSekciiDb(tx: DbAleboTransakcia, modulKod?: str
     .where(modulKod ? eq(katalogPolozka.modulKod, modulKod) : undefined)
     .groupBy(katalogPolozka.modulKod, sql`lower(btrim(${katalogPolozka.sekcia}))`)
   const pocet = new Map(pocty.map((p) => [`${p.modulKod}\u0000${p.kluc}`, p.pocet]))
+  const definicie = await aktivneDefinicieModulovDb(tx, modulKod ? [modulKod] : undefined)
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.zmenilId))
   return riadky
     .map((r) => ({
@@ -149,6 +162,7 @@ export async function zoznamSablonSekciiDb(tx: DbAleboTransakcia, modulKod?: str
       poradie: r.poradie,
       aktivna: r.aktivna,
       pocetPoloziek: pocet.get(`${r.modulKod}\u0000${klucSekcie(r.nazov)}`) ?? 0,
+      pouzitie: pouzitieSekcieVDefinicii(definicie.get(r.modulKod), r.nazov),
       verziaRiadku: r.verziaRiadku,
       zmenene: zmenene(r, mena),
     }))
@@ -214,8 +228,10 @@ export async function upravSablonuSekcieDb(
 }
 
 /**
- * Zmaže sekciu šablóny, v ktorej nie je žiadna položka cenníka modulu (sekcie existujúcich zákaziek sú ich kópie
- * a ostávajú). S položkami → `neplatne` (presuňte ich alebo sekciu deaktivujte).
+ * Zmaže sekciu šablóny, v ktorej nie je žiadna položka cenníka modulu a do ktorej nič v aktívnej definícii konfigurátora
+ * neposiela riadky (sekcie existujúcich zákaziek sú ich kópie a ostávajú). S položkami → `neplatne` (presuňte ich alebo
+ * sekciu deaktivujte); s krokom, dlaždicou alebo súčasťou, ktorá do nej posiela riadky → `neplatne` s vetou, čo to je
+ * (kolo k24 b-A3 – inak by ju nová zákazka mala ďalej na konci ponuky).
  */
 export async function zmazSablonuSekcieDb(tx: DbAleboTransakcia, id: string, k: KontextZapisu, ocakavanaVerzia?: number): Promise<string> {
   const [r] = await tx.select().from(sablonaSekcie).where(eq(sablonaSekcie.id, id)).for('update')
@@ -232,6 +248,8 @@ export async function zmazSablonuSekcieDb(tx: DbAleboTransakcia, id: string, k: 
       `V sekcii „${r.nazov}“ je ${plural(pocet, 'položka', 'položky', 'položiek')} cenníka – nedá sa zmazať. Presuňte ich do inej sekcie alebo sekciu deaktivujte.`,
     )
   }
+  const pouzitie = vetaPouzitiaSekcie(pouzitieSekcieVDefinicii((await aktivneDefinicieModulovDb(tx, [r.modulKod])).get(r.modulKod), r.nazov))
+  if (pouzitie) throw new ChybaDat('neplatne', `Sekciu „${r.nazov}“ nejde zmazať. ${pouzitie}`)
   await tx.delete(sablonaSekcie).where(eq(sablonaSekcie.id, id))
   await zapisAudit(tx, [zaznamSpravy(k, 'sablona_sekcie', id, null, { modulKod: r.modulKod, nazov: r.nazov, poradie: r.poradie, aktivna: r.aktivna }, null)])
   return r.modulKod

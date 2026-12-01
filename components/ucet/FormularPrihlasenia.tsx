@@ -6,11 +6,12 @@ import { Button } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
-import { CESTA_ZMENY_HESLA } from '@/lib/auth/cesty'
-import { hlaskaChyby, type ChybaAuth } from '@/lib/auth/hlasky'
+import { adresaZmenyHesla } from '@/lib/auth/cesty'
+import { hlaskaChyby, KONIEC_PRIHLASENIA, type ChybaAuth } from '@/lib/auth/hlasky'
 import { authKlient, cakatSekund } from '@/lib/auth/klient'
 import { TRASY } from '@/lib/moduly'
 import { PoleHesla } from './PoleHesla'
+import { PrihlasenyVNovejKarte } from './PrihlasenyVNovejKarte'
 
 type Krok = 'heslo' | 'kod' | 'zalozny'
 type ChybyPoli = Partial<Record<'email' | 'heslo' | 'kod', string>>
@@ -31,10 +32,26 @@ const ID_POPISU = 'prihlasenie-popis'
  *
  * Volá /api/auth (obmedzenie pokusov a kontrola pôvodu platia), po úspechu načíta cieľ nanovo, aby server
  * vyrenderoval stránku už s reláciou.
+ *
+ * Kolo k24 a-A3: `koniec` = veta „Prihlásenie skončilo – prihláste sa znova.“ namiesto bežnej; `email` predvyplní pole
+ * (focus potom ide do hesla); `novaKarta` = prihlásenie otvorila pôvodná karta s neuloženými zmenami – po prihlásení sa
+ * nenačíta cieľ, ale povie „Ste prihlásený – vráťte sa do pôvodnej karty, zmeny sa uložia.“ a karta sa skúsi zavrieť.
+ * Deaktivovaný účet dostane vetu „Účet je deaktivovaný. Obráťte sa na správcu.“ (nie „ste prihlásený“).
  */
-export function FormularPrihlasenia({ spat }: { spat: string }) {
+export function FormularPrihlasenia({
+  spat,
+  koniec = false,
+  novaKarta = false,
+  email: predvyplneny = null,
+}: {
+  spat: string
+  koniec?: boolean
+  novaKarta?: boolean
+  email?: string | null
+}) {
   const [krok, setKrok] = useState<Krok>('heslo')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(predvyplneny ?? '')
+  const [prihlaseny, setPrihlaseny] = useState(false)
   const [chybyPoli, setChybyPoli] = useState<ChybyPoli>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [odosiela, setOdosiela] = useState(false)
@@ -69,11 +86,18 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
     setKrok(novy)
   }
 
-  /** Po prihlásení: s dočasným heslom rovno na jeho zmenu, inak na pôvodnú stránku (bez nej na Zákazky – domov). */
+  /**
+   * Po prihlásení: s dočasným heslom rovno na jeho zmenu, v novej karte veta „vráťte sa do pôvodnej karty“, inak na
+   * pôvodnú stránku (bez nej na Zákazky – domov).
+   */
   function dokonci(odpovedServera: unknown) {
     const pouzivatel = (odpovedServera as { user?: { musiZmenitHeslo?: boolean } } | null)?.user
     if (pouzivatel?.musiZmenitHeslo) {
-      window.location.assign(spat === '/' ? CESTA_ZMENY_HESLA : `${CESTA_ZMENY_HESLA}?spat=${encodeURIComponent(spat)}`)
+      window.location.assign(adresaZmenyHesla(spat, { novaKarta }))
+      return
+    }
+    if (novaKarta) {
+      setPrihlaseny(true)
       return
     }
     window.location.assign(spat === '/' ? TRASY.zakazky : spat)
@@ -142,7 +166,10 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
     }
   }
 
-  const { nadpis, popis } = NADPIS[krok]
+  if (prihlaseny) return <PrihlasenyVNovejKarte zavriet />
+
+  const { nadpis, popis: popisKroku } = NADPIS[krok]
+  const popis = krok === 'heslo' && koniec ? KONIEC_PRIHLASENIA : popisKroku
   const hlavicka = <HlavickaObrazovky nadpis={nadpis} popis={<span id={ID_POPISU}>{popis}</span>} />
 
   if (krok === 'heslo') {
@@ -159,7 +186,7 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
             inputMode="email"
             defaultValue={email}
             required
-            autoFocus
+            autoFocus={!predvyplneny}
             chyba={chybyPoli.email}
             onChange={() => opravPole('email')}
           />
@@ -169,6 +196,7 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
             name="heslo"
             autoComplete="current-password"
             required
+            autoFocus={Boolean(predvyplneny)}
             chyba={chybyPoli.heslo}
             onChange={() => opravPole('heslo')}
           />
@@ -178,7 +206,7 @@ export function FormularPrihlasenia({ spat }: { spat: string }) {
             </Button>
             <RiadokStavu hlasenie={hlasenie} className="mt-1" />
           </div>
-          <p className="text-sm text-ink-2">Zabudnuté heslo vám obnoví administrátor.</p>
+          <p className="text-sm text-ink-2">Zabudnuté heslo vám obnoví správca.</p>
         </form>
       </>
     )
