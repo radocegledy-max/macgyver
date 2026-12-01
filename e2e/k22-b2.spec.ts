@@ -59,7 +59,8 @@ test.describe('Admin – editor definície', () => {
     await page.getByRole('button', { name: `Nová dlaždica v kroku ${krok.nazov}` }).click()
     const panel = panelSpravy(page, 'Nová dlaždica')
     await expect(panel).toBeVisible()
-    await expect(panel).toContainText('Riadok v rozpočte: Nová práca')
+    // k24 b-C1: nová dlaždica bez predvoleného názvu – riadok v rozpočte zatiaľ prázdny
+    await expect(panel).toContainText('Riadok v rozpočte: —')
     await panel.getByLabel('Názov', { exact: true }).fill(nazov)
     // hlavička panelu ide hneď za názvom
     await expect(panel).toContainText(`Riadok v rozpočte: ${nazov}`)

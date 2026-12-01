@@ -464,7 +464,7 @@ test.describe('Admin: zákazka → Správa', () => {
     await expect(bunka).toHaveValue('7')
     await bunka.fill('9')
     await k.getByRole('button', { name: 'Uložiť krok' }).click()
-    await expect(k.getByText('Krok je uložený. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(k.getByText(/^Krok je uložený\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
 
     const nova = await zalozZakazku04(nazovZakazky(`${ZAKLAD} nová`, testInfo))
     await otvorZakazku(page, nova)

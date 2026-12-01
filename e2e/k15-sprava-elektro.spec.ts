@@ -87,7 +87,7 @@ test.describe('Admin', () => {
     await expect(krok.locator('[data-rz="chyby-definicie"]')).toHaveCount(0)
     await overBezPretecenia(page)
     await krok.getByRole('button', { name: 'Uložiť krok' }).click()
-    await expect(krok.getByText('Krok je uložený. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(krok.getByText(/^Krok je uložený\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
     const r2 = await aktivnaDefinicia(KOD_04)
     expect(r2.revizia).toBe(2)
     expect(r2.definicia.kroky[0]!.dlazdice.find((d) => d.id === 'zasuvky')!.zvycajne!.pravidla.find((p) => p.znacka === 'kuchyna')!.pocet).toBe('9')

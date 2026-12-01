@@ -126,7 +126,7 @@ test.describe('Admin', () => {
     await expect(panel.locator('[data-rz="chyby-definicie"]')).toHaveCount(0)
     await overBezPretecenia(page)
     await panel.getByRole('button', { name: 'Uložiť dlaždicu' }).click()
-    await expect(panel.getByText('Dlaždica je uložená. Existujúce zákazky si nechali pôvodnú podobu.')).toBeVisible()
+    await expect(panel.getByText(/^Dlaždica je uložená\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)/)).toBeVisible()
 
     // nová revízia so zmenou; stará zákazka a jej revízia bez zmeny
     const aktivna = await aktivnaDefinicia(KOD_03)

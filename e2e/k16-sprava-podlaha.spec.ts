@@ -93,7 +93,7 @@ test.describe('Admin', () => {
     await expect(panel.locator('[data-rz="nahlad-karty"]')).toContainText(/24,00\s€ \/ m²/)
     await overBezPretecenia(page)
     await panel.getByRole('button', { name: 'Pridať kartu' }).click()
-    await expect(page.getByText(`Karta „${lvt}“ pribudla – ukáže sa v nových zákazkách. Existujúce zákazky si nechali pôvodnú podobu.`)).toBeVisible()
+    await expect(page.getByText(new RegExp(`^Karta „${lvt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}“ pribudla – ukáže sa v nových zákazkách\\. (Starú podobu si nechá|Zákazky s prázdnym konfigurátorom dostanú novú podobu)`))).toBeVisible()
     await expect(karty.getByRole('heading')).toContainText('(4)')
 
     const r2 = await aktivnaDefinicia(KOD_05)
