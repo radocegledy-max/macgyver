@@ -38,6 +38,8 @@ import {
   type VetyVysledku,
 } from '@/lib/agent/texty'
 import { katalogyDlazdic, odoberZPrikazu, povodnePolozky, vetaBezVolieb, vetaOdobratychPovodnych, vetyPovodnych, zmenyPrikazu, zmenZPrikazu, type VysledokUpravy } from '@/lib/agent/upravy'
+import { sucastiDlazdic, vetaSucasti } from '@/lib/agent/sucasti'
+import { adresaKroku } from '@/lib/konfigurator/ciel'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { vetaKamAgenta } from '@/lib/konfigurator/dynamicky/kam'
@@ -529,6 +531,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
   )
   /** položky cenníka dlaždíc otvoreného konfigurátora (kolo k20, B6) – istá zhoda „odober <dlaždica>“ v pôvodných položkách */
   const katalogDlazdic = useMemo(() => (praceObrazovky ? katalogyDlazdic(praceObrazovky.definicia) : null), [praceObrazovky])
+  /** súčasti dlaždíc otvoreného konfigurátora (kolo k24, a-B7) – „zmeň penetráciu …“ povie, v ktorej dlaždici je */
+  const sucastiObrazovky = useMemo(() => (praceObrazovky && dlazdiceObrazovky ? sucastiDlazdic(praceObrazovky.definicia, dlazdiceObrazovky) : null), [praceObrazovky, dlazdiceObrazovky])
   /** Kontext rozpoznania príkazu: obrazovka, skripty, konfigurátory, šablóny miestností, ciele prechodov a práce Skladania. */
   const kontextPrikazu = useCallback(
     (s: StavAgenta | null): KontextPrikazu => {
@@ -556,9 +560,10 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         // kolo k19 (S2): „odober …“ nájde aj pôvodné položky modulu podľa názvu; kolo k20 (B6): najprv podľa položky
         // cenníka dlaždice
         ...(povodne.length > 0 ? { povodne, ...(katalogDlazdic ? { katalogDlazdic } : {}) } : {}),
+        ...(sucastiObrazovky && sucastiObrazovky.length > 0 ? { sucasti: sucastiObrazovky } : {}),
       }
     },
-    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu, katalogDlazdic],
+    [obchod, obrazovka, vZakazke, rola, detailZakazky, dlazdiceObrazovky, praceObrazovky, startyObrazovky, povodneModulu, katalogDlazdic, sucastiObrazovky],
   )
   // príklad „pridaj <práca>“: skutočná dlaždica otvoreného dynamického konfigurátora, ktorú pravidlo naozaj zapne
   const krokObrazovky = obsluhaDlazdic?.krok ?? null
@@ -1128,7 +1133,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           // iné konfigurátory s pôvodnými položkami – tá istá veta ako karta (fáza C k19)
           const povodneIne = new Set(obchod.stav().rozpocet.moduly.filter((m) => m.kod !== o.kod && m.polozky.some((p) => p.konfigKluc === null)).map((m) => m.kod))
           const np = nepridaneZoStartu({ definicia: k.definicia, konfig, miestnosti: k.miestnosti, vypocet: k.vypocet, zdroje: k.zdroje, ine: k.ine, obsah: k.obsah, sablony: o.sablony, povodneIne }, start, x)
-          const n = vetyNepridania(np, start)
+          const n = vetyNepridania(np, start, 'po')
           drz.nepridane = n.nepridane !== null ? `${n.nepridane}.` : n.nedostupny
           // zapnuté karty prepojenia, ktorým štart nič nepridal (Dlažba, Obklad po „kúpeľňa s vaňou“) – „Už sú
           // v zákazke“, nie „Nepridané“ (kolo k19 A3, fáza C)
@@ -1436,6 +1441,13 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const o = obsluhaDlazdic
       if (!o?.uprav) {
         neviem(null)
+        return
+      }
+      // kolo k24 (a-B7): vec je iba súčasťou dlaždíc – veta, v ktorej dlaždici je, a „Otvoriť“ na jej krok (nič sa nemení)
+      if (r.druh === 'zmenit' && r.sucast) {
+        const prva = r.sucast.dlazdice[0]
+        setVysledok({ druh: 'volby', ai: false, text: vetaSucasti(r.sucast), volby: prva ? [{ kluc: 'otvorit', nazov: 'Otvoriť', akcia: { druh: 'odkaz', href: adresaKroku(o.kod, o.definicia, prva.krok) } }] : [] })
+        void uloha({ druh: 'pravidlo', vysledok: 'nic', text })
         return
       }
       // pôvodné položky modulu (kolo k19, S2): „odober …“ ich nájde, keď vec v konfigurátore nie je

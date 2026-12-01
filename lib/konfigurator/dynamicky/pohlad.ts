@@ -120,6 +120,7 @@ import { modulPodlaKodu } from '@/lib/moduly'
 import { adresaSkladania } from '../skladanie'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, zapniDlazdicu, type KontextAkcie } from './akcie'
 import { dovetokKam, kamPridane, vetaKam } from './kam'
+import { katalogyDlazdic } from './katalogy'
 import { nepridaneZoStartu, vetyNepridania } from './nepridane'
 import { konfiguratoryVTexte, otvorit as otvoritKonfigurator } from './poznamky'
 
@@ -208,6 +209,50 @@ export function vetaPovodnychOznamu(p: PovodnePolozkyModulu): string {
 export function oznamPrvejDlazdice(z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'povodne'>, nazov: string): string | null {
   if (!z.povodne || !nicNiePridane(z.definicia, z.konfig)) return null
   return `Pridané: ${nazov}. ${vetaPovodnychOznamu(z.povodne)}`
+}
+
+/**
+ * Pôvodné položky modulu, ktoré sú tá istá vec ako dlaždica (kolo k24 a-B2): istá zhoda podľa položky cenníka hlavného
+ * riadku dlaždice (`katalogyDlazdic` – ako „odober …“ agenta, kolo k20 B6). Počet a pri jednej množstvo, ako ho ukazuje
+ * zoznam Pôvodné položky („4,02 m²“ – engine, inak uložené); žiadna = null.
+ */
+export type PovodneDlazdice = { pocet: number; mnozstvo: string | null }
+
+export function povodneDlazdice(
+  definicia: DefiniciaKonfiguratora,
+  dlazdica: Id,
+  polozky: readonly Pick<Polozka, 'id' | 'konfigKluc' | 'katalogPolozkaId' | 'mj' | 'mnozstvo'>[],
+  vm?: Pick<VysledokModulu, 'polozky'>,
+): PovodneDlazdice | null {
+  const katalogy = new Set(katalogyDlazdic(definicia)[dlazdica] ?? [])
+  if (katalogy.size === 0) return null
+  const zhody = polozky.filter((p) => p.konfigKluc === null && p.katalogPolozkaId !== null && katalogy.has(p.katalogPolozkaId))
+  const prva = zhody[0]
+  if (!prva) return null
+  return { pocet: zhody.length, mnozstvo: zhody.length === 1 ? textMnozstvaRiadku(vm?.polozky[prva.id]?.mnozstvo ?? prva.mnozstvo ?? '0', prva.mj) : null }
+}
+
+/**
+ * „Zrkadlo Float s opracovaním už je medzi pôvodnými položkami (4,02 m²) – teraz je v ponuke dvakrát“; pri viacerých
+ * zhodách počet („… (2 položky) – …“). Oznam po zapnutí dlaždice s Vrátiť (kolo k24 a-B2).
+ */
+export function vetaDvakrat(nazov: string, p: PovodneDlazdice): string {
+  return `${nazov} už je medzi pôvodnými položkami (${p.mnozstvo ?? plural(p.pocet, 'položka', 'položky', 'položiek')}) – teraz je v ponuke dvakrát`
+}
+
+/**
+ * Oznam po zapnutí dlaždice (kolo k24 a-B2): položka cenníka dlaždice už je medzi pôvodnými položkami modulu → „… už je
+ * medzi pôvodnými položkami (…) – teraz je v ponuke dvakrát“; inak oznam prvej dlaždice (`oznamPrvejDlazdice`) alebo
+ * null. Predvolené množstvo dlaždice sa nemení – iba sa povie.
+ */
+export function oznamZapnutiaDlazdice(
+  z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'povodne'>,
+  dl: Pick<Dlazdica, 'id' | 'nazov'>,
+  polozky: readonly Pick<Polozka, 'id' | 'konfigKluc' | 'katalogPolozkaId' | 'mj' | 'mnozstvo'>[],
+  vm?: Pick<VysledokModulu, 'polozky'>,
+): string | null {
+  const p = z.povodne ? povodneDlazdice(z.definicia, dl.id, polozky, vm) : null
+  return p ? vetaDvakrat(dl.nazov, p) : oznamPrvejDlazdice(z, dl.nazov)
 }
 
 /** Dovetok návrhu v module s pôvodnými položkami (pás prepojenia, odporúčanie z iného konfigurátora – kolo k19 A2). */
@@ -841,6 +886,11 @@ export type RychlyStartPohladu = {
   nepridane: string | null
   nedostupny: string | null
   /**
+   * kolo k24 (a-A1): oznam po ťuku, keď sa líši od karty (miestnosti rovnakého druhu – „Kúpeľňa 2 a WC 2 nedostali nič“,
+   * karta „… nedostanú nič“); inak chýba a oznam zopakuje `nepridane`
+   */
+  nepridanePo?: string
+  /**
    * iba štart „Podľa zákazky“ (U11): podľa ktorých konfigurátorov pridá („Podľa: Stavba – práca, Zdravotechnika“), alebo
    * čo pridá, keď zákazka okrem neho nič nemá („V zákazke zatiaľ nie je nič iné – pribudne iba Odovzdanie stavby.“)
    */
@@ -863,7 +913,10 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
     if (s.vsetkyZPrace && z.zdroje && o.pocetRiadkov === 0) return []
     // čo štart nepridá a prečo (kolo k18 R3 – `nepridaneZoStartu`): vec bez miesta, miestnosť bez označenia šablóny,
     // zákazka bez miestností, výskyt podľa iného konfigurátora bez zdroja; štart, ktorý by nepridal nič, je stíšený
-    const { nepridane, nedostupny } = vetyNepridania(nepridaneZoStartu({ ...z, konfig }, s, p), s)
+    const np = nepridaneZoStartu({ ...z, konfig }, s, p)
+    const { nepridane, nedostupny } = vetyNepridania(np, s)
+    // oznam po ťuku v minulom čase, keď sa líši (miestnosti rovnakého druhu – kolo k24 a-A1)
+    const po = np.casti.some((c) => c.druh === 'rovnakyDruh') ? vetyNepridania(np, s, 'po').nepridane : null
     const out: RychlyStartPohladu = {
       id: s.id,
       nazov: s.nazov,
@@ -873,6 +926,7 @@ export function rychleStarty(z: ZakladPohladu): RychlyStartPohladu[] {
       predaj: o.predaj.zaokruhlene,
       nepridane,
       nedostupny,
+      ...(po !== null && po !== nepridane ? { nepridanePo: po } : {}),
     }
     if (s.podlaZakazky === true && z.obsah !== undefined && p.pridane.length > 0) out.podla = podlaZakazky(z.definicia, p)
     return [out]

@@ -6,6 +6,8 @@ import { CisloNazivo } from '@/components/ui/CisloNazivo'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { TRIEDA_POLA } from '@/components/ui/Pole'
+import { Volba } from '@/components/ui/Volba'
+import { nazovZnacky } from '@/components/sprava/ciselniky/znacky'
 import { useZvyraznenie } from '@/components/ui/useZvyraznenie'
 import type { Miestnost, VypocetMiestnosti } from '@/lib/kalkulacia'
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
@@ -14,6 +16,8 @@ import type { Operacia } from '@/lib/operacie'
 import { useObchodAkJe } from '@/lib/store/react'
 import {
   cipySablony,
+  druhyMiestnosti,
+  jeVlastnaMiestnost,
   nazovPoOpusteni,
   nezvyclajnyRozmer,
   odobratie,
@@ -27,9 +31,13 @@ import {
   textVzorca,
   vetaRozmeru,
   vypocetRiadku,
+  oznamDruhu,
   zmenaCisla,
+  zmenaDruhu,
   zmenaNazvu,
+  zvolenyDruh,
   type CiselnePoleMiestnosti,
+  type DruhMiestnosti,
   type RozmerMiestnosti,
 } from './miestnosti'
 
@@ -169,6 +177,8 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
   }
 
   const cipy = cipySablony(sablona)
+  // druhy vlastnej miestnosti zo šablón firmy (kolo k24 a-B3) – voľba „Ako s ňou majú počítať štarty?“
+  const druhy = druhyMiestnosti(sablona, (z) => nazovZnacky(z, sablona))
   const prazdny = miestnosti.length === 0
   const ukazCipy = upravy && (pridavanie || prazdny)
 
@@ -211,7 +221,7 @@ export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena
           </div>
           <ul aria-label="Miestnosti zákazky" className="mt-1 @min-[620px]:mt-0">
             {miestnosti.map((m, i) => (
-              <RiadokMiestnosti key={m.kod} m={m} poradie={i + 1} vypocet={vypocet} upravy={upravy} onZmena={onZmena} onOdober={() => odober(i)} />
+              <RiadokMiestnosti key={m.kod} m={m} poradie={i + 1} vypocet={vypocet} upravy={upravy} onZmena={onZmena} onOdober={() => odober(i)} druhy={jeVlastnaMiestnost(m, sablona) ? druhy : []} />
             ))}
           </ul>
         </>
@@ -262,10 +272,12 @@ type PropsRiadku = {
   upravy: boolean
   onZmena: (ops: Operacia[], znacka?: string) => void
   onOdober: () => void
+  /** druhy pre vlastnú miestnosť (kolo k24 a-B3); miestnosť zo šablóny prázdne – voľba sa neukáže */
+  druhy: readonly DruhMiestnosti[]
 }
 
 /** Riadok miestnosti: názov, päť čísel s jednotkou, ✕ a tichý výpočet z enginu pod nimi. */
-function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: PropsRiadku) {
+function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober, druhy }: PropsRiadku) {
   const obchod = useObchodAkJe()
   const vypocetR = vypocetRiadku(m, vypocet)
   const nezvycajne = ROZMERY.flatMap((p) => nezvyclajnyRozmer(m, p) ?? [])
@@ -333,7 +345,41 @@ function RiadokMiestnosti({ m, poradie, vypocet, upravy, onZmena, onOdober }: Pr
           <span className="font-semibold text-warn-ink">Chýba dĺžka alebo šírka – miestnosť sa do plôch zatiaľ neráta.</span>
         )}
       </p>
+      {upravy && druhy.length > 0 && <VolbaDruhu m={m} nazov={nazov} druhy={druhy} onZmena={onZmena} />}
     </li>
+  )
+}
+
+/**
+ * Tichá voľba druhu vlastnej miestnosti (kolo k24 a-B3, R6): „Ako s ňou majú počítať štarty?“ – čipy druhov zo šablón
+ * miestností a „nijako“. Nič predoznačené (miestnosť bez značiek nemá zvolené nič), voľba je nepovinná a dá sa zmeniť;
+ * uloží sa do `miestnost.znacky` ako jedna zmena s Vrátiť (oznam pri lište).
+ */
+function VolbaDruhu({ m, nazov, druhy, onZmena }: { m: Miestnost; nazov: string; druhy: readonly DruhMiestnosti[]; onZmena: (ops: Operacia[], znacka?: string) => void }) {
+  const obchod = useObchodAkJe()
+  const id = useId()
+  // „nijako“ si pamätá iba obrazovka (bez značiek je to isté ako nič nezvolené – nič sa neukladá)
+  const [nijako, setNijako] = useState(false)
+  const zvoleny = zvolenyDruh(m, druhy)
+  const vyber = (druh: DruhMiestnosti | null) => {
+    setNijako(druh === null)
+    const op = zmenaDruhu(m, druh)
+    if (!op) return
+    onZmena([op])
+    obchod?.ohlas(oznamDruhu(nazov, druh))
+  }
+  return (
+    <fieldset data-rz="druh-miestnosti" className="col-span-full flex flex-wrap items-center gap-x-1.5 gap-y-2 pb-1">
+      <legend className="float-left mr-1.5 text-xs font-semibold text-ink-2">Ako s ňou majú počítať štarty?</legend>
+      {druhy.map((x) => (
+        <Volba key={x.kluc} name={`${id}-druh`} value={x.kluc} checked={zvoleny === x.kluc} onVyber={() => vyber(x)} rz="druh">
+          {x.nazov}
+        </Volba>
+      ))}
+      <Volba name={`${id}-druh`} value="" checked={zvoleny === null && nijako} onVyber={() => vyber(null)} rz="druh-nijako">
+        nijako
+      </Volba>
+    </fieldset>
   )
 }
 

@@ -47,12 +47,16 @@ import {
   type RiadokObsahu,
 } from '@/lib/pohlady/ponuka'
 import { adresaFirmyVSprave } from '@/lib/pohlady/sprava'
+import { oznamVypnutia, oznamZapnutia, rozdielPonuky } from '@/lib/pohlady/vyber'
 import type { KartaZakazky } from '@/lib/pohlady/zakazky'
 import { useObchod, useRozpocet, useVysledok } from '@/lib/store/react'
 import { DialogDph, DialogKlienta, DialogPrirazky } from './DialogyPonuky'
 import { FirmaPonuky, type FirmaPonukyUdaje } from './FirmaPonuky'
-import { BodCienVPaneli, KontrolaPonuky, type NalezSuvislosti } from './KontrolaPonuky'
+import { BodCienVPaneli, KontrolaPonuky, type NalezDruhu, type NalezSuvislosti } from './KontrolaPonuky'
 import { suvislostiModulu } from '@/lib/konfigurator/dynamicky/suvislosti'
+import { chybaDruhuModulu, oznamDruhu, pridajToIste, tlacidloDruhu, vetaKontrolyDruhu } from '@/lib/konfigurator/dynamicky/druh'
+import { ChybaZosuladenia, operacieKonfiguratora } from '@/lib/konfigurator/dynamicky/zosuladenie'
+import type { Operacia } from '@/lib/operacie'
 import { maInuCenu, nacitanieCien, type CenyCennika } from '@/lib/konfigurator/dynamicky/ceny'
 import { OdkazStiahnutia, useStiahnutie } from './Stiahnutie'
 import { TextyPonuky, type TextyPonuky as TextyPonukyTyp } from './TextyPonuky'
@@ -237,6 +241,39 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         : [],
     [smieOdoslatVerziu, obsah.vPonuke, rozpocet, konfiguratory.definicie],
   )
+  // miestnosti rovnakého druhu bez vecí prvej miestnosti toho druhu (kolo k24 a-A1 – Kúpeľňa 2 a WC 2): tichý bod s činom
+  // „Pridať to isté aj do …“; nebrzdí „Ponuka je pripravená“
+  const druhy = useMemo<NalezDruhu[]>(
+    () =>
+      smieOdoslat
+        ? obsah.vPonuke.flatMap((r) => {
+            const ch = chybaDruhuModulu(rozpocet, konfiguratory, r.kod)
+            return ch ? [{ kluc: r.kod, oznacenie: oznacenieKonfiguratora(r), text: vetaKontrolyDruhu(ch), cin: tlacidloDruhu(ch) }] : []
+          })
+        : [],
+    [smieOdoslat, obsah.vPonuke, rozpocet, konfiguratory],
+  )
+  /** „Pridať to isté aj do …“ z Kontroly: nad aktuálnym stavom, jedna zmena so zosúladením, oznam s Vrátiť (a-A1). */
+  const pridajDoDruhu = (kod: string) => {
+    const pred = obchod.stav().rozpocet
+    const m = pred.moduly.find((x) => x.kod === kod)
+    const ch = chybaDruhuModulu(pred, konfiguratory, kod)
+    if (!m?.konfig || !ch) return
+    let operacie: Operacia[]
+    try {
+      operacie = operacieKonfiguratora(pred, konfiguratory.definicie, { modul: kod, konfig: pridajToIste(m.konfig, ch) }, () => globalThis.crypto.randomUUID())
+    } catch (e) {
+      if (!(e instanceof ChybaZosuladenia)) throw e
+      return setHlasenie({ druh: 'chyba', text: 'Nepodarilo sa to pridať – načítajte stránku znova.' })
+    }
+    const v = obchod.vykonaj(operacie)
+    if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.chyba })
+    const krok = obchod.poslednyKrok()
+    const r = obsah.vPonuke.find((x) => x.kod === kod)
+    // bod zmizne – focus na Vrátiť v hlásení
+    fokusNa('[data-rz="hlasenie-ponuky"] button')
+    setHlasenie({ druh: 'ok', text: `${r ? `${oznacenieKonfiguratora(r)}: ` : ''}${oznamDruhu(ch)}.`, akcia: { text: 'Vrátiť', onClick: () => vratKrok(krok) } })
+  }
   // tichý bod (prenesenie daňovej povinnosti – kolo k23 a-B9) nebrzdí „Ponuka je pripravená“
   const pripravena = obsah.brzdy.length === 0 && nalezy.every((n) => n.tichy) && suvislosti.length === 0
   // chýbajúce údaje, ktoré klient v PDF uvidí ako zástupný text (upozornenie na IČ DPH pri prenesení, ceny „príklad“ ani
@@ -265,20 +302,20 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
     }
   }, [verzia.uzamknuta])
 
+  /**
+   * Vypnúť / Zapnúť konfigurátor v ponuke: oznam povie, čo sa stalo, a o koľko sa zmenila ponuka bez DPH (rozdiel z enginu,
+   * tie isté slová ako krok 1 – kolo k24 a-B1); Vrátiť = krok späť, kým je jeho krok posledný.
+   */
   const zmenVPonuke = (r: RiadokObsahu, vPonuke: boolean) => {
+    const pred = obchod.stav().vysledok
     const v = obchod.vykonaj(zmenaVPonuke(r.kod, vPonuke))
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.chyba })
-    const nazov = oznacenieKonfiguratora(r)
-    if (vPonuke) {
-      // tlačidlo „Zapnúť“ zanikne – focus na Upraviť v jeho riadku zoznamu
-      fokusNa(`[data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] button`)
-      setHlasenie({ druh: 'ok', text: `${nazov} je späť v ponuke.` })
-    } else {
-      // riadok zanikne – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
-      fokusNa('[data-rz="vypnute-z-ponuky"] button')
-      // jedno slovo „vypnutý“ ako krok 1 a obrazovka konfigurátora (kolo k23 a-C5)
-      setHlasenie({ druh: 'ok', text: `${nazov} je vypnutý – položky ostávajú uložené.`, akcia: { text: 'Vrátiť', onClick: () => zmenVPonuke(r, true) } })
-    }
+    const krok = obchod.poslednyKrok()
+    const rozdiel = rozdielPonuky(pred, obchod.stav().vysledok)
+    // tlačidlo „Zapnúť“ zanikne – focus na Upraviť v jeho riadku zoznamu; pri vypnutí riadok zanikne – focus na riadok
+    // „Vypnuté konfigurátory“, kam sa konfigurátor presunul
+    fokusNa(vPonuke ? `[data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] button` : '[data-rz="vypnute-z-ponuky"] button')
+    setHlasenie({ druh: 'ok', text: vPonuke ? oznamZapnutia(r.nazov, rozdiel) : oznamVypnutia(r.nazov, rozdiel), akcia: { text: 'Vrátiť', onClick: () => vratKrok(krok) } })
   }
 
   /** Vrátiť z hlásenia = krok späť, kým je jeho krok posledný (kolo k18 R4); inak iba skryje hlásenie. */
@@ -478,6 +515,8 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 onBrzda={opravBrzdu}
                 onKlient={(pole) => setDialog({ druh: 'klient', fokus: pole })}
                 onCin={cinNalezu}
+                druhy={druhy}
+                onDruh={pridajDoDruhu}
               />
             )}
             <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">

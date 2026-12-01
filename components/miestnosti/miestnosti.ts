@@ -9,6 +9,7 @@ import { suctyMiestnosti, velicinyMiestnosti } from '@/lib/kalkulacia/konfigurat
 import type { SablonaMiestnosti } from '@/lib/kalkulacia/konfigurator'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, NB, parseNum, plural } from '@/lib/kalkulacia/format'
+import { sablonaMiestnosti } from '@/lib/konfigurator/dynamicky/nepridane'
 import type { Operacia } from '@/lib/operacie'
 import { naPresnost, PRAVIDLA_CISEL } from '@/lib/operacie'
 
@@ -291,4 +292,61 @@ export function oznamMiestnosti(operacie: readonly Operacia[], miestnosti: reado
 export function oznamPlati(o: OznamMiestnosti, miestnosti: readonly Pick<Miestnost, 'kod'>[]): boolean {
   const je = miestnosti.some((m) => m.kod === o.kod)
   return o.druh === 'pridana' ? je : !je
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Druh vlastnej miestnosti (kolo k24 a-B3, R6)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Druh miestnosti pre štarty: kľúč (značky zoradené), značky v poradí šablóny a ľudský názov čipu. */
+export type DruhMiestnosti = { kluc: string; znacky: string[]; nazov: string }
+
+const klucDruhu = (znacky: readonly string[]) => [...new Set(znacky)].sort().join(',')
+
+const velkym = (t: string) => (t ? t.charAt(0).toLocaleUpperCase('sk') + t.slice(1) : t)
+
+/**
+ * Druhy, ktoré môže dostať vlastná miestnosť (kolo k24 a-B3): značky šablón miestností firmy, každá rôzna sada raz,
+ * v poradí šablón; šablóna bez značiek (Chodba, Komora) je „nijako“. Názov čipu = názov šablóny, keď sadu má iba jedna
+ * šablóna („Kúpeľňa“), inak značky ľudsky (`nazovZnacky` – „Izba“ pre Spálňu aj Detskú izbu). Napevno nič – rozhodujú
+ * dáta šablón zo Správy.
+ */
+export function druhyMiestnosti(sablona: readonly Pick<SablonaMiestnosti, 'nazov' | 'znacky'>[], nazovZnacky: (znacka: string) => string): DruhMiestnosti[] {
+  const pomenovane = sablona.filter((s) => s.nazov.trim() !== '' && s.znacky.length > 0)
+  const out: DruhMiestnosti[] = []
+  for (const s of pomenovane) {
+    const kluc = klucDruhu(s.znacky)
+    if (out.some((x) => x.kluc === kluc)) continue
+    const tie = pomenovane.filter((x) => klucDruhu(x.znacky) === kluc)
+    const znacky = [...new Set(s.znacky)]
+    out.push({ kluc, znacky, nazov: tie.length === 1 ? s.nazov.trim() : velkym(znacky.map(nazovZnacky).join(', ')) })
+  }
+  return out
+}
+
+/**
+ * Miestnosť má vlastný názov – nie je zo šablóny (`sablonaMiestnosti`: názov šablóny alebo „Šablóna N“). Iba taká dostane
+ * voľbu druhu; miestnosť zo šablóny má druh zo šablóny.
+ */
+export function jeVlastnaMiestnost(m: Pick<Miestnost, 'nazov'>, sablona: readonly Pick<SablonaMiestnosti, 'nazov'>[]): boolean {
+  return sablonaMiestnosti(m, sablona) === null
+}
+
+/** Zvolený druh miestnosti (jej značky sedia na sadu druhu); bez značiek alebo s inými značkami null. */
+export function zvolenyDruh(m: Pick<Miestnost, 'znacky'>, druhy: readonly DruhMiestnosti[]): string | null {
+  if (m.znacky.length === 0) return null
+  const k = klucDruhu(m.znacky)
+  return druhy.find((x) => x.kluc === k)?.kluc ?? null
+}
+
+/** Zmena druhu = `miestnost.uprav { znacky }` (bez migrácie; null = „nijako“ – bez značiek). Bez zmeny null. */
+export function zmenaDruhu(m: Pick<Miestnost, 'kod' | 'znacky'>, druh: DruhMiestnosti | null): Operacia | null {
+  const znacky = druh ? [...druh.znacky] : []
+  if (klucDruhu(znacky) === klucDruhu(m.znacky) && znacky.length === m.znacky.length) return null
+  return { typ: 'miestnost.uprav', kod: m.kod, zmeny: { znacky } }
+}
+
+/** Oznam po zmene druhu (s Vrátiť pri lište): „Šatník – štarty s ňou počítajú ako: Izba“, „… – štarty ju vynechajú“. */
+export function oznamDruhu(nazov: string, druh: DruhMiestnosti | null): string {
+  return druh ? `${nazov} – štarty s ňou počítajú ako: ${druh.nazov}` : `${nazov} – bez druhu, štarty ju vynechajú`
 }

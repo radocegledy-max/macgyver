@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { Icon, ikonaDlazdice } from '@/components/ui/Icon'
 import { rychlyStart } from '@/lib/konfigurator/dynamicky/akcie'
+import { chybajuceVDruhu, oznamDruhu, pridajToIste, tlacidloDruhu } from '@/lib/konfigurator/dynamicky/druh'
 import { rychleStarty, vetaPovodnychOznamu, vetaPovodnychStartu, viditelneKroky } from '@/lib/konfigurator/dynamicky/pohlad'
 import { useKonfigurator } from '../KonfiguratorKontext'
 import { useDynamicky } from './KontextDynamicky'
@@ -68,11 +69,17 @@ export function RychleStarty() {
               type="button"
               onClick={() => {
                 const novy = rychlyStart(akcia, konfig, s.id)
-                // oznam po ťuku povie to isté, čo karta pred ním (čo štart nepridal a prečo – kolo k18 R3)
-                // pôvodné položky ostali – oznam to povie (kolo k19 A1)
+                // oznam po ťuku povie to isté, čo karta pred ním (čo štart nepridal a prečo – kolo k18 R3), miestnosti
+                // rovnakého druhu v minulom čase (kolo k24 a-A1); pôvodné položky ostali – oznam to povie (kolo k19 A1)
                 const dovetok = povodne ? ` ${vetaPovodnychOznamu(povodne)}` : ''
-                const oznam = s.nepridane === null ? `Nastavené: ${s.nazov}${povodne ? '.' : ''}${dovetok}` : `Nastavené: ${s.nazov}. ${s.nepridane}.${dovetok}`
-                if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]`, plochyInde: true })) return
+                const nepridane = s.nepridanePo ?? s.nepridane
+                const oznam = nepridane === null ? `Nastavené: ${s.nazov}${povodne ? '.' : ''}${dovetok}` : `Nastavené: ${s.nazov}. ${nepridane}.${dovetok}`
+                // Kúpeľňa 2 a WC 2 bez vecí, ktoré štart dal prvej kúpeľni a WC: „Pridať to isté aj do …“ – jedna zmena s Vrátiť
+                const vDruhu = chybajuceVDruhu(definicia, novy, akcia.miestnosti)
+                const cin = vDruhu
+                  ? { text: tlacidloDruhu(vDruhu), rz: 'pridat-to-iste', onClick: () => void zmen(pridajToIste(novy, vDruhu), { oznam: oznamDruhu(vDruhu), fokus: '[data-rz="nadpis-kroku"]' }) }
+                  : undefined
+                if (!zmen(novy, { oznam, fokus: `[data-rz="rychly-start"][data-start="${s.id}"]`, plochyInde: true, ...(cin ? { cin } : {}) })) return
                 otvor(null)
                 // prvý krok, ktorý sa po štarte kreslí (materiál z prác skryje kroky bez prác)
                 prejdi({ index: viditelneKroky(definicia, novy, upravy, -1, prace)[0] ?? 0 })
