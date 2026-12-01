@@ -210,7 +210,11 @@ export type CinSuvislosti =
   | { druh: 'odobrat'; dlazdica: Id; text: string }
   | { druh: 'doplnit'; text: string }
 
-const malym = (t: string) => (t ? t.charAt(0).toLocaleLowerCase('sk') + t.slice(1) : t)
+/** Prvé písmeno malým uprostred vety; skratka ostane („WC“, „LED pás“ – nie „wC“; fáza C k25). */
+const malym = (t: string) => {
+  const [a = '', b = ''] = [...t]
+  return b !== '' && b === b.toLocaleUpperCase('sk') && b !== b.toLocaleLowerCase('sk') ? t : a.toLocaleLowerCase('sk') + t.slice(a.length)
+}
 const velkym = (t: string) => (t ? t.charAt(0).toLocaleUpperCase('sk') + t.slice(1) : t)
 const zoznam = (x: readonly string[]) => (x.length <= 1 ? (x[0] ?? '') : `${x.slice(0, -1).join(', ')} a ${x.at(-1)}`)
 /** „v miestnosti Kuchyňa“ / „v miestnostiach Kuchyňa a Chodba“ (názvy miestností sa neskloňujú). */
