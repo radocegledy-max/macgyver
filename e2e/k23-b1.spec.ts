@@ -265,7 +265,7 @@ test('a-C1, b-C8 Náhľad pre klienta je papier: bez Vrátiť a Agenta, „Spä�
   const dokument = page.locator('[data-rz="nahlad-ponuky"]:not([aria-busy]) article').first()
   await expect(dokument).toBeVisible({ timeout: 20_000 })
   const farby = await dokument.evaluate((e) => ({ pozadie: getComputedStyle(e).backgroundColor, text: getComputedStyle(e).color, stranka: getComputedStyle(document.body).backgroundColor }))
-  expect(farby).toEqual({ pozadie: 'rgb(255, 255, 255)', text: 'rgb(16, 18, 35)', stranka: 'rgb(11, 13, 26)' })
+  expect(farby).toEqual({ pozadie: 'rgb(255, 255, 255)', text: 'rgb(43, 43, 48)', stranka: 'rgb(19, 20, 24)' })
 })
 
 test('a-C5 vypnutý konfigurátor: „Zapnúť“ s oznamom „Zapnuté: Okná · Vrátiť“, Vrátiť ho vypne', async ({ page }, testInfo) => {

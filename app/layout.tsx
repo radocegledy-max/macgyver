@@ -39,7 +39,7 @@ const ManropeExt = localFont({
 const TRIEDY_PISIEM = [Manrope, ManropeExt].map((p) => p.variable).join(' ')
 
 export const metadata: Metadata = {
-  title: { default: 'MacGuyver', template: '%s – MacGuyver' },
+  title: { default: 'MacGyver', template: '%s – MacGyver' },
   robots: { index: false, follow: false },
 }
 

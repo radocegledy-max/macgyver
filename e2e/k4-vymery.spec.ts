@@ -29,7 +29,7 @@ test.afterAll(() => upracZakazky(ZAKLAD))
 test('jednoduché polia zadaných výmer: otázka, 7 polí s hodnotou (odvodené nie); zmena hodnoty a Vrátiť zmenu', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id, 2)
-  await expect(page).toHaveTitle('Výmery – MacGuyver')
+  await expect(page).toHaveTitle('Výmery – MacGyver')
   const k = krok2(page)
   await expect(k.getByRole('heading', { level: 1 })).toHaveText('Aké sú miestnosti a výmery?')
   await expect(k).toContainText('Zadajte miestnosti – konfigurátory z nich vypočítajú plochy. Ostatné výmery sú nepovinné, množstvá sa z nich predvyplnia a doplniť ich môžete aj neskôr.')

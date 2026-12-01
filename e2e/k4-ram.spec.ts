@@ -44,11 +44,11 @@ test.afterAll(() => upracZakazky(ZAKLAD))
 
 test('mimo zákazky: logo, Zákazky, Správa a ponuka účtu v paneli; žiadne kroky ani spodná lišta', async ({ page }) => {
   await otvorZakazky(page)
-  await expect(page).toHaveTitle('Zákazky – MacGuyver')
+  await expect(page).toHaveTitle('Zákazky – MacGyver')
   await expect(ram(page)).toHaveAttribute('data-stav', 'mimo')
   await pockajNaHydrataciu(page)
   const panel = await otvorPanel(page)
-  await expect(panel.getByRole('link', { name: 'macguyver – Zákazky' })).toHaveAttribute('href', '/zakazky')
+  await expect(panel.getByRole('link', { name: 'MacGyver – Zákazky' })).toHaveAttribute('href', '/zakazky')
   const navigacia = hlavnaNavigacia(panel)
   await expect(navigacia.getByRole('link', { name: 'Zákazky' })).toHaveAttribute('aria-current', 'page')
   await expect(navigacia.getByRole('link', { name: 'Správa' })).toBeVisible()
@@ -250,14 +250,14 @@ test('tmavý režim z ponuky účtu: prepne obsah, panel ostane tmavý, voľba s
   await otvorZakazky(page)
   const pozadie = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   const panelu = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-rz="bocny-panel"], [data-rz="horna-lista"]:not([hidden])') as Element).backgroundColor)
-  expect(await pozadie()).toBe('rgb(246, 247, 251)')
-  expect(await panelu()).toBe('rgb(14, 16, 32)')
+  expect(await pozadie()).toBe('rgb(246, 246, 249)')
+  expect(await panelu()).toBe('rgb(43, 44, 50)')
   await pockajNaHydrataciu(page)
   let menu = await otvorPonukuUctu(page)
   await menu.getByRole('menuitemcheckbox', { name: 'Tmavý režim' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  expect(await pozadie()).toBe('rgb(11, 13, 26)')
-  expect(await panelu()).toBe('rgb(14, 16, 32)')
+  expect(await pozadie()).toBe('rgb(19, 20, 24)')
+  expect(await panelu()).toBe('rgb(43, 44, 50)')
   // focus sa vrátil na tlačidlo ponuky
   await expect(ponukaUctu(page)).toBeFocused()
   const cookie = (await page.context().cookies()).find((c) => c.name === 'tema')
@@ -278,7 +278,7 @@ test('klávesnica: preskočenie na obsah, logo, ponuka účtu šípkami a Esc, k
   const skok = page.getByRole('link', { name: 'Preskočiť na obsah' })
   await expect(skok).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(bocnyPanel(page).getByRole('link', { name: 'macguyver – Zákazky' })).toBeFocused()
+  await expect(bocnyPanel(page).getByRole('link', { name: 'MacGyver – Zákazky' })).toBeFocused()
 
   // ponuka účtu: ↓ otvorí a ide na prvú položku, ↑ dookola na poslednú, Esc zavrie a vráti focus
   await ponukaUctu(page).focus()
@@ -316,7 +316,7 @@ test('pod 1 024 px: horná lišta s názvom zákazky, pás krokov a zásuvka (mo
   // bočný panel nie je, je horná lišta: logo, názov zákazky, Ponuka
   await expect(page.locator('[data-rz="bocny-panel"]:not([data-zasuvka])')).toBeHidden()
   const lista = page.locator('[data-rz="horna-lista"]')
-  await expect(lista.getByRole('link', { name: 'macguyver – Zákazky' })).toBeVisible()
+  await expect(lista.getByRole('link', { name: 'MacGyver – Zákazky' })).toBeVisible()
   await expect(nazovZakazkyVRame(page)).toHaveText(nazov)
   // pás krokov: aktuálny krok s názvom, ostatné iba kruh (názov pre čítačku); ciele 44 px
   expect((await krokVPase(page, 1).boundingBox())?.width ?? 0).toBeGreaterThan(100)

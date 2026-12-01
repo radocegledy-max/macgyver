@@ -44,7 +44,7 @@ test.afterAll(() => upracZakazky(ZAKLAD))
 test('otázka, štyri skupiny so štítkom, dlaždice s počtom položiek bez peňazí; lišta Zákazky · Vybrané · Ďalej: Výmery', async ({ page }, testInfo) => {
   const id = await zalozZakazku(nazovZakazky(ZAKLAD, testInfo), { vzor: true })
   await otvorZakazku(page, id)
-  await expect(page).toHaveTitle('Konfigurátory – MacGuyver')
+  await expect(page).toHaveTitle('Konfigurátory – MacGyver')
   const k = krok1(page)
   await expect(k.getByRole('heading', { level: 1 })).toHaveText('Čo sa bude v tejto zákazke robiť?')
   await expect(k).toContainText('Vyberte konfigurátory. Ďalšie pridáte kedykoľvek neskôr.')
@@ -65,7 +65,7 @@ test('otázka, štyri skupiny so štítkom, dlaždice s počtom položiek bez pe
   await expect(k.locator('a')).toHaveCount(0)
   await expect(k.locator('[data-g]')).toHaveCount(0)
   // vybraná = plocha `vybrany` (#F5F5FF) a rámik 2 px akcentom (inset)
-  expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(245, 245, 255)')
+  expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(241, 243, 250)')
   expect(await dlazdica(page, 'Podlaha').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('inset')
 
   const s = spodnaLista(page)

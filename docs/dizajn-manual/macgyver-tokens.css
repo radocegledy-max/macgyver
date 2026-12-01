@@ -1,0 +1,103 @@
+/* ==========================================================================
+   MACGYVER by SPRÁVCOVIA — Oficiálne dizajnové tokeny (Light & Dark)
+   Zosúladené s dizajn manuálom Správcovia (Adam), Apple HIG (Jozef)
+   a overené WCAG 2.2 AA kontrastným testom v app/globals.test.ts (≥ 4,5 : 1)
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  /* 1. Brandové jadro Správcovia */
+  --brand-graphite: #54545A;
+  --brand-graphite-svg: #606161;
+  --brand-blue: #8496CC;
+  --brand-blue-svg: #869EC7;
+  --brand-pink: #F6B4C0;
+  --brand-pink-svg: #F8C4C4;
+  --brand-white: #FFFFFF;
+
+  /* 2. Aplikačné plochy a vrstvy */
+  --color-bg: #F6F6F9;
+  --color-card: #FFFFFF;
+  --color-card-2: #F3F3F7;
+  --color-card-3: #E7E7EE;
+  --color-hlavicka: #FAFAFC;
+  --color-pas: #FAFAFC;
+  --color-vybrany: #F1F3FA;
+  --color-line: #E2E3EA;
+  --color-line-2: #ECECF2;
+  --color-ramik: #D2D4DF;
+  --color-ramik-2: #B4B8CA;
+  --color-zaskrtnutie: #7F8294;
+
+  /* 3. Typografia (WCAG 2.2 AA+) */
+  --color-ink: #2B2B30;
+  --color-ink-2: #54545A;
+  --color-ink-3: #5D5E66;
+
+  /* 4. Akcenty a interakcie (odvodené od Správcovia Modrej #8496CC) */
+  --color-accent: #4F65AB;
+  --color-accent-hover: #415597;
+  --color-accent-ink: #364A8A;
+  --color-accent-soft: #EDF0FA;
+  --color-accent-2: #DCE2F5;
+  --color-zvyraznenie: #DCE2F5;
+  --color-na-akcente: #FFFFFF;
+  --color-focus: #4F65AB;
+
+  /* 5. Bočný / prihlasovací tmavý panel (Správcovia grafitová v oboch režimoch) */
+  --color-panel: #2B2C32;
+  --color-panel-ink: #ECEDF2;
+  --color-panel-ink-2: #B8BAC6;
+  --color-panel-aktivny: #3E3F47;
+  --color-panel-line: #484952;
+  --color-panel-accent: #BAC7EC;
+  --color-panel-buduci: #5E606D;
+  --color-panel-kruh: #4F65AB;
+  --color-logo: #8496CC;
+
+  /* 6. Stavové farby */
+  --color-profit: #15803D;
+  --color-profit-soft: #DCFCE7;
+  --color-warn: #B45309;
+  --color-warn-ink: #92400E;
+  --color-warn-soft: #FEF3C7;
+  --color-error: #B91C1C;
+  --color-error-soft: #FEE2E2;
+  --color-ai: #54545A;
+  --color-ai-soft: #F3F3F7;
+}
+
+[data-theme="dark"] {
+  --color-bg: #131418;
+  --color-card: #1C1D23;
+  --color-card-2: #24252C;
+  --color-card-3: #2E3038;
+  --color-hlavicka: #202128;
+  --color-pas: #202128;
+  --color-vybrany: #272B3B;
+  --color-ink: #F0F1F5;
+  --color-ink-2: #B2B4C2;
+  --color-ink-3: #A7AAB9;
+  --color-line: #2E303B;
+  --color-line-2: #262832;
+  --color-ramik: #3F4252;
+  --color-ramik-2: #595D70;
+  --color-zaskrtnutie: #72768C;
+  --color-accent: #95A8DF;
+  --color-accent-hover: #A9B9E8;
+  --color-accent-ink: #D0DAF5;
+  --color-accent-soft: #24293C;
+  --color-accent-2: #2F3650;
+  --color-zvyraznenie: #2F3650;
+  --color-na-akcente: #131418;
+  --color-focus: #F6B4C0;
+  --color-profit: #4ADE80;
+  --color-profit-soft: #0F2A1B;
+  --color-warn: #F59E0B;
+  --color-warn-ink: #FCD34D;
+  --color-warn-soft: #33260A;
+  --color-error: #F87171;
+  --color-error-soft: #3A1418;
+  --color-ai: #B2B4C2;
+  --color-ai-soft: #24252C;
+}

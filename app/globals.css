@@ -1,31 +1,30 @@
 /*
- * Tokeny a globálne štýly aplikácie MacGuyver – dizajnový systém Vzhľadu B (docs/VZHLAD-B.md §2, predloha
- * docs/dizajn/koncept-3/smer-b.png a smer-b.dc.html). Hodnoty a kontrast (≥ 4,5 : 1 pre text v oboch režimoch)
+ * Tokeny a globálne štýly aplikácie MacGyver by SPRÁVCOVIA – dizajnový manuál (docs/dizajn-manual/MACGYVER_Dizajn_Manual.pdf)
+ * nad štruktúrou Vzhľadu B (docs/VZHLAD-B.md §2). Hodnoty a kontrast (≥ 4,5 : 1 pre text v oboch režimoch)
  * stráži test app/globals.test.ts.
  *
- * Zásady: tichá šedomodrá plocha stránky, biele boxy s rámikom 1 px (12 px), jedno písmo (Manrope 400 – 800), jeden
- * akcent (#5B5BF0), tmavý bočný panel v oboch režimoch. Tieň iba pri dialógu, paneli a rozbaľovacej ponuke (`tien`).
+ * Zásady: pokojná svetlá plocha stránky (#F6F6F9), biele boxy s rámikom 1 px (12 px), jedno písmo (Manrope 400 – 800),
+ * akcent odvodený od Správcovia modrej (#4F65AB / #8496CC), tmavý grafitový bočný panel (#2B2C32) v oboch režimoch.
+ * Tieň iba pri dialógu, paneli a rozbaľovacej ponuke (`tien`).
  * Pohyb: prechod farby / rámika do 150 ms, rozbalenie do 200 ms; pri `prefers-reduced-motion` nič.
  *
  * Názvy tokenov (triedy Tailwindu `bg-*`, `text-*`, `border-*`, `ring-*` …):
- * - plochy obsahu: `bg` (pozadie stránky #F6F7FB), `card` (box, dialóg, pole #FFFFFF), `card-2` (tichá plocha – hover,
+ * - plochy obsahu: `bg` (pozadie stránky #F6F6F9), `card` (box, dialóg, pole #FFFFFF), `card-2` (tichá plocha – hover,
  *   pole iba na čítanie), `card-3` (výraznejšia tichá plocha – vypnutý prepínač), `hlavicka` (hlavička tabuľky
- *   #FAFAFD), `pas` (jemná plocha – hover riadku, rovnaká ako hlavička), `vybrany` (vybraný riadok a dlaždica #F5F5FF);
- * - text: `ink` (hlavný), `ink-2` (druhý), `ink-3` (tichý – stále ≥ 4,5 : 1);
- * - linky: `line` (rámik boxu, linka #E4E6EF), `line-2` (oddeľovač riadkov #EEF0F6), `ramik` (rámik poľa a vedľajšieho
- *   tlačidla #D5D8E6), `ramik-2` (čiarkovaný rámik „+ Pridať“ #B9BED3), `zaskrtnutie` (rámik prázdneho zaškrtnutia –
- *   tmavší než predloha, aby mal 3 : 1, WCAG 1.4.11);
- * - akcent: `accent` (plné tlačidlo, zaškrtnutie, aktívna záložka, odkaz), `accent-hover` (prejdenie plného
- *   tlačidla), `accent-ink` (text na svetlej akcentovej ploche – štítky, „+ Pridať“), `accent-soft` (akcentová plocha
- *   #EEF0FF), `accent-2` (výraznejšia akcentová plocha – prejdenie), `na-akcente` (text na plnom akcente: biely,
- *   v tmavom režime tmavý), `focus` (obrys focusu), `zvyraznenie` (plocha pod zmeneným číslom v dynamickom
- *   konfigurátore – dozneje do 700 ms, `components/modul/dynamicky/useZvyraznenie`);
+ *   #FAFAFC), `pas` (jemná plocha – hover riadku, rovnaká ako hlavička), `vybrany` (vybraný riadok a dlaždica #F1F3FA);
+ * - text: `ink` (hlavný #2B2B30), `ink-2` (Správcovia grafitová #54545A), `ink-3` (tichý – stále ≥ 4,5 : 1);
+ * - linky: `line` (rámik boxu, linka #E2E3EA), `line-2` (oddeľovač riadkov #ECECF2), `ramik` (rámik poľa a vedľajšieho
+ *   tlačidla #D2D4DF), `ramik-2` (čiarkovaný rámik „+ Pridať“ #B4B8CA), `zaskrtnutie` (rámik prázdneho zaškrtnutia –
+ *   ≥ 3 : 1, WCAG 1.4.11);
+ * - akcent: `accent` (Správcovia akčná modrá #4F65AB), `accent-hover` (#415597), `accent-ink` (#364A8A),
+ *   `accent-soft` (#EDF0FA), `accent-2` (#DCE2F5), `na-akcente` (text na plnom akcente: biely, v tmavom režime tmavý),
+ *   `focus` (obrys focusu – v tmavom režime púdrová ružová #F6B4C0), `zvyraznenie` (plocha pod zmeneným číslom);
  * - stavy: `profit` / `profit-soft` (úspech), `warn` (obrys a bodka upozornenia), `warn-ink` / `warn-soft` (text
  *   a plocha upozornenia), `error` / `error-soft` (chyba), `ai` / `ai-soft` (neutrálny štítok AI);
- * - bočný panel (v oboch režimoch tmavý): `panel` (pozadie #0E1020), `panel-ink` (text), `panel-ink-2` (tichý text),
- *   `panel-aktivny` (aktívna položka), `panel-line` (linka, kruh hotového kroku), `panel-accent` (akcent na tmavom,
- *   fajka hotového kroku), `panel-buduci` (obrys budúceho kroku), `panel-kruh` (kruh aktuálneho kroku), `logo`
- *   (štvrtý štvorček loga);
+ * - bočný panel (v oboch režimoch tmavý): `panel` (grafitové pozadie #2B2C32), `panel-ink` (text), `panel-ink-2`
+ *   (tichý text), `panel-aktivny` (aktívna položka #3E3F47), `panel-line` (linka, kruh hotového kroku), `panel-accent`
+ *   (svetlá Správcovia modrá #BAC7EC), `panel-buduci` (obrys budúceho kroku), `panel-kruh` (kruh aktuálneho kroku),
+ *   `logo` (Správcovia modrá #8496CC);
  * - rozhranie nemá farby skupín: tokeny `stavba`, `povrchy`, `interier`, `rezia` ostávajú iba ako zdroj pravdy pre
  *   farby skupín v PDF ponuky (jeho vzhľad sa nemení – zhodu stráži lib/export/pdf/sablona.test.ts); v rozhraní ich
  *   nič nepoužíva (stráži app/globals.test.ts).
@@ -59,30 +58,30 @@
   --radius-2xl: 0.75rem;
   --radius-3xl: 0.75rem;
 
-  --color-bg: #F6F7FB;
+  --color-bg: #F6F6F9;
   --color-card: #FFFFFF;
-  --color-card-2: #F2F3F8;
-  --color-card-3: #E9EBF3;
-  --color-hlavicka: #FAFAFD;
-  --color-pas: #FAFAFD;
-  --color-vybrany: #F5F5FF;
-  --color-ink: #101223;
-  --color-ink-2: #5C6180;
-  --color-ink-3: #61668A;
-  --color-line: #E4E6EF;
-  --color-line-2: #EEF0F6;
-  --color-ramik: #D5D8E6;
-  --color-ramik-2: #B9BED3;
-  --color-zaskrtnutie: #858BA7;
-  --color-accent: #5B5BF0;
-  --color-accent-hover: #4B4BE0;
-  --color-accent-ink: #4338CA;
-  --color-accent-soft: #EEF0FF;
-  --color-accent-2: #E0E3FF;
+  --color-card-2: #F3F3F7;
+  --color-card-3: #E7E7EE;
+  --color-hlavicka: #FAFAFC;
+  --color-pas: #FAFAFC;
+  --color-vybrany: #F1F3FA;
+  --color-ink: #2B2B30;
+  --color-ink-2: #54545A;
+  --color-ink-3: #5D5E66;
+  --color-line: #E2E3EA;
+  --color-line-2: #ECECF2;
+  --color-ramik: #D2D4DF;
+  --color-ramik-2: #B4B8CA;
+  --color-zaskrtnutie: #7F8294;
+  --color-accent: #4F65AB;
+  --color-accent-hover: #415597;
+  --color-accent-ink: #364A8A;
+  --color-accent-soft: #EDF0FA;
+  --color-accent-2: #DCE2F5;
   /* zvýraznenie zmeny (rozhodnutie 7 dynamického konfigurátora): plocha pod zmeneným číslom, dozneje do 700 ms */
-  --color-zvyraznenie: #DFE2FF;
+  --color-zvyraznenie: #DCE2F5;
   --color-na-akcente: #FFFFFF;
-  --color-focus: #5B5BF0;
+  --color-focus: #4F65AB;
 
   --color-profit: #15803D;
   --color-profit-soft: #DCFCE7;
@@ -91,19 +90,19 @@
   --color-warn-soft: #FEF3C7;
   --color-error: #B91C1C;
   --color-error-soft: #FEE2E2;
-  --color-ai: #5C6180;
-  --color-ai-soft: #F2F3F8;
+  --color-ai: #54545A;
+  --color-ai-soft: #F3F3F7;
 
-  /* bočný panel – v oboch režimoch tmavý (§2) */
-  --color-panel: #0E1020;
-  --color-panel-ink: #C9CCE0;
-  --color-panel-ink-2: #8389A8;
-  --color-panel-aktivny: #1C2040;
-  --color-panel-line: #23264A;
-  --color-panel-accent: #A5B4FC;
-  --color-panel-buduci: #3A3F63;
-  --color-panel-kruh: #5B5BF0;
-  --color-logo: #7C7CFF;
+  /* bočný panel – v oboch režimoch tmavý (Správcovia grafitová identita) */
+  --color-panel: #2B2C32;
+  --color-panel-ink: #ECEDF2;
+  --color-panel-ink-2: #B8BAC6;
+  --color-panel-aktivny: #3E3F47;
+  --color-panel-line: #484952;
+  --color-panel-accent: #BAC7EC;
+  --color-panel-buduci: #5E606D;
+  --color-panel-kruh: #4F65AB;
+  --color-logo: #8496CC;
 
   /* Farby skupín – iba pre PDF ponuky (lib/export/pdf/sablona.ts FARBY_SKUPIN, zhodu stráži sablona.test.ts); rozhranie
      ich nepoužíva. */
@@ -158,29 +157,29 @@
   }
 
   [data-theme="dark"] {
-    --color-bg: #0B0D1A;
-    --color-card: #14172B;
-    --color-card-2: #1A1D33;
-    --color-card-3: #23264A;
-    --color-hlavicka: #181B33;
-    --color-pas: #181B33;
-    --color-vybrany: #1C2040;
-    --color-ink: #E8EAF6;
-    --color-ink-2: #9BA1C2;
-    --color-ink-3: #9096B8;
-    --color-line: #23264A;
-    --color-line-2: #1E2140;
-    --color-ramik: #343A63;
-    --color-ramik-2: #4E5580;
-    --color-zaskrtnutie: #666C99;
-    --color-accent: #7C7CFF;
-    --color-accent-hover: #9090FF;
-    --color-accent-ink: #C3C6FF;
-    --color-accent-soft: #23264F;
-    --color-accent-2: #2D3163;
-    --color-zvyraznenie: #2D3163;
-    --color-na-akcente: #0B0D1A;
-    --color-focus: #A5B4FC;
+    --color-bg: #131418;
+    --color-card: #1C1D23;
+    --color-card-2: #24252C;
+    --color-card-3: #2E3038;
+    --color-hlavicka: #202128;
+    --color-pas: #202128;
+    --color-vybrany: #272B3B;
+    --color-ink: #F0F1F5;
+    --color-ink-2: #B2B4C2;
+    --color-ink-3: #A7AAB9;
+    --color-line: #2E303B;
+    --color-line-2: #262832;
+    --color-ramik: #3F4252;
+    --color-ramik-2: #595D70;
+    --color-zaskrtnutie: #72768C;
+    --color-accent: #95A8DF;
+    --color-accent-hover: #A9B9E8;
+    --color-accent-ink: #D0DAF5;
+    --color-accent-soft: #24293C;
+    --color-accent-2: #2F3650;
+    --color-zvyraznenie: #2F3650;
+    --color-na-akcente: #131418;
+    --color-focus: #F6B4C0;
     --color-profit: #4ADE80;
     --color-profit-soft: #0F2A1B;
     --color-warn: #F59E0B;
@@ -188,37 +187,37 @@
     --color-warn-soft: #33260A;
     --color-error: #F87171;
     --color-error-soft: #3A1418;
-    --color-ai: #9BA1C2;
-    --color-ai-soft: #1A1D33;
+    --color-ai: #B2B4C2;
+    --color-ai-soft: #24252C;
     color-scheme: dark;
   }
 
   /* papier: dokument, ktorý dostane klient (Náhľad pre klienta), je vždy svetlý ako PDF – aj v tmavom režime; rám okolo
      ostáva tmavý (kolo k23 b-C8). Tie isté hodnoty ako svetlé tokeny v @theme. */
   [data-theme="dark"] [data-papier] {
-    --color-bg: #F6F7FB;
+    --color-bg: #F6F6F9;
     --color-card: #FFFFFF;
-    --color-card-2: #F2F3F8;
-    --color-card-3: #E9EBF3;
-    --color-hlavicka: #FAFAFD;
-    --color-pas: #FAFAFD;
-    --color-vybrany: #F5F5FF;
-    --color-ink: #101223;
-    --color-ink-2: #5C6180;
-    --color-ink-3: #61668A;
-    --color-line: #E4E6EF;
-    --color-line-2: #EEF0F6;
-    --color-ramik: #D5D8E6;
-    --color-ramik-2: #B9BED3;
-    --color-zaskrtnutie: #858BA7;
-    --color-accent: #5B5BF0;
-    --color-accent-hover: #4B4BE0;
-    --color-accent-ink: #4338CA;
-    --color-accent-soft: #EEF0FF;
-    --color-accent-2: #E0E3FF;
-    --color-zvyraznenie: #DFE2FF;
+    --color-card-2: #F3F3F7;
+    --color-card-3: #E7E7EE;
+    --color-hlavicka: #FAFAFC;
+    --color-pas: #FAFAFC;
+    --color-vybrany: #F1F3FA;
+    --color-ink: #2B2B30;
+    --color-ink-2: #54545A;
+    --color-ink-3: #5D5E66;
+    --color-line: #E2E3EA;
+    --color-line-2: #ECECF2;
+    --color-ramik: #D2D4DF;
+    --color-ramik-2: #B4B8CA;
+    --color-zaskrtnutie: #7F8294;
+    --color-accent: #4F65AB;
+    --color-accent-hover: #415597;
+    --color-accent-ink: #364A8A;
+    --color-accent-soft: #EDF0FA;
+    --color-accent-2: #DCE2F5;
+    --color-zvyraznenie: #DCE2F5;
     --color-na-akcente: #FFFFFF;
-    --color-focus: #5B5BF0;
+    --color-focus: #4F65AB;
     --color-profit: #15803D;
     --color-profit-soft: #DCFCE7;
     --color-warn: #B45309;
@@ -226,8 +225,8 @@
     --color-warn-soft: #FEF3C7;
     --color-error: #B91C1C;
     --color-error-soft: #FEE2E2;
-    --color-ai: #5C6180;
-    --color-ai-soft: #F2F3F8;
+    --color-ai: #54545A;
+    --color-ai-soft: #F3F3F7;
     color-scheme: light;
     color: var(--color-ink);
   }
@@ -266,10 +265,10 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
   }
   [data-theme="dark"] input[type="checkbox"]:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0D1A' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23131418' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
   }
   [data-theme="dark"] input[type="checkbox"]:indeterminate {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0D1A' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23131418' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
   }
   input[type="checkbox"]:disabled {
     cursor: default;

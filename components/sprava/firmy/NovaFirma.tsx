@@ -96,7 +96,7 @@ function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus
           chyba={chyba}
           maxLength={200}
           autoComplete="organization"
-          placeholder="napr. MacGuyver Interiéry s. r. o."
+          placeholder="napr. Správcovia s. r. o."
           data-autofocus
         />
         <div ref={polePredpony}>

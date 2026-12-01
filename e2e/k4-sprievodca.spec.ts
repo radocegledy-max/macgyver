@@ -463,7 +463,7 @@ test.describe('rozloženie', () => {
     expect(zle).toBe(0)
     // jediné hlavné tlačidlo na obrazovke (plný akcent – Založiť zákazku)
     await expect.poll(() => pocetHlavnychTlacidiel(page)).toBe(1)
-    await expect(plan(page).getByRole('button', { name: 'Založiť zákazku' })).toHaveCSS('background-color', 'rgb(91, 91, 240)')
+    await expect(plan(page).getByRole('button', { name: 'Založiť zákazku' })).toHaveCSS('background-color', 'rgb(79, 101, 171)')
   })
 
   test('obmedzený pohyb: plán bez animačných ani inline štýlov', async ({ page }) => {
