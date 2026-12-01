@@ -158,18 +158,21 @@ describe('čerstvý seed so zákazkou na revízii 1', () => {
     vysledok = await dopln()
   })
 
-  it('revízia 2 všetkých štyroch konfigurátorov (02 správcovu revíziu 2 doplní na mieste – zákazka ju nepoužíva)', async () => {
+  it('nová revízia všetkých štyroch konfigurátorov – aj 02, ktorého správcovu revíziu 2 zákazka nepoužíva (vznikla pred doplnením, návrat na k24 bez obnovy DB)', async () => {
     expect(vysledok.moduly.map((m) => [m.kod, m.reviziaPred, m.reviziaPo, m.novaRevizia, m.pozor])).toEqual([
       [K01, 1, 2, true, []],
-      [K02, 2, 2, false, []],
+      [K02, 2, 3, true, []],
       [K03, 1, 2, true, []],
       [K09, 1, 2, true, []],
     ])
     const a = await aktivne()
-    expect(KODY.map((k) => a[k]!.revizia)).toEqual([2, 2, 2, 2])
+    expect(KODY.map((k) => a[k]!.revizia)).toEqual([2, 3, 2, 2])
+    // správcova revízia 2 ostala bez obsahu k25 (návrat ju vráti ako aktívnu)
+    const r2 = (await db().select({ dokument: konfiguratorDefinicia.dokument }).from(konfiguratorDefinicia).where(and(eq(konfiguratorDefinicia.modulKod, K02), eq(konfiguratorDefinicia.revizia, 2))))[0]!
+    expect((r2.dokument as unknown as DefiniciaKonfiguratora).cennikAkoNakup).toBeUndefined()
     expect(popisDoplnenia(vysledok).filter((r) => r.startsWith('doplnenie k25:'))).toEqual([
       'doplnenie k25: 01 Stavba – práca revízia 1 → 2: +2 dlaždice, +3 voľby, 1 hodnota zmenená, 4 nové položky cenníka, ceny „príklad“: 4',
-      'doplnenie k25: 02 Stavba – materiál revízia 2: +2 dlaždice, +1 parameter, +16 riadkov, +1 nastavenie, 11 hodnôt zmenených, 1 nechaná (zmenil správca), 17 nových položiek cenníka, ceny „príklad“: 15, ceny zo zadávateľovho cenníka: 4, doplnené MJ: 1',
+      'doplnenie k25: 02 Stavba – materiál revízia 2 → 3: +2 dlaždice, +1 parameter, +16 riadkov, +1 nastavenie, 11 hodnôt zmenených, 1 nechaná (zmenil správca), 17 nových položiek cenníka, ceny „príklad“: 15, ceny zo zadávateľovho cenníka: 4, doplnené MJ: 1',
       'doplnenie k25: 03 Zdravotechnika revízia 1 → 2: +1 krok, +4 dlaždice, +2 parametre, +5 volieb, +6 riadkov, +1 nastavenie, 6 hodnôt zmenených, 99 nových položiek cenníka, ceny „príklad“: 26',
       'doplnenie k25: 09 Batérie / sanita / obklad / dlažba / radiátory revízia 1 → 2: +1 parameter, +2 riadky, 2 hodnoty zmenené, 6 nových položiek cenníka, ceny „príklad“: 6',
     ])

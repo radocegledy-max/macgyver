@@ -53,7 +53,7 @@ B3 (doplnenie obsahu), B4 (ceny s DPH a marža v Správe), ich odchýlky a fáza
 | R5 / B1 | „vychádza X € na m²“ | iba pri základe v m² | „€ na m“ / „€ na ks“ by nič nepovedali |
 | R7 | zmena W na m³ | typ už pridaného radiátora sa nemení – „Zmeniť na …“ | ako plocha pri klimatizácii k17 |
 | R8 | polia všade | balenie voľby a rezerva výskytu iba pri kartách (05 / 09) | rozhodnutie koordinátora – hranica kola |
-| R9 | revízia 2 | na novej inštalácii (revízia bez zákazky) doplnenie upraví revíziu 1 na mieste | copy-on-write iba pri použitej revízii |
+| R9 | revízia 2 | na novej inštalácii (naplnenie a doplnenie v jednej transakcii) doplnenie upraví revíziu 1 na mieste; nad existujúcou DB vždy nová revízia, aj nepoužitá (generálka: 03 a 09 v ostrej) | návrat na k24 bez obnovy DB (`navrat-k25.sql`) |
 | R9 ceny | ceny zadávateľa | StarContact 7,20 € a Vertex 1,07 €/m² brané s DPH (ako ukážka) | **na overenie u zadávateľa** |
 | R10 / návrat | návrat k24 bez obnovy DB | s `scripts/db/navrat-k25.sql` (aktívna revízia 01 – 03 späť) | schéma definície k24 je `strictObject` |
 

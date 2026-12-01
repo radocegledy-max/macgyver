@@ -101,10 +101,10 @@ export type VysledokUpravy = {
 /** Výsledok doplnenia jedného konfigurátora (výpis po firmách a konfigurátoroch). */
 export type VysledokDoplneniaModulu = {
   kod: string
-  /** revízia pred doplnením a po ňom (rovnaká = bez zmeny alebo úprava revízie, ktorú nepoužíva žiadna zákazka) */
+  /** revízia pred doplnením a po ňom (rovnaká = bez zmeny alebo úprava revízie z tej istej transakcie – nová inštalácia) */
   reviziaPred: number | null
   reviziaPo: number | null
-  /** vznikla nová revízia (pôvodnú používa zákazka) */
+  /** vznikla nová revízia (pôvodnú používa zákazka alebo vznikla pred doplnením) */
   novaRevizia: boolean
   pocty: { kroky: number; dlazdice: number; parametre: number; volby: number; riadky: number; polia: number }
   zmenene: string[]

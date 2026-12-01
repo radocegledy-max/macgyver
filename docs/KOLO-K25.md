@@ -193,7 +193,9 @@ dokumentácia, generálka nad kópiou ostrej.
 ### B3 – doplnenie obsahu k25
 
 1. **Revízia na čerstvom seede bez zákazky ostane 1** – `ulozDefiniciuDb` nepoužitú revíziu upraví na mieste (copy-on-write
-   iba pri revízii, ktorú používa zákazka). So zákazkou na revízii 1 (ostrá) vznikne revízia 2.
+   iba pri revízii, ktorú používa zákazka). So zákazkou na revízii 1 (ostrá) vznikne revízia 2. *Generálka (§6):* nad
+   existujúcou DB doplnenie zakladá novú revíziu aj pri nepoužitej revízii (03 a 09 v ostrej) – na mieste iba revízia
+   z tej istej transakcie (nová inštalácia).
 2. **Ceny lepidla StarContact a sieťky Vertex sú brané s DPH** ako v schválenej ukážke (výslovne s DPH sú v pripomienkach
    iba Estrich a nivelák): Estrich 4,10 → 3,3333 €, StarContact 7,20 → 5,8537 €, nivelák 14,19 → 11,5366 €, Vertex 53,50 →
    43,4959 €, rabat 0. **Bod na overenie u zadávateľa.**

@@ -13,7 +13,10 @@
  *    a v Histórii zmien – nevráti), hodnoty zo zoznamu zmení iba ak sa ešte rovnajú seedu a konfigurátor doplnenie ešte
  *    nemal; výsledok overí `overDefiniciu` s aktívnymi definíciami ostatných konfigurátorov (čo neprejde, vynechá);
  * 4. uloží ho tou istou cestou ako editor Správy (`ulozDefiniciuDb` – overenie na serveri, copy-on-write: revíziu, ktorú
- *    používa zákazka, nezmení a založí novú; zákazky ostanú na svojej revízii, prázdny konfigurátor vezme novú podobu);
+ *    používa zákazka, nezmení a založí novú; zákazky ostanú na svojej revízii, prázdny konfigurátor vezme novú podobu).
+ *    Navyše nezmení ani nepoužitú revíziu spred tejto transakcie (`zachovatStarsiuReviziu` – v ostrej 03 a 09 bez
+ *    zákazky; návrat na k24 potom nepotrebuje obnovu DB). Na mieste upraví iba revíziu z tej istej transakcie (nová
+ *    inštalácia: naplnenie a doplnenie naraz);
  * 5. ceny iba položkám bez akéhokoľvek záznamu ceny (príklad / cenník zadávateľa s DPH → bez DPH sadzbou z Nastavení,
  *    rabat 0); nová cena zadávateľa existujúcej položky iba keď má dnes cenu „príklad“ (nový záznam, starý ostáva);
  *    MJ iba položkám bez MJ.
@@ -265,7 +268,9 @@ async function doplnModul(tx: DbAleboTransakcia, doplnenie: DoplnenieModulu, k: 
   }
 
   if (u.pridane.length > 0 || u.zmenene.length > 0) {
-    const ulozene = await ulozDefiniciuDb(tx, kod, u.definicia, { ktoId: k.ktoId, zdroj: 'system', operacia: OPERACIA_DOPLNENIA })
+    const ulozene = await ulozDefiniciuDb(tx, kod, u.definicia, { ktoId: k.ktoId, zdroj: 'system', operacia: OPERACIA_DOPLNENIA }, undefined, {
+      zachovatStarsiuReviziu: true,
+    })
     v.reviziaPo = ulozene.revizia
     v.novaRevizia = ulozene.novaRevizia
     for (const x of ulozene.varovania) v.pozor.push(x)

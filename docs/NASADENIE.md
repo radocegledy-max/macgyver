@@ -596,10 +596,11 @@ https://macguyver.napadovo.sk' https://macguyver.napadovo.sk/zakazky` → 409, n
 
   (pod každým konfigurátorom riadky „zmenené: …“ – napr. „spotreba nivelačnej hmoty 1,6 → 1,7 kg na m² a mm“, „UD profil
   z obvodu miestností v bm“, „typ radiátora podľa potrebného výkonu (pásma výkonu)“). **Druhý beh:** „Nič nebolo treba
-  doplniť.“ a „doplnenie k25: nič nebolo treba doplniť“. Konfigurátor, ktorého aktívnu revíziu nepoužíva žiadna zákazka,
-  dostane obsah do tej istej revízie (výpis „revízia N:“ bez šípky – nová inštalácia) – **pozor na návrat** (nižšie).
-  Čísla na ostrej databáze sa môžu líšiť (iný cenník, správca mohol hodnoty zmeniť – výpis to povie); generálka nad kópiou
-  ostrej ich ukáže.
+  doplniť.“ a „doplnenie k25: nič nebolo treba doplniť“. Doplnenie **vždy založí novú revíziu** nad revíziou, ktorá
+  vznikla pred nasadením – aj keď ju nepoužíva žiadna zákazka (v ostrej 03 a 09; generálka nad kópiou ostrej 1. 12. 2026
+  našla „revízia 1:“ bez šípky pri 03 a 09 – opravené, `zachovatStarsiuReviziu`). Na mieste upraví iba revíziu z tej
+  istej transakcie (nová inštalácia – výpis „revízia 1:“ bez šípky). Čísla na ostrej databáze sa môžu líšiť (iný cenník,
+  správca mohol hodnoty zmeniť – výpis to povie); generálka nad kópiou ostrej ich ukáže.
 
 Overené fázou C (testovacia DB v stave ostrej k24): zákazka **VZOR** má po doplnení rovnaký súčet (66 131,21 € v testovacej
 databáze) a **text PDF aj hodnoty XLSX bajtovo rovnaké** ako pred doplnením (kód k24 pred, kód k25 po); rovnako rozpracovaná
@@ -648,9 +649,9 @@ prázdna zákazka má dlaždice a uloží revíziu 1, PDF a XLSX bez zmeny.
   nečíta a uloženie v tabuľke ich nezmaže (overené). Stĺpec 0018 staré vydanie ignoruje; História zmien so záznamami
   doplnenia a ceny „s DPH“ (`sDph` v hodnote záznamu), Ceny a prirážky, položka cenníka zadaná s DPH aj zoznam skriptov
   agenta (skript s dlaždicami k25) sa v k24 otvoria bez chyby (bez HTTP 5xx).
-- **Pozor:** konfigurátor, ktorého aktívnu revíziu pri nasadení nepoužívala žiadna zákazka, má obsah k25 v tej istej
-  revízii (výpis doplnenia „revízia N:“ bez šípky) – skript ho nevráti („POZOR … treba obnoviť databázu zo zálohy“) a
-  návrat preň znamená obnovu databázy zo zálohy pred nasadením (časť 5).
+- **Pozor (iba nová inštalácia):** revízia upravená doplnením na mieste (výpis „revízia N:“ bez šípky – naplnenie
+  a doplnenie v jednej transakcii) – skript ju nevráti („POZOR … treba obnoviť databázu zo zálohy“) a návrat preň znamená
+  obnovu databázy zo zálohy (časť 5). Nad existujúcou databázou (ostrá) doplnenie vždy založí novú revíziu.
 - **Opätovné nasadenie k25 po návrate:** doplnenie sa samo nezopakuje (obsah k25 je v stope revízií, berie ho ako
   zmazaný správcom – výpis „nič nebolo treba doplniť“). Revíziu k25 vráti príkaz z hlavičky `scripts/db/navrat-k25.sql`
   (aktívna = najnovšia revízia 01 / 02 / 03) – overené.
