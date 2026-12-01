@@ -114,6 +114,12 @@ describe('nová inštalácia (založenie novej firmy)', () => {
     expect(popisDoplnenia(v)[0]).toMatch(/^doplnenie k25: 01 Stavba – práca revízia 1: \+2 dlaždice, \+3 voľby, 1 hodnota zmenená, 4 nové položky cenníka, ceny „príklad“: 4$/)
     const a = await aktivne()
     expect(dlazdica(a[K01]!.def, 'k25-poter')).toMatchObject({ nazov: 'Poter', parametre: [{ typ: 'cislo', id: 'hrubka', min: '3', max: '8', predvolene: '5' }] })
+    // nivelák: platná je cena zadávateľa, nie „príklad“ z toho istého behu (rovnaký čas transakcie)
+    const niv = (await db().select({ id: katalogPolozka.id }).from(katalogPolozka).where(eq(katalogPolozka.nazov, 'Samonivelizačná hmota')))[0]!.id
+    expect((await cenyKatalogovDb(db(), [niv])).ceny[niv]).toMatchObject({ nakupMj: null, cennikovaCena: '11.5366', rabat: '0', priklad: false })
+    // História zmien: cena zadávateľa aj s tým, čo zadal s DPH (ako cena zadaná s DPH v Správe)
+    const [a1] = await db().select({ nova: auditLog.novaHodnota }).from(auditLog).where(and(eq(auditLog.entitaId, niv), eq(auditLog.pole, 'cena'), eq(auditLog.operacia, OPERACIA_DOPLNENIA)))
+    expect(a1?.nova).toMatchObject({ cennikovaCena: '11.5366', sDph: { sadzba: '0.23', nakupMj: null, cennikovaCena: '14.19' } })
     const pred = await snimka()
     const druhe = await naplnSpravu(db())
     expect(nicNebolo(druhe.doplnenie as VysledokDoplnenia)).toBe(true)

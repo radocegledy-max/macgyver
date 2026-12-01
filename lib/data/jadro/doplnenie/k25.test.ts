@@ -19,7 +19,7 @@ import { idKatalogu01, prazdnyKonfig, rozpocet01 } from '@/lib/testy/konfigurato
 import { idKatalogu02, prazdnyKonfig02, vyskyt } from '@/lib/testy/material'
 import { idKatalogu09, ine09, prazdnyKonfig09 } from '@/lib/testy/sanita'
 import { idKatalogu03, prazdnyKonfig03 } from '@/lib/testy/zdravotechnika'
-import { bezDph } from './ceny'
+import { popisCenyZadavatela } from './ceny'
 import { PASMA_RADIATORA, tvarovky } from './k25'
 import { upravDefiniciu } from './uprava'
 
@@ -89,11 +89,13 @@ describe('plán doplnenia nad seedom', () => {
     }
   })
 
-  it('cenník: ceny zadávateľa s DPH bez DPH (÷ 1,23), tvarovky HT 32 / 40 / 50 a KG 110 / 125 bez ceny', () => {
-    expect(bezDph('4.10', '0.23')).toBe('3.3333')
-    expect(bezDph('14.19', '0.23')).toBe('11.5366')
-    expect(bezDph('7.20', '0.23')).toBe('5.8537')
-    expect(bezDph('53.50', '0.2')).toBe('44.5833')
+  it('cenník: ceny zadávateľa s DPH bez DPH (÷ 1,23, cenaBezDph), tvarovky HT 32 / 40 / 50 a KG 110 / 125 bez ceny', () => {
+    expect(popisCenyZadavatela('4.1')).toBe('Cenník zadávateľa 4,10 € s DPH (pripomienky 1. 12. 2026)')
+    expect(Object.values(snimkaK25(K02)).filter((c) => c.cennikovaCena !== null).map((c) => [c.nazov, c.cennikovaCena, c.rabat])).toEqual([
+      ['Baumit Estrich – poter', '3.3333', '0'],
+      ['Baumit StarContact – lepidlo', '5.8537', '0'],
+      ['Sieťka Vertex – rolka 50 m²', '43.4959', '0'],
+    ])
     const t = tvarovky()
     expect(t).toHaveLength(73)
     expect(new Set(t.map((p) => p.nazov)).size).toBe(73)

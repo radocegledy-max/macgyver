@@ -20,12 +20,13 @@
  *
  * Každý zápis ide do AuditLogu so zdrojom `system` a operáciou `sprava.doplnenie`.
  */
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { aktualnaCena, dnesnyDatum } from '@/lib/cennik/cena'
 import type { DbAleboTransakcia } from '@/lib/db/klient'
 import { auditLog, katalogCena, katalogPolozka, konfiguratorDefinicia, nastavenia } from '@/lib/db/schema'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { cenaBezDph } from '@/lib/kalkulacia/dph-cennika'
 import type { DefiniciaKonfiguratora, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { katalogyDefinicie, overDefiniciu } from '@/lib/konfigurator/dynamicky/definicia'
 import { menoModulu } from '../naplnenie/pomocnik'
@@ -33,7 +34,7 @@ import { hodnotaAuditu, zapisAudit, type ZaznamAuditu } from '../audit'
 import { aktivneDefinicieDb, nacitajDefinicie, POPIS_PRIKLADU_CENY } from '../definicie'
 import { doplnMjPoloziek } from '../definicie-seed'
 import { ulozDefiniciuDb } from '../../sprava/definicie'
-import { bezDph, popisCenyZadavatela } from './ceny'
+import { popisCenyZadavatela } from './ceny'
 import { DOPLNENIE_K25, OPERACIA_DOPLNENIA } from './k25'
 import type { CenaDoplnenia, DoplnenieModulu, PolozkaDoplnenia, VysledokDoplnenia, VysledokDoplneniaModulu } from './typy'
 import { ChybaDoplnenia, upravSOverenim } from './uprava'
@@ -164,11 +165,19 @@ async function ineDefinicie(tx: DbAleboTransakcia, kod: string): Promise<Record<
   return Object.fromEntries(aktivne.flatMap(([x, id]) => (defs[id] ? [[x, defs[id]]] : [])))
 }
 
-/** Záznam ceny podľa plánu (null = bez ceny). */
+/** Záznam ceny podľa plánu (null = bez ceny). Cena zadávateľa s DPH sa uloží bez DPH (`cenaBezDph`, B4). */
 function zaznamCeny(c: CenaDoplnenia, k: Kontext) {
   if (c.druh === 'bez') return null
   if (c.druh === 'priklad') return { platnostOd: k.dnes, nakupMj: c.nakup, predajMj: null, cennikovaCena: null, rabat: null, zdroj: 'rucne' as const, zdrojPopis: POPIS_PRIKLADU_CENY }
-  return { platnostOd: k.dnes, nakupMj: null, predajMj: null, cennikovaCena: bezDph(c.sDph, k.sadzba), rabat: '0', zdroj: 'rucne' as const, zdrojPopis: popisCenyZadavatela(c.sDph) }
+  return { platnostOd: k.dnes, nakupMj: null, predajMj: null, cennikovaCena: cenaBezDph(c.sDph, k.sadzba), rabat: '0', zdroj: 'rucne' as const, zdrojPopis: popisCenyZadavatela(c.sDph) }
+}
+
+/**
+ * Cena do AuditLogu: pri cene zadávateľa s DPH aj to, čo zadal (ako cena zadaná s DPH v Správe – B4, `ZadanaSDph`):
+ * História zmien ukáže „cenník 3,3333 € · zadané 4,10 € s DPH“.
+ */
+function auditCeny(c: NonNullable<ReturnType<typeof zaznamCeny>>, cena: CenaDoplnenia, k: Kontext) {
+  return cena.druh === 'cennikSDph' ? { ...c, sDph: { sadzba: k.sadzba, nakupMj: null, cennikovaCena: cena.sDph } } : c
 }
 
 async function doplnModul(tx: DbAleboTransakcia, doplnenie: DoplnenieModulu, k: Kontext, v: VysledokDoplneniaModulu): Promise<void> {
@@ -250,7 +259,7 @@ async function doplnModul(tx: DbAleboTransakcia, doplnenie: DoplnenieModulu, k: 
     if (c === null || sCenou.has(id)) continue
     sCenou.add(id)
     await tx.insert(katalogCena).values({ katalogPolozkaId: id, ...c, vytvorilId: k.ktoId })
-    audit.push(zaznam('katalog_polozka', id, 'cena', null, c))
+    audit.push(zaznam('katalog_polozka', id, 'cena', null, auditCeny(c, polozka.cena, k)))
     if (polozka.cena.druh === 'priklad') v.cenyPrikladu++
     else v.cenyZadavatela++
   }
@@ -275,9 +284,12 @@ async function doplnModul(tx: DbAleboTransakcia, doplnenie: DoplnenieModulu, k: 
       k.dnes,
     )
     if (!teraz || teraz.zdroj !== 'rucne' || teraz.zdrojPopis !== POPIS_PRIKLADU_CENY) continue
-    const c = zaznamCeny({ druh: 'cennikSDph', sDph: nc.sDph }, k)!
-    await tx.insert(katalogCena).values({ katalogPolozkaId: id, ...c, vytvorilId: k.ktoId })
-    audit.push(zaznam('katalog_polozka', id, 'cena', { nakupMj: teraz.nakupMj, cennikovaCena: teraz.cennikovaCena, rabat: teraz.rabat }, c))
+    const cena: CenaDoplnenia = { druh: 'cennikSDph', sDph: nc.sDph }
+    const c = zaznamCeny(cena, k)!
+    // čas zápisu za cenou „príklad“ – tá mohla vzniknúť v tej istej transakcii (nová inštalácia: naplnenie a doplnenie
+    // naraz, rovnaký `now()`); inak by o platnej cene rozhodlo náhodné id (`aktualnaCena`)
+    await tx.insert(katalogCena).values({ katalogPolozkaId: id, ...c, vytvorilId: k.ktoId, vytvorene: sql`clock_timestamp()` })
+    audit.push(zaznam('katalog_polozka', id, 'cena', { nakupMj: teraz.nakupMj, cennikovaCena: teraz.cennikovaCena, rabat: teraz.rabat }, auditCeny(c, cena, k)))
     v.cenyZadavatela++
   }
   await zapisAudit(tx, audit)

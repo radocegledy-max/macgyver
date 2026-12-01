@@ -3,10 +3,10 @@
  * uplatnení plánu `DOPLNENIE_K25`, pevné id nových položiek cenníka a ich snímka cien (príklad = nákup, cenník
  * zadávateľa s DPH → bez DPH pri 23 %, rabat 0).
  */
-import { bezDph } from '@/lib/data/jadro/doplnenie/ceny'
 import { DOPLNENIE_K25 } from '@/lib/data/jadro/doplnenie/k25'
 import type { DoplnenieModulu, OdkazyDoplnenia } from '@/lib/data/jadro/doplnenie/typy'
 import { upravDefiniciu } from '@/lib/data/jadro/doplnenie/uprava'
+import { cenaBezDph } from '@/lib/kalkulacia/dph-cennika'
 import type { DefiniciaKonfiguratora, SnimkaCeny, Uuid } from '@/lib/kalkulacia/konfigurator/typy'
 import { definicia01, idKatalogu01 } from './konfigurator'
 import { definicia02, idKatalogu02 } from './material'
@@ -75,7 +75,7 @@ export function snimkaK25(kod: string): Record<Uuid, SnimkaCeny> {
     const c = p.cena
     if (c.druh === 'bez') out[id] = { nakupMj: null, cennikovaCena: null, rabat: null, platnostOd: null, priklad: false, nazov: p.nazov }
     else if (c.druh === 'priklad') out[id] = { nakupMj: c.nakup, cennikovaCena: null, rabat: null, platnostOd: '2026-12-01', priklad: true, nazov: p.nazov }
-    else out[id] = { nakupMj: null, cennikovaCena: bezDph(c.sDph, '0.23'), rabat: '0', platnostOd: '2026-12-01', priklad: false, nazov: p.nazov }
+    else out[id] = { nakupMj: null, cennikovaCena: cenaBezDph(c.sDph, '0.23'), rabat: '0', platnostOd: '2026-12-01', priklad: false, nazov: p.nazov }
   }
   return out
 }
