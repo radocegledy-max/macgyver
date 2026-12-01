@@ -15,6 +15,7 @@ import { ShellProvider } from '@/components/shell/ShellProvider'
 import { SkokNaObsah } from '@/components/shell/SkokNaObsah'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
+import { jeVzorFirmy } from '@/lib/data/vzor'
 import { nacitajShell } from '@/lib/pohlady/shell'
 import { skupinySpravy, vidiSpravu } from '@/lib/pohlady/sprava'
 import type { RezimUprav } from '@/lib/store'
@@ -58,7 +59,8 @@ export default async function RozpocetLayout({ children }: { children: ReactNode
           // definície dynamických konfigurátorov – skoky na výskyt a dlaždice v palete Ctrl K
           konfiguratory={aktivny && { definicie: aktivny.definicie, aktivne: aktivny.aktivneDefinicie }}
         >
-          <RamProvider>
+          {/* e-mail pre „Prihlásiť sa“ pri lište, keď relácia skončí (kolo k24 a-A3); vzor firmy – pás v hlavičke (a-A2) */}
+          <RamProvider email={pouzivatel.email} vzor={jeVzorFirmy(aktivny?.zakazka.id)}>
             {/* Agent na každej obrazovke rámu: tlačidlo v prvom riadku obsahu a jeden panel (vnútri obchodu – skripty a pravidlá menia zákazku) */}
             <AgentProvider rola={pouzivatel.rola}>
               <RamAplikacie>

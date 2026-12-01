@@ -362,6 +362,30 @@ describe('ulozDavku – odmietnutie', () => {
     expect(v).toMatchObject({ ok: false, dovod: 'zamknute' })
   })
 
+  it('k24 a-A3: prihlásenie skončilo (bez relácie, zmazaná relácia, dočasné heslo) → neprihlaseny, nič sa neuloží; po prihlásení tá istá dávka prejde', async () => {
+    const s = await stav()
+    const p = stavba(s.rozpocet).polozky[0] as Rozpocet['moduly'][number]['polozky'][number]
+    const d = davka(s, [{ typ: 'polozka.uprav', modul: 'stavba-praca', id: p.id, zmeny: { mnozstvo: '7' } }])
+    const NEPRIHLASENY = { ok: false, dovod: 'neprihlaseny', sprava: 'Prihlásenie skončilo – prihláste sa znova.' }
+    prihlasenyAko(null)
+    expect(await ulozDavku(d)).toEqual(NEPRIHLASENY)
+    // relácia v DB zanikla (reset hesla, deaktivácia, „Odhlásiť z ostatných zariadení“), cookie v prehliadači ostala
+    const docasny = await pouzivatel('rozpoctar', 'Brat')
+    await db().execute(sql`delete from relacia where pouzivatel_id = ${docasny.id}`)
+    prihlasenyAko(docasny.cookie)
+    expect(await ulozDavku(d)).toEqual(NEPRIHLASENY)
+    // prihlásený dočasným heslom, ktoré si ešte nezmenil – prihlásenie nie je dokončené
+    const novy = await pouzivatel('rozpoctar', 'Nový')
+    await db().execute(sql`update pouzivatel set musi_zmenit_heslo = true where id = ${novy.id}`)
+    prihlasenyAko(novy.cookie)
+    expect(await ulozDavku(d)).toEqual(NEPRIHLASENY)
+    expect((await stav()).verzieRiadkov[`polozka:${p.id}`]).toBe(1)
+    expect(await db().select().from(ulozenaDavka).where(eq(ulozenaDavka.id, d.id))).toEqual([])
+    prihlasenyAko(eva.cookie)
+    ok(await ulozDavku(d))
+    expect(stavba((await stav()).rozpocet).polozky.find((x) => x.id === p.id)?.mnozstvo).toBe('7')
+  })
+
   it('rola Len na čítanie → pristup', async () => {
     const s = await stav()
     prihlasenyAko(citatel.cookie)

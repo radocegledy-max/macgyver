@@ -455,7 +455,8 @@ export async function ulozDoCennika(vstup: VstupUlozeniaDoCennika): Promise<Odpo
         const u = e.vysledok
         if (u.ok) return null
         if (u.dovod === 'konflikt') return chyba('konflikt', `Položku medzitým zmenil ${u.kto} (${formatujCas(u.kedy)}). Načítajte rozpočet znova.`, { konflikt: 'subezna' })
-        return chyba(u.dovod, u.sprava)
+        // „neprihlaseny“ vracia iba server action uloženia (kolo k24 a-A3) – tu je to všeobecná chyba
+        return chyba(u.dovod === 'neprihlaseny' ? 'chyba' : u.dovod, u.sprava)
       },
     },
   )

@@ -1,6 +1,6 @@
 import { getSessionCookie } from 'better-auth/cookies'
 import { NextResponse, type NextRequest } from 'next/server'
-import { adresaPrihlasenia, CESTA_PRIHLASENIA, HLAVICKA_CESTY, PREDPONA_COOKIES } from '@/lib/auth/cesty'
+import { adresaPrihlasenia, CESTA_PRIHLASENIA, HLAVICKA_CESTY, HLAVICKA_SERVER_ACTION, PREDPONA_COOKIES } from '@/lib/auth/cesty'
 import { zostavCsp, vygenerujNonce } from '@/lib/bezpecnost/csp'
 import { doveryhodnePovody, povodJeDoveryhodny } from '@/lib/bezpecnost/povod'
 
@@ -10,7 +10,8 @@ import { doveryhodnePovody, povodJeDoveryhodny } from '@/lib/bezpecnost/povod'
  * 1. odmietne nebezpečné požiadavky z cudzieho pôvodu (CSRF pre server actions a formuláre),
  * 2. bez cookie relácie presmeruje na /prihlasenie (API dostane 401) – iba **optimisticky**:
  *    platnosť relácie, rolu a „musí zmeniť heslo“ overujú serverové stráže (lib/auth/straz.ts)
- *    v každom layoute, stránke, route handleri a server action,
+ *    v každom layoute, stránke, route handleri a server action; server action (hlavička `Next-Action`) sa
+ *    nepresmeruje – jej stráž vráti chybu a neuložené zmeny v prehliadači ostanú (kolo k24 a-A3),
  * 3. stránkam nastaví CSP s nonce (Next.js nonce pridá svojim skriptom, `x-nonce` číta app/layout.tsx).
  *
  * Bez prihlásenia: /prihlasenie, /api/auth/*, /api/zdravie, /_next/* (statické súbory Next.js), /assets/*.
@@ -40,7 +41,8 @@ export function proxy(poziadavka: NextRequest) {
   }
 
   // 2. prihlásenie (iba existencia cookie; overenie relácie robia serverové stráže)
-  if (!jeVerejna(pathname) && !getSessionCookie(poziadavka, { cookiePrefix: PREDPONA_COOKIES })) {
+  const serverAction = poziadavka.method === 'POST' && poziadavka.headers.has(HLAVICKA_SERVER_ACTION)
+  if (!jeVerejna(pathname) && !serverAction && !getSessionCookie(poziadavka, { cookiePrefix: PREDPONA_COOKIES })) {
     if (api) return NextResponse.json({ chyba: 'Neprihlásený používateľ.' }, { status: 401 })
     return NextResponse.redirect(new URL(adresaPrihlasenia(`${pathname}${search}`), poziadavka.url))
   }

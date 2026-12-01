@@ -61,8 +61,11 @@ export type VysledokUlozenia =
   | KonfliktUlozenia
   | {
       ok: false
-      /** „zamknute“ = verzia je odoslaná (iba na čítanie), „pristup“ = rola nemá právo meniť, „neplatne“ = dávka neprešla */
-      dovod: 'zamknute' | 'pristup' | 'neplatne'
+      /**
+       * „zamknute“ = verzia je odoslaná (iba na čítanie), „pristup“ = rola nemá právo meniť, „neplatne“ = dávka neprešla,
+       * „neprihlaseny“ = prihlásenie skončilo (nič sa neuložilo – obchod zmeny podrží a po prihlásení ich pošle znova)
+       */
+      dovod: 'zamknute' | 'pristup' | 'neplatne' | 'neprihlaseny'
       /** hláška pre používateľa po slovensky */
       sprava: string
     }
@@ -92,7 +95,7 @@ export const vysledokUlozeniaSchema = z.union([
     kedy: z.string(),
     aktualnyStav: z.strictObject({ rozpocet: rozpocetSchema, verzie: z.record(klucSchema, verziaSchema) }),
   }),
-  z.strictObject({ ok: z.literal(false), dovod: z.enum(['zamknute', 'pristup', 'neplatne']), sprava: z.string() }),
+  z.strictObject({ ok: z.literal(false), dovod: z.enum(['zamknute', 'pristup', 'neplatne', 'neprihlaseny']), sprava: z.string() }),
 ])
 
 /** Funkcia, ktorou obchod ukladá dávky (transport dodá dátová vrstva). Výnimka = chyba siete, dávka sa zopakuje. */
