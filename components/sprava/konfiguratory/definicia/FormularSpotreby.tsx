@@ -343,7 +343,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
               className="sm:col-span-2 sm:max-w-md"
               data-rz="riadok-v"
             >
-              <option value="baleniach">v baleniach{s.mj && s.mj !== p.jednotka ? ` (${mjMnozne(s.mj)})` : ''}</option>
+              <option value="baleniach">v baleniach{!p.riadokV && s.mj && s.mj !== p.jednotka ? ` (${mjMnozne(s.mj)})` : ''}</option>
               <option value="jednotke">v jednotke spotreby ({mjL(p.jednotka)})</option>
             </VyberPola>
           </div>

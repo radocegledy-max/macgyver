@@ -90,11 +90,11 @@ describe('formulár spotreby (R4 – R6)', () => {
     expect(h).toMatch(/data-rz="rozostup-rastra"[^>]*value="500"/)
     expect(h).toMatch(/data-rz="od-steny-rastra"[^>]*value="100"/)
     expect(h).not.toContain('data-rz="rozostup-bodov"')
-    expect(h).toContain('Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = 45 m → </span><strong class="font-bold text-ink">12 ks po 4 m</strong><span> = 48 bm</span>')
+    expect(h).toContain('Miestnosť 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m → 12 ks po 4 m = </span><strong class="font-bold text-ink">48 bm</strong>')
     expect(h).toContain('Náhľad je na miestnosti 5 × 4 m.')
     const z = formular('mat-sdk', 'zavesy', 'sdk')
     expect(z).toMatch(/data-rz="rozostup-bodov"[^>]*value="800"/)
-    expect(z).toContain('7 radov po 800 mm, závesy po 800 mm → </span><strong class="font-bold text-ink">42 ks</strong>')
+    expect(z).toContain('Miestnosť 5 × 4 m: 7 radov × 6 ks po 0,8 m = 42 ks')
   })
 
   it('„V rozpočte“: v baleniach (dnešné) alebo v jednotke spotreby – iba s balením', () => {

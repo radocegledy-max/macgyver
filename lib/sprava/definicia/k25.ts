@@ -214,7 +214,7 @@ export const VOLBY_CENY_Z_CENNIKA: readonly { kod: CenaZCennika; nazov: string; 
   {
     kod: 'nakup',
     nazov: 'Cenník − rabat je nákup a pridám prirážku',
-    priklad: 'Napríklad cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 % (marža 9,09 %). Cenníková cena ostane v zákazke na porovnanie.',
+    priklad: 'Napríklad cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 % (marža z predaja 9,09 %). Cenníková cena ostane v zákazke na porovnanie.',
   },
 ]
 

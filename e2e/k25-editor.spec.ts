@@ -151,12 +151,12 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     await expect(r.locator('[data-rz="od-steny-rastra"]')).toHaveValue('100')
     await expect(r.locator('[data-rz="rozostup-bodov"]')).toHaveCount(0)
     const veta = r.locator('[data-rz="veta-vypoctu"]')
-    await expect(veta).toContainText(/^Miestnosť 5 × 4\sm: 9\sradov po 500\smm × 5\sm = 45\sm/)
+    await expect(veta).toContainText(/^Miestnosť 5 × 4\sm: 9\sradov po 0,5\sm × 5\sm = 45\sm/)
     // pozdĺž kratšej strany a rozostup 600 mm: (5 − 0,2) ÷ 0,6 = 8 → 9 radov × 4 m
     await r.getByLabel('Rady idú pozdĺž').selectOption('kratsia')
-    await expect(veta).toContainText(/11\sradov po 500\smm × 4\sm = 44\sm/)
+    await expect(veta).toContainText(/11\sradov po 0,5\sm × 4\sm = 44\sm/)
     await r.locator('[data-rz="rozostup-rastra"]').fill('600')
-    await expect(veta).toContainText(/9\sradov po 600\smm × 4\sm = 36\sm/)
+    await expect(veta).toContainText(/9\sradov po 0,6\sm × 4\sm = 36\sm/)
     // riadok v jednotke spotreby: celé profily, riadok v m
     await r.getByLabel('V rozpočte', { exact: true }).selectOption('jednotke')
     await expect(r.getByLabel('Jednotka riadku')).toHaveValue('m')
@@ -175,7 +175,7 @@ test.describe('Admin – editor konfigurátora (k25 B2)', () => {
     await expect(z.locator('[data-rz="formular-spotreby"]')).toBeVisible()
     await z.getByLabel('Počíta sa z').selectOption('r:body')
     await expect(z.locator('[data-rz="rozostup-bodov"]')).toHaveValue('800')
-    await expect(z.locator('[data-rz="veta-vypoctu"]')).toContainText(/9\sradov po 500\smm, závesy po 800\smm/)
+    await expect(z.locator('[data-rz="veta-vypoctu"]')).toContainText(/9\sradov × 7\sks po 0,8\sm = 63\sks/)
     expect(chyby).toEqual([])
   })
 

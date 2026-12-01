@@ -280,7 +280,7 @@ describe('cena z cenníka dodávateľa (R3)', () => {
 
   it('príklady na číslach zadávateľa', () => {
     expect(VOLBY_CENY_Z_CENNIKA.map((x) => x.kod)).toEqual(['predaj', 'nakup'])
-    expect(VOLBY_CENY_Z_CENNIKA[1]!.priklad).toContain('cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 % (marža 9,09 %)')
+    expect(VOLBY_CENY_Z_CENNIKA[1]!.priklad).toContain('cenník 4,10 € · rabat 10 % → naša 3,69 € → predaj 4,06 € pri prirážke 10 % (marža z predaja 9,09 %)')
   })
 })
 
@@ -288,26 +288,26 @@ describe('náhľad vety (jadro) – raster na miestnosti 5 × 4 m a „vychádza
   const sdkMat = dl(material, 'mat-sdk')
   const ceny = { ceny: snimkaK25(), prirazka: '0.1', definicia: material }
 
-  it('raster: „9 radov po 500 mm × 5 m = 45 m → 12 ks po 4 m = 48 bm“, priečne, závesy, počet radov', () => {
+  it('raster tou istou vetou ako zákazka: „9 radov po 0,5 m × 5 m = 45 m → 12 ks po 4 m = 48 bm“, priečne, závesy, rady', () => {
     expect(MIESTNOST_NAHLADU).toMatchObject({ dlzka: '5', sirka: '4' })
-    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-hlavne'), sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = 45 m → *12 ks po 4 m* = 48 bm'])
-    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-priecne'), sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov po 800 mm × 4 m = 28 m → *7 ks po 4 m* = 28 bm'])
-    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'zavesy'), sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov po 800 mm, závesy po 800 mm → *42 ks*'])
+    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-hlavne'), sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m → 12 ks po 4 m = *48 bm*'])
+    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-priecne'), sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov po 0,8 m × 4 m = 28 m → 7 ks po 4 m = *28 bm*'])
+    expect(text(nahladSpotreby(sdkMat, riadok(sdkMat, 'zavesy'), sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov × 6 ks po 0,8 m = 42 ks'])
     const rady = { ...riadok(sdkMat, 'zavesy'), mnozstvo: { ...riadok(sdkMat, 'zavesy').mnozstvo, zaklad: zakladZKodu('r:rady', riadok(sdkMat, 'zavesy').mnozstvo.zaklad) } } as Sucast
-    expect(text(nahladSpotreby(sdkMat, rady, sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov po 800 mm → *7 ks*'])
+    expect(text(nahladSpotreby(sdkMat, rady, sdk))).toEqual(['Miestnosť 5 × 4 m: 7 radov po 0,8 m'])
     // pozdĺž kratšej strany (vypocty.txt): 11 radov × 4 m = 44 m → 11 profilov
     const kratsia = zmenRaster(riadok(sdkMat, 'cd-hlavne'), { smer: 'kratsia' })
-    expect(text(nahladSpotreby(sdkMat, kratsia, sdk))).toEqual(['Miestnosť 5 × 4 m: 11 radov po 500 mm × 4 m = 44 m → *11 ks po 4 m* = 44 bm'])
+    expect(text(nahladSpotreby(sdkMat, kratsia, sdk))).toEqual(['Miestnosť 5 × 4 m: 11 radov po 0,5 m × 4 m = 44 m → 11 ks po 4 m = *44 bm*'])
   })
 
-  it('raster s rezervou a spotrebou inou ako 1; bez balenia rovno výsledok; raster v kusoch po baleniach', () => {
+  it('raster s rezervou a spotrebou inou ako 1, bez balenia, v kusoch po baleniach – veta jadra (pohlad.ts)', () => {
     const cd = riadok(sdkMat, 'cd-hlavne')
     const sRezervou = { ...cd, mnozstvo: { ...cd.mnozstvo, rezerva: true, spotreba: '1.1' } } as Sucast
-    expect(text(nahladSpotreby(sdkMat, sRezervou, sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = 45 m × 1,1 m = 49,5 m + 10 % rezerva → *14 ks po 4 m* = 56 bm'])
+    expect(text(nahladSpotreby(sdkMat, sRezervou, sdk))).toEqual(['45 m × 1,1 m = 49,5 m + 10 % rezerva → 14 ks po 4 m = *56 bm*'])
     const bezBalenia = zmenBalenie(cd, null)
-    expect(text(nahladSpotreby(sdkMat, bezBalenia, sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = *45 m*'])
+    expect(text(nahladSpotreby(sdkMat, bezBalenia, sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m'])
     const vKusoch = { ...zmenRiadokV(cd, false), mj: 'ks' }
-    expect(text(nahladSpotreby(sdkMat, vKusoch, sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = 45 m → *12 ks* po 4 m'])
+    expect(text(nahladSpotreby(sdkMat, vKusoch, sdk))).toEqual(['Miestnosť 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m → *12 ks* po 4 m'])
   })
 
   it('poter × číslo pri práci (predvolená 5 cm) a cena: „vychádza 14,52 € na m²“, „podľa spotreby 2,64 € na m² pri 1 cm“', () => {
@@ -339,7 +339,7 @@ describe('náhľad vety (jadro) – raster na miestnosti 5 × 4 m a „vychádza
     expect(nb(nahladSpotreby(sdkMat, delenie, sdk, VYCHODZI_VYPOCET_MIESTNOSTI, ceny)[0]!.cena ?? '')).toBe('podľa spotreby 0,22 € na m')
     // riadok v jednotke spotreby (R4): cena položky je za bm – „podľa spotreby“ bez delenia balením
     const cd = nahladSpotreby(sdkMat, riadok(sdkMat, 'cd-hlavne'), sdk, VYCHODZI_VYPOCET_MIESTNOSTI, ceny)
-    expect(text(cd)[0]).toContain('= 48 bm · vychádza 1,41 € na m')
+    expect(text(cd)[0]).toContain('= *48 bm* · vychádza 1,41 € na m')
     expect(nb(cd[0]!.cena ?? '')).toBe('podľa spotreby 1,32 € na m')
     // položka bez ceny – nič
     const bez = { ...riadok(sdkMat, 'ud'), cena: { druh: 'ziadna' as const } }

@@ -47,9 +47,9 @@ import type {
   VyskytStartu,
   ZdrojPrac,
 } from '@/lib/kalkulacia/konfigurator/typy'
-import { riadokCeny, textMnozstvaRiadku, textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { riadokCeny, textVypoctu, type CastTextu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { cenaJednehoKusu, cenaZaKus, predajKatalogu } from '@/lib/konfigurator/dynamicky/pohlad'
-import { nazovZdroja, textMm } from './texty'
+import { nazovZdroja } from './texty'
 import { miestoDlazdice, vsetkyDlazdice } from './upravy'
 import type { ZdrojDefinicieSpravy } from './zdroje'
 
@@ -347,39 +347,9 @@ function vzorPrace(p: PravidloSpotreby, praca: Dlazdica | null, vypocet: Vypocet
 }
 
 const c2 = (x: Cislo) => fcislo(x, 0, 2)
-const c3 = (x: Cislo) => fcislo(x, 0, 3)
 
 /** Ceny pre náhľad „vychádza X € na m²“ (kolo k25): snímka cien editora, prirážka konfigurátora a režim ceny definície. */
 export type CenyNahladuSpotreby = { ceny: Readonly<Record<string, SnimkaCeny>>; prirazka: Cislo; definicia: Pick<DefiniciaKonfiguratora, 'predajZCennika' | 'cennikAkoNakup'> }
-
-/**
- * Veta rastra na miestnosti náhľadu (kolo k25 R6) z čísel jadra (`PrispevokSpotreby.raster`, `VypocetSpotreby`):
- * „Miestnosť 5 × 4 m: 9 radov po 500 mm × 5 m = 45 m → **12 ks po 4 m** = 48 bm“, pri bodoch „7 radov po 800 mm, závesy po
- * 800 mm → **42 ks**“, pri počte radov „→ **9 ks**“. Rezerva a spotreba iná ako 1 sa vypíšu ako vo vete zákazky.
- */
-function vetaRastra(v: VypocetSpotreby, z: Extract<PravidloSpotreby['zaklad'], { druh: 'raster' }>): CastVety[] {
-  const r = v.prispevky[0]?.raster?.[0]
-  if (!r || r.bezRozmeru) return [{ text: 'Miestnosť nemá rozmery – raster sa nedá zrátať.', tucne: false }]
-  const j = mjL(v.jednotka)
-  const uvod = `${r.nazov} ${c2(MIESTNOST_NAHLADU.dlzka as Cislo)} × ${c2(MIESTNOST_NAHLADU.sirka as Cislo)}\u00a0m: `
-  const rady = `${plural(Number(r.rady), 'rad', 'rady', 'radov')} po ${textMm(z.rozostup)}`
-  const popis = z.meria === 'dlzka' ? `${rady} × ${c2(r.pozdlz)}\u00a0m` : z.meria === 'rady' ? rady : `${rady}, závesy po ${textMm(z.rozostupBodov ?? '0')}`
-  const vysledok = textMnozstvaRiadku(v.mnozstvo, v.mj)
-  // bez spotreby inej ako 1, rezervy a balenia rovno výsledok: „9 radov po 500 mm × 5 m = 45 m“, „… → 42 ks“
-  if (d(v.spotreba).eq(1) && v.rezerva === null && (v.balenie === null || d(v.balenie).eq(1))) {
-    return [{ text: `${uvod}${popis}${z.meria === 'dlzka' ? ' = ' : ' → '}`, tucne: false }, { text: vysledok, tucne: true }]
-  }
-  const zaklad = `${popis} = ${c2(r.hodnota)}\u00a0${z.meria === 'dlzka' ? 'm' : 'ks'}`
-  const spotreba = d(v.spotreba).eq(1) ? '' : v.delit ? ` ÷ ${c3(v.spotreba)} = ${c2(v.potreba)}\u00a0${j}` : ` × ${c3(v.spotreba)}\u00a0${j} = ${c2(v.potreba)}\u00a0${j}`
-  const rezerva = v.rezerva !== null ? ` + ${c2(v.rezerva)}\u00a0% rezerva` : ''
-  const out: CastVety[] = [{ text: `${uvod}${zaklad}${spotreba}${rezerva} → `, tucne: false }]
-  if (v.balenie !== null && !d(v.balenie).eq(1)) {
-    // riadok v jednotke spotreby (R4): celé balenia a riadok v bm; inak počet balení
-    if (v.balenia !== undefined) out.push({ text: `${c2(v.balenia)}\u00a0ks po ${c3(v.balenie)}\u00a0${j}`, tucne: true }, { text: ` = ${c2(v.mnozstvo)}\u00a0${mjL(v.mj)}`, tucne: false })
-    else out.push({ text: vysledok, tucne: true }, { text: ` po ${c3(v.balenie)}\u00a0${j}`, tucne: false })
-  } else out.push({ text: vysledok, tucne: true })
-  return out
-}
 
 /**
  * Cena riadku náhľadu (kolo k25): „vychádza 14,52 € na m²“ (suma riadku ÷ základ – jadro `sumaNaJednotku`) a „podľa
@@ -433,7 +403,8 @@ export function nahladSpotreby(dl: Dlazdica, s: Sucast, praca: Dlazdica | null, 
     const v = vypocetSpotreby(p, [vyskyt], { veliciny, vypocet, rezerva, variant: volba, prepis: null, mj: s.mj ?? dl.mj, ...(miestnosti ? { miestnosti } : {}) })
     const prvy = v.prispevky[0]
     const uvod = prvy && p.zaklad.druh !== 'raster' ? `Pri ${c2(prvy.zaklad)} ${mjL(prvy.jednotkaZakladu)}: ` : ''
-    const veta = p.zaklad.druh === 'raster' ? vetaRastra(v, p.zaklad) : textVypoctu(v, { bezRezervy: false, praca: praca?.nazov ?? 'Práca', zaklad: p.zaklad })
+    // tá istá veta ako pri riadku v zákazke – aj raster po miestnostiach („Miestnosť 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m“)
+    const veta = textVypoctu(v, { bezRezervy: false, praca: praca?.nazov ?? 'Práca', zaklad: p.zaklad })
     const out: RiadokNahladuSpotreby = { variant: volba?.nazov ?? null, casti: [{ text: uvod, tucne: false }, ...veta] }
     if (!k) return out
     // položka riadku: pevná, alebo položka variantu (cena podľa voľby toho istého parametra)
