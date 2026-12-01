@@ -4,11 +4,14 @@ import { useId, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Pole, TRIEDA_STITKU, VyberPola } from '@/components/ui/Pole'
 import { Segmented } from '@/components/ui/Segmented'
-import { mjL } from '@/lib/kalkulacia/format'
-import type { Dlazdica, NasobokSpotreby, ParameterCeny } from '@/lib/kalkulacia/konfigurator/typy'
+import { mjL, mjMnozne } from '@/lib/kalkulacia/format'
+import type { Dlazdica, NasobokSpotreby, ParameterCeny, ZakladSpotreby } from '@/lib/kalkulacia/konfigurator/typy'
 import {
+  cislaPrace,
   JEDNOTKY_POTREBY,
   kodZakladu,
+  mmZM,
+  mZMm,
   nastavHodnotuNasobku,
   noveOdporucanie,
   novyNasobok,
@@ -23,7 +26,10 @@ import {
   zmenBalenie,
   zmenJednotku,
   zmenNasobok,
+  zmenParameterCisla,
   zmenPravidlo,
+  zmenRaster,
+  zmenRiadokV,
   zmenVariant,
   zmenVyberMiestnosti,
   zmenZaklad,
@@ -57,7 +63,7 @@ export type FormularSpotrebyProps = {
  */
 export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularSpotrebyProps) {
   const id = useId()
-  const { data, definicia } = useEditor()
+  const { data, definicia, ceny } = useEditor()
   const p = s.mnozstvo
   const mjPrace = praca?.mj ?? dl.mj
   const jz = jednotkaZakladu(p.zaklad, mjPrace)
@@ -69,7 +75,9 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
   const predvolenaRezerva = rezerva && 'volby' in rezerva ? rezerva.volby.find((v) => v.id === rezerva.predvolena)?.nazov : undefined
   const ciselnik = new Set(data.jednotky.map((j) => j.znacka))
   const navrhy = zname(definicia, data.sablonaMiestnosti)
-  const nahlad = useMemo(() => nahladSpotreby(dl, s, praca, data.vypocet), [dl, s, praca, data.vypocet])
+  // kolo k25: s cenami editora aj „vychádza X € na m²“ a „podľa spotreby …“ (čísla dáva jadro)
+  const nahlad = useMemo(() => nahladSpotreby(dl, s, praca, data.vypocet, { ceny, prirazka: data.prirazka, definicia }), [dl, s, praca, data.vypocet, ceny, data.prirazka, definicia])
+  const cisla = cislaPrace(praca)
   const zaklady = zakladyPrePracu(praca, z)
 
   return (
@@ -95,6 +103,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
           </VyberPola>
         )}
       </div>
+      {z.druh === 'raster' && <RasterSpotreby z={z} zmen={(zmena) => zmen(zmenRaster(s, zmena))} />}
       {z.druh === 'miestnosti' && z.vyber && (
         <PoleZnaciek
           popis={z.vyber.druh === 'soZnackou' ? 'Aspoň jedna z týchto značiek' : 'Bez týchto značiek'}
@@ -220,7 +229,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
 
       <fieldset className="min-w-0" data-rz="nasobky">
         <legend className={TRIEDA_STITKU}>Násobky</legend>
-        <p className="mt-0.5 text-[13px] font-medium text-ink-2">Napríklad 2 strany pri sadrokartóne, 2 vrstvy farby alebo hrúbka nivelizácie podľa voľby práce.</p>
+        <p className="mt-0.5 text-[13px] font-medium text-ink-2">Napríklad 2 strany pri sadrokartóne, 2 vrstvy farby, hrúbka nivelizácie podľa voľby práce alebo hrúbka poteru, ktorú rozpočtár napíše pri práci.</p>
         {p.nasobky.length > 0 && (
           <ol className="mt-2 grid gap-2" aria-label="Násobky">
             {p.nasobky.map((n, i) => (
@@ -237,6 +246,7 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                   >
                     <option value="cislo">Pevné číslo</option>
                     {(parametre.length > 0 || n.druh === 'volbaPrace') && <option value="volbaPrace">Podľa voľby práce</option>}
+                    {(cisla.length > 0 || n.druh === 'cisloPrace') && <option value="cisloPrace">Podľa čísla pri práci</option>}
                   </VyberPola>
                   <TlacidlaRiadku nazov={`${i + 1}. násobok`} prvy posledny onOdober={() => zmen(odoberNasobok(s, i))} />
                 </div>
@@ -247,7 +257,9 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                   </div>
                 ) : n.druh === 'volbaPrace' ? (
                   <NasobokVolby n={n} praca={praca} zmen={(x) => zmen(zmenNasobok(s, i, x))} />
-                ) : null}
+                ) : (
+                  <NasobokCisla n={n} praca={praca} uvod={textSpotrebyNaJednotku(p, mjPrace)} zmen={(x) => zmen(zmenNasobok(s, i, x))} />
+                )}
               </li>
             ))}
           </ol>
@@ -295,7 +307,13 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
         {p.balenie !== null ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <PoleCisla popis="Veľkosť balenia" kladne hodnota={p.balenie} onZmen={(x) => x !== null && zmen(zmenBalenie(s, x, s.mj ?? undefined))} jednotka={mjL(p.jednotka)} rz="velkost-balenia" />
-            <VyberPola popis="Jednotka riadku" value={s.mj ?? ''} onChange={(e) => zmen(zmenBalenie(s, p.balenie, e.currentTarget.value))} napoveda="V rozpočte: „10 vriec × 13,90 €“." data-rz="mj-riadku">
+            <VyberPola
+              popis="Jednotka riadku"
+              value={s.mj ?? ''}
+              onChange={(e) => zmen(zmenBalenie(s, p.balenie, e.currentTarget.value))}
+              napoveda={p.riadokV === 'jednotke' ? `V rozpočte: „18 ${mjL(s.mj ?? p.jednotka)} × 1,10 €“ – cena položky je za ${mjL(s.mj ?? p.jednotka)}.` : 'V rozpočte: „10 vriec × 13,90 €“.'}
+              data-rz="mj-riadku"
+            >
               {s.mj !== null && !ciselnik.has(s.mj) && <option value={s.mj}>{s.mj} (nie je v číselníku)</option>}
               {data.jednotky
                 .filter((j) => j.aktivna || j.znacka === s.mj)
@@ -304,6 +322,21 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                     {mjL(j.znacka)}
                   </option>
                 ))}
+            </VyberPola>
+            <VyberPola
+              popis="V rozpočte"
+              value={p.riadokV ?? 'baleniach'}
+              onChange={(e) => zmen(zmenRiadokV(s, e.currentTarget.value === 'jednotke', ciselnik.has(p.jednotka) ? p.jednotka : undefined))}
+              napoveda={
+                p.riadokV === 'jednotke'
+                  ? `Riadok bude v ${mjL(p.jednotka)} z celých balení – napríklad 18 m UD = 6 profilov po 3 m. Suma je rovnaká, vždy za celé balenia.`
+                  : `Riadok bude v počte balení – napríklad „88 vriec × 3,30 €“. Kilogramy a metre ukáže výpočet.`
+              }
+              className="sm:col-span-2 sm:max-w-md"
+              data-rz="riadok-v"
+            >
+              <option value="baleniach">v baleniach{s.mj && s.mj !== p.jednotka ? ` (${mjMnozne(s.mj)})` : ''}</option>
+              <option value="jednotke">v jednotke spotreby ({mjL(p.jednotka)})</option>
             </VyberPola>
           </div>
         ) : (
@@ -333,11 +366,20 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                   <span key={j}>{c.text}</span>
                 ),
               )}
+              {r.cena && (
+                <span className="block text-[13px]" data-rz="podla-spotreby">
+                  {r.cena}
+                </span>
+              )}
             </li>
           ))}
         </ul>
         <p className="mt-1 text-[13px] font-medium text-ink-2">
-          {praca ? `V zákazke sa to isté ráta z množstva práce „${praca.nazov}“, ktoré tam je.` : 'Práca, z ktorej sa riadok ráta, už nie je – vyberte ju v Základe.'}
+          {!praca
+            ? 'Práca, z ktorej sa riadok ráta, už nie je – vyberte ju v Základe.'
+            : z.druh === 'raster'
+              ? `Náhľad je na miestnosti 5 × 4 m. V zákazke sa to isté ráta z rozmerov každej miestnosti práce „${praca.nazov}“.`
+              : `V zákazke sa to isté ráta z množstva práce „${praca.nazov}“, ktoré tam je.`}
         </p>
       </section>
     </div>
@@ -462,5 +504,89 @@ function NasobokVolby({ n, praca, zmen }: { n: Extract<NasobokSpotreby, { druh: 
         className="sm:max-w-xs"
       />
     </div>
+  )
+}
+
+/**
+ * Násobok podľa čísla pri práci (kolo k25 R5): číselný parameter práce (hrúbka poteru), jednotka sa doplní z parametra;
+ * veta „20 kg na m² × hrúbka (cm)“.
+ */
+function NasobokCisla({ n, praca, uvod, zmen }: { n: Extract<NasobokSpotreby, { druh: 'cisloPrace' }>; praca: Dlazdica | null; uvod: string; zmen: (n: NasobokSpotreby) => void }) {
+  const cisla = cislaPrace(praca)
+  const par = cisla.find((x) => x.id === n.parameter)
+  return (
+    <div className="mt-2 grid gap-1" data-rz="nasobok-cisla">
+      <VyberPola
+        popis="Číslo pri práci"
+        value={n.parameter}
+        onChange={(e) => zmen(zmenParameterCisla(n, e.currentTarget.value, praca))}
+        napoveda="Spotreba sa vynásobí číslom, ktoré rozpočtár napíše pri práci – napríklad hrúbka poteru 4,5 cm."
+        className="sm:max-w-sm"
+      >
+        {!par && <option value={n.parameter}>číslo, ktoré už nie je</option>}
+        {cisla.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.nazov}
+            {x.jednotka ? ` (${x.jednotka})` : ''}
+          </option>
+        ))}
+      </VyberPola>
+      <p className="text-sm font-medium text-ink-2 num" data-rz="veta-nasobku-cisla">
+        {par ? `${uvod} × ${par.nazov.toLowerCase()}${n.jednotka ? ` (${n.jednotka})` : ''}` : 'Práca už toto číslo nemá – vyberte iné alebo násobok odoberte.'}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Raster z rozmerov miestností (kolo k25 R6 – SDK strop): smer radov, rozostup radov, odstup prvého a posledného radu
+ * od steny a pri závesoch rozostup bodov v rade. V editore v mm, v dokumente v m (`mmZM`, `mZMm`).
+ */
+function RasterSpotreby({ z, zmen }: { z: Extract<ZakladSpotreby, { druh: 'raster' }>; zmen: (zmena: Partial<Pick<Extract<ZakladSpotreby, { druh: 'raster' }>, 'smer' | 'rozostup' | 'odSteny' | 'rozostupBodov'>>) => void }) {
+  return (
+    <fieldset className="grid min-w-0 gap-3 rounded-xl bg-card-2 p-3" data-rz="raster-spotreby">
+      <legend className="sr-only">Rady z rozmerov miestnosti</legend>
+      <p className="text-[13px] font-medium text-ink-2">
+        Rady sa rátajú z dĺžky a šírky každej miestnosti práce – napríklad hlavné CD profily po 500 mm, prvý a posledný rad 100 mm od steny. Miestnosť bez rozmerov sa neráta a výpočet to povie.
+      </p>
+      <VyberPola popis="Rady idú pozdĺž" value={z.smer} onChange={(e) => zmen({ smer: e.currentTarget.value as 'dlhsia' | 'kratsia' })} className="sm:max-w-sm" data-rz="smer-rastra">
+        <option value="dlhsia">dlhšej strany miestnosti</option>
+        <option value="kratsia">kratšej strany miestnosti</option>
+      </VyberPola>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PoleCisla
+          popis="Rozostup radov"
+          kladne
+          miest={0}
+          hodnota={mmZM(z.rozostup)}
+          onZmen={(x) => x !== null && zmen({ rozostup: mZMm(x) })}
+          jednotka="mm"
+          className="[&>.relative]:max-w-40"
+          rz="rozostup-rastra"
+        />
+        <PoleCisla
+          popis="Prvý a posledný rad od steny"
+          kladne
+          miest={0}
+          hodnota={mmZM(z.odSteny)}
+          onZmen={(x) => x !== null && zmen({ odSteny: mZMm(x) })}
+          jednotka="mm"
+          className="[&>.relative]:max-w-40"
+          rz="od-steny-rastra"
+        />
+        {z.meria === 'body' && (
+          <PoleCisla
+            popis="Rozostup závesov v rade"
+            kladne
+            miest={0}
+            hodnota={mmZM(z.rozostupBodov ?? '0.8')}
+            onZmen={(x) => x !== null && zmen({ rozostupBodov: mZMm(x) })}
+            jednotka="mm"
+            className="[&>.relative]:max-w-40"
+            rz="rozostup-bodov"
+          />
+        )}
+      </div>
+    </fieldset>
   )
 }

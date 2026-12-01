@@ -6,40 +6,67 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { VyberPola } from '@/components/ui/Pole'
 import { popisPola } from '@/lib/konfigurator/udaje'
 import type { Dlazdica, Parameter, ParameterCeny, ParameterInfo, ParameterText, PoleUdajaRiadku } from '@/lib/kalkulacia/konfigurator/typy'
+import { fcislo } from '@/lib/kalkulacia/format'
 import { nahladPasiem, nastavPasmo, nastavUdaj, nazovVyrobkuZPolozky, odoberPasmo, pridajPasmo, pridajVyrobokZCennika, POLIA_UDAJA, sucastiCenyPodlaVolby, zapniPodlaPlochy } from '@/lib/sprava/definicia/k17'
+import { nastavVelicinuPasiem, VELICINY_PASIEM, VYKON_NA_M3_PREDVOLENY, type VelicinaPasiem } from '@/lib/sprava/definicia/k25'
 import { useEditor } from './kontext'
 import { PoleCisla, Zaskrtni } from './prvky'
 import { VyberPolozky } from './VyberPolozky'
 
 /**
- * Parameter veci → **„Navrhnúť podľa plochy miestnosti“** (kolo k17 U7, docs/KONFIGURATOR-KLIMATIZACIE.md §2.6 bod 2):
- * zaškrtnutie a pásma „do [25] m² → [do 2,5 kW]“, „+ pásmo“, posledné „väčšia → […]“; náhľad nad šablónami miestností
- * firmy („Obývačka 20,00 m² → do 2,5 kW“). Pri kladení kusov dostane vec voľbu podľa podlahy miestnosti.
+ * Parameter veci → **„Navrhnúť typ podľa …“** (kolo k17 U7, docs/KONFIGURATOR-KLIMATIZACIE.md §2.6 bod 2; kolo k25 R7):
+ * plochy (m²), objemu (m³) alebo potrebného výkonu miestnosti (W = objem × W na m³ konfigurátora); pásma „do [25] m² →
+ * [do 2,5 kW]“, „+ pásmo“, posledné „väčšia → […]“; náhľad nad šablónami miestností firmy („Obývačka 20,00 m² → do 2,5
+ * kW“, „Obývačka 52 m³ × 40 W = 2 080 W → …“). Pri kladení kusov dostane vec voľbu podľa miestnosti.
  */
 export function PasmaPlochy({ p, zmen }: { p: ParameterCeny | ParameterInfo; zmen: (p: Parameter) => void }) {
-  const { data } = useEditor()
+  const { data, definicia } = useEditor()
   const pasma = p.podlaPlochy?.pasma ?? []
-  const nahlad = nahladPasiem(p, data.sablonaMiestnosti, data.vypocet)
+  const velicina = p.podlaPlochy?.velicina ?? null
+  // výkon: W na m³ konfigurátora (pri prvých pásmach výkonu ho uloženie doplní predvolené – `sVykonomNaM3`)
+  const wNaM3 = definicia.vykonNaM3?.predvolene ?? VYKON_NA_M3_PREDVOLENY.predvolene
+  const nahlad = nahladPasiem(p, data.sablonaMiestnosti, data.vypocet, wNaM3)
+  const info = velicina ? VELICINY_PASIEM.find((v) => v.velicina === velicina) : undefined
+  const jednotka = info?.jednotka ?? 'm²'
+  const vyber = (x: string) => {
+    if (x === '') return zmen(zapniPodlaPlochy(p, false))
+    const v = x as VelicinaPasiem
+    zmen(p.podlaPlochy ? nastavVelicinuPasiem(p, v) : zapniPodlaPlochy(p, true, v))
+  }
   return (
     <div className="grid gap-2 rounded-xl bg-card-2 p-3" data-rz="podla-plochy">
-      <Zaskrtni
-        popis="Navrhnúť podľa plochy miestnosti"
-        napoveda="Keď rozpočtár vec pridá do miestnosti, voľba sa vyberie podľa jej plochy – napríklad výkon klimatizácie. Rozpočtár ju potom zmení jedným klikom."
-        checked={p.podlaPlochy !== undefined}
-        onZmen={(x) => zmen(zapniPodlaPlochy(p, x))}
-        rz="podla-plochy-zaskrtnutie"
-      />
+      <VyberPola
+        popis="Navrhnúť typ podľa"
+        value={velicina ?? ''}
+        onChange={(e) => vyber(e.currentTarget.value)}
+        napoveda="Keď rozpočtár vec pridá do miestnosti, voľba sa vyberie podľa jej plochy, objemu alebo potrebného výkonu – napríklad výkon klimatizácie alebo radiátor. Rozpočtár ju potom zmení jedným klikom."
+        className="sm:max-w-md"
+        data-rz="velicina-pasiem"
+      >
+        <option value="">nenavrhovať – rozpočtár vyberie sám</option>
+        {VELICINY_PASIEM.map((v) => (
+          <option key={v.velicina} value={v.velicina}>
+            {v.nazov}
+          </option>
+        ))}
+      </VyberPola>
       {p.podlaPlochy && (
         <>
+          {velicina === 'vykon' && (
+            <p className="text-[13px] font-medium text-ink-2" data-rz="veta-vykonu">
+              Potrebný výkon = objem miestnosti (podlaha × výška) × <strong className="font-bold text-ink">{fcislo(wNaM3, 0, 3)} W na m³</strong>
+              {definicia.vykonNaM3 ? '' : ' (predvolené – uloží sa s dlaždicou)'}. Zmeníte ho pod dlaždicami v „Potrebný výkon na m³“; v zákazke ho rozpočtár zmení pre celý konfigurátor.
+            </p>
+          )}
           <ol className="grid gap-2" aria-label="Pásma podľa plochy">
             {pasma.map((x, i) => {
               const posledne = i === pasma.length - 1
               return (
                 <li key={i} className="flex flex-wrap items-end gap-2" data-rz="pasmo-plochy">
                   {posledne ? (
-                    <p className="min-h-11 min-w-0 basis-40 pb-3 text-sm font-bold text-ink">{pasma.length > 1 ? 'Väčšia miestnosť' : 'Každá miestnosť'}</p>
+                    <p className="min-h-11 min-w-0 basis-40 pb-3 text-sm font-bold text-ink">{pasma.length > 1 ? (velicina === 'podlaha' ? 'Väčšia miestnosť' : velicina === 'objem' ? 'Väčší objem' : 'Väčší výkon') : 'Každá miestnosť'}</p>
                   ) : (
-                    <PoleCisla popis={`${i + 1}. do`} hodnota={x.do} onZmen={(c) => c !== null && zmen(nastavPasmo(p, i, { do: c }))} jednotka="m²" className="w-36" miest={2} />
+                    <PoleCisla popis={`${i + 1}. do`} hodnota={x.do} onZmen={(c) => c !== null && zmen(nastavPasmo(p, i, { do: c }))} jednotka={jednotka} className="w-36" miest={info?.miest ?? 2} />
                   )}
                   <VyberPola popis="navrhnúť" value={x.volba} onChange={(e) => zmen(nastavPasmo(p, i, { volba: e.currentTarget.value }))} className="min-w-0 flex-1 basis-40">
                     {!p.volby.some((v) => v.id === x.volba) && <option value={x.volba}>voľba, ktorá už nie je</option>}
@@ -66,7 +93,7 @@ export function PasmaPlochy({ p, zmen }: { p: ParameterCeny | ParameterInfo; zme
           <p className="text-[13px] font-medium text-ink-2" data-rz="nahlad-pasiem">
             {nahlad.length > 0 ? (
               <>
-                Na šablónach miestností: <strong className="font-bold text-ink">{nahlad.map((x) => `${x.nazov} ${x.plocha} → ${x.volba}`).join(' · ')}</strong>
+                Na šablónach miestností{velicina === 'podlaha' ? '' : ' (výška podľa Nastavení)'}: <strong className="font-bold text-ink">{nahlad.map((x) => `${x.nazov} ${x.plocha} → ${x.volba}`).join(' · ')}</strong>
               </>
             ) : (
               'Šablóny miestností nemajú rozmery – náhľad sa ukáže, keď ich doplníte v Správe › Jednotky a miestnosti.'

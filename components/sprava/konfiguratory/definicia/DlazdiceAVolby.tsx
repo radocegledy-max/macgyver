@@ -31,6 +31,8 @@ import { PanelKroku, type CielKroku } from './PanelKroku'
 import { TlacidlaRiadku } from './prvky'
 import { PanelRychlehoStartu, RychleStartyEditora } from './RychleStarty'
 import { ZhodyPoctovEditor } from './ZhodyPoctov'
+import { CenaZCennikaDodavatela, PotrebnyVykon } from './PoliaK25'
+import { veciSPasmamiVykonu } from '@/lib/sprava/definicia/k25'
 import { dlazdiceNaKusy, maPoliaK17, mjDlazdic, nastavMjVlastnej, nastavSucetMnozstva, odkazyZInych } from '@/lib/sprava/definicia/k17'
 import { mjL } from '@/lib/kalkulacia/format'
 import { VyberPola } from '@/components/ui/Pole'
@@ -244,6 +246,9 @@ export function DlazdiceAVolby({ data: zoServera, nazovModulu }: { data: DataDef
           />
         )}
         {((k17 && dlazdiceNaKusy(def).length > 0) || def.zhodyPoctov !== undefined) && <ZhodyPoctovEditor key={JSON.stringify(def.zhodyPoctov ?? [])} def={def} />}
+        {/* kolo k25 (R3, R7): cena z cenníka dodávateľa a potrebný výkon na m³ – nastavenia celého konfigurátora */}
+        <CenaZCennikaDodavatela key={`cena:${String(def.cennikAkoNakup)}`} def={def} uloz={uloz} />
+        <PotrebnyVykon key={`vykon:${JSON.stringify(def.vykonNaM3 ?? null)}:${veciSPasmamiVykonu(def).join('|')}`} def={def} uloz={uloz} />
 
         {panel?.druh === 'krok' && (
           <PanelKroku

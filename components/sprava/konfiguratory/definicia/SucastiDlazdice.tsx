@@ -25,6 +25,8 @@ import { Blok, PoleCisla, PoleZnaciek, RIADOK_PANELA, RozbalovaciRiadok, Tlacidl
 import { SablonaNazvu } from './SablonaNazvu'
 import { PravidloKusovDlazdic } from './Veci'
 
+type PravidloHlavne = Extract<PravidloSucasti, { druh: 'hlavne' }>
+
 function novePravidlo(druh: PravidloSucasti['druh'], dl: Dlazdica, def: DefiniciaKonfiguratora): PravidloSucasti {
   switch (druh) {
     case 'hlavne':
@@ -81,6 +83,8 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
   // k17 (J-N2-1 = J-N5-3): „× [Dĺžka trasy] na kus“ – číselné parametre dlaždice
   const k17 = maPoliaK17(defTu)
   const cisla = parametreCisla(dl)
+  // „Iba pri voľbe“ má zmysel pri dlaždici s voľbami alebo zaškrtnutím
+  const sVolbami = dl.parametre.some((p) => 'volby' in p || p.typ === 'prepinac')
   /** Jednotka poľa „Počet na kus“: „m na kus“; pri kusoch „ks“ (ako doteraz). */
   const jednotkaNaKus = (mj: string) => (mj === 'ks' ? mjL(mj) : `${mjL(mj)} na kus`)
   return (
@@ -97,6 +101,94 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
         <ol className="grid gap-2" aria-label={bezHlavneho ? 'Z čoho sa skladá' : 'Súčasti'}>
           {dl.sucasti.map((s, i) => {
             const cip = sucastiSCipom(dl, s)
+            const hlavne = s.mnozstvo.druh === 'hlavne' ? s.mnozstvo : null
+            // čo editor ukazuje rovno (ako doteraz) a čo pribudne pod „Ďalšie možnosti“ (kolo k25 R8 – jadro to ráta
+            // pri každej dlaždici mimo materiálu k práci: počet na jednotku, číslo pri veci, rezerva a dĺžka kusu, „Iba pri voľbe“)
+            const ukazKrat = hlavne !== null && ((veci && naKusy) || hlavne.krat !== undefined)
+            const ukazZParametra = hlavne !== null && ((k17 && cisla.length > 0) || hlavne.zParametra !== undefined)
+            const ukazRezervu = hlavne !== null && (hlavne.rezerva !== undefined || hlavne.delitel !== undefined || hlavne.zParametra !== undefined || (podlahova && !naKusy && !vypinac))
+            const ukazPodmienku = veci || s.podmienka != null
+            const dalsieKrat = hlavne !== null && !ukazKrat
+            const dalsieZParametra = hlavne !== null && !ukazZParametra && cisla.length > 0
+            const dalsieRezerva = hlavne !== null && !ukazRezervu
+            const dalsiePodmienka = !ukazPodmienku && sVolbami
+            // počet na jednotku: rovno ako doteraz (veci na kusy, vyplnené číslo); pod „Ďalšie možnosti“ ľudsky podľa MJ dlaždice
+            const mnozstvoVypinaca = vypinac && (veci || dalsieKrat)
+            const napovedaPoctu = naKusy
+              ? (s.mj ?? dl.mj) === 'ks'
+                ? 'Koľko tohto riadku ide na jeden kus – napríklad 2 rohové ventily pri umývadle.'
+                : 'Koľko tohto riadku ide na jeden kus – napríklad 4 m kábla na každú zásuvku. Smie mať desatinnú čiarku.'
+              : mnozstvoVypinaca
+                ? 'Koľko tohto riadku sa pridá, keď je dlaždica zapnutá – napríklad 15 m kábla prípojky.'
+                : dalsieKrat
+                  ? `Koľko tohto riadku ide na 1 ${mjL(dl.mj)} hlavného množstva – napríklad 6,7 m rúry na 1 m² podlahového kúrenia.`
+                  : undefined
+            const polePoctu = (m: PravidloHlavne) => (
+              <PoleCisla
+                popis={naKusy ? 'Počet na kus' : mnozstvoVypinaca ? 'Množstvo' : dalsieKrat ? `Počet na 1 ${mjL(dl.mj)}` : 'Násobok hlavného množstva'}
+                kladne
+                hodnota={m.krat ?? '1'}
+                onZmen={(x) => x !== null && zmenSucast(i, { ...s, mnozstvo: nastavKrat(m, x) })}
+                napoveda={napovedaPoctu}
+                jednotka={naKusy ? jednotkaNaKus(s.mj ?? dl.mj) : dalsieKrat && !vypinac ? `${mjL(s.mj ?? dl.mj)} na ${mjL(dl.mj)}` : mjL(s.mj ?? dl.mj)}
+                // úzke je iba pole – nápoveda pod ním ide na šírku formulára
+                className="[&>.relative]:max-w-48"
+                rz="pocet-na-kus"
+              />
+            )
+            const poleZParametra = (m: PravidloHlavne) => (
+              <div className="grid gap-2" data-rz="z-parametra">
+                <VyberPola
+                  popis="Krát číslo pri veci"
+                  value={m.zParametra ?? ''}
+                  onChange={(e) => zmenSucast(i, { ...s, mnozstvo: nastavZParametra(m, e.currentTarget.value || null) })}
+                  napoveda="Množstvo riadku sa ešte vynásobí číslom, ktoré rozpočtár zadá pri veci – napríklad rúry podľa dĺžky trasy, pracovná doska podľa dĺžky linky."
+                  className="sm:max-w-sm"
+                >
+                  <option value="">bez násobku</option>
+                  {m.zParametra !== undefined && !cisla.some((c) => c.id === m.zParametra) && <option value={m.zParametra}>číslo, ktoré už nie je</option>}
+                  {cisla.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      × {c.nazov}
+                      {c.jednotka ? ` (${c.jednotka})` : ''}
+                    </option>
+                  ))}
+                </VyberPola>
+                {m.zParametra !== undefined && (
+                  <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-z-parametra">
+                    {nahladZParametra(dl, s.id, definicia.texty) ?? 'Pri predvolených voľbách sa riadok neráta – náhľad sa neukáže.'}
+                  </p>
+                )}
+              </div>
+            )
+            const poleRezervy = (m: PravidloHlavne) => (
+              <RezervaADlzka
+                p={m}
+                // s násobkom číslom (k17) je dĺžka kusu v jednotke toho čísla – „jedna konzola na 1,5 m trasy“
+                mj={(m.zParametra !== undefined ? cisla.find((c) => c.id === m.zParametra)?.jednotka : undefined) || dl.mj}
+                mjRiadku={s.mj ?? dl.mj}
+                zParametra={m.zParametra !== undefined}
+                vseobecne={dalsieRezerva}
+                onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })}
+              />
+            )
+            const polePodmienky = () => (
+              <div data-rz="iba-pri-volbe">
+                <PodmienkaVyskytuEditor
+                  popis="Iba pri voľbe"
+                  vzdy="Vždy"
+                  hodnota={s.podmienka ?? null}
+                  onZmen={(podmienka) => zmenSucast(i, podmienka === null ? bezPoli(s, 'podmienka') : { ...s, podmienka })}
+                  dlazdica={dl}
+                  rz="podmienka-sucasti"
+                />
+                {(s.podmienka != null || sVolbami) && (
+                  <p className="mt-1 text-[13px] font-medium text-ink-2">
+                    {veci ? 'Riadok sa ráta, iba keď má vec takúto voľbu – napríklad rohové ventily iba pri stojankovej batérii. Pri inej voľbe ho rozpočtár neuvidí.' : 'Riadok sa ráta, iba keď má dlaždica takúto voľbu – napríklad penetrácia iba pri savom podklade. Pri inej voľbe ho rozpočtár neuvidí.'}
+                  </p>
+                )}
+              </div>
+            )
             return (
               <li key={s.id} data-sucast={s.nazov}>
                 <RozbalovaciRiadok
@@ -171,62 +263,9 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                         </option>
                       ))}
                     </VyberPola>
-                    {s.mnozstvo.druh === 'hlavne' && ((veci && naKusy) || s.mnozstvo.krat !== undefined) && (
-                      <PoleCisla
-                        popis={naKusy ? 'Počet na kus' : vypinac && veci ? 'Množstvo' : 'Násobok hlavného množstva'}
-                        kladne
-                        hodnota={s.mnozstvo.krat ?? '1'}
-                        onZmen={(x) => x !== null && s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavKrat(s.mnozstvo, x) })}
-                        napoveda={
-                          naKusy
-                            ? (s.mj ?? dl.mj) === 'ks'
-                              ? 'Koľko tohto riadku ide na jeden kus – napríklad 2 rohové ventily pri umývadle.'
-                              : 'Koľko tohto riadku ide na jeden kus – napríklad 4 m kábla na každú zásuvku. Smie mať desatinnú čiarku.'
-                            : vypinac && veci
-                              ? 'Koľko tohto riadku sa pridá, keď je dlaždica zapnutá – napríklad 15 m kábla prípojky.'
-                              : undefined
-                        }
-                        jednotka={naKusy ? jednotkaNaKus(s.mj ?? dl.mj) : mjL(s.mj ?? dl.mj)}
-                        // úzke je iba pole – nápoveda pod ním ide na šírku formulára
-                        className="[&>.relative]:max-w-48"
-                        rz="pocet-na-kus"
-                      />
-                    )}
-                    {s.mnozstvo.druh === 'hlavne' && ((k17 && cisla.length > 0) || s.mnozstvo.zParametra !== undefined) && (
-                      <div className="grid gap-2" data-rz="z-parametra">
-                        <VyberPola
-                          popis="Krát číslo pri veci"
-                          value={s.mnozstvo.zParametra ?? ''}
-                          onChange={(e) => s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavZParametra(s.mnozstvo, e.currentTarget.value || null) })}
-                          napoveda="Množstvo riadku sa ešte vynásobí číslom, ktoré rozpočtár zadá pri veci – napríklad rúry podľa dĺžky trasy, pracovná doska podľa dĺžky linky."
-                          className="sm:max-w-sm"
-                        >
-                          <option value="">bez násobku</option>
-                          {s.mnozstvo.zParametra !== undefined && !cisla.some((c) => c.id === (s.mnozstvo as { zParametra?: string }).zParametra) && <option value={s.mnozstvo.zParametra}>číslo, ktoré už nie je</option>}
-                          {cisla.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              × {c.nazov}
-                              {c.jednotka ? ` (${c.jednotka})` : ''}
-                            </option>
-                          ))}
-                        </VyberPola>
-                        {s.mnozstvo.zParametra !== undefined && (
-                          <p className="rounded-xl bg-card-2 px-3 py-2 text-[13px] font-medium text-ink-2" data-rz="nahlad-z-parametra">
-                            {nahladZParametra(dl, s.id, definicia.texty) ?? 'Pri predvolených voľbách sa riadok neráta – náhľad sa neukáže.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {s.mnozstvo.druh === 'hlavne' && (s.mnozstvo.rezerva !== undefined || s.mnozstvo.delitel !== undefined || s.mnozstvo.zParametra !== undefined || (podlahova && !naKusy && !vypinac)) && (
-                      <RezervaADlzka
-                        p={s.mnozstvo}
-                        // s násobkom číslom (k17) je dĺžka kusu v jednotke toho čísla – „jedna konzola na 1,5 m trasy“
-                        mj={(s.mnozstvo.zParametra !== undefined ? cisla.find((c) => c.id === (s.mnozstvo as { zParametra?: string }).zParametra)?.jednotka : undefined) || dl.mj}
-                        mjRiadku={s.mj ?? dl.mj}
-                        zParametra={s.mnozstvo.zParametra !== undefined}
-                        onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })}
-                      />
-                    )}
+                    {hlavne && ukazKrat && polePoctu(hlavne)}
+                    {hlavne && ukazZParametra && poleZParametra(hlavne)}
+                    {hlavne && ukazRezervu && poleRezervy(hlavne)}
                     {s.mnozstvo.druh === 'kusyDlazdic' && <PravidloKusovDlazdic p={s.mnozstvo} dl={dl} def={defTu} onZmen={(p) => zmenSucast(i, { ...s, mnozstvo: p })} />}
                     {s.mnozstvo.druh === 'cleny' && (
                       <fieldset>
@@ -267,20 +306,21 @@ function SucastiBezne({ dl, zmen, sekcia, prvaOtvorena }: { dl: Dlazdica; zmen: 
                     {s.mnozstvo.druh === 'pevne' && (
                       <PoleCisla popis="Pevné množstvo" hodnota={s.mnozstvo.mnozstvo} onZmen={(x) => x !== null && zmenSucast(i, { ...s, mnozstvo: { druh: 'pevne', mnozstvo: x } })} jednotka={mjL(s.mj ?? dl.mj)} className="max-w-48" />
                     )}
-                    {(veci || s.podmienka != null) && (
-                      <div data-rz="iba-pri-volbe">
-                        <PodmienkaVyskytuEditor
-                          popis="Iba pri voľbe"
-                          vzdy="Vždy"
-                          hodnota={s.podmienka ?? null}
-                          onZmen={(podmienka) => zmenSucast(i, podmienka === null ? bezPoli(s, 'podmienka') : { ...s, podmienka })}
-                          dlazdica={dl}
-                          rz="podmienka-sucasti"
-                        />
-                        {(s.podmienka != null || dl.parametre.some((p) => 'volby' in p || p.typ === 'prepinac')) && (
-                          <p className="mt-1 text-[13px] font-medium text-ink-2">Riadok sa ráta, iba keď má vec takúto voľbu – napríklad rohové ventily iba pri stojankovej batérii. Pri inej voľbe ho rozpočtár neuvidí.</p>
-                        )}
-                      </div>
+                    {ukazPodmienku && polePodmienky()}
+                    {/* kolo k25 (R8): polia, ktoré jadro pri tomto tvare dlaždice ráta a editor ich doteraz skrýval */}
+                    {(dalsieKrat || dalsieZParametra || dalsieRezerva || dalsiePodmienka) && (
+                      <Rozbalenie
+                        nazov="Ďalšie možnosti"
+                        popis={[dalsieKrat && 'počet na jednotku', dalsieZParametra && 'krát číslo pri veci', dalsieRezerva && 'rezerva a balenie', dalsiePodmienka && 'iba pri voľbe'].filter(Boolean).join(' · ')}
+                        className="-mx-2"
+                        triedaObsahu="grid gap-3 px-2 pt-1"
+                        rz="dalsie-moznosti-sucasti"
+                      >
+                        {hlavne && dalsieKrat && polePoctu(hlavne)}
+                        {hlavne && dalsieZParametra && poleZParametra(hlavne)}
+                        {hlavne && dalsieRezerva && poleRezervy(hlavne)}
+                        {dalsiePodmienka && polePodmienky()}
+                      </Rozbalenie>
                     )}
                     {(znackyRiadku || s.znacky !== undefined) && (
                       <PoleZnaciek
@@ -417,6 +457,8 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
   const [oznam, setOznam] = useState<{ text: string; vratit: () => void } | null>(null)
   const praca = dl.mnozstvo.druh === 'zPrace' ? (pracaSkupiny(data.zdroje, dl.mnozstvo)?.dlazdica ?? null) : null
   const zmenSucast = (i: number, s: Sucast) => zmen({ ...dl, sucasti: dl.sucasti.map((x, j) => (j === i ? s : x)) })
+  // variant s voľbami (nie rezerva) – „Iba pri voľbe“ riadku materiálu
+  const sVolbami = dl.parametre.some((p) => p.typ === 'cena' && p.volby.length > 0)
   /** Cena riadku do zoznamu: položka cenníka menom; cena podľa variantu spotreby sa neopakuje (povie to spotreba). */
   const textCenyRiadku = (s: Sucast): string | null => {
     const c = s.cena
@@ -498,6 +540,43 @@ function RiadkyMaterialu({ dl, zmen, sekcia }: { dl: Dlazdica; zmen: (dl: Dlazdi
                     </div>
                   )}
                   {s.mnozstvo.druh === 'hlavne' && <VyberJednotky s={s} dl={dl} onZmen={(mj) => zmenSucast(i, { ...s, mj })} />}
+                  {/* kolo k25 (R8): počet na jednotku práce a „Iba pri voľbe“ variantu – jadro ich v materiáli k práci ráta */}
+                  {(s.mnozstvo.druh === 'hlavne' || sVolbami || s.podmienka != null) && (
+                    <Rozbalenie
+                      nazov="Ďalšie možnosti"
+                      popis={[s.mnozstvo.druh === 'hlavne' && 'počet na jednotku práce', (sVolbami || s.podmienka != null) && 'iba pri voľbe variantu'].filter(Boolean).join(' · ')}
+                      predvolene={s.podmienka != null || (s.mnozstvo.druh === 'hlavne' && s.mnozstvo.krat !== undefined)}
+                      className="-mx-2"
+                      triedaObsahu="grid gap-3 px-2 pt-1"
+                      rz="dalsie-moznosti-sucasti"
+                    >
+                      {s.mnozstvo.druh === 'hlavne' && (
+                        <PoleCisla
+                          popis={`Počet na 1 ${mjL(praca?.mj ?? dl.mj)} práce`}
+                          kladne
+                          hodnota={s.mnozstvo.krat ?? '1'}
+                          onZmen={(x) => x !== null && s.mnozstvo.druh === 'hlavne' && zmenSucast(i, { ...s, mnozstvo: nastavKrat(s.mnozstvo, x) })}
+                          napoveda="Napríklad 2 m tesniacej pásky na 1 m práce. 1 = rovnaké ako množstvo práce."
+                          jednotka={`${mjL(s.mj ?? dl.mj)} na ${mjL(praca?.mj ?? dl.mj)}`}
+                          className="[&>.relative]:max-w-48"
+                          rz="pocet-na-jednotku-prace"
+                        />
+                      )}
+                      {(sVolbami || s.podmienka != null) && (
+                        <div data-rz="iba-pri-volbe">
+                          <PodmienkaVyskytuEditor
+                            popis="Iba pri voľbe"
+                            vzdy="Vždy"
+                            hodnota={s.podmienka ?? null}
+                            onZmen={(podmienka) => zmenSucast(i, podmienka === null ? bezPoli(s, 'podmienka') : { ...s, podmienka })}
+                            dlazdica={dl}
+                            rz="podmienka-sucasti"
+                          />
+                          <p className="mt-1 text-[13px] font-medium text-ink-2">Riadok sa ráta, iba keď je v materiáli zvolený takýto variant – napríklad penetrácia iba pri flexibilnom lepidle.</p>
+                        </div>
+                      )}
+                    </Rozbalenie>
+                  )}
                   <PodmienkaPraceEditor
                     popis="Iba keď"
                     hodnota={s.ak ?? null}
@@ -713,6 +792,7 @@ function RezervaADlzka({
   mj,
   mjRiadku,
   zParametra = false,
+  vseobecne = false,
   onZmen,
 }: {
   p: Extract<PravidloSucasti, { druh: 'hlavne' }>
@@ -720,6 +800,8 @@ function RezervaADlzka({
   mjRiadku: string
   /** súčasť s násobkom číselným parametrom (k17) – príklad s trasou namiesto líšt */
   zParametra?: boolean
+  /** pod „Ďalšie možnosti“ pri ľubovoľnej dlaždici (kolo k25 R8) – príklad s balením namiesto líšt */
+  vseobecne?: boolean
   onZmen: (p: Extract<PravidloSucasti, { druh: 'hlavne' }>) => void
 }) {
   return (
@@ -728,7 +810,9 @@ function RezervaADlzka({
       <p className="text-[13px] font-medium text-ink-2">
         {zParametra
           ? `Nepovinné – napríklad konzoly: 5 m trasy + 10 % = 5,5 m, jedna konzola na 1,5 m → 4 ks. S dĺžkou kusu sa počet zaokrúhli nahor na celé ${mjL(mjRiadku)}.`
-          : `Napríklad soklové lišty: obvod miestností 43,60 m + 5 % = 45,78 m, lišta má 2,4 m → 20 ks. Počet sa zaokrúhli nahor na celé ${mjL(mjRiadku)}.`}
+          : vseobecne
+            ? `Nepovinné – napríklad systémová doska: 20 m² + 10 % = 22 m², jedno balenie na 2,4 m² → 10 balení. S deliteľom sa počet zaokrúhli nahor na celé ${mjL(mjRiadku)}.`
+            : `Napríklad soklové lišty: obvod miestností 43,60 m + 5 % = 45,78 m, lišta má 2,4 m → 20 ks. Počet sa zaokrúhli nahor na celé ${mjL(mjRiadku)}.`}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <PoleCisla
