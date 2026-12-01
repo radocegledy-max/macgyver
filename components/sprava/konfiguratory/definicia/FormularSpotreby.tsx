@@ -245,9 +245,9 @@ export function FormularSpotreby({ dl, s, praca, zmen, zmenDlazdicu }: FormularS
                     <PoleCisla popis="Číslo" hodnota={n.hodnota} onZmen={(x) => x !== null && zmen(zmenNasobok(s, i, { ...n, hodnota: x }))} />
                     <Pole popis="Čo to je" value={n.popis} maxLength={60} placeholder="strany, vrstvy" onChange={(e) => zmen(zmenNasobok(s, i, { ...n, popis: e.currentTarget.value }))} napoveda="Ukáže sa vo výpočte: „× 2 strany“." />
                   </div>
-                ) : (
+                ) : n.druh === 'volbaPrace' ? (
                   <NasobokVolby n={n} praca={praca} zmen={(x) => zmen(zmenNasobok(s, i, x))} />
-                )}
+                ) : null}
               </li>
             ))}
           </ol>

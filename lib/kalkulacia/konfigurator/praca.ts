@@ -328,6 +328,23 @@ function vyhovujeVyberu(vyber: Extract<ZakladSpotreby, { druh: 'miestnosti' }>['
   return vyber.druh === 'soZnackou' ? ma && !znacky.some((z) => vyber.okrem?.includes(z)) : !ma
 }
 
+/**
+ * Jednotka základu spotreby (výpočet slovami, Správa): množstvo v MJ práce (`mjPrace`), dĺžka a obvod v m, plochy
+ * miestností v m², raster (kolo k25) m radov alebo kusy (rady, body).
+ */
+export function jednotkaZakladuSpotreby(z: ZakladSpotreby, mjPrace: string): string {
+  switch (z.druh) {
+    case 'mnozstvo':
+      return mjPrace
+    case 'dlzka':
+      return 'm'
+    case 'miestnosti':
+      return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+    case 'raster':
+      return z.meria === 'dlzka' ? 'm' : 'ks'
+  }
+}
+
 /** Základ výskytu práce: hodnota, jednotka a poznámka, prečo je 0. */
 function zakladVyskytu(z: ZakladSpotreby, v: VyskytPrace, k: KontextSpotreby): { zaklad: Desatinne; jednotka: string; poznamka: PrispevokSpotreby['poznamka'] } {
   switch (z.druh) {
@@ -335,8 +352,11 @@ function zakladVyskytu(z: ZakladSpotreby, v: VyskytPrace, k: KontextSpotreby): {
       return { zaklad: d(v.mnozstvo), jednotka: v.mj, poznamka: null }
     case 'dlzka':
       return v.dlzka === null ? { zaklad: NULA, jednotka: 'm', poznamka: 'bezRozmeru' } : { zaklad: d(v.dlzka), jednotka: 'm', poznamka: null }
+    case 'raster':
+      // kolo k25 – kontrakt; výpočet radov v ďalšom kroku
+      return { zaklad: NULA, jednotka: jednotkaZakladuSpotreby(z, v.mj), poznamka: v.vlastne ? 'bezMiestnosti' : null }
     case 'miestnosti': {
-      const jednotka = z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+      const jednotka = jednotkaZakladuSpotreby(z, v.mj)
       if (v.vlastne) return { zaklad: NULA, jednotka, poznamka: 'bezMiestnosti' }
       let zaklad = NULA
       for (const kod of v.miestnosti) {
@@ -361,6 +381,11 @@ function prispevok(pravidlo: PravidloSpotreby, v: VyskytPrace, spotreba: Desatin
     if (x.druh === 'cislo') {
       hodnota = x.hodnota
       popis = x.popis
+    } else if (x.druh === 'cisloPrace') {
+      // číslo pri práci (kolo k25 R5): hodnota číselného parametra výskytu práce
+      const h = v.hodnoty[x.parameter]
+      hodnota = h?.typ === 'cislo' ? h.hodnota : null
+      popis = x.jednotka
     } else {
       const volba = zvolenaVolba(v.hodnoty, x.parameter)
       hodnota = volba !== null && Object.hasOwn(x.hodnoty, volba.id) ? (x.hodnoty[volba.id] as Cislo) : x.inak

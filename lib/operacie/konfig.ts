@@ -120,7 +120,7 @@ function snimka(c: SnimkaCeny): SnimkaCeny {
 
 /** Voľby modulu v kanonickom tvare (nový objekt; vstup sa nemení). */
 export function normalizujKonfig(k: KonfigModulu): KonfigModulu {
-  return {
+  const out: KonfigModulu = {
     definiciaId: k.definiciaId,
     dlazdice: zoradenyZaznam(k.dlazdice, (s) => ({ zapnuta: s.zapnuta, vyskyty: s.vyskyty.map(normalizujVyskyt) })),
     vlastneVolby: zoradenyZaznam(k.vlastneVolby, (vs) => vs.map(volbaZakazky)),
@@ -128,6 +128,9 @@ export function normalizujKonfig(k: KonfigModulu): KonfigModulu {
     prepisyCien: zoradenyZaznam(k.prepisyCien, prepis),
     ceny: zoradenyZaznam(k.ceny, snimka),
   }
+  // W na m³ zákazky (kolo k25 R7) – iba keď je zadaný (voľby bez neho ostávajú bajtovo rovnaké)
+  if (k.vykonNaM3 !== undefined) out.vykonNaM3 = kanonicke(k.vykonNaM3)
+  return out
 }
 
 /** Miestnosť v kanonickom tvare (pevné poradie polí, kanonické čísla, kópia značiek). */

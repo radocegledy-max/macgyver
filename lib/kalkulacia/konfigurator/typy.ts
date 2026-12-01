@@ -79,7 +79,26 @@ export type DefiniciaKonfiguratora = {
    * keď sa počty vecí tu a riadkov položiek tam líšia. Iba na čítanie – riadky od nej nezávisia.
    */
   zhodyPoctov?: ZhodaPoctov[]
+  /**
+   * cena z cenníka dodávateľa ako nákup (kolo k25, R3): položka s cenníkovou cenou ide ako `inherit` s nákupom
+   * r4(cenník × (1 − rabat)) – „naša cena“ – a predaj = nákup × (1 + prirážka konfigurátora / zákazky). Cenníková cena a
+   * rabat ostávajú iba v snímke ceny (zobrazenie „cenník 4,10 € · rabat 10 % → naša 3,69 €“). Chýba = režim `list`
+   * (predaj = cenníková cena, zisk = rabat) ako doteraz.
+   */
+  cennikAkoNakup?: true
+  /**
+   * potrebný výkon na m³ (kolo k25, R7): predvolené W na m³ pre pásma výkonu (`VolbaPodlaPlochy.velicina: 'vykon'`) a
+   * čipy návrhov pri poli v zákazke („novostavba 25 · zateplený 35“). Hodnota zákazky je `KonfigModulu.vykonNaM3`.
+   * Chýba = konfigurátor výkon nepozná (pásma výkonu nesmie mať).
+   */
+  vykonNaM3?: VykonNaM3
 }
+
+/** Návrh čísla pri poli v zákazke (čip „novostavba 25“): klik vloží číslo, žiadny čip nie je predoznačený. */
+export type NavrhCisla = { hodnota: Cislo; popis: string }
+
+/** W na m³ konfigurátora (kolo k25, R7): predvolená hodnota (kladná) a návrhy pri poli „Potrebný výkon na m³“. */
+export type VykonNaM3 = { predvolene: Cislo; navrhy?: NavrhCisla[] }
 
 /**
  * Porovnanie počtu kusov dlaždíc `dlazdice` tohto konfigurátora so súčtom množstiev riadkov položiek cenníka `polozky`
@@ -405,10 +424,14 @@ type ZakladParametra = { id: Id; nazov: string; podmienka: PodmienkaVyskytu | nu
 
 /**
  * Voľba podľa plochy miestnosti (docs/KONFIGURATOR-KLIMATIZACIE.md J-N2-2): pri kladení kusov veci dostane výskyt voľbu
- * pásma, do ktorého patrí podlaha miestnosti (≤ `do` vrátane; posledné `do: null` = „nad“); miestnosť bez rozmeru a
+ * pásma, do ktorého patrí veličina miestnosti (≤ `do` vrátane; posledné `do: null` = „nad“); miestnosť bez rozmeru a
  * „Inde“ = predvolená voľba. Iba vec (zdroj `kusyVMiestnostiach`), najviac jeden taký parameter v dlaždici.
+ *
+ * Veličina (kolo k25, R7): `podlaha` = m² podlahy · `objem` = m³ (podlaha × výška miestnosti, inak predvolená výška) ·
+ * `vykon` = W (objem × W na m³ – hodnota zákazky `KonfigModulu.vykonNaM3`, inak `DefiniciaKonfiguratora.vykonNaM3`;
+ * iba konfigurátor s W na m³).
  */
-export type VolbaPodlaPlochy = { velicina: 'podlaha'; pasma: { do: Cislo | null; volba: Id }[] }
+export type VolbaPodlaPlochy = { velicina: 'podlaha' | 'objem' | 'vykon'; pasma: { do: Cislo | null; volba: Id }[] }
 
 export type ParameterCeny = ZakladParametra & {
   typ: 'cena'
@@ -450,8 +473,12 @@ export type ParameterInfo = ZakladParametra & {
 }
 /** „aj stropy“ */
 export type ParameterPrepinac = ZakladParametra & { typ: 'prepinac'; kratko: string }
-/** dĺžka steny */
-export type ParameterCislo = ZakladParametra & { typ: 'cislo'; jednotka: string; predvolene: Cislo; popis: string }
+/**
+ * dĺžka steny, hrúbka poteru; `min` / `max` (kolo k25, R5) = rozsah pri poli v zákazke („3 – 8 cm“) – číslo mimo neho sa
+ * ráta tak, ako je zadané, pole ukáže vetu a Kontrola pred odoslaním bod (nič sa neblokuje); `navrhy` = čipy pri poli
+ * (nič predoznačené). Chýbajú = pole bez rozsahu a čipov ako doteraz.
+ */
+export type ParameterCislo = ZakladParametra & { typ: 'cislo'; jednotka: string; predvolene: Cislo; popis: string; min?: Cislo; max?: Cislo; navrhy?: NavrhCisla[] }
 /** Pole údajov riadku (`polozka.udaje`, stĺpce ponuky „Výrobca“, „Materiál / popis“ …), do ktorého ide text výskytu. */
 export type PoleUdajaRiadku = 'vyrobca' | 'popis' | 'typ' | 'orientacia' | 'rozmer' | 'kodProduktu' | 'profesia'
 
@@ -604,12 +631,34 @@ export type ZakladSpotreby =
       velicina: 'podlaha' | 'strop' | 'obvod' | 'steny' | 'obvodBezDveri'
       vyber: Extract<VyberMiestnosti, { druh: 'soZnackou' | 'bezZnaciek' }> | null
     }
+  /**
+   * raster z rozmerov každej miestnosti práce (kolo k25, R6 – SDK strop): rady idú pozdĺž strany `smer` (L), rozostup
+   * `rozostup` m cez druhú stranu (S), prvý a posledný rad `odSteny` m od steny. Za miestnosť:
+   * rady = max(1, ⌈(S − 2 · odSteny) ÷ rozostup⌉ + 1) · dĺžka = rady × L ·
+   * body = rady × max(1, ⌈(L − 2 · odSteny) ÷ rozostupBodov⌉ + 1) (závesy). `meria` = čo je základ: m radov, počet radov
+   * alebo počet bodov (`rozostupBodov` iba a vždy pri `body`). Miestnosť bez rozmeru a práca s vlastným množstvom = 0
+   * a poznámka. Iba práca z miestností.
+   */
+  | {
+      druh: 'raster'
+      smer: 'dlhsia' | 'kratsia'
+      rozostup: Cislo
+      odSteny: Cislo
+      meria: 'dlzka' | 'rady' | 'body'
+      rozostupBodov?: Cislo
+    }
 
 export type NasobokSpotreby =
   /** pevné číslo s popisom („2“ · „strany“, „vrstvy“) */
   | { druh: 'cislo'; hodnota: Cislo; popis: string }
   /** podľa voľby parametra práce (hrúbka h3 → 3 mm); voľba mimo tabuľky → `inak` (null = príspevok 0) */
   | { druh: 'volbaPrace'; parameter: Id; hodnoty: Record<Id, Cislo>; inak: Cislo | null; jednotka: string }
+  /**
+   * číslo pri práci (kolo k25, R5): hodnota číselného parametra (`typ: 'cislo'`) výskytu zdrojovej práce – Poter: Hrúbka
+   * 4,5 cm; `jednotka` do vety („cm“). Výskyt bez takého parametra = príspevok 0 a poznámka `bezHodnoty`; číslo mimo
+   * `min` / `max` parametra sa ráta tak, ako je zadané (príznak `mimoRozsahu` pri násobku vo výpočte).
+   */
+  | { druh: 'cisloPrace'; parameter: Id; jednotka: string }
 
 /**
  * Spotreba súčasti skupiny: na každý vyhovujúci výskyt práce základ × násobky × spotreba (pri `delit` ÷ spotreba)
@@ -637,6 +686,12 @@ export type PravidloSpotreby = {
   balenie: Cislo | null
   /** „odporúčané pre veľký formát“ – voľba variantu, ktorá sa hodí k práci (pri pridaní skupiny sa zvolí, potom iba text) */
   odporucane: { volba: Id; ak: PodmienkaPrace; text: string }[]
+  /**
+   * riadok v rozpočte (kolo k25, R4): `jednotke` = v jednotke spotreby (bm, kg) – množstvo = celé balenia × veľkosť
+   * balenia (18 m UD → 6 profilov po 3 m → 18 bm), cena položky za jednotku; iba s balením. Chýba = počet balení ako
+   * doteraz (vrece, profil).
+   */
+  riadokV?: 'jednotke'
 }
 
 /** „Ako sa to ráta“ v zákazke – prepis spotreby a veľkosti balenia (pre jeden variant súčasti). */
@@ -884,6 +939,11 @@ export type KonfigModulu = {
   prepisyCien: Record<string, PrepisCeny>
   /** snímka cenníka (položky, ktoré výskyty používajú) */
   ceny: Record<Uuid, SnimkaCeny>
+  /**
+   * potrebný výkon na m³ v tejto zákazke (kolo k25, R7) – pre celý konfigurátor, kladné číslo; chýba = predvolené
+   * z definície (`DefiniciaKonfiguratora.vykonNaM3`)
+   */
+  vykonNaM3?: Cislo
 }
 
 // ---------------------------------------------------------------------------------------------------------------

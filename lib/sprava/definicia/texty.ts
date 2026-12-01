@@ -7,6 +7,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, mjL, mjMnozne, plural } from '@/lib/kalkulacia/format'
 import { predvolenaHodnota } from '@/lib/kalkulacia/konfigurator/podmienky'
+import { jednotkaZakladuSpotreby } from '@/lib/kalkulacia/konfigurator/praca'
 import type {
   Cena,
   DefiniciaKonfiguratora,
@@ -418,9 +419,8 @@ export const ZAKLADY_SPOTREBY: readonly { kod: string; nazov: string; popis: str
 
 /** Jednotka základu spotreby: dĺžka a obvod v m, plochy miestností v m², množstvo v MJ práce (`mjPrace`). */
 export function jednotkaZakladu(z: ZakladSpotreby, mjPrace: string): string {
-  if (z.druh === 'mnozstvo') return mjL(mjPrace)
-  if (z.druh === 'dlzka') return 'm'
-  return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+  // jeden zdroj s jadrom (kolo k25 – aj raster)
+  return jednotkaZakladuSpotreby(z, mjL(mjPrace))
 }
 
 /** „5,5 kg na m²“, pri delení „1 l na 10 m²“ (jednotka vystačí na). */

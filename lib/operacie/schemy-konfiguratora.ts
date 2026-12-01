@@ -298,6 +298,8 @@ export const konfigModuluSchema = z
       prepisCenySchema,
     ),
     ceny: z.record(uuidSchema, snimkaCenySchema),
+    /** potrebný výkon na m³ v tejto zákazke (kolo k25 R7); chýba = predvolené z definície */
+    vykonNaM3: kladneMnozstvo('Potrebný výkon na m³ (W) pre celý konfigurátor.').optional(),
   })
   .describe('Voľby dynamického konfigurátora v module zákazky.')
 

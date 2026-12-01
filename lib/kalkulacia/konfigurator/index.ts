@@ -131,6 +131,7 @@ export type { OdhadVolieb } from './odhad'
 export {
   BEZ_VARIANTU,
   ceil6,
+  jednotkaZakladuSpotreby,
   klucAko,
   mnozstvoPrac,
   modulyNaCitanie,

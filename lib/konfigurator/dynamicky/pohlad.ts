@@ -61,6 +61,7 @@ import {
   zvycajnyPocet,
   zvysokNavrhu,
   dlazdiceNaDoplnenie,
+  jednotkaZakladuSpotreby,
   jeKartaVeci,
   navrhPodlaPlochy,
   parameterPodlaPlochy,
@@ -1378,11 +1379,9 @@ const V_BALENI: Readonly<Record<string, string>> = {
   sada: 'v sade',
 }
 
-/** Jednotka základu spotreby (množstvo práce, dĺžka, veličina miestností). */
+/** Jednotka základu spotreby (množstvo práce, dĺžka, veličina miestností, raster). */
 function jednotkaZakladu(z: ZakladSpotreby, mjPrace: string): string {
-  if (z.druh === 'mnozstvo') return mjL(mjPrace)
-  if (z.druh === 'dlzka') return 'm'
-  return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+  return jednotkaZakladuSpotreby(z, mjL(mjPrace))
 }
 
 /** „Ako sa to ráta“ riadku: použité a predvolené hodnoty, jednotky polí, kľúč prepisu (zvolený variant). */
