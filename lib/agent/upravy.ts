@@ -25,7 +25,7 @@ import {
   volbyParametra,
   zdrojPlochVolieb,
 } from '@/lib/kalkulacia/konfigurator'
-import type { Cena, DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, ParameterSVolbami, PravidloRozsahu, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
+import type { DefiniciaKonfiguratora, Dlazdica, HodnotaParametra, Id, KonfigModulu, Parameter, ParameterSVolbami, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import {
   dlazdicaKonfigu,
   jeZapnuta,
@@ -46,6 +46,7 @@ import { textMnozstvaRiadku, vetaPresunu } from '@/lib/konfigurator/dynamicky/po
 import type { CastPovodnych, CielZmeny, DlazdicaZmenyPrikazu, MiestaUpravy, ParameterZmenyPrikazu, PovodnaPrikazu, Rozpoznanie, VolbaCasti } from './prikaz'
 import { vecVHlaveNazvu } from './prikaz'
 import { modulPodlaKodu } from '@/lib/moduly'
+import { vetaSucasti } from './sucasti'
 import { pocetVeci, vKonfiguratore, zoznam } from './texty'
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -236,39 +237,8 @@ export function povodnePolozky(modul: Pick<Modul, 'polozky'>, vm: Pick<VysledokM
     .map((p) => ({ id: p.id, predmet: p.predmet, mnozstvo: textMnozstvaRiadku(vm?.polozky[p.id]?.mnozstvo ?? p.mnozstvo ?? '0', p.mj), ...(p.katalogPolozkaId ? { katalog: p.katalogPolozkaId } : {}) }))
 }
 
-/**
- * Položky cenníka hlavného riadku každej dlaždice definície (kolo k20, B6 – `KontextPrikazu.katalogDlazdic`): cena
- * dlaždice (pevná, podľa parametra aj pásma), voľby a pásma cenového parametra a súčasť, ktorá nesie dlaždicu bez
- * hlavného riadku. Pôvodná položka s takou položkou cenníka je tá istá vec ako dlaždica („Parapety“ = „Demontáž
- * parapetných dosiek“). Ostatné súčasti (špárovanie, penetrácia) sa nerátajú – patria k viacerým dlaždiciam. Dlaždica
- * bez položky cenníka tu nie je. `vsetkySucasti` (kolo k22 A5 – z čoho sa dlaždica skladá, skript zo zvyklosti) = aj
- * ostatné súčasti („Montáž a demontáž okien“ v dlaždici Montáž a demontáž).
- */
-export function katalogyDlazdic(definicia: DefiniciaKonfiguratora, { vsetkySucasti = false }: { vsetkySucasti?: boolean } = {}): Record<string, string[]> {
-  const out: Record<string, string[]> = {}
-  for (const krok of definicia.kroky) {
-    for (const dl of [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])]) {
-      const s = new Set<string>()
-      const pasma = (p: PravidloRozsahu | null) => p?.pasma.forEach((x) => x.katalog && s.add(x.katalog))
-      const cena = (c: Cena) => {
-        if (c.druh === 'katalog') s.add(c.katalog)
-        if (c.druh !== 'podlaParametra') return
-        Object.values(c.volby).forEach((x) => s.add(x))
-        if (c.inak) s.add(c.inak)
-        pasma(c.pravidlo)
-      }
-      cena(dl.cena)
-      for (const x of dl.sucasti) if (x.hlavna || vsetkySucasti) cena(x.cena)
-      for (const p of dl.parametre) {
-        if (p.typ !== 'cena') continue
-        p.volby.forEach((o) => o.katalog && s.add(o.katalog))
-        pasma(p.pravidlo)
-      }
-      if (s.size > 0) out[dl.id] = [...s]
-    }
-  }
-  return out
-}
+/** Položky cenníka dlaždíc definície (kolo k20, B6) – od kola k24 v `lib/konfigurator/dynamicky/katalogy.ts`. */
+export { katalogyDlazdic } from '@/lib/konfigurator/dynamicky/katalogy'
 
 /** Najviac znakov názvu pôvodnej položky na čipe a v dlhšom zozname vety. */
 const DLZKA_NAZVU = 44
@@ -665,6 +635,8 @@ function textCiela(konfig: KonfigModulu, dl: Dlazdica, c: CielZmeny): string {
 export function zmenZPrikazu(k: KontextAkcie, konfig: KonfigModulu, r: Extract<Rozpoznanie, { druh: 'zmenit' }>): VysledokUpravy {
   const out: VysledokUpravy = { konfig, vety: [], otazka: null, ukaz: null }
   if (r.bezMiestnosti !== undefined) return { ...out, vety: [vetaBezMiestnosti(k, r.bezMiestnosti)] }
+  // kolo k24 (a-B7): vec je iba súčasťou dlaždíc – nič sa nemení, veta povie, kde ju zmeniť
+  if (r.sucast) return { ...out, vety: [vetaSucasti(r.sucast)] }
   if (r.mimo !== null) return { ...out, vety: [r.volbaVeci && r.volbaVeci.length > 0 ? vetaVolbyMimo(r.cast, r.volbaVeci) : nieJe(r.mimo)] }
   const dlazdica = (id: Id) => dlazdicaKonfigu(k.definicia, konfig, id)?.dlazdica ?? null
   /** dlaždica má niečo v miestnostiach príkazu (bez miestností = je zapnutá) */

@@ -103,7 +103,15 @@ export type KontextPrikazu = {
    * `lib/agent/upravy.ts`) – „odober <dlaždica>“ odoberie najprv pôvodné položky s tou položkou cenníka
    */
   katalogDlazdic?: Readonly<Record<string, readonly string[]>>
+  /**
+   * kolo k24 (a-B7): súčasti dlaždíc otvoreného konfigurátora (`sucastiDlazdic` v `lib/agent/sucasti.ts`) – „zmeň
+   * penetráciu …“, keď vec sedí iba na súčasť („Penetrácia“ v dlaždici Materiál na stierkovanie), povie, kde ju zmeniť
+   */
+  sucasti?: readonly SucastiDlazdicePrikazu[]
 }
+
+/** Súčasti dlaždice pre „zmeň …“ (kolo k24, a-B7): dlaždica, id jej kroku (odkaz Otvoriť) a názvy súčastí. */
+export type SucastiDlazdicePrikazu = { id: string; nazov: string; krok: string; zapnuta: boolean; sucasti: readonly string[] }
 
 /** Voľba parametra pre „zmeň … na …“ (kolo k18): id, názov a krátky názov, ako ich vidí rozpočtár. */
 export type VolbaZmenyPrikazu = { id: string; nazov: string; kratko: string | null }
@@ -258,6 +266,11 @@ export type Rozpoznanie =
        * názvy tých vecí (veta povie, že ide o ich voľbu, nie o samostatnú vec)
        */
       volbaVeci?: string[]
+      /**
+       * kolo k24 (a-B7): `cast` nesedí na žiadnu dlaždicu, iba na súčasť dlaždíc („penetráciu“ – Penetrácia v Materiáli
+       * na stierkovanie) – názov súčasti a dlaždice s ňou (zapnuté najprv); veta povie, kde ju zmeniť, a „Otvoriť“
+       */
+      sucast?: { nazov: string; dlazdice: { id: string; nazov: string; krok: string }[] }
     }
   /**
    * „vyplň zvyčajné počty“ (kolo k15) – iba Skladanie definície so zvyčajnými počtami: `miestnosti` = menované
@@ -480,13 +493,19 @@ function cisloZaNazvom(c: string): { zvysok: string; hodnota: Cislo; jednotka: s
 /** Predložky pred miestnosťou („do kúpeľne“, „v kuchyni“, „vo WC“, „na chodbu“). */
 const PREDLOZKY_MIESTA = new Set(['do', 'v', 'vo', 'na', 'k', 'ku'])
 
+/** Najväčší rozdiel dĺžky slov pri voľnejšej zhode (kolo k24 a-B7 – „penetráciu“ 10 znakov nie je „pena“ 4). */
+const ROZDIEL_VOLNEJSEJ = 2
+
 /**
  * Voľnejšia zhoda slova (miestnosti a veci, kolo k14): ako `zhodaSlova`, krátke slová aj s inou poslednou hláskou
- * („izby“ – „izba“, „vaňu“ – „vaňa“). Pre konfigurátory a práce 01 / 02 ostáva `zhodaSlova`.
+ * („izby“ – „izba“, „vaňu“ – „vaňa“, „celého“ – „celý“). Pre konfigurátory a práce 01 / 02 ostáva `zhodaSlova`. Kolo k24
+ * (a-B7): iná koncovka iba pri slovách podobnej dĺžky – slovo príkazu ani názvu nie je dlhšie o viac ako 2 znaky (inak
+ * by krátky názov „pena“ sedel na každé slovo, ktoré začína „pen…“).
  */
-function zhodaVolnejsia(prikaz: string, nazov: string): boolean {
+export function zhodaVolnejsia(prikaz: string, nazov: string): boolean {
   if (zhodaSlova(prikaz, nazov)) return true
   const n = Math.min(prikaz.length, nazov.length)
+  if (Math.abs(prikaz.length - nazov.length) > ROZDIEL_VOLNEJSEJ) return false
   return n >= 3 && prikaz.slice(0, n - 1) === nazov.slice(0, n - 1)
 }
 
@@ -1328,6 +1347,31 @@ function vecZmeny(cast: string, k: KontextPrikazu): VecZmeny[] {
   return out
 }
 
+/**
+ * Súčasť, na ktorú sedí vec zmeny, keď nesedí na žiadnu dlaždicu (kolo k24, a-B7): každé významné slovo veci sedí na
+ * slovo názvu súčasti (`zhodaVolnejsia`); dlaždice s takou súčasťou v poradí konfigurátora – iba zapnuté, ak také sú.
+ * Názov súčasti z definície (prvá zhoda). Nič = null.
+ */
+function sucastZmeny(cast: string, k: KontextPrikazu): NonNullable<Extract<Rozpoznanie, { druh: 'zmenit' }>['sucast']> | null {
+  const hladane = vyznamneSlova(cast).filter((s) => !SLOVA_PRACE.has(s))
+  if (hladane.length === 0 || !k.sucasti) return null
+  let nazov: string | null = null
+  const zhody: SucastiDlazdicePrikazu[] = []
+  for (const d of k.sucasti) {
+    const s = d.sucasti.find((x) => {
+      const n = vyznamneSlova(x)
+      return n.length > 0 && hladane.every((h) => n.some((y) => zhodaVolnejsia(h, y)))
+    })
+    if (s === undefined) continue
+    nazov ??= s
+    zhody.push(d)
+  }
+  if (nazov === null) return null
+  // zapnuté dlaždice s ňou (tam sa zmení), inak všetky, ktoré pravidlo vidí
+  const zapnute = zhody.filter((d) => d.zapnuta)
+  return { nazov, dlazdice: (zapnute.length > 0 ? zapnute : zhody).map((d) => ({ id: d.id, nazov: d.nazov, krok: d.krok })) }
+}
+
 /** Dlaždica má parameter s voľbami pre „zmeň … na …“ (vlastná položka ani dlaždica bez parametrov nie). */
 function maVolby(id: string, k: KontextPrikazu): boolean {
   return (k.zmeny ?? []).some((x) => x.id === id && x.parametre.some((p) => (p.volby?.length ?? 0) > 0))
@@ -1394,10 +1438,15 @@ function zmena(t: string, n: string, k: KontextPrikazu): Extract<Rozpoznanie, { 
     veci = vecZmeny(hlava.slice(0, konH.hlava).join(' '), k)
     if (veci.length > 0) [vec, bezMiestnosti] = [hlava.slice(0, konH.hlava), usek(p, odHlavy + konH.hlava + 1, odHlavy + hlava.length)]
   }
-  if (veci.length === 0) return null
   const cast = usek(p, odHlavy, odHlavy + vec.length)
   const naText = usek(p, odCiela, odCiela + na.length)
   const zaklad = { druh: 'zmenit' as const, cast, na: naText, miestnosti, ...(bezMiestnosti ? { bezMiestnosti } : {}) }
+  if (veci.length === 0) {
+    // kolo k24 (a-B7): vec je iba súčasťou dlaždíc („penetráciu“ – Penetrácia v Materiáli na stierkovanie) – veta, kde ju
+    // zmeniť, nie AI ani „V konfigurátore nie je: …“
+    const sucast = sucastZmeny(vec.join(' '), k)
+    return sucast ? { ...zaklad, dlazdice: [], zdroj: null, ciel: null, moznosti: [], mimo: null, sucast } : null
+  }
   const zapnute = veci.filter((v) => k.dlazdice?.find((d) => d.id === v.id)?.zapnuta)
   if (zapnute.length === 0) {
     // vec mimo rozpočtu: najsilnejšia zhoda názvu („klimatizáciu“ = Klimatizácia, nie aj Kazetová klimatizácia – kolo k19)
