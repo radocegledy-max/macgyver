@@ -62,7 +62,7 @@ import type {
 } from '@/lib/sprava/typy'
 import { cisloZTextu, datumZTextu, podielZPercent, type FilterCennika, type ZmenyPolozkyCennika } from '@/lib/sprava/vstupy'
 import { ChybaDat } from '../jadro/zakazky'
-import { archivujPolozkyCennikaDb, modulySPredajomZCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZadanaSDph, type ZaznamCeny } from './cennik'
+import { archivujPolozkyCennikaDb, modulySCennikomAkoNakupDb, modulySPredajomZCennikaDb, upravPolozkuCennikaDb, vlozCenuDb, zalozPolozkuCennikaDb, zoznamCennikaDb, type KontextZapisu, type ZadanaSDph, type ZaznamCeny } from './cennik'
 import { zalozDodavatelaDb } from './dodavatelia'
 import { kanon, prirazkyModulov } from './spolocne'
 import { casDavkyDb, rozpracovaneZakazkyDb } from './vratenie'
@@ -482,10 +482,12 @@ export async function naplanujImport(tx: DbAleboTransakcia, t: TabulkaSuboru, da
   // predaj / MJ ako cenník (prirážka konfigurátora, v konfigurátore s predajom z cenníka vlastná prirážka položky)
   const { globalna, moduly: prirazky } = await prirazkyModulov(tx)
   const sPredajomZCennika = await modulySPredajomZCennikaDb(tx)
+  // cena z cenníka dodávateľa ako nákup (k25 R3): predaj ako v zákazke – (cenník − rabat) × (1 + prirážka)
+  const sCennikomAkoNakup = await modulySCennikomAkoNakupDb(tx)
   const predajPolozky = (cena: ZakladCeny | null, modulKod: string | null, vlastnaPrirazka: Cislo | null): Cislo | null => {
     const vlastna = modulKod !== null && sPredajomZCennika.has(modulKod) ? vlastnaPrirazka : null
     const vlastny = vlastna !== null && cena ? predajPriVlastnejPrirazke(cena, vlastna) : null
-    return vlastny ?? predajCennika(cena, (modulKod ? prirazky.get(modulKod) : undefined) ?? globalna).predajMj
+    return vlastny ?? predajCennika(cena, (modulKod ? prirazky.get(modulKod) : undefined) ?? globalna, modulKod !== null && sCennikomAkoNakup.has(modulKod)).predajMj
   }
 
   const zmeny: PlanImportu['zmeny'] = []

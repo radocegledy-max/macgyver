@@ -27,11 +27,21 @@ export type KontextCennika = {
    * chýba = bez prepínača DPH (ako doteraz)
    */
   dph?: DphCennika | null
+  /**
+   * kódy konfigurátorov, ktorých aktívna definícia berie cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup`, kolo k25
+   * R3) – náhľad predaja pri cenníkovej cene je (cenník − rabat) × (1 + prirážka), ako v zákazke; chýba = žiadny
+   */
+  cennikAkoNakup?: readonly string[]
 }
 
 /** Prirážka konfigurátora pre náhľad predaja; neznáma → null (náhľad sa neukáže). */
 export function prirazkaModulu(k: Pick<KontextCennika, 'prirazky'>, kod: string): Cislo | null {
   return k.prirazky[kod] ?? null
+}
+
+/** Konfigurátor berie cenu z cenníka dodávateľa ako nákup (k25 R3) – náhľad predaja ako v zákazke. */
+export function cennikAkoNakupModulu(k: Pick<KontextCennika, 'cennikAkoNakup'>, kod: string | null | undefined): boolean {
+  return kod != null && (k.cennikAkoNakup ?? []).includes(kod)
 }
 
 /** Predvolený rabat dodávateľa (Správa → Ceny a prirážky); bez dodávateľa alebo rabatu null. */

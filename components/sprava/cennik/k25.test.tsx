@@ -157,3 +157,28 @@ describe('R2 – marža pri prirážke v cenníku', () => {
     expect(nb(textPredajaSkupiny([polozka()]) ?? '')).toBe('predaj pri prirážke 20 %')
   })
 })
+
+describe('R3 × cenník (fáza C) – konfigurátor s cenou z cenníka dodávateľa ako nákupom', () => {
+  const zoZoznamu = { ...CENA, nakupMj: null, cennikovaCena: '3.3333', rabat: '0.1' }
+
+  it('súhrn ceny: predaj pri prirážke s maržou (nie „= cenníková cena“), nákup po rabate a cenník s rabatom', () => {
+    const h = nb(renderToStaticMarkup(<SuhrnCeny p={polozka({ rezim: 'list', cena: zoZoznamu, prirazka: '0.1', nakupMj: '3', predajMj: '3.3', cennikAkoNakup: true })} />))
+    expect(h).toContain('<span data-rz="popis-predaja">Predaj / MJ pri prirážke 10 %</span><span data-rz="marza-predaja"> · marža 9,09 %</span>')
+    expect(h).toContain('3,30 €')
+    expect(h).not.toContain('= cenníková cena')
+  })
+
+  it('náhľad novej ceny: „Predaj bude 3,30 € – nákup je cenník po rabate 3,00 € a prirážka 10 % · marža 9,09 %“', () => {
+    const f = { ...prazdnaCena('2026-12-01', 'list', '0.1', false), cennikovaCena: '3,3333' }
+    const h = nb(renderToStaticMarkup(<PoliaCeny f={f} zmen={() => undefined} chyby={{}} mj="vrece" prirazka="0.1" dph={null} cennikAkoNakup />))
+    expect(h).toMatch(/Predaj bude <span[^>]*>3,30 €<\/span> – nákup je cenník po rabate <span[^>]*>3,00 €<\/span> a prirážka 10 % · marža 9,09 %\./)
+    // bez poľa ako doteraz
+    const bez = nb(renderToStaticMarkup(<PoliaCeny f={f} zmen={() => undefined} chyby={{}} mj="vrece" prirazka="0.1" dph={null} />))
+    expect(bez).toMatch(/Predaj <span[^>]*>3,3333 €<\/span> = cenníková cena/)
+  })
+
+  it('hlavička konfigurátora: cenníková cena s prirážkou rozhoduje o prirážke skupiny', () => {
+    expect(prirazkaSkupiny([polozka({ rezim: 'list', prirazka: '0.1', cennikAkoNakup: true }), polozka({ id: 'p2', prirazka: '0.1' })])).toBe('0.1')
+    expect(prirazkaSkupiny([polozka({ rezim: 'list', prirazka: '0.3' }), polozka({ id: 'p2', prirazka: '0.1' })])).toBe('0.1')
+  })
+})

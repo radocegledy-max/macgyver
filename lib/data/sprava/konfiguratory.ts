@@ -16,7 +16,7 @@ import type { ZmenyKonfiguratora } from '@/lib/sprava/vstupy'
 import { zapisAudit, type ZaznamAuditu } from '../jadro/audit'
 import { doStlpca, kanonicke } from '../jadro/prevod'
 import { ChybaDat } from '../jadro/zakazky'
-import type { KontextZapisu } from './cennik'
+import { modulySCennikomAkoNakupDb, type KontextZapisu } from './cennik'
 import { novePoradie } from './ciselniky'
 import { kanon, menaPouzivatelov, overVerziu, rovnakeHodnoty, zaznamSpravy, zmenene } from './spolocne'
 
@@ -38,6 +38,7 @@ async function spolocnePrirazky(tx: DbAleboTransakcia): Promise<{ predvolenaPrir
 export async function nastaveniaKonfiguratorovDb(tx: DbAleboTransakcia): Promise<NastaveniaKonfiguratorov> {
   const spolocne = await spolocnePrirazky(tx)
   const riadky = new Map((await tx.select().from(nastavenieModulu)).map((r) => [r.modulKod, r]))
+  const akoNakup = await modulySCennikomAkoNakupDb(tx)
   const mena = await menaPouzivatelov(tx, [...riadky.values()].map((r) => r.zmenilId))
   const moduly = MODULY.map((m): NastavenieKonfiguratora => {
     const r = riadky.get(m.kod)
@@ -61,6 +62,8 @@ export async function nastaveniaKonfiguratorovDb(tx: DbAleboTransakcia): Promise
       predvolenePlatby: platby(r?.predvolenePlatby ?? []),
       // aktívna definícia (dlaždice) – záložky nastavenia a stĺpec Zostavy v zozname (kolo k21 B4, B5)
       maDefiniciu: (r?.definiciaId ?? null) !== null,
+      // cena z cenníka dodávateľa ako nákup (k25 R3) – náhľad predaja v cenníku ako v zákazke (fáza C)
+      ...(akoNakup.has(m.kod) ? { cennikAkoNakup: true as const } : {}),
       verziaRiadku: r?.verziaRiadku ?? null,
       zmenene: r ? zmenene(r, mena) : null,
     }

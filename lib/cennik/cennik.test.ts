@@ -109,6 +109,14 @@ describe('aktuálna cena a režim', () => {
     expect(predajCennika(null, '0.2')).toEqual({ rezim: 'bezCeny', nakupMj: null, predajMj: null, prirazka: '0.2' })
   })
 
+  it('cena z cenníka dodávateľa ako nákup (k25 R3, fáza C): cenník − rabat je nákup, predaj s prirážkou, režim ostáva list', () => {
+    // ukážka zadávateľa: cenník 3,3333 € · rabat 10 % → naša 3,00 € · predaj 3,30 € (+ 10 %)
+    expect(predajCennika({ nakupMj: null, cennikovaCena: '3.3333', rabat: '0.1' }, '0.1', true)).toEqual({ rezim: 'list', nakupMj: '3', predajMj: '3.3', prirazka: '0.1' })
+    // bez cenníkovej ceny ako doteraz (nákup × prirážka), bez ceny bez predaja
+    expect(predajCennika({ nakupMj: '10', cennikovaCena: null, rabat: null }, '0.25', true)).toEqual({ rezim: 'inherit', nakupMj: '10', predajMj: '12.5', prirazka: '0.25' })
+    expect(predajCennika(null, '0.2', true)).toEqual({ rezim: 'bezCeny', nakupMj: null, predajMj: null, prirazka: '0.2' })
+  })
+
   it('zmena ceny o percento: nákup aj cenník, 4 desatinné miesta, rabat ostane; bez ceny a mimo rozsahu → null', () => {
     expect(cenaZmenenaOPercento({ nakupMj: '10', cennikovaCena: '13.3333', rabat: '0.1' }, '5')).toEqual({ nakupMj: '10.5', cennikovaCena: '14', rabat: '0.1' })
     expect(cenaZmenenaOPercento({ nakupMj: '6.493', cennikovaCena: null, rabat: null }, '-3.5')).toEqual({ nakupMj: '6.2657', cennikovaCena: null, rabat: null })

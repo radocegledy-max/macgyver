@@ -93,6 +93,20 @@ export async function modulySPredajomZCennikaDb(tx: DbAleboTransakcia): Promise<
   return new Set(riadky.map((r) => r.kod))
 }
 
+/**
+ * Konfigurátory, ktorých aktívna definícia berie cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup` – kolo k25 R3,
+ * po doplnení 02 Stavba – materiál): predaj ich položky s cenníkovou cenou je (cenník − rabat) × (1 + prirážka), ako
+ * v zákazke – nie cenníková cena (fáza C k25).
+ */
+export async function modulySCennikomAkoNakupDb(tx: DbAleboTransakcia): Promise<Set<string>> {
+  const riadky = await tx
+    .select({ kod: nastavenieModulu.modulKod })
+    .from(nastavenieModulu)
+    .innerJoin(konfiguratorDefinicia, eq(konfiguratorDefinicia.id, nastavenieModulu.definiciaId))
+    .where(sql`(${konfiguratorDefinicia.dokument} ->> 'cennikAkoNakup') = 'true'`)
+  return new Set(riadky.map((r) => r.kod))
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Načítanie
 // ---------------------------------------------------------------------------------------------------------------
@@ -191,13 +205,17 @@ async function zostav(
   const pouzitie = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZakazkachDb(tx, ids)
   const vZostavach = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZostavachDb(tx, ids)
   const { globalna, moduly } = await prirazkyModulov(tx)
-  const sPredajomZCennika = riadky.some((r) => r.k.modulKod !== null) ? await modulySPredajomZCennikaDb(tx) : new Set<string>()
+  const sModulom = riadky.some((r) => r.k.modulKod !== null)
+  const sPredajomZCennika = sModulom ? await modulySPredajomZCennikaDb(tx) : new Set<string>()
+  const sCennikomAkoNakup = sModulom ? await modulySCennikomAkoNakupDb(tx) : new Set<string>()
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.k.zmenilId))
   const polozky = riadky.map(({ k, dodavatelNazov, obrazok }): PolozkaCennika => {
     const historia = ceny.get(k.id) ?? []
     const cena = aktualnaCena(historia, datum)
     const prirazka = (k.modulKod ? moduly.get(k.modulKod) : undefined) ?? globalna
-    const predaj = predajCennika(cena, prirazka)
+    // cena z cenníka dodávateľa ako nákup (k25 R3): predaj ako v zákazke, (cenník − rabat) × (1 + prirážka)
+    const akoNakup = k.modulKod !== null && sCennikomAkoNakup.has(k.modulKod)
+    const predaj = predajCennika(cena, prirazka, akoNakup)
     // konfigurátor s predajom z cenníka: položka s vlastnou prirážkou má predaj nákup × (1 + vlastná) – nie pri
     // cenníkovej cene ani bez nákupu (ako snímka cien konfigurátora, `predajPriVlastnejPrirazke`)
     const sVlastnou = k.modulKod !== null && sPredajomZCennika.has(k.modulKod)
@@ -224,6 +242,7 @@ async function zostav(
       rezim: predaj.rezim,
       prirazka,
       ...(sVlastnou ? { vlastnaPrirazka: vlastna } : {}),
+      ...(akoNakup ? { cennikAkoNakup: true as const } : {}),
       nakupMj: predaj.nakupMj,
       predajMj: predajVlastny ?? predaj.predajMj,
       pouzitaVZakazkach: pouzitie.get(k.id) ?? 0,

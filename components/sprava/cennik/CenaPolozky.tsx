@@ -70,15 +70,17 @@ export function SuhrnCeny({ p, className }: { p: PolozkaCennika; className?: str
     )
   }
   const vlastna = maVlastnuPrirazku(p.cena, p) && p.vlastnaPrirazka != null ? p.vlastnaPrirazka : null
-  // marža z predaja pri prirážke (k25 R2); predaj = cenníková cena prirážku nemá
-  const marza = p.rezim === 'list' ? null : textMarze(vlastna ?? p.prirazka)
+  // predaj = cenníková cena (prirážku nemá) – nie pri konfigurátore s cenou z cenníka ako nákupom (k25 R3, fáza C)
+  const predajZoZoznamu = p.rezim === 'list' && !p.cennikAkoNakup
+  // marža z predaja pri prirážke (k25 R2)
+  const marza = predajZoZoznamu ? null : textMarze(vlastna ?? p.prirazka)
   return (
     <div className={cx('rounded-card bg-card px-[18px] py-4 ramik', className)} data-rz="suhrn-ceny">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <p className="text-[13px] font-medium text-ink-2">
             <span data-rz="popis-predaja">
-              {p.rezim === 'list'
+              {predajZoZoznamu
                 ? 'Predaj / MJ = cenníková cena'
                 : vlastna !== null
                   ? `Predaj / MJ – vlastná prirážka ${textPrirazky(vlastna)}`
@@ -151,6 +153,8 @@ export type PoliaCenyProps = {
   rabatDodavatela?: { nazov: string; rabat: Cislo } | null
   /** sadzba DPH a nastavenie firmy (k25 R1) – prepínač „bez DPH / s DPH“; null / chýba = bez prepínača */
   dph?: DphCennika | null
+  /** konfigurátor berie cenu z cenníka dodávateľa ako nákup (k25 R3) – náhľad predaja ako v zákazke */
+  cennikAkoNakup?: boolean
 }
 
 const DPH_VOLBY = [
@@ -163,14 +167,16 @@ const DPH_VOLBY = [
  * rabat, platnosť od, zdroj a náhľad predaja (engine). Pri cene s DPH veta „4,10 € s DPH = 3,33 € bez DPH …“ – uloží sa
  * cena bez DPH.
  */
-export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null, dph = null }: PoliaCenyProps) {
+export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null, fokus = false, predosla, bezZdroja = false, rabatDodavatela = null, dph = null, cennikAkoNakup = false }: PoliaCenyProps) {
   const sadzba = dph?.sadzba ?? null
-  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka, vlastnaPrirazka, sadzba)
+  const nahlad = prirazka === null ? null : nahladCeny(f, prirazka, vlastnaPrirazka, sadzba, cennikAkoNakup)
+  // cenník − rabat je nákup a predaj má prirážku (k25 R3) – veta ako pri nákupe, s nákupom po rabate
+  const akoNakup = cennikAkoNakup && f.druh === 'cennik'
   const sDph = dph ? cenaSDphFormulara(f, sadzba) : null
   const naMj = mj.trim() ? mjL(mj) : 'MJ'
   const zDph = dph && f.sDph ? ' s DPH' : ''
   const zastupny = (x: Cislo | null | undefined) => (x ? cenaMj(x).replace(/\s€$/, '') : '0,00')
-  const marza = nahlad && f.druh === 'nakup' ? textMarze(vlastnaPrirazka ?? prirazka) : null
+  const marza = nahlad && (f.druh === 'nakup' || akoNakup) ? textMarze(vlastnaPrirazka ?? prirazka) : null
   return (
     <>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -241,7 +247,13 @@ export function PoliaCeny({ f, zmen, chyby, mj, prirazka, vlastnaPrirazka = null
       )}
       <p className="mt-2 min-h-5 text-[13px] font-medium text-ink-2" aria-live="polite">
         {nahlad && nahlad.predajMj !== null && prirazka !== null &&
-          (f.druh === 'cennik' ? (
+          (akoNakup ? (
+            <>
+              Predaj bude <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span> – nákup je cenník po rabate{' '}
+              <span className="num">{cenaMj(nahlad.nakupMj)}</span> a prirážka {textPrirazky(prirazka)}
+              {marza ? ` · ${marza}` : ''}.
+            </>
+          ) : f.druh === 'cennik' ? (
             <>
               Predaj <span className="font-semibold text-ink num">{cenaMj(nahlad.predajMj)}</span> = cenníková cena, nákup po rabate{' '}
               <span className="num">{cenaMj(nahlad.nakupMj)}</span>.
@@ -351,6 +363,7 @@ export function NovaCena({ p, dnes, fokus, onUlozena, rabatDodavatela = null, dp
         predosla={{ nakupMj: p.nakupMj, cennikovaCena: p.cena?.cennikovaCena ?? null }}
         rabatDodavatela={rabatDodavatela}
         dph={dph}
+        cennikAkoNakup={p.cennikAkoNakup === true}
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button type="submit" size="md" disabled={pracuje}>

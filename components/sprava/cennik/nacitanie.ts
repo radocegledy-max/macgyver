@@ -57,6 +57,13 @@ export async function nacitajObrazovkuCennika(stav: StavCennika, upravy: boolean
     dnes: dnesnyDatum(),
     sDefiniciou: nastavenia?.ok ? nastavenia.moduly.filter((m) => m.maDefiniciu).map((m) => m.kod) : [],
     dph: dph?.ok ? dph.dph : null,
+    // k25 R3 (fáza C): konfigurátory s cenou z cenníka dodávateľa ako nákupom – náhľad predaja novej položky
+    cennikAkoNakup: [
+      ...new Set([
+        ...(nastavenia?.ok ? nastavenia.moduly.filter((m) => m.cennikAkoNakup).map((m) => m.kod) : []),
+        ...strana.polozky.flatMap((p) => (p.cennikAkoNakup && p.modulKod ? [p.modulKod] : [])),
+      ]),
+    ],
   }
   return {
     ok: true,

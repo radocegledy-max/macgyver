@@ -290,9 +290,10 @@ export function vetaCenySDph(c: { sDph: Cislo; bezDph: Cislo }, sadzba: Cislo): 
 /**
  * Predaj a nákup / MJ z rozpísanej ceny pri prirážke konfigurátora (počíta engine); pri položke s vlastnou prirážkou
  * (`vlastna`) nákup × (1 + vlastná) – nová nákupná cena ju zachová; cena s DPH (k25 R1) sa najprv prepočíta na cenu
- * bez DPH (`sadzba` z Nastavení); neúplná cena → null.
+ * bez DPH (`sadzba` z Nastavení); konfigurátor s cenou z cenníka dodávateľa ako nákupom (`cennikAkoNakup`, k25 R3) ráta
+ * cenník − rabat ako nákup a predaj s prirážkou, ako zákazka; neúplná cena → null.
  */
-export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | null = null, sadzba: Cislo | null = null): PredajCennika | null {
+export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | null = null, sadzba: Cislo | null = null, cennikAkoNakup = false): PredajCennika | null {
   const bezDph = (x: Cislo) => (f.sDph && sadzba !== null ? cenaBezDph(x, sadzba) : x)
   if (f.druh === 'nakup') {
     const n = cisloZTextu(f.nakupMj, 'cena')
@@ -302,7 +303,7 @@ export function nahladCeny(f: FormularCeny, prirazka: Cislo, vlastna: Cislo | nu
   const c = cisloZTextu(f.cennikovaCena, 'cena')
   const r = podielZPercent(f.rabat, 100)
   if (!c.ok || c.hodnota === null || !r.ok) return null
-  return predajCennika({ nakupMj: null, cennikovaCena: bezDph(c.hodnota), rabat: r.hodnota }, prirazka)
+  return predajCennika({ nakupMj: null, cennikovaCena: bezDph(c.hodnota), rabat: r.hodnota }, prirazka, cennikAkoNakup)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
