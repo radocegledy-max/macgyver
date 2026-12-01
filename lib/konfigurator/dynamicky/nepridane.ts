@@ -18,9 +18,14 @@
  *   vynecháva, pridajte ju ťuknutím“). Druh jej štart nedáva (otázka pre zadávateľa). Kolo k22 (B1): iba výber, ktorý ide
  *   do všetkých miestností druhu, aký by ručná miestnosť mohla mať (`druhyRucnejMiestnosti` – izby), nie do kúpeľne,
  *   kuchyne, chodby ani WC; a ráta sa aj počet z návrhu podľa značky („Interiérové dvere · podľa miestností: 6“ bez
- *   Šatníka – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“).
+ *   Šatníka – „Šatník nemá druh miestnosti – v počte Interiérové dvere (6) sa neráta“). Kolo k24 (a-B3, R6): druh sa dá
+ *   nastaviť vo Výmerách – vety sú kratšie („Šatník nemá druh – štart ju vynecháva. Druh nastavíte vo Výmerách“);
+ * - **miestnosti rovnakého druhu** (kolo k24 a-A1, R3) – štart dal vec prvej miestnosti druhu (Kúpeľňa) a ďalšie
+ *   (Kúpeľňa 2) ju nemajú: „Kúpeľňa 2 a WC 2 nedostanú nič – štart dáva veci iba do prvej miestnosti rovnakého druhu“
+ *   (`chybajuceVDruhu` v `druh.ts`; pravidlo „prvá miestnosť kritéria“ ostáva).
  *
- * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová).
+ * Vety skladá `vetyNepridania` (karta štartu pred ťukom aj oznam po ťuku – rovnaké slová; miestnosti rovnakého druhu
+ * v minulom čase po ťuku).
  */
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo } from '@/lib/kalkulacia/format'

@@ -125,6 +125,8 @@ export function SuhrnMiestnosti({ miestnosti, vypocet, className }: { miestnosti
  * Kolo k23 a-B7: nezvyčajne veľký rozmer (dĺžka / šírka nad 15 m, výška nad 5 m – `HRANICE_ROZMERU`) dostane pod
  * riadkom tichú vetu „Dĺžka 148 m – nemysleli ste 1,48 m? · Opraviť“; Opraviť je jedna zmena s Vrátiť (oznam pri
  * spodnej lište), nič neblokuje.
+ * Kolo k24 a-B3 (R6): miestnosť s vlastným názvom (nie zo šablóny) má pod riadkom tichú voľbu „Ako s ňou majú počítať
+ * štarty?“ – druhy zo šablón (`druhyMiestnosti`) a „nijako“, nič predoznačené; voľba = `miestnost.znacky` s Vrátiť.
  */
 export function EditorMiestnosti({ miestnosti, vypocet, sablona, upravy, onZmena, zbalene = false, suhrn = true }: EditorMiestnostiProps) {
   const id = useId()

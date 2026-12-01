@@ -85,16 +85,17 @@ export function popisDlazdice(pocet: number): string | null {
 
 /**
  * Oznam po vypnutí konfigurátora s položkami (bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky). Kolo k24
- * (a-B1): povie, čo sa stalo, a o koľko sa zmenila ponuka bez DPH – „Stavba – práca nepôjde do ponuky ani PDF
- * (-9 346,59 €) · položky ostávajú uložené“ (rozdiel z enginu – `rozdielPonuky`; bez neho bez zátvorky).
+ * (a-B1): povie, čo sa stalo, a o koľko sa zmenila ponuka bez DPH – „Konfigurátor Stavba – práca nepôjde do ponuky ani
+ * PDF (-9 346,59 €) · položky ostávajú uložené“ (rozdiel z enginu – `rozdielPonuky`; bez neho bez zátvorky).
+ * „Konfigurátor“ – sloveso nezávisí od názvu („Okná“, „Dvere“ sú v množnom čísle).
  */
 export function oznamVypnutia(nazov: string, rozdiel: Cislo | null = null): string {
-  return `${nazov} nepôjde do ponuky ani PDF${rozdiel === null ? '' : ` (${rozdielEur(rozdiel)})`} · položky ostávajú uložené`
+  return `Konfigurátor ${nazov} nepôjde do ponuky ani PDF${rozdiel === null ? '' : ` (${rozdielEur(rozdiel)})`} · položky ostávajú uložené`
 }
 
-/** Oznam po zapnutí konfigurátora s položkami (kolo k24, a-B1): „Stavba – práca je znova v ponuke (+9 346,59 €)“. */
+/** Oznam po zapnutí konfigurátora s položkami (kolo k24, a-B1): „Konfigurátor Stavba – práca je znova v ponuke (+9 346,59 €)“. */
 export function oznamZapnutia(nazov: string, rozdiel: Cislo | null = null): string {
-  return `${nazov} je znova v ponuke${rozdiel === null ? '' : ` (${rozdielEur(rozdiel)})`}`
+  return `Konfigurátor ${nazov} je znova v ponuke${rozdiel === null ? '' : ` (${rozdielEur(rozdiel)})`}`
 }
 
 /**

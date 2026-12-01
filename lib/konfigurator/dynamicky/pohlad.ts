@@ -214,7 +214,8 @@ export function oznamPrvejDlazdice(z: Pick<ZakladPohladu, 'definicia' | 'konfig'
 /**
  * Pôvodné položky modulu, ktoré sú tá istá vec ako dlaždica (kolo k24 a-B2): istá zhoda podľa položky cenníka hlavného
  * riadku dlaždice (`katalogyDlazdic` – ako „odober …“ agenta, kolo k20 B6). Počet a pri jednej množstvo, ako ho ukazuje
- * zoznam Pôvodné položky („4,02 m²“ – engine, inak uložené); žiadna = null.
+ * zoznam Pôvodné položky („4,02 m²“ – engine, inak uložené); pôvodná položka bez MJ (staršie zákazky z Excelu) dostane
+ * MJ dlaždice (`mjDlazdice` – tá istá položka cenníka). Žiadna = null.
  */
 export type PovodneDlazdice = { pocet: number; mnozstvo: string | null }
 
@@ -223,13 +224,16 @@ export function povodneDlazdice(
   dlazdica: Id,
   polozky: readonly Pick<Polozka, 'id' | 'konfigKluc' | 'katalogPolozkaId' | 'mj' | 'mnozstvo'>[],
   vm?: Pick<VysledokModulu, 'polozky'>,
+  mjDlazdice = '',
 ): PovodneDlazdice | null {
   const katalogy = new Set(katalogyDlazdic(definicia)[dlazdica] ?? [])
   if (katalogy.size === 0) return null
   const zhody = polozky.filter((p) => p.konfigKluc === null && p.katalogPolozkaId !== null && katalogy.has(p.katalogPolozkaId))
   const prva = zhody[0]
   if (!prva) return null
-  return { pocet: zhody.length, mnozstvo: zhody.length === 1 ? textMnozstvaRiadku(vm?.polozky[prva.id]?.mnozstvo ?? prva.mnozstvo ?? '0', prva.mj) : null }
+  const mj = prva.mj.trim() || mjDlazdice.trim()
+  const q = vm?.polozky[prva.id]?.mnozstvo ?? prva.mnozstvo ?? '0'
+  return { pocet: zhody.length, mnozstvo: zhody.length === 1 ? (mj ? textMnozstvaRiadku(q, mj) : fcislo(q, 0, 3)) : null }
 }
 
 /**
@@ -247,11 +251,11 @@ export function vetaDvakrat(nazov: string, p: PovodneDlazdice): string {
  */
 export function oznamZapnutiaDlazdice(
   z: Pick<ZakladPohladu, 'definicia' | 'konfig' | 'povodne'>,
-  dl: Pick<Dlazdica, 'id' | 'nazov'>,
+  dl: Pick<Dlazdica, 'id' | 'nazov'> & Partial<Pick<Dlazdica, 'mj'>>,
   polozky: readonly Pick<Polozka, 'id' | 'konfigKluc' | 'katalogPolozkaId' | 'mj' | 'mnozstvo'>[],
   vm?: Pick<VysledokModulu, 'polozky'>,
 ): string | null {
-  const p = z.povodne ? povodneDlazdice(z.definicia, dl.id, polozky, vm) : null
+  const p = z.povodne ? povodneDlazdice(z.definicia, dl.id, polozky, vm, dl.mj) : null
   return p ? vetaDvakrat(dl.nazov, p) : oznamPrvejDlazdice(z, dl.nazov)
 }
 

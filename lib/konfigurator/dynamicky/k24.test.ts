@@ -175,6 +175,9 @@ describe('a-B2 – dlaždica s položkou, ktorá už je medzi pôvodnými', () =
     expect(katalogyDlazdic(d02).zrkadlo).toEqual([zrkadlo])
     expect(povodneDlazdice(d02, 'zrkadlo', [povodna])).toEqual({ pocet: 1, mnozstvo: '4,02\u00A0m²' })
     expect(povodneDlazdice(d02, 'zrkadlo', [povodna, { ...povodna, id: 'p2' }])).toEqual({ pocet: 2, mnozstvo: null })
+    // pôvodná položka bez MJ (zákazka z Excelu): MJ dlaždice, bez nej iba číslo
+    expect(povodneDlazdice(d02, 'zrkadlo', [{ ...povodna, mj: '' }], undefined, 'm²')).toEqual({ pocet: 1, mnozstvo: '4,02\u00A0m²' })
+    expect(povodneDlazdice(d02, 'zrkadlo', [{ ...povodna, mj: '' }])).toEqual({ pocet: 1, mnozstvo: '4,02' })
     // generovaný riadok s tou položkou, iná položka a dlaždica bez položky cenníka – nič
     expect(povodneDlazdice(d02, 'zrkadlo', [{ ...povodna, konfigKluc: 'v1:hl' }])).toBeNull()
     expect(povodneDlazdice(d02, 'kurenar', [povodna])).toBeNull()
@@ -187,6 +190,7 @@ describe('a-B2 – dlaždica s položkou, ktorá už je medzi pôvodnými', () =
     const z = { definicia: d02, konfig: prazdnyKonfig02(), povodne: { pocet: 53, suma: '1 000,00 €' } }
     const dl = { id: 'zrkadlo', nazov: 'Zrkadlo Float s opracovaním' }
     expect(t(oznamZapnutiaDlazdice(z, dl, [povodna]))).toBe('Zrkadlo Float s opracovaním už je medzi pôvodnými položkami (4,02 m²) – teraz je v ponuke dvakrát')
+    expect(t(oznamZapnutiaDlazdice(z, { ...dl, mj: 'm²' }, [{ ...povodna, mj: '' }]))).toBe('Zrkadlo Float s opracovaním už je medzi pôvodnými položkami (4,02 m²) – teraz je v ponuke dvakrát')
     // bez zhody: prvá dlaždica v module s pôvodnými (kolo k19) – ďalšia bez oznamu
     expect(oznamZapnutiaDlazdice(z, { id: 'kurenar', nazov: 'Kurenársky materiál' }, [povodna])).toMatch(/^Pridané: Kurenársky materiál\. Pôvodné položky/)
     expect(oznamZapnutiaDlazdice({ ...z, konfig: konfig02({ pur: [vyskyt02('x')] }) }, { id: 'kurenar', nazov: 'Kurenársky materiál' }, [povodna])).toBeNull()
@@ -237,17 +241,17 @@ describe('b-B3 – prázdny konfigurátor berie najnovšiu podobu', () => {
   const prazdna = prazdnyKonfig()
   const plna = { ...prazdnyKonfig(), dlazdice: { malba: { zapnuta: true, vyskyty: [{ id: 'v1', parametre: {}, miestnosti: ['m1'], vlastne: null, kusy: null, rozmer: null, sucasti: {} }] } } }
 
-  it('obsah z dlaždíc: výskyt (aj vypnutej dlaždice) áno; vlastná položka nie – ak jej krok v novej podobe je', () => {
+  it('obsah z dlaždíc = zapnutá dlaždica alebo vlastná dlaždica (to isté pravidlo ako editor – `maObsahZDlazdic`, B3)', () => {
     expect(bezObsahuZDlazdic(prazdna)).toBe(true)
     expect(bezObsahuZDlazdic(plna)).toBe(false)
-    expect(bezObsahuZDlazdic({ ...plna, dlazdice: { malba: { zapnuta: false, vyskyty: plna.dlazdice.malba.vyskyty } } })).toBe(false)
-    expect(bezObsahuZDlazdic({ ...plna, dlazdice: { malba: { zapnuta: true, vyskyty: [] } } })).toBe(true)
+    // zapnutá aj bez výskytu = obsah; vypnutá so zapamätanými výskytmi nie
+    expect(bezObsahuZDlazdic({ ...plna, dlazdice: { malba: { zapnuta: true, vyskyty: [] } } })).toBe(false)
+    expect(bezObsahuZDlazdic({ ...plna, dlazdice: { malba: { zapnuta: false, vyskyty: plna.dlazdice.malba.vyskyty } } })).toBe(true)
+    // vlastná dlaždica = obsah (konfigurátor ostáva na svojej podobe – vlastná položka sa nestratí)
     const krok = def.kroky.at(-1)!.id
-    const vlastna = { ...prazdna, vlastneDlazdice: [{ id: 'x1', krok, nazov: 'Vlastná', mj: 'ks', katalog: null, mnozstvo: 'kusy' as const }], dlazdice: { x1: plna.dlazdice.malba } }
-    expect(bezObsahuZDlazdic(vlastna)).toBe(true)
-    expect(bezObsahuZDlazdic(vlastna, def)).toBe(true)
-    // krok vlastnej položky v novej podobe nie je – ostáva na starej (nestratí sa)
-    expect(bezObsahuZDlazdic(vlastna, nova)).toBe(false)
+    const vlastna = { ...prazdna, vlastneDlazdice: [{ id: 'x1', krok, nazov: 'Vlastná', mj: 'ks', katalog: null, mnozstvo: 'kusy' as const }] }
+    expect(bezObsahuZDlazdic(vlastna)).toBe(false)
+    expect(podobaKonfiguratora(vlastna, STARA, NOVA, true, defs)).toBe(STARA)
   })
 
   it('podoba: prázdny v upraviteľnej verzii = najnovšia; plný, uzamknutý, neznáma najnovšia = pripnutá; bez volieb = zo stránky', () => {

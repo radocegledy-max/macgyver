@@ -123,7 +123,8 @@ test('vypnúť a zapnúť konfigurátor: súčty z enginu, tichý riadok „Vypn
   await expect(p.riadky).toHaveCount(1)
   await expect(p.spoluSDph).toHaveText(suma(bezOkien.dph.sDph))
   await expect(hornaLista(page).locator('[data-rz="zakazka-spolu"]')).toContainText(suma(bezOkien.dph.zaklad))
-  await expect(page.getByRole('status').filter({ hasText: '07 Okná je vypnutý – položky ostávajú uložené.' })).toBeVisible()
+  // kolo k24 a-B1: čo sa stalo a o koľko sa zmenila ponuka (tie isté slová ako krok 1)
+  await expect(page.getByRole('status').filter({ hasText: /Konfigurátor Okná nepôjde do ponuky ani PDF \(-[\d\s,]+€\) · položky ostávajú uložené/ })).toBeVisible()
   // riadok zanikol – focus na riadok „Vypnuté konfigurátory“, kam sa konfigurátor presunul
   const vypnute = p.vypnute.getByRole('button', { name: 'Vypnuté konfigurátory (1)' })
   await expect(vypnute).toBeFocused()

@@ -95,7 +95,8 @@ export function PasMiestnosti({ plochy = true, okna = true }: { plochy?: boolean
           </Button>
         )}
       </div>
-      <div id={`${id}-e`} className={cx('mt-3', zbaleny && 'max-md:hidden')}>
+      {/* zbalený na telefóne: štítky iba pre čítačku (zoznam miestností ostáva v strome prístupnosti) */}
+      <div id={`${id}-e`} className={cx('mt-3', zbaleny && 'max-md:sr-only')}>
         {bez && !otvorene ? (
           plochy ? (
             <p className="text-[13px] text-ink-2" data-rz="bez-miestnosti">

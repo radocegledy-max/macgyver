@@ -304,18 +304,19 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
 
   /**
    * Vypnúť / Zapnúť konfigurátor v ponuke: oznam povie, čo sa stalo, a o koľko sa zmenila ponuka bez DPH (rozdiel z enginu,
-   * tie isté slová ako krok 1 – kolo k24 a-B1); Vrátiť = krok späť, kým je jeho krok posledný.
+   * tie isté slová ako krok 1 – kolo k24 a-B1). Oznam obchodu pri spodku okna (`ohlas` – na telefóne viditeľný aj pod
+   * tabuľkou), Vrátiť = krok späť, kým je jeho krok posledný.
    */
   const zmenVPonuke = (r: RiadokObsahu, vPonuke: boolean) => {
     const pred = obchod.stav().vysledok
     const v = obchod.vykonaj(zmenaVPonuke(r.kod, vPonuke))
     if (!v.ok) return setHlasenie({ druh: 'chyba', text: v.chyba })
-    const krok = obchod.poslednyKrok()
     const rozdiel = rozdielPonuky(pred, obchod.stav().vysledok)
     // tlačidlo „Zapnúť“ zanikne – focus na Upraviť v jeho riadku zoznamu; pri vypnutí riadok zanikne – focus na riadok
     // „Vypnuté konfigurátory“, kam sa konfigurátor presunul
     fokusNa(vPonuke ? `[data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] a, [data-rz="obsah-ponuky"] tr[data-modul="${r.kod}"] button` : '[data-rz="vypnute-z-ponuky"] button')
-    setHlasenie({ druh: 'ok', text: vPonuke ? oznamZapnutia(r.nazov, rozdiel) : oznamVypnutia(r.nazov, rozdiel), akcia: { text: 'Vrátiť', onClick: () => vratKrok(krok) } })
+    setHlasenie(null)
+    obchod.ohlas(vPonuke ? oznamZapnutia(r.nazov, rozdiel) : oznamVypnutia(r.nazov, rozdiel))
   }
 
   /** Vrátiť z hlásenia = krok späť, kým je jeho krok posledný (kolo k18 R4); inak iba skryje hlásenie. */

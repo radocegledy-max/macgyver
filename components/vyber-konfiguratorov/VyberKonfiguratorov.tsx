@@ -66,8 +66,8 @@ const VRATIT = '[data-rz="oznam-listy"] button'
  * Klik na dlaždicu iba vyberá alebo ruší výber – nikam nevedie. Výber = konfigurátor je v zákazke zapnutý: operácia
  * `modul.uprav { zapnuty }` cez obchod rozpočtu (Vrátiť zmenu / Ctrl Z, AuditLog, ukladanie). Zrušenie výberu je
  * okamžité, bez otázky – položky ostanú v zákazke, len nepôjdu do ponuky; pri konfigurátore s položkami to povie
- * oznam nad spodnou lištou („Podlaha nepôjde do ponuky ani PDF (-1 234,00 €) · položky ostávajú uložené“, zapnutie
- * „Podlaha je znova v ponuke (+1 234,00 €)“ – kolo k24 a-B1) s **Vrátiť** (doterajší `RiadokStavu`). Od dvoch vybraných
+ * oznam nad spodnou lištou („Konfigurátor Podlaha nepôjde do ponuky ani PDF (-1 234,00 €) · položky ostávajú uložené“,
+ * zapnutie „Konfigurátor Podlaha je znova v ponuke (+1 234,00 €)“ – kolo k24 a-B1) s **Vrátiť** (doterajší `RiadokStavu`). Od dvoch vybraných
  * je v lište tiché **Zrušiť výber** – vypne všetky jednou dávkou (jedno Vrátiť
  * zmenu) s oznamom „Výber zrušený · položky ostávajú uložené“. Oznam zmizne pri ďalšom prepnutí, alebo keď už nič
  * z neho nie je vypnuté (Vrátiť zmenu, Ctrl Z). Bez výberu je Ďalej neaktívne a stav v lište vysvetľuje prečo.

@@ -150,9 +150,9 @@ test('konfigurátor s položkami: vypnutie hneď, bez otázky; oznam s Vrátiť 
   await expect(podlaha).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(podlaha).toBeFocused()
-  // položky ostali v zákazke – oznam to povie, dlaždica ich počíta ďalej
-  await expect(o.text).toHaveText(/^Konfigurátor Podlaha je vypnutý · 4\spoložky ostávajú uložené$/)
-  await expect(o.oznam.getByRole('status')).toContainText('Konfigurátor Podlaha je vypnutý')
+  // položky ostali v zákazke – oznam to povie aj s rozdielom ponuky (kolo k24 a-B1), dlaždica ich počíta ďalej
+  await expect(o.text).toHaveText(/^Konfigurátor Podlaha nepôjde do ponuky ani PDF \(-[\d\s,]+€\) · položky ostávajú uložené$/)
+  await expect(o.oznam.getByRole('status')).toContainText('Konfigurátor Podlaha nepôjde do ponuky ani PDF')
   await expect(podlaha).toContainText(/4\spoložky/)
   await expect(s.stav).toHaveText(/^Vybrané:\s17\skonfigurátorov$/)
   await cakajNaUlozenie(page)
@@ -167,12 +167,12 @@ test('konfigurátor s položkami: vypnutie hneď, bez otázky; oznam s Vrátiť 
   await cakajNaUlozenie(page)
   expect(await zapnuteModuly(id)).toContain('podlaha')
 
-  // ďalšie prepnutie oznam nahradí; zapnutie ho zavrie
+  // ďalšie prepnutie oznam nahradí; zapnutie konfigurátora s položkami povie, že je znova v ponuke (kolo k24 a-B1)
   await podlaha.click()
   await dlazdica(page, 'Kamenárstvo').click()
-  await expect(o.text).toHaveText(/^Konfigurátor Kamenárstvo je vypnutý · 1\spoložka ostáva uložená$/)
+  await expect(o.text).toHaveText(/^Konfigurátor Kamenárstvo nepôjde do ponuky ani PDF \([+-]?[\d\s,]+€\) · položky ostávajú uložené$/)
   await dlazdica(page, 'Kamenárstvo').click()
-  await expect(o.oznam).toHaveText('')
+  await expect(o.text).toHaveText(/^Konfigurátor Kamenárstvo je znova v ponuke \([+-]?[\d\s,]+€\)$/)
   await expect(podlaha).toHaveAttribute('aria-pressed', 'false')
   await podlaha.click()
 

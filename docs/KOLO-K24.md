@@ -119,6 +119,49 @@ správy.
 
 ## 3. Odchýlky pri stavbe
 
+### Odchýlky pri stavbe – B2
+
+- **a-A1 – druh a čo sa hlási.** Druh miestnosti = rovnaká sada značiek (Kúpeľňa 2 zo šablóny Kúpeľňa). Hlási sa iba vec,
+  ktorú do prvej miestnosti dalo kritérium značky (`{ znacka }`); vec podľa okna, „ktorákoľvek“, návrhu („do každej
+  miestnosti s oknom“) či výberu miestností nie – tie miestnosti rozhodla definícia sama. Kontrola pred odoslaním ráta zo
+  stavu volieb (vec je v prvej miestnosti druhu, ďalšia miestnosť toho druhu ju nemá), nielen zo štartu.
+- **a-A1 – tichý bod.** V Kontrole je to tichý bod s činom (ako prenesenie DPH), nebrzdí „Ponuka je pripravená“ – vec iba
+  v prvej kúpeľni môže byť zámer (R3, otázka pre zadávateľa) a bod by inak nikdy nezmizol.
+- **a-A1 – vety bez skloňovania mien miestností.** Karta pred ťukom „Kúpeľňa 2 a WC 2 nedostanú nič – štart dáva veci iba
+  do prvej miestnosti rovnakého druhu“, oznam po ťuku „… nedostali nič – …“ (jedna miestnosť „Do miestnosti Kúpeľňa 2 sa
+  nepridalo nič – …“ – rod mena nepoznáme). Tlačidlo „Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“ (nie „do Kúpeľne
+  2“). Keď štart miestnosti niečo iné dal (radiátor podľa okna, plochy 09), veta povie „… to, čo Kúpeľňa a WC“ namiesto
+  „nič“. Panel Agent pri štarte frázou povie tú istú vetu, čin „Pridať to isté“ má iba oznam a Kontrola.
+- **a-A1 – oznam s dvoma činmi.** `Hlasenie.dalsia` v `components/ui/RiadokStavu.tsx` (spoločný prvok mimo územia – nové
+  voliteľné pole; bez neho sa oznam nemení).
+- **a-B1 – „Konfigurátor …“.** „Konfigurátor Stavba – práca nepôjde do ponuky ani PDF (-9 346,59 €) · položky ostávajú
+  uložené“ a „Konfigurátor Stavba – práca je znova v ponuke (+9 346,59 €)“ – so slovom „Konfigurátor“, aby sloveso
+  sedelo aj pri Okná, Dvere, Svietidlá (množné číslo); mínus „-“ ako všade (`rozdielEur`). Oznam iba pri konfigurátore
+  s položkami (výber v novej zákazke ostáva bez oznamov). „Zrušiť výber“ bez zmeny. V Ponuke je oznam obchodu pri spodku
+  okna (`ohlas` – pri 390 ho vidno aj pod tabuľkou) a Vrátiť je krok späť.
+- **a-B2.** Text „2 nové bez ceny – Kurenársky materiál, Zrkadlo Float s opracovaním · 46 pôvodných bez ceny“ iba
+  v module s pôvodnými položkami a novými bez ceny, inak ostáva „N položiek bez ceny“; skok „Doplniť“ ostáva na prvú
+  položku s problémom v poradí modulu. Oznam „… teraz je v ponuke dvakrát“ pri dlaždiciach, skupinách 02 a veciach, nie pri
+  kartách volieb (05, 09 – zhoda podľa voľby karty by nebola istá); viac zhôd = „(2 položky)“ namiesto množstva.
+- **a-B3.** Čip druhu = názov šablóny, keď sadu značiek má jediná šablóna („Kúpeľňa“, „Spálňa“), inak značky ľudsky
+  („Izba“); šablóna bez značiek (Chodba, Komora) je „nijako“. „nijako“ si pamätá iba obrazovka (bez značiek = nič
+  zvolené). Ktoré miestnosti by štart s druhom zobral, sa ráta ako v k22 (druhy ručnej miestnosti – izby), inak by sa veta
+  objavila aj pri kúpeľni. „Druh nastavíte vo Výmerách“ raz za vetami (karta, oznam, Dvere, panel Agent); voľba je aj
+  v editore miestností konfigurátora.
+- **a-B4.** „Upraviť“ v zbalenom riadku je to isté tlačidlo ako „Upraviť miestnosti“ (prístupný názov celý) a otvorí editor,
+  nie iba štítky; štítky ostávajú čítačke. Čitateľ má „Ukázať“ (rozbalí štítky).
+- **a-B7.** „Nie pri krátkom názve (≤ 4 znaky) a nie pri slove dlhšom o viac ako 2“ je jedno pravidlo rozdielu dĺžky
+  (najviac 2 znaky) – doslovný zákaz krátkych názvov by pokazil „izby – izba“ a „celého – celý“ (Čo funguje dobre).
+  Veta „Penetrácia je v dlaždici Materiál na stierkovanie – zmeníte ju tam.“ (mená dlaždíc sa neskloňujú – ako „… je
+  v dlaždici … – pridajte ju tam“ v Zvyčajne aj); viac dlaždíc – iba zapnuté, inak všetky; Otvoriť = odkaz na krok.
+- **b-B3.** Obsah z dlaždíc = zapnutá dlaždica alebo vlastná dlaždica (práca, materiál, položka) – **to isté pravidlo ako
+  editor** (`maObsahZDlazdic` v `lib/sprava/definicia/podoba.ts`, B3; šev s koordinátorom), na strane zákazky
+  `bezObsahuZDlazdic` v `lib/konfigurator/dynamicky/podoba.ts` (po zlúčení môže volať tú istú funkciu). Zadanie písalo, že
+  vlastné položky obsah nie sú – konfigurátor s vlastnou položkou tak ostáva na svojej podobe (nič sa nestratí). Strážca
+  dovolí prechod na inú revíziu toho istého modulu, keď je konfigurátor bez obsahu pred zmenou alebo po nej (prvá zmena,
+  „Začať odznova“, jeho Vrátiť). „Začať odznova“ zmaže aj vlastné položky ako doteraz. Skript agenta na serveri berie
+  pripnutú podobu ako doteraz.
+
 ## 4. Nálezy prechodu očami a čo sa opraví
 
 Plné znenie (čo človek vidí, príčina `súbor:riadok`, snímky): `K24/p/NALEZY.md` (a-) a `K24/p2/NALEZY.md` (b-).
