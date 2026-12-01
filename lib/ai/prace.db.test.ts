@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { prihlas, zalozTestovacieho } from '@/lib/auth/testy/pomocky'
 import { COOKIE_AKTIVNEJ, hodnotaVolby } from '@/lib/data/jadro/aktivna'
-import { naplnSpravu } from '@/lib/data/jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, naplnSpravu } from '@/lib/data/jadro/naplnenie-spravy'
 import { nacitajVerziu } from '@/lib/data/jadro/riadky'
 import { SUBOR_VZORU, seedVzorovejZakazky } from '@/lib/data/jadro/seed'
 import { zalozZakazkuZoVzoruDb } from '@/lib/data/jadro/zakazky'
@@ -40,7 +40,7 @@ beforeAll(async () => {
   await vycistiDatabazu()
   await db().execute(sql`insert into nastavenia (id, ai_zapnute) values (1, true) on conflict (id) do update set ai_zapnute = true`)
   await seedVzorovejZakazky(db(), citajSubor(SUBOR_VZORU))
-  await naplnSpravu(db())
+  await naplnSpravu(db(), BEZ_DOPLNENIA)
   const u = await zalozTestovacieho('rozpoctar')
   prihlasenyAko((await prihlas(u.email, u.heslo)).cookie)
   const z = await db().transaction((tx) => zalozZakazkuZoVzoruDb(tx, { nazov: 'Byt s prácami', klient: { meno: 'Peter Tajný', adresa: 'Skrytá 2' } }, u.id))

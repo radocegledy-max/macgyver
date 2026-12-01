@@ -1519,3 +1519,22 @@ Najmenšie úpravy, ktoré si vyžiadal skutočný kód alebo dáta. Podklad pre
 | 10 | §9.1 | jedna vetva v `components/modul/KonfiguratorKontext.tsx`: žiadosť `vyskyt` tabuľkové skladanie ignoruje | nový variant `ZiadostKonfiguratora` by inak neprešiel typecheckom |
 | 11 | §8.3 značky | Obývačka dostala aj značku `obyvacka` (rýchly štart: farebná stena), Kúpeľňa a WC aj `izba` (návrh dverí „podľa miestností“ = 6 ako v ukážke); kódy nových šablón sú z názvu (`obyvacka`, `detska-izba` …) | ukážka hľadá obývačku a izby podľa názvu – v dátach to robia značky |
 | 12 | §4.1 | výstup generátora má aj chyby `neznamaDlazdica`, `neznamyKrok`, `duplicitnyVyskyt`; `VysledokVyskytu` nesie rozpis, cenu s pôvodom, súčasti aj vypnuté (s množstvom) a krátky popis | rozhranie (B1) nič nepočíta samo |
+
+## 12. Kolo k25 – nové polia definície a obsah 01
+
+Pripomienky zadávateľa z 1. 12. 2026 (`docs/KOLO-K25.md`). Nové **voliteľné** polia definície (definícia bez nich dáva
+bajtovo rovnaký výstup, snímky výstupu a zlaté sady sa nezmenili):
+
+- **číselný parameter s rozsahom a návrhmi** (`ParameterCislo.min`, `max`, `navrhy` – R5): v zákazke „Hrúbka [5] cm ·
+  3 – 8 cm“ s čipmi návrhov; mimo rozsahu sa ráta so zadaným číslom, pri poli veta „Hrúbka 10 cm je mimo 3 – 8 cm –
+  overte.“ a bod v Kontrole pred odoslaním aj v paneli Agent (`suvislostiRozsahu`, kľúč `…:mimoRozsahu`) – nič sa
+  neblokuje; editor „Najmenej · Najviac · Predvolená“ a „Návrhy pri poli“;
+- **polia pri každej dlaždici (R8)** – počet na jednotku, rezerva a balenie súčasti, „Iba pri voľbe“, pásma pri veciach
+  sú v editore pod „Ďalšie možnosti“ pri každej dlaždici, kde ich jadro ráta (`docs/KOLO-K25.md`
+  §3 B2); balenie voľby a rezerva výskytu ostávajú iba pri kartách (05 / 09).
+
+**Obsah 01 po doplnení k25** (revízia N + 1 v ostrej, `lib/data/jadro/doplnenie/k25.ts`): krok Murovanie a omietky –
+dlaždice **Poter** (hrúbka 3 – 8 cm, predvolená 5 cm, návrhy) a **Omietka jadrová** (hrúbka v mm), nové voľby murovanej
+priečky YTONG 30 / 37,5 cm a výrobca **Porfix** (hrúbka priečky sa ukáže aj pri ňom); položky cenníka Zhotovenie
+cementového poteru, Jadrová omietka stien, Murovanie do hrúbky 300 / 375 mm s cenou „príklad“ (predaj 10 / 14 / 26 /
+30 €). Materiál k nim ráta 02 (`docs/KONFIGURATOR-MATERIAL.md` §13).

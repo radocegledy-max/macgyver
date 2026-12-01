@@ -65,7 +65,7 @@ export function PoleCisla({ popis, hodnota, onZmen, prazdne = false, jednotka, n
     if (text.trim() === '') return prazdne ? null : 'Doplňte číslo.'
     if (zadane === null) return 'Zadajte číslo, napríklad 1,5.'
     if (d(zadane).isNeg()) return 'Číslo nesmie byť záporné.'
-    if (d(zadane).decimalPlaces() > miest) return `Najviac ${miest} desatinné miesta.`
+    if (d(zadane).decimalPlaces() > miest) return miest === 0 ? 'Zadajte celé číslo.' : `Najviac ${miest} desatinné miesta.`
     if (nula) return vetaNuly(typeof popis === 'string' ? popis : 'Číslo', typeof jednotka === 'string' ? jednotka : undefined)
     return null
   })()

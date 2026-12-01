@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import { describe, expect, it } from 'vitest'
 
-import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, mjMnozne, NB, norm, parseDatum, parseNum, pct, pct2, plural, prirazkaVPoli, tvarBalenia, usd } from './format'
+import { eur, fcislo, fd, fpr, fq, jeTvarDatumu, mjL, mjMnozne, NB, norm, parseDatum, parseNum, pct, pct2, pctKratko, plural, prirazkaVPoli, tvarBalenia, usd } from './format'
 
 /** text s „_“ namiesto pevnej medzery – čitateľnejšie očakávania */
 const s = (text: string) => text.replaceAll('_', NB)
@@ -35,6 +35,10 @@ describe('format – dvojice z docs/analyza/dizajn.md §5.1', () => {
     expect(pct2('0.2143586807')).toBe(s('21,44_%'))
     expect(pct2('0.2148032473')).toBe(s('21,48_%'))
     expect(pct2(null)).toBe('—')
+    // kolo k25: prirážka a marža vedľa seba – 0 až 2 desatinné miesta
+    expect(pctKratko('0.1')).toBe(s('10_%'))
+    expect(pctKratko('0.0909090909')).toBe(s('9,09_%'))
+    expect(pctKratko(null)).toBe('—')
     expect(prirazkaVPoli('0.2')).toBe('20')
     expect(prirazkaVPoli('0.266')).toBe('26,6')
     expect(prirazkaVPoli('0.2143586807')).toBe('21,44')

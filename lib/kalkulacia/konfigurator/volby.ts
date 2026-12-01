@@ -18,9 +18,9 @@
  * s vetou `bezMiesta`, ktorý výskyt z miestností bez miestnosti nevloží.
  */
 import { cislo, d, D } from '../desatinne'
-import type { Miestnost, VypocetMiestnosti } from '../typy'
+import type { Cislo, Miestnost, VypocetMiestnosti } from '../typy'
 import { aktivneDlazdice, jePridana, platiStav } from './generuj'
-import { BEZ_KUSOV, miestoKusu, obsadeneKusmi, parameterPodlaPlochy, rozdelenieNavrhu, rozdelenieZvycajne, skupinyPodlaPlochy, volbaPodlaPlochy } from './kusy'
+import { BEZ_KUSOV, miestoKusu, obsadeneKusmi, parameterPodlaPlochy, rozdelenieNavrhu, rozdelenieZvycajne, skupinyPodlaPlochy, volbaPodlaPlochy, vykonNaM3Modulu } from './kusy'
 import { najcastejsiaVyska } from './miestnosti'
 import { hodnotaParametra, hodnotyVyskytu, predvolenaHodnota, zvolenaVolba } from './podmienky'
 import type { MiestnostKusu } from './kusy'
@@ -106,7 +106,7 @@ export type MoznostiVyskytu = {
 export function novyVyskyt(
   definicia: DefiniciaKonfiguratora,
   dlazdica: Dlazdica,
-  konfig: Pick<KonfigModulu, 'dlazdice'>,
+  konfig: Pick<KonfigModulu, 'dlazdice' | 'vykonNaM3'>,
   miestnosti: readonly Miestnost[],
   vypocet: VypocetMiestnosti,
   moznosti: MoznostiVyskytu,
@@ -138,7 +138,7 @@ export function novyVyskyt(
   if (zdroj.druh === 'kusyVMiestnostiach') {
     const kod = miestoKusu(zdroj.predvolene, miestnosti, moznosti.prvy ? undefined : obsadeneKusmi(konfig, dlazdica.id))
     v.rozmiestnenie = jedenKus(kod)
-    nastavPodlaPlochy(dlazdica, v, kod, miestnosti, vypocet, moznosti.prvy)
+    nastavPodlaPlochy(dlazdica, v, kod, miestnosti, vypocet, moznosti.prvy, vykonNaM3Modulu(definicia, konfig))
   }
   return v
 }
@@ -147,10 +147,18 @@ export function novyVyskyt(
  * Voľba podľa plochy miestnosti (J-N2-2): výskyt veci dostane voľbu pásma miestnosti `kod` (bez rozmeru, „Inde“ = bez
  * zmeny); ďalší výskyt iba keď parameter nemá v `Dlazdica.novyVyskyt`. Mení výskyt na mieste (nový objekt volajúceho).
  */
-export function nastavPodlaPlochy(dl: Pick<Dlazdica, 'parametre' | 'mnozstvo' | 'novyVyskyt'>, v: Vyskyt, kod: string | null, miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti, prvy = true): void {
+export function nastavPodlaPlochy(
+  dl: Pick<Dlazdica, 'parametre' | 'mnozstvo' | 'novyVyskyt'>,
+  v: Vyskyt,
+  kod: string | null,
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+  prvy = true,
+  wNaM3: Cislo | null = null,
+): void {
   const p = parameterPodlaPlochy(dl)
   if (!p || kod === null || (!prvy && Object.hasOwn(dl.novyVyskyt, p.id))) return
-  const volba = volbaPodlaPlochy(p.podlaPlochy as NonNullable<typeof p.podlaPlochy>, miestnosti.find((m) => m.kod === kod), vypocet)
+  const volba = volbaPodlaPlochy(p.podlaPlochy as NonNullable<typeof p.podlaPlochy>, miestnosti.find((m) => m.kod === kod), vypocet, wNaM3)
   if (volba !== null) v.parametre = { ...v.parametre, [p.id]: volba }
 }
 
@@ -491,7 +499,7 @@ export function konfigZRychlehoStartu(
     if (!vyskyt.rozmiestnenie && vs.mnozstvo?.druh === 'pevne') vyskyt.kusy = cislo(d(vs.mnozstvo.hodnota))
     else if (!vyskyt.rozmiestnenie && vs.mnozstvo?.druh === 'navrh' && dl.navrhMnozstva) vyskyt.kusy = String(navrhMnozstva(dl.navrhMnozstva, miestnosti))
     // voľba podľa plochy (J-N2-2): výskyt veci bez zadaného parametra sa rozpadne na výskyty podľa pásiem miestností
-    const vyskyty = vyskyt.rozmiestnenie ? podlaPlochyStartu(dl, vyskyt, vs.parametre, miestnosti, vypocet, noveId) : [vyskyt]
+    const vyskyty = vyskyt.rozmiestnenie ? podlaPlochyStartu(dl, vyskyt, vs.parametre, miestnosti, vypocet, noveId, vykonNaM3Modulu(definicia, konfig)) : [vyskyt]
     if (dl.kartyVolieb) {
       // karta (05): jedna voľba najviac v jednom výskyte – tá istá voľba sa zlúči, miestnosť inej podlahy sa nepresúva
       let karty: readonly Vyskyt[] = stav.vyskyty
@@ -533,11 +541,19 @@ export function konfigZRychlehoStartu(
  * (`skupinyPodlaPlochy`) – prvá skupina ostane vo výskyte, každá ďalšia je nový výskyt s tými istými voľbami a svojou
  * voľbou pásma. Inak výskyt bez zmeny.
  */
-function podlaPlochyStartu(dl: Dlazdica, vyskyt: Vyskyt, zadane: VyskytStartu['parametre'], miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti, noveId: () => string): Vyskyt[] {
+function podlaPlochyStartu(
+  dl: Dlazdica,
+  vyskyt: Vyskyt,
+  zadane: VyskytStartu['parametre'],
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+  noveId: () => string,
+  wNaM3: Cislo | null,
+): Vyskyt[] {
   const r = vyskyt.rozmiestnenie as Rozmiestnenie
   if (parameterPodlaPlochy(dl) === null) return [vyskyt]
   const miesta: [string | null, number][] = [...Object.entries(r.miestnosti).map(([kod, n]): [string | null, number] => [kod, Number(n)]), ...(d(r.inde).gt(0) ? [[null, Number(r.inde)] as [null, number]] : [])]
-  const skupiny = skupinyPodlaPlochy(dl, miesta, miestnosti, vypocet, zadane)
+  const skupiny = skupinyPodlaPlochy(dl, miesta, miestnosti, vypocet, zadane, wNaM3)
   return skupiny.map((g, i) => ({
     ...vyskyt,
     id: i === 0 ? vyskyt.id : noveId(),

@@ -36,6 +36,7 @@ import {
   parameterPodlaPlochy,
   plochyPreKartu,
   skupinyPodlaPlochy,
+  vykonNaM3Modulu,
   zdrojPlochVolieb,
   startDoplnenia,
   obsadeneMiestnosti,
@@ -228,6 +229,18 @@ export function najdiVyskyt(konfig: Pick<KonfigModulu, 'dlazdice'>, vyskyt: stri
     if (v) return { dlazdica: id, vyskyt: v }
   }
   return null
+}
+
+/**
+ * Potrebný výkon na m³ pre celý konfigurátor (kolo k25, R7 – pole a čipy „novostavba 25“): kladné číslo do volieb,
+ * null = späť na predvolené z definície (pole zanikne). Typ už pridaných radiátorov sa nemení – veta pri radiátore
+ * ponúkne „Zmeniť na …“.
+ */
+export function nastavVykonNaM3(konfig: KonfigModulu, hodnota: Cislo | null): KonfigModulu {
+  if (hodnota !== null) return { ...konfig, vykonNaM3: hodnota }
+  const bez = { ...konfig }
+  delete bez.vykonNaM3
+  return bez
 }
 
 /** Voľba parametra (rádio, prepínač „aj stropy“, číslo, text, farba). */
@@ -1026,7 +1039,7 @@ function rozmiestniPodlaPasiem(k: KontextKusov & Pick<KontextAkcie, 'vypocet' | 
   const id = dl.id
   const vlastna = typeof v0.parametre[parameter] === 'string' ? (v0.parametre[parameter] as Id) : (predvolenaHodnota(dl.parametre.find((p) => p.id === parameter) as Dlazdica['parametre'][number]) as Id)
   let novy = konfig
-  for (const g of skupinyPodlaPlochy(dl, zvysok.map(([kod, n]) => [kod, Number(n)]), k.miestnosti, k.vypocet)) {
+  for (const g of skupinyPodlaPlochy(dl, zvysok.map(([kod, n]) => [kod, Number(n)]), k.miestnosti, k.vypocet, {}, vykonNaM3Modulu(k.definicia, konfig))) {
     const volba = g.volby[parameter] ?? vlastna
     const stav = novy.dlazdice[id] as KonfigModulu['dlazdice'][string]
     const ostatne = (v: Vyskyt) => Object.entries({ ...v0.parametre, [parameter]: volba }).every(([pid, h]) => v.parametre[pid] === h)
@@ -1107,7 +1120,7 @@ export function pridajKusy(k: KontextAkcie, konfig: KonfigModulu, id: Id, vstup:
   const volby = vstup.volby ?? {}
   const plocha = parameterPodlaPlochy(dl)
   if (plocha === null || Object.hasOwn(volby, plocha.id)) return pridajKusySkupiny(k, konfig, dl, volby, miesta, n)
-  const skupiny = skupinyPodlaPlochy(dl, miesta ?? [[miestoKusu(dl.mnozstvo.predvolene, k.miestnosti), n]], k.miestnosti, k.vypocet, volby)
+  const skupiny = skupinyPodlaPlochy(dl, miesta ?? [[miestoKusu(dl.mnozstvo.predvolene, k.miestnosti), n]], k.miestnosti, k.vypocet, volby, vykonNaM3Modulu(k.definicia, konfig))
   let novy = konfig
   const vysledky: Extract<VysledokKusov, { ok: true }>[] = []
   for (const [i, g] of skupiny.entries()) {
@@ -1162,7 +1175,7 @@ function pridajKusySkupiny(k: KontextAkcie, konfig: KonfigModulu, dl: Dlazdica, 
 export function zmenPodlaPlochy(k: Pick<KontextAkcie, 'definicia' | 'miestnosti' | 'vypocet'>, konfig: KonfigModulu, id: Id, vyskyt: string): KonfigModulu {
   const dl = najdiDlazdicu(k.definicia, id)
   const v = konfig.dlazdice[id]?.vyskyty.find((x) => x.id === vyskyt)
-  const navrh = dl && v ? navrhPodlaPlochy(dl, v, k.miestnosti, k.vypocet) : null
+  const navrh = dl && v ? navrhPodlaPlochy(dl, v, k.miestnosti, k.vypocet, vykonNaM3Modulu(k.definicia, konfig)) : null
   return navrh === null ? konfig : zvolParameter(konfig, id, vyskyt, navrh.parameter, navrh.volba)
 }
 
@@ -1206,7 +1219,7 @@ export function nastavKusyVMiestnosti(k: KontextAkcie, konfig: KonfigModulu, id:
     const v = prazdnyVyskyt(k, dl, konfig, true)
     const vysledny: Vyskyt = { ...v, rozmiestnenie: nastavMiesto(v.rozmiestnenie as Rozmiestnenie, kod, pocet) }
     // voľba podľa plochy miestnosti nového výskytu (J-N2-2)
-    nastavPodlaPlochy(dl, vysledny, kod, k.miestnosti, k.vypocet)
+    nastavPodlaPlochy(dl, vysledny, kod, k.miestnosti, k.vypocet, true, vykonNaM3Modulu(k.definicia, konfig))
     return { konfig: sDlazdicou(konfig, id, { zapnuta: true, vyskyty: [vysledny] }), vyskyt: vysledny.id, odobrate: null }
   }
   const z = sRozmiestnenim(existujuci, k.miestnosti)
@@ -1262,7 +1275,7 @@ export function vyplnZvycajne(k: KontextAkcie, konfig: KonfigModulu, krok: Id, k
     for (const [kod, n] of rozdelenie) r = pripocitajKusy(r, kod, Number(n))
     const v: Vyskyt = { ...prvy, rozmiestnenie: r }
     // nový výskyt: voľba podľa plochy prvej miestnosti (J-N2-2)
-    if (!zapnuta) nastavPodlaPlochy(dl, v, (rozdelenie[0] as [string, Cislo])[0], k.miestnosti, k.vypocet)
+    if (!zapnuta) nastavPodlaPlochy(dl, v, (rozdelenie[0] as [string, Cislo])[0], k.miestnosti, k.vypocet, true, vykonNaM3Modulu(k.definicia, novy))
     novy = zapnuta ? zmenVyskyt(novy, dl.id, v.id, () => v) : sDlazdicou(novy, dl.id, { zapnuta: true, vyskyty: [v] })
     pridane.push({ dlazdica: dl.id, vyskyt: v.id, kusy: cislo(rozdelenie.reduce((s, [, n]) => s.plus(d(n)), d('0'))) })
   }

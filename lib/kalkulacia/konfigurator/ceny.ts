@@ -17,6 +17,10 @@
  *   `SnimkaCeny.predaj` (položka s vlastnou cenou) ide riadok ako `own` – nákup ako inak, prirážka = predaj ÷ nákup − 1
  *   na 10 desatinných miest (stĺpec `vlastna_prirazka`), predaj / MJ v engine = predaj cenníka (± 1e-10).
  *
+ * - cenník ako nákup (kolo k25, R3): pri `cennikAkoNakup` definície ide položka s cenníkovou cenou ako `inherit` s nákupom
+ *   r4(cenník × (1 − rabat)) – „naša cena“; predaj = nákup × (1 + prirážka modulu). Cenníková cena a rabat ostanú iba
+ *   v snímke (zobrazenie `cenaZCennika`). Bez poľa režim `list` ako doteraz.
+ *
  * Generátor nečíta cenník živý, iba snímku `konfig.ceny`.
  */
 import type { Desatinne } from '../desatinne'
@@ -131,6 +135,26 @@ export function katalogCeny(c: Cena, hodnoty: HodnotyVyskytu): Uuid | null {
   return null
 }
 
+/**
+ * Ako definícia ráta cenu položky cenníka: predaj z cenníka (`predajZCennika`) a cenník ako nákup (`cennikAkoNakup`,
+ * kolo k25). `boolean` = iba `predajZCennika` (staršie volania – Správa); objekt býva celá definícia.
+ */
+export type RezimCenyDefinicie = boolean | Pick<DefiniciaKonfiguratora, 'predajZCennika' | 'cennikAkoNakup'>
+
+/** Naša cena z cenníka dodávateľa: r4(cenník × (1 − rabat)) – nákup pri `cennikAkoNakup` (kolo k25, R3). */
+export function nasaCena(cennikovaCena: Cislo, rabat: Cislo | null): Cislo {
+  return cislo(r4(d(cennikovaCena).times(JEDNA.minus(d(rabat ?? '0')))))
+}
+
+/**
+ * Cena z cenníka dodávateľa pri riadku s `cennikAkoNakup` (zobrazenie „cenník 4,10 € · rabat 10 % → naša 3,69 €“):
+ * cenníková cena a rabat zo snímky a naša cena; položka bez cenníkovej ceny, prepis alebo definícia bez poľa = null.
+ */
+export function cenaZCennika(s: SnimkaCeny | undefined, prepis: PrepisCeny | null, rezim: RezimCenyDefinicie): { cennik: Cislo; rabat: Cislo; nasa: Cislo } | null {
+  if (typeof rezim === 'boolean' || rezim.cennikAkoNakup !== true || prepis !== null || s?.cennikovaCena == null) return null
+  return { cennik: s.cennikovaCena, rabat: s.rabat ?? '0', nasa: nasaCena(s.cennikovaCena, s.rabat) }
+}
+
 /** Polia ceny generovaného riadku. */
 export type PoliaCeny = {
   rezim: RezimGenerovaneho
@@ -144,9 +168,11 @@ export type PoliaCeny = {
 
 /**
  * Polia ceny riadku z prepisu alebo snímky cenníka, vynásobené koeficientom príplatkov. `predajZCennika` (voľba
- * definície) = položka s vlastnou cenou (`SnimkaCeny.predaj`) ide ako `own` s jej prirážkou (§3.3).
+ * definície) = položka s vlastnou cenou (`SnimkaCeny.predaj`) ide ako `own` s jej prirážkou (§3.3); `cennikAkoNakup`
+ * (kolo k25) = položka s cenníkovou cenou ide ako `inherit` s nákupom = naša cena.
  */
-export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne, predajZCennika = false): PoliaCeny {
+export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfig: Pick<KonfigModulu, 'ceny'>, koeficient: Desatinne, rezim: RezimCenyDefinicie = false): PoliaCeny {
+  const predajZCennika = typeof rezim === 'boolean' ? rezim : rezim.predajZCennika === true
   const snimka = katalog === null ? undefined : konfig.ceny[katalog]
   const krat = (x: Desatinne | null) => (x === null ? null : cislo(r4(x.times(koeficient))))
   if (prepis) {
@@ -156,6 +182,8 @@ export function poliaCeny(katalog: Uuid | null, prepis: PrepisCeny | null, konfi
   if (predajZCennika && snimka?.predaj !== undefined && snimka.cennikovaCena === null && snimka.nakupMj !== null && d(snimka.nakupMj).gt(0)) {
     return { rezim: 'own', nakupMj: krat(d(snimka.nakupMj)), pevnaCena: null, cennikovaCena: null, rabat: null, vlastnaPrirazka: prirazkaZPredaja(snimka.predaj, snimka.nakupMj) }
   }
+  const zCennika = cenaZCennika(snimka, null, rezim)
+  if (zCennika) return { rezim: 'inherit', nakupMj: krat(d(zCennika.nasa)), pevnaCena: null, cennikovaCena: null, rabat: null }
   if (snimka?.cennikovaCena != null) {
     return {
       rezim: 'list',

@@ -134,7 +134,7 @@ export type DataDefinicieSpravy = {
 export type VysledokUlozeniaDefinicie = {
   definiciaId: Uuid
   revizia: number
-  /** vznikla nová revízia (pôvodnú používala zákazka) */
+  /** vznikla nová revízia (pôvodnú používala zákazka, pri doplnení k25 aj staršia revízia – `zachovatStarsiuReviziu`) */
   novaRevizia: boolean
   /** počet zmenených častí (0 = nič sa nezmenilo) */
   zmeny: number
@@ -305,9 +305,13 @@ export function castiDefinicie(def: DefiniciaKonfiguratora | null): Map<string, 
     ...(def.udajeDoRiadku === true ? { udajeDoRiadku: true } : {}),
     // k17 (J-N6-5): súčty v MJ – iba keď sú (časť 01 – 05 má tvar ako doteraz)
     ...(def.sucetMnozstva ? { sucetMnozstva: def.sucetMnozstva } : {}),
+    // k25 (R3): cena z cenníka dodávateľa ako nákup – iba keď je (bez nej by sa samotná voľba neuložila)
+    ...(def.cennikAkoNakup === true ? { cennikAkoNakup: true } : {}),
   })
   // k17 (J-N3-2): zhody počtov s iným konfigurátorom – vlastná časť, iba keď sú
   if (def.zhodyPoctov) m.set('zhodyPoctov', def.zhodyPoctov)
+  // k25 (R7): potrebný výkon na m³ – vlastná časť, iba keď je
+  if (def.vykonNaM3) m.set('vykonNaM3', def.vykonNaM3)
   m.set('poradie', { kroky: def.kroky.map((k) => k.id), rychleStarty: def.rychleStarty.map((r) => r.id) })
   for (const k of def.kroky) {
     m.set(`krok:${k.id}`, { ...k, dlazdice: k.dlazdice.map((d) => d.id), detaily: k.detaily ? { ...k.detaily, dlazdice: k.detaily.dlazdice.map((d) => d.id) } : null })
@@ -439,6 +443,7 @@ async function zapisDefiniciuDb(
   aktivna: { id: Uuid; revizia: number; definicia: DefiniciaKonfiguratora } | null,
   def: DefiniciaKonfiguratora,
   k: KontextZapisu,
+  moznosti: MoznostiUlozeniaDefinicie = {},
 ): Promise<Omit<VysledokUlozeniaDefinicie, 'varovania'>> {
   const zmeny = zmeneneCasti(aktivna?.definicia ?? null, def)
   const mena = async (r: { zmenene: Date; zmenilId: string | null }) => zmenene(r, await menaPouzivatelov(tx, [r.zmenilId]))
@@ -447,7 +452,10 @@ async function zapisDefiniciuDb(
     return { definiciaId: aktivna.id, revizia: aktivna.revizia, novaRevizia: false, zmeny: 0, verziaRiadku: n.verziaRiadku, zmenene: await mena(r!), definicia: aktivna.definicia }
   }
   const audit: ZaznamAuditu[] = []
-  const pouzita = aktivna !== null && (await tx.select({ id: modul.id }).from(modul).where(eq(modul.definiciaId, aktivna.id)).limit(1)).length > 0
+  const pouzita =
+    aktivna !== null &&
+    ((await tx.select({ id: modul.id }).from(modul).where(eq(modul.definiciaId, aktivna.id)).limit(1)).length > 0 ||
+      (moznosti.zachovatStarsiuReviziu === true && (await starsiaAkoTransakcia(tx, aktivna.id))))
   let id: Uuid
   let revizia: number
   if (aktivna && !pouzita) {
@@ -476,18 +484,44 @@ async function zapisDefiniciuDb(
   return { definiciaId: id, revizia, novaRevizia: id !== aktivna?.id, zmeny: zmeny.length, verziaRiadku: u!.verziaRiadku, zmenene: await mena(r!), definicia: def }
 }
 
+/** Revízia vznikla pred touto transakciou (`now()` = začiatok transakcie; revízia z tej istej transakcie má `vytvorene = now()`). */
+async function starsiaAkoTransakcia(tx: DbAleboTransakcia, id: Uuid): Promise<boolean> {
+  const [r] = await tx
+    .select({ starsia: sql<boolean>`${konfiguratorDefinicia.vytvorene} < now()` })
+    .from(konfiguratorDefinicia)
+    .where(eq(konfiguratorDefinicia.id, id))
+  return r?.starsia === true
+}
+
+export type MoznostiUlozeniaDefinicie = {
+  /**
+   * Doplnenie pri nasadení (kolo k25, generálka nad kópiou ostrej): revíziu, ktorá vznikla pred touto transakciou,
+   * nezmení ani vtedy, keď ju nepoužíva žiadna zákazka – založí novú. Návrat na staršie vydanie tak vráti aktívnu
+   * revíziu na podobu spred doplnenia bez obnovy databázy (`scripts/db/navrat-k25.sql`). Revízia z tej istej
+   * transakcie (nová inštalácia: naplnenie a doplnenie naraz) sa upraví na mieste ako doteraz.
+   */
+  zachovatStarsiuReviziu?: boolean
+}
+
 /**
  * Uloží definíciu konfigurátora z editora Správy (overenie aj v DB, zamykanie podľa verzie riadku nastavenia,
  * copy-on-write revízií, audit). `ocakavanaVerzia` = verzia riadku nastavenia, ktorú Admin videl.
  */
-export async function ulozDefiniciuDb(tx: DbAleboTransakcia, kod: string, dokument: unknown, k: KontextZapisu, ocakavanaVerzia?: number): Promise<VysledokUlozeniaDefinicie> {
+export async function ulozDefiniciuDb(
+  tx: DbAleboTransakcia,
+  kod: string,
+  dokument: unknown,
+  k: KontextZapisu,
+  ocakavanaVerzia?: number,
+  moznosti: MoznostiUlozeniaDefinicie = {},
+): Promise<VysledokUlozeniaDefinicie> {
   const modulInfo = MODULY.find((m) => m.kod === kod)
   if (!modulInfo) throw new ChybaDat('neexistuje', 'Konfigurátor neexistuje.')
   const n = await zamkniNastavenie(tx, kod, k.ktoId)
   await overVerziu(tx, n, ocakavanaVerzia, `Konfigurátor „${modulInfo.nazov}“`)
   const aktivna = await zamknutaRevizia(tx, n.definiciaId)
   const { definicia, varovania } = await overNaServeri(tx, kod, dokument, aktivna?.definicia ?? null)
-  return { ...(await zapisDefiniciuDb(tx, kod, n, aktivna, definicia, k)), varovania }
+  return { ...(await zapisDefiniciuDb(tx, kod, n, aktivna, definicia, k, moznosti)), varovania }
 }
 
 /**

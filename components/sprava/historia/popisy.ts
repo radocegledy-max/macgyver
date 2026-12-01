@@ -218,12 +218,24 @@ export function popisOperacie(z: Pick<ZaznamHistorie, 'operacia' | 'entita' | 'p
     if (z.pole === 'nazov') return 'Premenovaná zákazka'
   }
   if (z.operacia === 'seed' || z.operacia === 'sprava.naplnenie') return OPERACIE[z.operacia] as string
+  // doplnenie obsahu z pripomienok zadávateľa pri naplnení Správy (kolo k25, lib/data/jadro/doplnenie) – čo pribudlo
+  if (z.operacia === 'sprava.doplnenie') return `Doplnenie podľa pripomienok (k25) – ${coDoplnilo(z)}`
   const znama = z.operacia ? OPERACIE[z.operacia] : undefined
   if (znama) return znama
   const entita = ENTITY[z.entita] ?? z.entita
   if (z.pole === null && z.stara === null) return `Založené – ${entita}`
   if (z.pole === null && z.nova === null) return `Zmazané – ${entita}`
   return `Zmena – ${entita}`
+}
+
+/** Čo doplnenie k25 zapísalo: dlaždice a voľby, novú položku cenníka, jej cenu alebo MJ. */
+function coDoplnilo(z: Pick<ZaznamHistorie, 'entita' | 'pole'>): string {
+  // nová revízia definície a ukazovateľ aktívnej revízie konfigurátora
+  if (z.entita === 'konfigurator_definicia' || z.entita === 'nastavenie_modulu') return 'dlaždice a voľby'
+  if (z.entita === 'katalog_polozka' && z.pole === null) return 'nová položka cenníka'
+  if (z.entita === 'katalog_polozka' && z.pole === 'cena') return 'cena v cenníku'
+  if (z.entita === 'katalog_polozka' && z.pole === 'mj') return 'MJ položky cenníka'
+  return ENTITY[z.entita] ?? z.entita
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -294,6 +306,7 @@ const POLIA_SPRAVY: Record<string, string> = {
   predvolenyTermin: 'Predvolený termín',
   predvolenePlatby: 'Predvolené splátky',
   staraCenaMesiacov: 'Upozornenie na starú cenu',
+  zadanieCienSDph: 'Cenníkové ceny dodávateľov zadávam',
   predvolenyRabat: 'Predvolený rabat',
   polozky: 'Položky zostavy',
   // šablóna miestností a miestnosti zákazky (docs/KONFIGURATOR-DYNAMICKY.md §2.2)
@@ -328,6 +341,8 @@ const CASTI_DEFINICIE: Record<string, string> = {
   poradie: 'Poradie krokov a rýchlych štartov',
   // box „Ceny a riadky v zákazke“ (prepis podľa položky, zlučovanie riadkov, predaj podľa cenníka)
   volby: 'Ceny a riadky v zákazke',
+  // kolo k25 (R7)
+  vykonNaM3: 'Potrebný výkon na m³',
 }
 
 /** Voľby definície v boxe „Ceny a riadky v zákazke“ – ľudský názov zapnutej voľby (ako v Správe). */
@@ -338,6 +353,8 @@ const VOLBY_DEFINICIE: Record<string, string> = {
   // 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11)
   rozpocetPoSekciach: 'rozpočet naživo po sekciách cenníka',
   udajeDoRiadku: 'údaje výrobku do ponuky',
+  // kolo k25 (R3) – box „Cena z cenníka dodávateľa“
+  cennikAkoNakup: 'cenník − rabat je nákup a pridám prirážku',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -368,7 +385,10 @@ const skrat = (t: string) => (t.length > NAJVIAC_ZNAKOV ? `${t.slice(0, NAJVIAC_
 const jeCislo = (x: unknown): x is string => typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x)
 const cena = (x: unknown) => (jeCislo(x) ? `${fpr(x)} €` : null)
 
-/** Cena položky cenníka v histórii: „cenník 20,00 €, rabat 10,0 % · od 1. 12. 2026“. */
+/**
+ * Cena položky cenníka v histórii: „cenník 20,00 €, rabat 10,0 % · od 1. 12. 2026“; cena zadaná s DPH (kolo k25 R1)
+ * aj s tým, čo admin napísal: „cenník 3,3333 € · zadané 4,10 € s DPH · od …“.
+ */
 function textCeny(c: Record<string, unknown>): string {
   const casti: string[] = []
   const cennik = cena(c.cennikovaCena)
@@ -376,8 +396,10 @@ function textCeny(c: Record<string, unknown>): string {
   const nakup = cena(c.nakupMj)
   if (nakup && !cennik) casti.push(`nákup ${nakup}`)
   if (casti.length === 0) casti.push('bez ceny')
+  const sDph = c.sDph && typeof c.sDph === 'object' ? (c.sDph as Record<string, unknown>) : null
+  const zadana = sDph ? cena(cennik ? sDph.cennikovaCena : sDph.nakupMj) : null
   const od = typeof c.platnostOd === 'string' ? fd(c.platnostOd) : ''
-  return od ? `${casti.join(', ')} · od ${od}` : casti.join(', ')
+  return [casti.join(', '), zadana ? `zadané ${zadana} s DPH` : null, od ? `od ${od}` : null].filter(Boolean).join(' · ')
 }
 
 /** Obrázok položky cenníka v histórii (AuditLog má iba súhrn bez dát): „obrázok WebP 1 200 × 800 px, 184 kB“. */
@@ -393,6 +415,7 @@ export function hodnotaHistorie(entita: string, pole: string | null, x: unknown,
   if (pole === 'predponaCisla' && x === '') return 'bez predpony'
   if (x === null || x === undefined || x === '') return '—'
   if (pole === null) return typeof x === 'object' ? (predmetZObjektu(x) ?? 'záznam') : skrat(String(x))
+  if (pole === 'zadanieCienSDph' && typeof x === 'boolean') return x ? 's DPH' : 'bez DPH'
   if (typeof x === 'boolean') return x ? 'áno' : 'nie'
   if (pole === 'cena' && typeof x === 'object' && !Array.isArray(x)) return textCeny(x as Record<string, unknown>)
   if (pole === 'udaje' && typeof x === 'object' && !Array.isArray(x)) {
@@ -501,6 +524,11 @@ function textCastiDefinicie(pole: string, x: unknown): string {
     const zapnute = Object.keys(VOLBY_DEFINICIE).filter((k) => o[k] === true)
     return zapnute.length ? zapnute.map((k) => VOLBY_DEFINICIE[k]).join(' · ') : 'nič zapnuté'
   }
+  // kolo k25 (R7): „40 W na m³ · novostavba 25 · zateplený 35“
+  if (pole === 'vykonNaM3' && typeof o.predvolene === 'string') {
+    const navrhy = Array.isArray(o.navrhy) ? (o.navrhy as { hodnota?: unknown; popis?: unknown }[]).map((n) => `${String(n.popis)} ${String(n.hodnota).replace('.', ',')}`) : []
+    return skrat([`${o.predvolene.replace('.', ',')} W na m³`, ...navrhy].join(' · '))
+  }
   return 'zmenené'
 }
 
@@ -545,6 +573,9 @@ const POLIA_DEFINICIE: Record<string, string> = {
   navrhyMiestnosti: 'návrhy „Naraz:“',
   prepojenie: 'návrh z iného konfigurátora',
   poznamky: 'vety v bloku',
+  // kolo k25 (R7) – potrebný výkon na m³
+  predvolene: 'predvolený výkon',
+  navrhy: 'návrhy pri poli',
   ...VOLBY_DEFINICIE,
 }
 

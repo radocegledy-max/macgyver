@@ -64,6 +64,11 @@ náhľad). Čitateľ vidí Konfigurátor iba na čítanie.
   údaje, dodávateľ a cena z **aktuálnej ceny cenníka** (posledná `katalog_cena` s `platnost_od` ≤ dnes) – má
   `cennikova_cena` → režim `list` s rabatom; inak `nakup_mj` → režim `inherit`; nemá cenu → položka „bez ceny“.
   `katalog_polozka_id` sa zapíše do položky (stĺpec existuje).
+- **Cena z cenníka dodávateľa ako nákup (kolo k25 R3):** riadok z dlaždíc konfigurátora, ktorého definícia má
+  `cennikAkoNakup: true` (po doplnení k25 02 Stavba – materiál), ide v režime `inherit` s nákupom = cenník × (1 − rabat)
+  (na 4 miesta) a predaj = nákup × (1 + prirážka); cenníková cena a rabat ostanú iba v snímke ceny na zobrazenie
+  („cenník 3,3333 € · rabat 10 % → naša 3,00 € · predaj 3,30 € (+ 10 %)“ pri „Zobraziť náklad a zisk“). Bez poľa
+  ostáva režim `list` (predaj = cenníková cena, zisk = rabat). Vlastná položka z cenníka sa riadi pravidlom vyššie.
 - Množstvo: predvolené z cenníka (`predvolene_mnozstvo`, inak 1); ak má položka cenníka `predvolena_vazba` a zákazka
   takú výmeru má, naviaže sa.
 - Všetko je operácia z `lib/operacie` (Späť funguje, AuditLog, kontrola verzií). Peniaze počíta `lib/kalkulacia`.
@@ -100,6 +105,16 @@ vyexportovať, upraviť a naimportovať späť. Implementácia a podrobnosti: `l
   **Predvolené množstvo**, **Väzba na výmeru** (kód výmery, napr. `steny`), **Interná poznámka**, **Aktívna**
   (áno / nie). Export pridáva stĺpce iba na čítanie (Predaj / MJ, Prirážka modulu %, Použitá v zákazkách) – import
   ich preskočí; iné neznáme stĺpce náhľad vypíše ako ignorované.
+- **Ceny s DPH (kolo k25 R1):** cenník ostáva **bez DPH**. Voľba **„Ceny v súbore sú s DPH“** (pred výberom súboru aj
+  v náhľade; predvolená podľa Správa → Ceny a prirážky „Cenníkové ceny dodávateľov zadávam: bez / s DPH“) prepočíta nákup
+  aj cenníkovú cenu sadzbou z Nastavení (÷ 1,23, na 4 desatinné miesta) a náhľad ukáže obe ceny („2 riadky majú ceny
+  s DPH – uložia sa bez DPH (÷ 1,23): Estrich: 4,10 € s DPH = 3,33 € bez DPH; …“). Stĺpec **„S DPH“** (áno / nie, aj
+  „s DPH“ / „bez DPH“; aliasy „Cena je s DPH“, „Ceny sú s DPH“) má prednosť pred voľbou, prázdna bunka = voľba, iná
+  hodnota = chybný riadok. Prepnutie voľby v náhľade náhľad prepočíta; použitie pošle tú istú voľbu (iná = konflikt
+  odtlačku, treba nový náhľad). Export stĺpec „S DPH“ nemá (cenník je bez DPH) a súbor v tvare exportu (stĺpce iba
+  z exportu, napr. „Predaj / MJ“) bez stĺpca „S DPH“ sa ani pri voľbe s DPH neprepočíta – poistka proti dvojitému
+  prepočtu, náhľad to povie. Predaj v náhľade pri konfigurátore s cenou z cenníka ako nákupom (`cennikAkoNakup`, po
+  doplnení k25 02 Stavba – materiál) je (cenník − rabat) × (1 + prirážka), ako v zákazke.
 - **Párovanie** s cenníkom: **kód**, inak **názov + konfigurátor** (bez ohľadu na veľkosť písmen; pri viacerých
   zhodách aj MJ). Riadok bez zhody je **nová** položka (potrebuje konfigurátor).
 - Stĺpec, ktorý v súbore **je**, je záväzný – prázdna bunka textu vymaže hodnotu; prázdny kód, konfigurátor a ceny

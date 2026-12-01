@@ -1181,6 +1181,12 @@ function castiOdobratia(
     const vsetky = s.length > 1 && SLOVA_VSETKY.has(s[0] as string)
     const c = vsetky ? s.slice(1).join(' ') : c0
     let z = zhodaCastiUpravy(c, dlazdice)
+    // odoberá sa iba to, čo v rozpočte je: keď najsilnejšia zhoda v rozpočte nie je, rozhodne zhoda medzi zapnutými
+    // („odober omietku“ = Stará omietka v zákazke, nie Omietka jadrová z doplnenia k25, ktorá tam nie je – fáza C k25)
+    if (z.ids.length > 0 && !z.ids.some((id) => dlazdice.find((d) => d.id === id)?.zapnuta)) {
+      const zapnute = zhodaCastiUpravy(c, dlazdice.filter((d) => d.zapnuta))
+      if (zapnute.ids.length > 0) z = zapnute
+    }
     let pocet: number | null = null
     if (z.ids.length === 0) {
       const p = pocetCasti(c)

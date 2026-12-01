@@ -4,6 +4,7 @@
  */
 import type { Cislo } from '@/lib/kalkulacia'
 import { vypocitajPolozku } from '@/lib/kalkulacia'
+import { nasaCena } from '@/lib/kalkulacia/konfigurator/ceny'
 import { cislo, d, D } from '@/lib/kalkulacia/desatinne'
 import { novaPolozka } from '@/lib/operacie'
 import type { CenaCennika, RezimCennika, ZakladCeny } from './typy'
@@ -85,9 +86,18 @@ export type PredajCennika = {
   prirazka: Cislo | null
 }
 
-/** Predaj a nákup / MJ položky cenníka pri prirážke modulu – výpočet robí engine (`vypocitajPolozku`). */
-export function predajCennika(cena: ZakladCeny | null, prirazkaModulu: Cislo): PredajCennika {
-  const p = novaPolozka('cennik', { ...cenyPolozky(cena), mnozstvo: '1' })
+/**
+ * Predaj a nákup / MJ položky cenníka pri prirážke modulu – výpočet robí engine (`vypocitajPolozku`). `cennikAkoNakup`
+ * (aktívna definícia konfigurátora s cenou z cenníka dodávateľa ako nákupom – kolo k25 R3, fáza C): cenníková cena −
+ * rabat je nákup a predaj = nákup × (1 + prirážka), ako riadok v zákazke; režim ostáva `list` (formulár ceny ponúkne
+ * „Cenník a rabat“).
+ */
+export function predajCennika(cena: ZakladCeny | null, prirazkaModulu: Cislo, cennikAkoNakup = false): PredajCennika {
+  const polia =
+    cennikAkoNakup && cena?.cennikovaCena != null
+      ? { rezim: 'inherit' as const, nakupMj: nasaCena(cena.cennikovaCena, cena.rabat), cennikovaCena: null, rabat: null }
+      : cenyPolozky(cena)
+  const p = novaPolozka('cennik', { ...polia, mnozstvo: '1' })
   const v = vypocitajPolozku({ ...p, sekciaId: 'cennik', poradie: 0 }, { prirazkaModulu, vymery: null })
   return { rezim: rezimCeny(cena), nakupMj: v.nakupMj, predajMj: v.predajMj, prirazka: v.pouzitaPrirazka }
 }

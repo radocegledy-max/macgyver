@@ -133,7 +133,8 @@ test('a-A1: dve kúpeľne – karta 03 aj 09 ich menuje, oznam s „Pridať to i
 
   // Kontrola pred odoslaním: tichý bod s činom (nebrzdí „Ponuka je pripravená“), Vrátiť ho vráti
   await otvorPonuku(page, id)
-  const bod = ponuka(page).kontrola.locator('[data-nalez="zdravotechnika"]')
+  // po doplnení k25 má 03 aj bod „príklad“ nových položiek (typ 22) – bod dvoch kúpeľní podľa textu
+  const bod = ponuka(page).kontrola.locator('[data-nalez="zdravotechnika"]').filter({ hasText: 'Kúpeľňa 2' })
   await expect(bod).toContainText(obsahuje('Zdravotechnika: Kúpeľňa 2 a WC 2 nemajú to, čo Kúpeľňa a WC: WC závesné, Umývadlo, Sprchový kút a ďalšie 2.'))
   await bod.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${SNIMKY}/e2e-a-A1-kontrola-${testInfo.project.name}.png` })

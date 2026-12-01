@@ -13,6 +13,7 @@ import { vetaNazvuRiadku } from '@/lib/sprava/definicia/texty'
 import { parametreBezUcinku, vetaParametraBezUcinku } from '@/lib/sprava/definicia/ucinok'
 import { maKarty, miestoDlazdice, nahradDlazdicu, novaDlazdica, novaDlazdicaZPrace, odkazyNa, odstranDlazdicu, pridajDlazdicu, presunDlazdicuDoKroku, vsetkyDlazdice } from '@/lib/sprava/definicia/upravy'
 import { maPoliaK17, odkazyZInych } from '@/lib/sprava/definicia/k17'
+import { sVykonomNaM3 } from '@/lib/sprava/definicia/k25'
 import { pracaSkupiny, pracePreMaterial, type ZdrojDefinicieSpravy } from '@/lib/sprava/definicia/zdroje'
 import { useEditor } from './kontext'
 import { NahladKarty } from './KartaDlazdice'
@@ -79,7 +80,8 @@ export function PanelDlazdice({ ciel, onZavri, onUlozena }: { ciel: CielDlazdice
   const [zalozka, setZalozka] = useState<CastDlazdice>(ciel.druh === 'existujuca' ? (ciel.cast ?? 'zaklad') : 'zaklad')
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const [nova, setNova] = useState(ciel.druh === 'nova')
-  const novaDef = useMemo(() => definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId), [definicia, ciel, nova, dl, krokId])
+  // kolo k25 (R7): prvé pásma výkonu doplnia konfigurátoru predvolený potrebný výkon na m³ (inak by sa neuložil)
+  const novaDef = useMemo(() => sVykonomNaM3(definiciaSDlazdicou(definicia, nova ? ciel : { druh: 'existujuca', id: dl.id }, dl, krokId)), [definicia, ciel, nova, dl, krokId])
   const zdroje = useMemo(() => zdrojeOverenia(data), [data])
   // chyby tejto dlaždice prvé (zmena značky sadry ukáže najprv sadru, až potom krabice, ktoré už nič neráta)
   const chyby = useMemo(

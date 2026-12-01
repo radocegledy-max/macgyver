@@ -35,7 +35,7 @@ import {
   type FormularPolozky,
 } from './formular'
 import { FormularUdajov } from './FormularUdajov'
-import { prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
+import { cennikAkoNakupModulu, prirazkaModulu, rabatDodavatela, type KontextCennika } from './kontext'
 import { ObrazokPolozky } from './ObrazokPolozky'
 import { BLOK_PANELA, NADPIS_BLOKU } from './polia'
 import { cisloModulu, nazovModulu, nazovSekcie, textCienVZakazkach, textPouzitia, textPouzitiaVZostavach } from './stav'
@@ -201,6 +201,7 @@ function DetailPanela({
                   fokus={ciel.fokus === 'cena'}
                   onUlozena={setDetail}
                   rabatDodavatela={rabatDodavatela(kontext, p.dodavatel?.id)}
+                  dph={kontext.dph ?? null}
                 />
               </Rozbalenie>
             )}
@@ -475,7 +476,8 @@ function UdajeNaCitanie({ p }: { p: PolozkaCennika }) {
 function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
   const id = useId()
   const [f, setF] = useState<FormularPolozky>(() => prazdnyFormular(predvolene.modul, predvolene.sekcia))
-  const [cena, setCena] = useState<FormularCeny>(() => prazdnaCena(kontext.dnes))
+  // „s DPH“ podľa nastavenia „Cenníkové ceny dodávateľov zadávam“ (k25 R1)
+  const [cena, setCena] = useState<FormularCeny>(() => prazdnaCena(kontext.dnes, 'inherit', null, kontext.dph?.sDph ?? false))
   const [chyby, setChyby] = useState<ChybyFormulara>({})
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -539,6 +541,8 @@ function NovaPolozka({ kontext, predvolene, onNova }: PanelPolozkyProps) {
           mj={f.mj}
           prirazka={prirazka}
           rabatDodavatela={rabatDodavatela(kontext, f.dodavatelId)}
+          dph={kontext.dph ?? null}
+          cennikAkoNakup={cennikAkoNakupModulu(kontext, f.modulKod)}
         />
       </fieldset>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">

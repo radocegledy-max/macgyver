@@ -1,7 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { and, eq, inArray, isNotNull, max, ne } from 'drizzle-orm'
+import { overTestovaciuDatabazu, vytvorDatabazu } from '../../lib/db/klient.ts'
+import { konfiguratorDefinicia, modul, nastavenieModulu } from '../../lib/db/schema/index.ts'
+import type { DefiniciaKonfiguratora } from '../../lib/kalkulacia/konfigurator/typy.ts'
+import { definiciaSchema } from '../../lib/konfigurator/dynamicky/definicia.ts'
 import { zapniDlazdicu } from '../../lib/konfigurator/dynamicky/akcie.ts'
 import { MIESTNOSTI_UKAZKY, nastavVolbyModulu, zalozZakazkuSMiestnostami } from './k7.ts'
 import { editor } from './k7-skladanie.ts'
+import { zalohaDefinicie } from './k7-sprava.ts'
 
 /**
  * Príprava E2E kola k14 (`e2e/k14-skladanie-zdravotechnika.spec.ts`) – konfigurátor 03 Zdravotechnika:
@@ -76,3 +82,69 @@ export async function editorVeci(page: Page, id: string): Promise<Locator> {
   await expect(e).toBeVisible()
   return e
 }
+
+/** Krok doplnenia k25 v 03 (podlahové kúrenie z plochy miestností). */
+const KROK_K25_PODLAHOVE = 'k25-podlahove'
+
+/**
+ * 03 v tvare kola k14 (fáza C k25): doplnenie k25 (globálna príprava E2E ako ostrá) dalo typu radiátora pásma výkonu
+ * (iný typ = ďalší výskyt) a krok Podlahové kúrenie z plochy miestností (pás miestností s plochami). Specy správania vecí
+ * z kola k14 (jeden výskyt radiátora, návrh do miestností s oknom, Kompletná zdravotechnika, pás bez plôch) bežia na
+ * tvare k14: ako **nová revízia** bez pásiem a bez toho kroku (pôvodná revízia sa nemení). Obsah k25 overuje
+ * `e2e/k25-obsah.spec.ts`. Vráti funkciu, ktorá definíciu vráti zo zálohy – volať po upratovaní zákaziek specu.
+ */
+export async function zdravotechnikaVTvareK14(): Promise<() => Promise<void>> {
+  const z = await zalohaDefinicie('zdravotechnika')
+  const def = structuredClone(z.dokument) as unknown as DefiniciaKonfiguratora
+  const krok = def.kroky.find((k) => k.id === KROK_K25_PODLAHOVE)
+  const vKroku = new Set((krok ? [...krok.dlazdice, ...(krok.detaily?.dlazdice ?? [])] : []).map((d) => d.id))
+  def.kroky = def.kroky.filter((k) => k.id !== KROK_K25_PODLAHOVE)
+  def.rychleStarty = def.rychleStarty.map((st) => ({ ...st, vyskyty: st.vyskyty.filter((v) => !vKroku.has(v.dlazdica)) }))
+  for (const k of def.kroky) {
+    for (const dl of [...k.dlazdice, ...(k.detaily?.dlazdice ?? [])]) {
+      if (dl.id !== 'radiator') continue
+      for (const p of dl.parametre) if ('podlaPlochy' in p) delete p.podlaPlochy
+    }
+  }
+  const dokument = definiciaSchema.parse(def) as unknown as Record<string, unknown>
+  await novaRevizia03(dokument)
+  // obnova: pôvodná revízia (keď ju medzitým zmazal iný „obnovDefiniciu“ specu – nepoužitá –, tak jej dokument ako nová
+  // revízia) a nepoužité revízie 03 okrem aktívnej preč
+  return () =>
+    sDatabazou03(async (tx) => {
+      const [je] = await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, z.id))
+      if (je) await tx.update(nastavenieModulu).set({ definiciaId: z.id }).where(eq(nastavenieModulu.modulKod, 'zdravotechnika'))
+      else await novaRevizia03(z.dokument, tx)
+      const [akt] = await tx.select({ id: nastavenieModulu.definiciaId }).from(nastavenieModulu).where(eq(nastavenieModulu.modulKod, 'zdravotechnika'))
+      const pouzite = (await tx.selectDistinct({ id: modul.definiciaId }).from(modul).where(isNotNull(modul.definiciaId))).map((r) => r.id as string)
+      const ine = (await tx.select({ id: konfiguratorDefinicia.id }).from(konfiguratorDefinicia).where(and(eq(konfiguratorDefinicia.modulKod, 'zdravotechnika'), ne(konfiguratorDefinicia.id, akt!.id!)))).map((r) => r.id)
+      const mazat = ine.filter((id) => !pouzite.includes(id))
+      if (mazat.length) await tx.delete(konfiguratorDefinicia).where(inArray(konfiguratorDefinicia.id, mazat))
+    })
+}
+
+type Tx03 = Parameters<Parameters<ReturnType<typeof vytvorDatabazu>['transaction']>[0]>[0]
+
+async function sDatabazou03(akcia: (tx: Tx03) => Promise<void>): Promise<void> {
+  const adresa = process.env.DATABASE_URL_TEST
+  if (!adresa) throw new Error('Chýba DATABASE_URL_TEST.')
+  overTestovaciuDatabazu(adresa)
+  const databaza = vytvorDatabazu(adresa, { maxSpojeni: 1, nazov: 'rozpocet-e2e-k14' })
+  try {
+    await databaza.transaction(akcia)
+  } finally {
+    await databaza.$client.end()
+  }
+}
+
+/** Nová revízia 03 s dokumentom a ukazovateľ aktívnej definície na ňu (nie úprava revízie na mieste). */
+async function novaRevizia03(dokument: Record<string, unknown>, tx?: Tx03): Promise<void> {
+  const zapis = async (t: Tx03) => {
+    const [m] = await t.select({ r: max(konfiguratorDefinicia.revizia) }).from(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.modulKod, 'zdravotechnika'))
+    const [nova] = await t.insert(konfiguratorDefinicia).values({ modulKod: 'zdravotechnika', revizia: (m?.r ?? 0) + 1, dokument }).returning({ id: konfiguratorDefinicia.id })
+    await t.update(nastavenieModulu).set({ definiciaId: nova!.id }).where(eq(nastavenieModulu.modulKod, 'zdravotechnika'))
+  }
+  if (tx) await zapis(tx)
+  else await sDatabazou03(zapis)
+}
+

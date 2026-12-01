@@ -1,7 +1,7 @@
 'use client'
 
 import { useId } from 'react'
-import { prirazkaVPoli } from '@/lib/kalkulacia'
+import { marzaZPrirazky, pctKratko, prirazkaVPoli } from '@/lib/kalkulacia'
 import { useRozpocet } from '@/lib/store/react'
 import { Pole } from './Pole'
 import { useKonfigurator } from './KonfiguratorKontext'
@@ -49,6 +49,10 @@ export function MarkupControl() {
         />
         <span className="text-[14px] text-ink-2">%</span>
       </label>
+      {/* marža z predaja vedľa prirážky (kolo k25 R2) – mení sa naživo s posuvníkom */}
+      <span className="text-[13px] text-ink-2 num" data-rz="marza-prirazky" aria-live="polite">
+        marža z predaja <b className="font-bold text-ink">{pctKratko(marzaZPrirazky(prirazka))}</b>
+      </span>
     </>
   )
 }

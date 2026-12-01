@@ -87,6 +87,12 @@ export type PolozkaCennika = {
    * Pole chýba = konfigurátor vlastnú prirážku neberie (pole „Prirážka“ ani údaj sa v cenníku neukážu).
    */
   vlastnaPrirazka?: Cislo | null
+  /**
+   * aktívna definícia konfigurátora berie cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup`, kolo k25 R3): pri
+   * cenníkovej cene je `nakupMj` cenník − rabat a `predajMj` nákup × (1 + prirážka), ako riadok v zákazke (režim ostáva
+   * `list`); pole chýba = predaj cenníkovej ceny je cenníková cena
+   */
+  cennikAkoNakup?: true
   /** počet zákaziek (aj archivovaných a vzoru), ktorých niektorá verzia položku obsahuje */
   pouzitaVZakazkach: number
   /** počet zostáv konfigurátorov s touto položkou (položka zo zostavy sa nedá zmazať, iba archivovať) */
@@ -259,8 +265,22 @@ export type NahladImportuCennika = {
   ukazky?: { riadok: number; nazov: string }[]
   /** riadky s iným „Predaj / MJ“, než aký vznikne – stĺpec sa neimportuje (kolo k23 b-B1) */
   predajZoSuboru?: PredajZoSuboruImportu[]
+  /** ceny s DPH v súbore (voľba „Ceny v súbore sú s DPH“ alebo stĺpec „S DPH“ – kolo k25 R1); chýba = všetko bez DPH */
+  dph?: DphImportu
   /** odtlačok plánu zmien – `pouziImportCennika` ho porovná, aby sa použilo presne to, čo bolo v náhľade */
   odtlacok: string
+}
+
+/**
+ * Ceny s DPH v náhľade importu (kolo k25 R1): sadzba z Nastavení, počet riadkov s cenou s DPH (prepočítajú sa na cenu
+ * bez DPH) a prvé z nich s oboma cenami. `zExportu` = súbor je export z aplikácie (má stĺpce iba z exportu, napr.
+ * „Predaj / MJ“) bez stĺpca „S DPH“ – ceny v ňom sú bez DPH a voľba sa neuplatní.
+ */
+export type DphImportu = {
+  sadzba: Cislo
+  pocet: number
+  priklady: { riadok: number; nazov: string; sDph: Cislo; bezDph: Cislo }[]
+  zExportu: boolean
 }
 
 /**
@@ -417,6 +437,8 @@ export type NastavenieKonfiguratora = {
    * iba zoskupenie riadkov v Tabuľke, PDF a Exceli (kolo k21 B4, B5); rozhoduje `nastavenie_modulu.definicia_id`
    */
   maDefiniciu: boolean
+  /** aktívna definícia berie cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup`, kolo k25 R3) – náhľad predaja v cenníku */
+  cennikAkoNakup?: true
   /** verzia riadku (súbežná úprava); null = riadok ešte nie je (platia predvolené hodnoty) */
   verziaRiadku: number | null
   zmenene: Zmenene | null
@@ -460,10 +482,15 @@ export type PravidlaCien = {
   minimalnaPrirazka: Cislo | null
   /** upozornenie na starú cenu po N mesiacoch; null = vypnuté */
   staraCenaMesiacov: number | null
+  /** „Cenníkové ceny dodávateľov zadávam s DPH“ – predvolený režim formulára ceny a importu (kolo k25 R1) */
+  zadanieCienSDph: boolean
   /** verzia riadku nastavení (spoločná so Správou → AI) */
   verziaRiadku: number
   zmenene: Zmenene
 }
+
+/** Sadzba DPH (podiel) a predvolený režim zadania cenníkových cien pre formulár ceny a import (kolo k25 R1). */
+export type DphCennika = { sadzba: Cislo; sDph: boolean }
 
 export type CenyAPrirazky = {
   pravidla: PravidlaCien

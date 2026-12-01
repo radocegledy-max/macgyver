@@ -125,7 +125,8 @@ export async function nastavFirmuAPonuku(hodnoty: {
 /**
  * Firmy a Nastavenia späť na stav po migrácii: jediná, predvolená firma bez údajov, loga a textov (platnosť 30 dní,
  * platiteľ DPH, bez predpony čísla) –
- * ostatné firmy sa zmažú a ich zákazky dostanú predvolenú; DPH 23 %, prirážka 20 %, bez minima, AI zapnutá.
+ * ostatné firmy sa zmažú a ich zákazky dostanú predvolenú; DPH 23 %, prirážka 20 %, bez minima, AI zapnutá, cenníkové
+ * ceny sa zadávajú bez DPH (k25).
  */
 export async function obnovNastavenia(): Promise<void> {
   await sDatabazou(async (databaza) => {
@@ -145,6 +146,7 @@ export async function obnovNastavenia(): Promise<void> {
         aiDennyLimitTokenov: 1_000_000,
         aiDennyLimitNakladovUsd: '5',
         staraCenaMesiacov: null,
+        zadanieCienSDph: false,
       })
       .where(eq(nastavenia.id, 1))
   })

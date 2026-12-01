@@ -7,6 +7,7 @@ import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
 import { fcislo, mjL, mjMnozne, plural } from '@/lib/kalkulacia/format'
 import { predvolenaHodnota } from '@/lib/kalkulacia/konfigurator/podmienky'
+import { jednotkaZakladuSpotreby } from '@/lib/kalkulacia/konfigurator/praca'
 import type {
   Cena,
   DefiniciaKonfiguratora,
@@ -242,8 +243,22 @@ export function textCeny(c: Cena, dl: Dlazdica): string {
 /** „3 voľby“, „zaškrtnutie“, „číslo v m“. */
 export function textParametra(p: Parameter): string {
   if ('volby' in p) return `${nazovTypu(p.typ)} · ${plural(p.volby.length, 'voľba', 'voľby', 'volieb')}`
-  if (p.typ === 'cislo') return `${nazovTypu(p.typ)}${p.jednotka ? ` v ${p.jednotka}` : ''}`
+  if (p.typ === 'cislo') {
+    // rozsah pri poli (kolo k25 R5): „číslo v cm · 3 – 8 cm“
+    const rozsah = textRozsahu(p.min, p.max, p.jednotka)
+    return `${nazovTypu(p.typ)}${p.jednotka ? ` v ${p.jednotka}` : ''}${rozsah ? ` · ${rozsah}` : ''}`
+  }
   return nazovTypu(p.typ)
+}
+
+/** Rozsah čísla pri poli: „3 – 8 cm“, „najmenej 3 cm“, „najviac 8 cm“; bez rozsahu prázdne (kolo k25 R5). */
+export function textRozsahu(min: Cislo | undefined, max: Cislo | undefined, jednotka: string): string {
+  const j = jednotka ? ` ${jednotka}` : ''
+  const c = (x: Cislo) => fcislo(x, 0, 3)
+  if (min !== undefined && max !== undefined) return `${c(min)} – ${c(max)}${j}`
+  if (min !== undefined) return `najmenej ${c(min)}${j}`
+  if (max !== undefined) return `najviac ${c(max)}${j}`
+  return ''
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -414,13 +429,27 @@ export const ZAKLADY_SPOTREBY: readonly { kod: string; nazov: string; popis: str
   { kod: 'm:steny', nazov: 'Steny miestností práce', popis: 'm² stien (bez dverí a okien) miestností, v ktorých sa práca robí.' },
   { kod: 'm:obvod', nazov: 'Obvod miestností práce', popis: 'Obvod miestností v m – napríklad tesniaca páska okolo podlahy.' },
   { kod: 'm:obvodBezDveri', nazov: 'Obvod miestností bez dverí', popis: 'Obvod miestností v m bez šírky dverí.' },
+  // raster z rozmerov každej miestnosti (kolo k25 R6 – SDK strop)
+  { kod: 'r:dlzka', nazov: 'Rady profilov – metre radov', popis: 'Rady z rozmerov každej miestnosti práce (CD profily v strope) – spolu metre radov.' },
+  { kod: 'r:rady', nazov: 'Rady profilov – počet radov', popis: 'Koľko radov sa zmestí do každej miestnosti práce – kus na každý rad.' },
+  { kod: 'r:body', nazov: 'Body závesov v radoch', popis: 'Závesy pozdĺž každého radu v každej miestnosti práce – počet kusov.' },
 ]
+
+/** Rozmer z dokumentu (m) v milimetroch na zobrazenie: „0.5“ → „500 mm“. */
+export function textMm(m: Cislo): string {
+  return `${fcislo(d(m).times(1000), 0, 1)} mm`
+}
+
+/** „rady pozdĺž dlhšej strany po 500 mm, 100 mm od steny · závesy po 800 mm“ – popis rastra (kolo k25 R6). */
+export function textRastra(z: Extract<ZakladSpotreby, { druh: 'raster' }>): string {
+  const rady = `rady pozdĺž ${z.smer === 'dlhsia' ? 'dlhšej' : 'kratšej'} strany po ${textMm(z.rozostup)}, ${textMm(z.odSteny)} od steny`
+  return z.meria === 'body' && z.rozostupBodov !== undefined ? `${rady} · závesy po ${textMm(z.rozostupBodov)}` : rady
+}
 
 /** Jednotka základu spotreby: dĺžka a obvod v m, plochy miestností v m², množstvo v MJ práce (`mjPrace`). */
 export function jednotkaZakladu(z: ZakladSpotreby, mjPrace: string): string {
-  if (z.druh === 'mnozstvo') return mjL(mjPrace)
-  if (z.druh === 'dlzka') return 'm'
-  return z.velicina === 'obvod' || z.velicina === 'obvodBezDveri' ? 'm' : 'm²'
+  // jeden zdroj s jadrom (kolo k25 – aj raster)
+  return jednotkaZakladuSpotreby(z, mjL(mjPrace))
 }
 
 /** „5,5 kg na m²“, pri delení „1 l na 10 m²“ (jednotka vystačí na). */
@@ -450,11 +479,19 @@ export function vetaInejMj(mjPolozky: string, mjRiadku: string): string | null {
 /** Popis pravidla spotreby do zoznamu: „5,5 kg na m² · vrece 25 kg · s rezervou“. */
 function textSpotreby(p: PravidloSpotreby, dl: Dlazdica, mj: string | null): string {
   let prve = textSpotrebyNaJednotku(p, dl.mj)
-  for (const n of p.nasobky) prve += n.druh === 'cislo' ? ` × ${fcislo(n.hodnota, 0, 3)} ${n.popis}`.trimEnd() : ` × podľa voľby práce${n.jednotka ? ` (${n.jednotka})` : ''}`
+  for (const n of p.nasobky) {
+    if (n.druh === 'cislo') prve += ` × ${fcislo(n.hodnota, 0, 3)} ${n.popis}`.trimEnd()
+    // číslo pri práci (kolo k25 R5) – hrúbka, ktorú rozpočtár napíše pri práci
+    else if (n.druh === 'cisloPrace') prve += ` × číslo pri práci${n.jednotka ? ` (${n.jednotka})` : ''}`
+    else prve += ` × podľa voľby práce${n.jednotka ? ` (${n.jednotka})` : ''}`
+  }
   const casti = [prve]
+  if (p.zaklad.druh === 'raster') casti.push(textRastra(p.zaklad))
   if (p.navyse !== null) casti.push(`+ ${fcislo(p.navyse, 0, 3)} na každú prácu`)
   const balenie = textBalenia(p.balenie, p.jednotka, mj)
   if (balenie) casti.push(balenie)
+  // riadok v jednotke spotreby z celých balení (kolo k25 R4)
+  if (p.riadokV === 'jednotke' && p.balenie !== null) casti.push(`v rozpočte v ${mjL(mj ?? p.jednotka)}`)
   if (p.zaVyskyt) casti.push('celé za každú prácu')
   if (p.variant !== null) casti.push(`podľa variantu ${dl.parametre.find((x) => x.id === p.variant)?.nazov ?? ''}`.trim())
   if (p.rezerva) casti.push('s rezervou')

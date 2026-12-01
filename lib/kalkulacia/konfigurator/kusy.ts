@@ -14,7 +14,7 @@
 import type { Desatinne } from '../desatinne'
 import { cislo, d, D, NULA } from '../desatinne'
 import type { Cislo, Miestnost, Rozpocet, VypocetMiestnosti } from '../typy'
-import { velicinyMiestnosti } from './miestnosti'
+import { r2, velicinyMiestnosti } from './miestnosti'
 import type {
   DefiniciaKonfiguratora,
   Dlazdica,
@@ -273,13 +273,39 @@ export function plochaMiestnosti(m: Miestnost | undefined, vypocet: VypocetMiest
 }
 
 /**
- * Voľba pásma podľa plochy podlahy (≤ `do` vrátane, posledné `do: null` = „nad“); miestnosť bez rozmeru a „Inde“ = null
- * (ostáva predvolená alebo zadaná voľba).
+ * W na m³ konfigurátora v zákazke (kolo k25, R7): hodnota zákazky (`KonfigModulu.vykonNaM3`), inak predvolená
+ * z definície; definícia bez W na m³ = null (pásma výkonu nemá).
  */
-export function volbaPodlaPlochy(pravidlo: VolbaPodlaPlochy, m: Miestnost | undefined, vypocet: VypocetMiestnosti): Id | null {
-  const plocha = plochaMiestnosti(m, vypocet)
-  if (plocha === null) return null
-  return pravidlo.pasma.find((x) => x.do === null || d(plocha).lte(d(x.do)))?.volba ?? null
+export function vykonNaM3Modulu(def: Pick<DefiniciaKonfiguratora, 'vykonNaM3'>, konfig: Pick<KonfigModulu, 'vykonNaM3'> | null): Cislo | null {
+  if (!def.vykonNaM3) return null
+  return konfig?.vykonNaM3 ?? def.vykonNaM3.predvolene
+}
+
+/**
+ * Hodnota veličiny pásma pre miestnosť (kolo k25, R7): `podlaha` m² · `objem` = r2(podlaha × výška miestnosti, inak
+ * predvolená výška) m³ · `vykon` = r2(objem × W na m³) W. Miestnosť bez rozmeru, „Inde“ alebo výkon bez W na m³ = null.
+ * Pre vetu aj podlaha, objem a použité W na m³ („Obývačka 52 m³ × 40 W = 2 080 W“).
+ */
+export type HodnotaPasma = { hodnota: Cislo; podlaha: Cislo; objem: Cislo | null; wNaM3: Cislo | null }
+
+export function hodnotaPasma(velicina: VolbaPodlaPlochy['velicina'], m: Miestnost | undefined, vypocet: VypocetMiestnosti, wNaM3: Cislo | null = null): HodnotaPasma | null {
+  const podlaha = plochaMiestnosti(m, vypocet)
+  if (podlaha === null) return null
+  if (velicina === 'podlaha') return { hodnota: podlaha, podlaha, objem: null, wNaM3: null }
+  const objem = cislo(r2(d(podlaha).times(d(velicinyMiestnosti(m as Miestnost, vypocet).vyska))))
+  if (velicina === 'objem') return { hodnota: objem, podlaha, objem, wNaM3: null }
+  if (wNaM3 === null) return null
+  return { hodnota: cislo(r2(d(objem).times(d(wNaM3)))), podlaha, objem, wNaM3 }
+}
+
+/**
+ * Voľba pásma podľa veličiny miestnosti – plocha podlahy, objem alebo výkon (≤ `do` vrátane, posledné `do: null` =
+ * „nad“); miestnosť bez rozmeru, „Inde“ a výkon bez W na m³ = null (ostáva predvolená alebo zadaná voľba).
+ */
+export function volbaPodlaPlochy(pravidlo: VolbaPodlaPlochy, m: Miestnost | undefined, vypocet: VypocetMiestnosti, wNaM3: Cislo | null = null): Id | null {
+  const h = hodnotaPasma(pravidlo.velicina, m, vypocet, wNaM3)
+  if (h === null) return null
+  return pravidlo.pasma.find((x) => x.do === null || d(h.hodnota).lte(d(x.do)))?.volba ?? null
 }
 
 /** Skupina kusov s tou istou voľbou podľa plochy: voľby (prázdne = bez zmeny) a miesta s počtami (null = „Inde“). */
@@ -296,6 +322,7 @@ export function skupinyPodlaPlochy(
   miestnosti: readonly Miestnost[],
   vypocet: VypocetMiestnosti,
   zadane: Readonly<Record<Id, unknown>> = {},
+  wNaM3: Cislo | null = null,
 ): SkupinaPodlaPlochy[] {
   const p = parameterPodlaPlochy(dl)
   if (!p || Object.hasOwn(zadane, p.id)) return [{ volby: {}, miesta: [...miesta] }]
@@ -303,7 +330,7 @@ export function skupinyPodlaPlochy(
   const out: SkupinaPodlaPlochy[] = []
   const bez: [string | null, number][] = []
   for (const miesto of miesta) {
-    const volba = volbaPodlaPlochy(p.podlaPlochy as VolbaPodlaPlochy, miesto[0] === null ? undefined : podlaKodu.get(miesto[0]), vypocet)
+    const volba = volbaPodlaPlochy(p.podlaPlochy as VolbaPodlaPlochy, miesto[0] === null ? undefined : podlaKodu.get(miesto[0]), vypocet, wNaM3)
     if (volba === null) {
       bez.push(miesto)
       continue
@@ -325,14 +352,20 @@ export type NavrhPodlaPlochy = { parameter: Id; aktualna: Id | null; volba: Id; 
  * do toho istého pásma s inou voľbou, než má výskyt (`aktualna` – zvolená alebo predvolená). Inak null (aj výskyt bez
  * kusu v miestnosti, miestnosť bez rozmeru alebo miestnosti z rôznych pásiem – rozdelenie výskytu je odložené, K9).
  */
-export function navrhPodlaPlochy(dl: Pick<Dlazdica, 'parametre' | 'mnozstvo'>, v: Pick<Vyskyt, 'parametre' | 'rozmiestnenie'>, miestnosti: readonly Miestnost[], vypocet: VypocetMiestnosti): NavrhPodlaPlochy | null {
+export function navrhPodlaPlochy(
+  dl: Pick<Dlazdica, 'parametre' | 'mnozstvo'>,
+  v: Pick<Vyskyt, 'parametre' | 'rozmiestnenie'>,
+  miestnosti: readonly Miestnost[],
+  vypocet: VypocetMiestnosti,
+  wNaM3: Cislo | null = null,
+): NavrhPodlaPlochy | null {
   const p = parameterPodlaPlochy(dl)
   if (!p) return null
   const raw = v.parametre[p.id]
   const aktualna = typeof raw === 'string' ? raw : p.predvolena
   const kody = zoradene(miestnosti).filter((m) => kus(v.rozmiestnenie?.miestnosti[m.kod] ?? '0').gt(0))
   if (kody.length === 0) return null
-  const volby = kody.map((m) => volbaPodlaPlochy(p.podlaPlochy as VolbaPodlaPlochy, m, vypocet))
+  const volby = kody.map((m) => volbaPodlaPlochy(p.podlaPlochy as VolbaPodlaPlochy, m, vypocet, wNaM3))
   const prva = volby[0] as Id | null
   if (prva === null || prva === aktualna || volby.some((x) => x !== prva)) return null
   return { parameter: p.id, aktualna, volba: prva, miestnosti: kody.map((m) => ({ kod: m.kod, nazov: m.nazov, plocha: plochaMiestnosti(m, vypocet) as Cislo })) }

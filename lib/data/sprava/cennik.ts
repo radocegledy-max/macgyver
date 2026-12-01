@@ -30,6 +30,7 @@ import { dodavatel, katalogCena, katalogPolozka, konfiguratorDefinicia, modul, n
 import type { ZdrojZmeny } from '@/lib/db/typy'
 import type { Cislo } from '@/lib/kalkulacia'
 import { d } from '@/lib/kalkulacia/desatinne'
+import { cenaBezDphN } from '@/lib/kalkulacia/dph-cennika'
 import { eur, fcislo, NB, prirazkaVPoli } from '@/lib/kalkulacia/format'
 import { predajPriVlastnejPrirazke, prirazkaZPredaja } from '@/lib/kalkulacia/konfigurator/ceny'
 import { MODULY } from '@/lib/moduly'
@@ -89,6 +90,20 @@ export async function modulySPredajomZCennikaDb(tx: DbAleboTransakcia): Promise<
     .from(nastavenieModulu)
     .innerJoin(konfiguratorDefinicia, eq(konfiguratorDefinicia.id, nastavenieModulu.definiciaId))
     .where(sql`(${konfiguratorDefinicia.dokument} ->> 'predajZCennika') = 'true'`)
+  return new Set(riadky.map((r) => r.kod))
+}
+
+/**
+ * Konfigurátory, ktorých aktívna definícia berie cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup` – kolo k25 R3,
+ * po doplnení 02 Stavba – materiál): predaj ich položky s cenníkovou cenou je (cenník − rabat) × (1 + prirážka), ako
+ * v zákazke – nie cenníková cena (fáza C k25).
+ */
+export async function modulySCennikomAkoNakupDb(tx: DbAleboTransakcia): Promise<Set<string>> {
+  const riadky = await tx
+    .select({ kod: nastavenieModulu.modulKod })
+    .from(nastavenieModulu)
+    .innerJoin(konfiguratorDefinicia, eq(konfiguratorDefinicia.id, nastavenieModulu.definiciaId))
+    .where(sql`(${konfiguratorDefinicia.dokument} ->> 'cennikAkoNakup') = 'true'`)
   return new Set(riadky.map((r) => r.kod))
 }
 
@@ -190,13 +205,17 @@ async function zostav(
   const pouzitie = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZakazkachDb(tx, ids)
   const vZostavach = moznosti.pouzitie === false ? new Map<string, number>() : await pouzitieVZostavachDb(tx, ids)
   const { globalna, moduly } = await prirazkyModulov(tx)
-  const sPredajomZCennika = riadky.some((r) => r.k.modulKod !== null) ? await modulySPredajomZCennikaDb(tx) : new Set<string>()
+  const sModulom = riadky.some((r) => r.k.modulKod !== null)
+  const sPredajomZCennika = sModulom ? await modulySPredajomZCennikaDb(tx) : new Set<string>()
+  const sCennikomAkoNakup = sModulom ? await modulySCennikomAkoNakupDb(tx) : new Set<string>()
   const mena = await menaPouzivatelov(tx, riadky.map((r) => r.k.zmenilId))
   const polozky = riadky.map(({ k, dodavatelNazov, obrazok }): PolozkaCennika => {
     const historia = ceny.get(k.id) ?? []
     const cena = aktualnaCena(historia, datum)
     const prirazka = (k.modulKod ? moduly.get(k.modulKod) : undefined) ?? globalna
-    const predaj = predajCennika(cena, prirazka)
+    // cena z cenníka dodávateľa ako nákup (k25 R3): predaj ako v zákazke, (cenník − rabat) × (1 + prirážka)
+    const akoNakup = k.modulKod !== null && sCennikomAkoNakup.has(k.modulKod)
+    const predaj = predajCennika(cena, prirazka, akoNakup)
     // konfigurátor s predajom z cenníka: položka s vlastnou prirážkou má predaj nákup × (1 + vlastná) – nie pri
     // cenníkovej cene ani bez nákupu (ako snímka cien konfigurátora, `predajPriVlastnejPrirazke`)
     const sVlastnou = k.modulKod !== null && sPredajomZCennika.has(k.modulKod)
@@ -223,6 +242,7 @@ async function zostav(
       rezim: predaj.rezim,
       prirazka,
       ...(sVlastnou ? { vlastnaPrirazka: vlastna } : {}),
+      ...(akoNakup ? { cennikAkoNakup: true as const } : {}),
       nakupMj: predaj.nakupMj,
       predajMj: predajVlastny ?? predaj.predajMj,
       pouzitaVZakazkach: pouzitie.get(k.id) ?? 0,
@@ -435,16 +455,45 @@ async function poradieNaKoniec(tx: DbAleboTransakcia, modulKod: string | null, s
   return (r?.max ?? 0) + 1
 }
 
+/**
+ * Cena zadaná s DPH (kolo k25 R1): sadzba z Nastavení a ceny tak, ako ich admin napísal – do záznamu ide cena bez DPH,
+ * toto iba do AuditLogu (História zmien ukáže „zadané 4,10 € s DPH“).
+ */
+export type ZadanaSDph = { sadzba: Cislo; nakupMj: Cislo | null; cennikovaCena: Cislo | null }
+
 /** Cena do záznamu: hodnoty, ktoré sa uložia (presnosť stĺpcov), a súhrn do AuditLogu. */
 export type ZaznamCeny = ZakladCeny & {
   platnostOd: string
   predajMj?: Cislo | null
   zdrojPopis: string
   dodavatelId: string | null
+  /** cena bola zadaná s DPH – ceny vyššie sú už bez DPH (kolo k25 R1) */
+  sDph?: ZadanaSDph
 }
 
-const suhrnCeny = (c: (ZakladCeny & { platnostOd: string; zdroj?: string }) | null) =>
-  c === null ? null : { platnostOd: c.platnostOd, nakupMj: c.nakupMj, cennikovaCena: c.cennikovaCena, rabat: c.rabat, ...(c.zdroj ? { zdroj: c.zdroj } : {}) }
+const suhrnCeny = (c: (ZakladCeny & { platnostOd: string; zdroj?: string; sDph?: ZadanaSDph }) | null) =>
+  c === null
+    ? null
+    : { platnostOd: c.platnostOd, nakupMj: c.nakupMj, cennikovaCena: c.cennikovaCena, rabat: c.rabat, ...(c.zdroj ? { zdroj: c.zdroj } : {}), ...(c.sDph ? { sDph: c.sDph } : {}) }
+
+/**
+ * Cena z formulára (kolo k25 R1): zadaná s DPH sa prepočíta sadzbou DPH z Nastavení na cenu bez DPH (nákup aj cenníková
+ * cena, `cenaBezDph` na presnosť cenníka – cenník je bez DPH); zadané ceny a sadzba idú iba do auditu. Bez DPH ostane,
+ * ako je.
+ */
+async function cenaZFormularaDb(tx: DbAleboTransakcia, cena: NovaCena): Promise<Omit<NovaCena, 'sDph'> & { sDph?: ZadanaSDph }> {
+  const { sDph, ...zvysok } = cena
+  if (!sDph) return zvysok
+  const [n] = await tx.select({ sadzba: nastavenia.predvolenaSadzbaDph }).from(nastavenia).where(eq(nastavenia.id, 1))
+  if (!n) throw new ChybaDat('neexistuje', 'Nastavenia chýbajú. Spustite migrácie databázy.')
+  const sadzba = kanon(n.sadzba) as Cislo
+  return {
+    ...zvysok,
+    nakupMj: cenaBezDphN(cena.nakupMj, sadzba),
+    cennikovaCena: cenaBezDphN(cena.cennikovaCena, sadzba),
+    sDph: { sadzba, nakupMj: cena.nakupMj, cennikovaCena: cena.cennikovaCena },
+  }
+}
 
 /**
  * Nový záznam histórie cien (nič sa neprepisuje). Audit: `katalog_polozka`, pole `cena`, stará = cena platná k dátumu
@@ -560,15 +609,16 @@ export async function predajSVlastnouPrirazkouDb(
   }
 }
 
-/** Nová cena z formulára (platnosť prázdna = dnes, zdroj „rucne“). */
+/** Nová cena z formulára (platnosť prázdna = dnes, zdroj „rucne“; zadaná s DPH sa uloží bez DPH – kolo k25 R1). */
 export async function novaCenaDb(tx: DbAleboTransakcia, id: string, cena: NovaCena, k: KontextZapisu): Promise<string> {
   const [r] = await tx.select({ id: katalogPolozka.id, dodavatelId: katalogPolozka.dodavatelId }).from(katalogPolozka).where(eq(katalogPolozka.id, id)).for('update')
   if (!r) throw new ChybaDat('neexistuje', 'Položka cenníka neexistuje.')
   await overDodavatela(tx, cena.dodavatelId)
+  const c = await cenaZFormularaDb(tx, cena)
   return vlozCenuDb(
     tx,
     id,
-    { ...cena, platnostOd: cena.platnostOd ?? dnesnyDatum(), dodavatelId: cena.dodavatelId ?? r.dodavatelId },
+    { ...c, platnostOd: c.platnostOd ?? dnesnyDatum(), dodavatelId: c.dodavatelId ?? r.dodavatelId },
     k,
     'rucne',
   )
@@ -607,7 +657,8 @@ export async function zalozPolozkuCennikaDb(tx: DbAleboTransakcia, v: NovaPolozk
   const novaId = r!.id
   await zapisAudit(tx, [zaznamSpravy(k, 'katalog_polozka', novaId, null, null, { ...hodnoty, predvoleneMnozstvo: v.predvoleneMnozstvo })])
   if (v.cena) {
-    await vlozCenuDb(tx, novaId, { ...v.cena, platnostOd: v.cena.platnostOd ?? dnesnyDatum(), dodavatelId: v.cena.dodavatelId ?? v.dodavatelId }, k, 'rucne')
+    const c = await cenaZFormularaDb(tx, v.cena)
+    await vlozCenuDb(tx, novaId, { ...c, platnostOd: c.platnostOd ?? dnesnyDatum(), dodavatelId: c.dodavatelId ?? v.dodavatelId }, k, 'rucne')
   }
   return novaId
 }

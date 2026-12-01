@@ -165,7 +165,8 @@ describe('riadok – štítky, vzhľad, hodnoty', () => {
       ['Prirážka (zdedená z modulu)', `om:${p.id}`, '20', '%', false],
       ['Predaj / MJ', `x1:${p.id}`, '12,00', '€', true],
     ])
-    expect(ukazovateleDetailu(v)).toEqual({ prirazka: `20,0${NB}%`, marza: `16,7${NB}%`, zisk: `145,60${NB}€` })
+    // kolo k25 (R2): percentá ako pri prirážke a marži v Správe – „prirážka 20 % · marža 16,67 %“
+    expect(ukazovateleDetailu(v)).toEqual({ prirazka: `20${NB}%`, marza: `16,67${NB}%`, zisk: `145,60${NB}€` })
     const own = polozka(proto, 94)
     expect(poliaEditora(own.p, own.v, '0.2')[1]?.popis).toBe('Vlastná prirážka')
     expect(poliaEditora({ ...own.p, vlastnaPrirazka: null }, own.v, '0.2')[1]?.hodnota).toBe('')

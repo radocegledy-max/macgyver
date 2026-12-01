@@ -24,7 +24,7 @@ import { citajSubor } from '@/lib/testy/data'
 import { porovnajRozpocty } from './porovnanie'
 import { jsonbAkoText } from './jadro/audit'
 import { aktivneDefinicieDb, cenyKatalogovDb, nacitajDefinicie, nacitajRevizie, POPIS_PRIKLADU_CENY, sablonaMiestnostiDb } from './jadro/definicie'
-import { naplnSpravu } from './jadro/naplnenie-spravy'
+import { BEZ_DOPLNENIA, naplnSpravu } from './jadro/naplnenie-spravy'
 import { REGISTER_NAPLNENI } from './jadro/naplnenie/register'
 import { doplnMjPoloziek, mjPoloziekDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type Zaznam } from './jadro/definicie-seed'
 import { NOVE_POLOZKY_03 } from './jadro/definicie/zdravotechnika'
@@ -97,7 +97,7 @@ beforeAll(async () => {
 describe('seed definície 01 (naplnSpravu)', () => {
   it('prvé naplnenie: revízia 1, 16 položiek „príklad“, šablóny a 7 miestností vzoru; súčty vzoru sa nezmenia', async () => {
     const predtym = vypocitajZakazku((await stavZakazky(VZOR_ZAKAZKA_ID)).rozpocet).predaj.zaokruhlene
-    const v1 = await naplnSpravu(db())
+    const v1 = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v1.definicie).toMatchObject({ definicia: true, novePolozky: 16, chybajucePolozky: [], miestnostiVzoru: 7 })
     expect(v1.definicie.sablonyMiestnosti.nove).toBe(9)
     const aktivne = await aktivneDefinicieDb(db())
@@ -548,7 +548,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
       return r
     }
     const pred = await pocty()
-    const v2 = await naplnSpravu(db())
+    const v2 = await naplnSpravu(db(), BEZ_DOPLNENIA)
     expect(v2.definicie).toEqual(prazdnyVysledokDefinicii())
     expect(v2.merneJednotky).toBe(0)
     expect(await pocty()).toEqual(pred)
@@ -564,7 +564,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     await db().update(katalogPolozka).set({ mj: 'kpl' }).where(and(eq(katalogPolozka.modulKod, 'zdravotechnika'), eq(katalogPolozka.nazov, 'Prerobenie prípojky k radiátoru')))
     await db().update(sablonaMiestnosti).set({ znacky: ['mokra', 'moja'] }).where(eq(sablonaMiestnosti.nazov, 'WC'))
     try {
-      const v = await naplnSpravu(db())
+      const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
       expect(v.definicie.zdravotechnika).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, doplneneMj: 0, chybajucePolozky: [], znackaWc: true, vynechaneOdporucania: [] })
       expect(popisDefinicii(v.definicie)).toEqual([
         'definícia konfigurátora 03 Zdravotechnika: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, doplnené merné jednotky položkám cenníka: 0, šablóna miestnosti „WC“ dostala značku wc)',
@@ -575,7 +575,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
       const [wc] = await db().select({ znacky: sablonaMiestnosti.znacky }).from(sablonaMiestnosti).where(eq(sablonaMiestnosti.nazov, 'WC'))
       expect(wc?.znacky).toEqual(['mokra', 'moja', 'wc'])
       // ďalšie naplnenie 03 už nerobí nič (revízia je)
-      expect((await naplnSpravu(db())).definicie.zdravotechnika.definicia).toBe(false)
+      expect((await naplnSpravu(db(), BEZ_DOPLNENIA)).definicie.zdravotechnika.definicia).toBe(false)
     } finally {
       await db().update(katalogPolozka).set({ mj: 'ks' }).where(and(eq(katalogPolozka.modulKod, 'zdravotechnika'), eq(katalogPolozka.nazov, 'Prerobenie prípojky k radiátoru')))
       await db().update(sablonaMiestnosti).set({ znacky: ['mokra', 'izba', 'wc'] }).where(eq(sablonaMiestnosti.nazov, 'WC'))
@@ -595,7 +595,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     // Admin zmenil vlastnú prirážku krytu zásuvky – iná hodnota sa nikdy neprepíše
     await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.5' }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'Kryt zásuvky s clonkami')))
     try {
-      const v = await naplnSpravu(db())
+      const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
       // vlastná prirážka položiek už je – nenastaví sa znova ani neprepíše
       expect(v.definicie.elektroinstalacia).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], znackaChodba: true, vynechaneOdporucania: [] })
       expect(popisDefinicii(v.definicie)).toEqual([
@@ -615,7 +615,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
       expect(kryt?.p).toBe('0.5000000000')
       // ďalšie naplnenie 04 už nerobí nič (revízia je) – ani pri vlastnej prirážke zrušenej Adminom
       await db().update(katalogPolozka).set({ vlastnaPrirazka: null }).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'hrebeň prepojovací 1F')))
-      expect((await naplnSpravu(db())).definicie.elektroinstalacia.definicia).toBe(false)
+      expect((await naplnSpravu(db(), BEZ_DOPLNENIA)).definicie.elektroinstalacia.definicia).toBe(false)
       const [hreben] = await db().select({ p: katalogPolozka.vlastnaPrirazka }).from(katalogPolozka).where(and(eq(katalogPolozka.modulKod, 'elektroinstalacia'), eq(katalogPolozka.nazov, 'hrebeň prepojovací 1F')))
       expect(hreben?.p).toBeNull()
     } finally {
@@ -638,7 +638,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.3' }).where(podlaNazvu('Podlaha laminátová HOME Classic, klik sys.'))
     await db().update(katalogPolozka).set({ mj: 'rol', udaje: { vyrobca: 'Iný' } }).where(podlaNazvu('Podložka Silenzio Duo'))
     try {
-      const v = await naplnSpravu(db())
+      const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
       expect(v.definicie.podlaha).toEqual({ definicia: true, novePolozky: 0, cenyPrikladu: 0, vlastnePrirazky: 0, doplneneMj: 0, chybajucePolozky: [], vynechanePrepojenie: false })
       expect(popisDefinicii(v.definicie)).toEqual([
         'definícia konfigurátora 05 Podlaha: revízia 1 (nové položky cenníka: 0, ceny „príklad“ položkám bez ceny: 0, vlastná prirážka položkám cenníka: 0, doplnené merné jednotky položkám cenníka: 0)',
@@ -651,7 +651,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
       const [pod] = await db().select({ mj: katalogPolozka.mj, udaje: katalogPolozka.udaje }).from(katalogPolozka).where(podlaNazvu('Podložka Silenzio Duo'))
       expect(pod).toEqual({ mj: 'rol', udaje: { vyrobca: 'Iný' } })
       // ďalšie naplnenie 05 už nerobí nič (revízia je)
-      expect((await naplnSpravu(db())).definicie.podlaha.definicia).toBe(false)
+      expect((await naplnSpravu(db(), BEZ_DOPLNENIA)).definicie.podlaha.definicia).toBe(false)
     } finally {
       await db().update(katalogPolozka).set({ vlastnaPrirazka: '0.2987137302' }).where(podlaNazvu('Podlaha laminátová HOME Classic, klik sys.'))
       await db().update(katalogPolozka).set({ mj: 'bal', udaje: { vyrobca: 'EGGER', kodProduktu: '5341500B' } }).where(podlaNazvu('Podložka Silenzio Duo'))
@@ -674,7 +674,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     await db().update(nastavenieModulu).set({ definiciaId: null }).where(eq(nastavenieModulu.modulKod, 'podlaha'))
     await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id05))
     try {
-      const v = await naplnSpravu(db())
+      const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
       expect(v.definicie.podlaha).toMatchObject({ definicia: true, vynechanePrepojenie: true })
       expect(popisDefinicii(v.definicie)).toContain('POZOR: návrh podláh zo Stavby – práca sa v konfigurátore 05 vynechal – jeho plávajúca podlaha v aktívnej definícii nesedí')
       const nova = (await aktivneDefinicieDb(db(), ['podlaha'])).podlaha as string
@@ -695,7 +695,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     await db().update(nastavenieModulu).set({ definiciaId: null }).where(sql`${nastavenieModulu.modulKod} in ('zdravotechnika', 'stavba-praca')`)
     await db().delete(konfiguratorDefinicia).where(eq(konfiguratorDefinicia.id, id03))
     try {
-      const v = await naplnSpravu(db())
+      const v = await naplnSpravu(db(), BEZ_DOPLNENIA)
       expect(v.definicie.zdravotechnika).toMatchObject({ definicia: true, vynechaneOdporucania: ['V Stavbe – práca sa stierkuje a maľuje – radiátory sa pri tom zvyčajne zložia a vrátia späť.'] })
       expect(popisDefinicii(v.definicie)).toContain(
         'POZOR: odporúčanie „V Stavbe – práca sa stierkuje a maľuje – radiátory sa pri tom zvyčajne zložia a vrátia späť.“ sa v konfigurátore 03 vynechalo – v konfigurátore, na ktorý odkazuje, jeho podmienka nesedí',
@@ -710,7 +710,7 @@ describe('seed definície 01 (naplnSpravu)', () => {
     } finally {
       await db().update(nastavenieModulu).set({ definiciaId: id01 }).where(eq(nastavenieModulu.modulKod, 'stavba-praca'))
     }
-    expect((await naplnSpravu(db())).definicie.zdravotechnika).toMatchObject({ definicia: true, vynechaneOdporucania: [] })
+    expect((await naplnSpravu(db(), BEZ_DOPLNENIA)).definicie.zdravotechnika).toMatchObject({ definicia: true, vynechaneOdporucania: [] })
   })
 
   it('generátor nad definíciou a cenníkom z DB dá kontrolné sumy (Kompletná rekonštrukcia)', async () => {

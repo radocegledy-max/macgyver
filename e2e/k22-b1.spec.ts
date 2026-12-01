@@ -97,8 +97,13 @@ test('A1 – skript z bytu 3+1 v byte 2+1: radiátory podľa názvov miestností
   await expect(res(page)).toContainText(obsahuje('Detská izba v tejto zákazke nie je – vynechané: Radiátor 1 ks.'))
   await expect(res(page)).toContainText(obsahuje('Šatník v tejto zákazke nie je – vynechané: Radiátor 1 ks.'))
   await cakajNaUlozenie(page)
-  // Obývačka 2, Kuchyňa 1, Spálňa 1 – nie 6 kusov v prvej miestnosti
-  expect(await rozmiestnenie(ciel, 'zdravotechnika', 'radiator')).toEqual([{ miestnosti: { m1: '2', m2: '1', m3: '1' }, inde: '0' }])
+  // Obývačka 2, Kuchyňa 1, Spálňa 1 – nie 6 kusov v prvej miestnosti; po doplnení k25 (globálna príprava E2E ako ostrá)
+  // má každá miestnosť typ radiátora podľa výkonu – iný typ = ďalší výskyt (pásma výkonu)
+  expect(await rozmiestnenie(ciel, 'zdravotechnika', 'radiator')).toEqual([
+    { miestnosti: { m1: '2' }, inde: '0' },
+    { miestnosti: { m2: '1' }, inde: '0' },
+    { miestnosti: { m3: '1' }, inde: '0' },
+  ])
   await page.screenshot({ path: `${SNIMKY}/e2e-a1-vysledok-${testInfo.project.name}.png` })
 })
 

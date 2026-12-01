@@ -4,7 +4,7 @@ import { cakajNaUlozenie, nazovZakazky, otvorZakazku, prihlasenyAko, upracZakazk
 import { nastavVolbyModulu, zalozZakazkuSMiestnostami } from './priprava/k7'
 import { dlazdica, editor, hlavickaDlazdice, krok, lista, otazkaKroku, otvorDynamicky, otvorRozpocet, volba, vyskyty, zavriRozpocet } from './priprava/k7-skladanie'
 import { riadkyModulu } from './priprava/k13-skladanie'
-import { cipKusov, editorVeci, hlavickaVeci, kusyNaCipoch, nastavStierkovanieAMalbu01, pridatKus, riadokMontaze, ubratKus, zalozZakazku03 } from './priprava/k14-skladanie'
+import { cipKusov, editorVeci, hlavickaVeci, kusyNaCipoch, nastavStierkovanieAMalbu01, pridatKus, riadokMontaze, ubratKus, zalozZakazku03, zdravotechnikaVTvareK14 } from './priprava/k14-skladanie'
 import { expect, test } from './priprava/test'
 
 /**
@@ -42,8 +42,15 @@ test.afterEach(async ({ page }) => {
   expect(chyby, 'chyby v konzole prehliadača').toEqual([])
 })
 
+// 03 v tvare kola k14 (bez pásiem výkonu a kroku Podlahové kúrenie z doplnenia k25) – fáza C k25
+let obnov03: (() => Promise<void>) | null = null
+test.beforeAll(async () => {
+  obnov03 = await zdravotechnikaVTvareK14()
+})
+
 test.afterAll(async () => {
   await upracZakazky(ZAKLAD)
+  await obnov03?.()
 })
 
 /** Prejde na krok klikom v páse krokov a počká na jeho otázku. */

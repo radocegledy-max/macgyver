@@ -984,3 +984,31 @@ používateľa a merania kola sú v `docs/ODCHYLKY.md` (kolo k13).
 8. **Upravené očakávania E2E:** `k13-sprava-material` – náhľad vety po bode 1 má medzi číslom a jednotkou pevnú medzeru
    a množstvo v m² na dve desatinné miesta („→ 12,10 m²“, predtým „12,1 m²“). Ostatné specy kola k13, `k7-cela-cesta`
    a `k4-krok1` po zmenách koordinátora prešli bez úpravy.
+
+## 13. Kolo k25 – materiál zo spotreby a obsah 02
+
+Pripomienky zadávateľa z 1. 12. 2026 (`docs/KOLO-K25.md`). Nové voliteľné polia (bez nich bajtovo rovnaký výstup):
+
+- **„Podľa čísla pri práci“** (`NasobokSpotreby` `cisloPrace`, R5) – spotreba × číselný parameter výskytu práce:
+  „20 m² × 20 kg × 5 cm = 2 000 kg + 10 % rezerva → 88 vriec po 25 kg · vychádza 14,52 € na m²“; editor ho ponúkne, keď
+  má práca číselný parameter („20 kg na m² × hrúbka (cm)“);
+- **riadok v jednotke spotreby** (`PravidloSpotreby.riadokV: 'jednotke'`, R4, iba s balením) – riadok v bm / kg z celých
+  balení s cenou za bm: „45 m → 12 ks po 4 m = 48 bm“; editor „V rozpočte: v baleniach / v jednotke spotreby“;
+- **raster** (`ZakladSpotreby` `raster`, R6, rozmery v m, editor v mm) – rady, dĺžka radov alebo body závesov
+  z rozmerov každej miestnosti: hlavné CD pozdĺž dlhšej strany po 500 mm, priečne po 800 mm, závesy po 800 mm, prvý
+  a posledný rad 100 mm od steny – „Obývačka 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m → 12 ks po 4 m = 48 bm“; miestnosť
+  bez rozmeru = 0 a veta; náhľad v editore na miestnosti 5 × 4 m;
+- **cena z cenníka dodávateľa ako nákup** (`DefiniciaKonfiguratora.cennikAkoNakup`, R3) – cenník − rabat = naša cena,
+  predaj = naša × (1 + prirážka); pri „Zobraziť náklad a zisk“ „cenník 3,3333 € · rabat 10 % → naša 3,00 € · predaj
+  3,30 € (+ 10 %)“; Správa → Položky a ceny ukáže pri položkách 02 predaj tak isto („Predaj / MJ pri prirážke 10 % ·
+  marža 9,09 %“ – fáza C); editor box „Cena z cenníka dodávateľa“ (nič predoznačené);
+- **„vychádza X € na m²“** pri riadku a skupine so základom v m² (iba obrazovka).
+
+**Obsah 02 po doplnení k25:** Materiál na poter (Baumit Estrich – poter 20 kg na m² a cm, vrece 25 kg), Materiál na
+jadrovú omietku (1,4 kg na m² a mm), lepidlo na sieťku 5 kg na m² (Baumit StarContact) a sieťka s voľbou Sklotextilná /
+Vertex (bez voľby ako doteraz), nivelačka 1,6 → 1,7 kg na m² a mm, tvárnice 8,34 → 8 ks na m², lepidlo na tvárnice
+podľa hrúbky, Porfix, SDK strop – UD profil a páska z obvodu, CD hlavné a priečne rastrom („CD profil hlavný /
+priečny – sadrokartónový strop“), priame závesy; zapnutá cena z cenníka ako nákup. Ceny zadávateľa s DPH: Estrich 4,10 €,
+nivelák 14,19 €, StarContact 7,20 € a Vertex 1,07 €/m² (posledné dve brané s DPH ako ukážka – overiť u zadávateľa).
+Kontrolné čísla (obývačka 5 × 4 m): UD 18 bm, páska 1 rolka, CD hlavné 48 bm, priečne 28 bm, 42 závesov, 10 platní;
+poter 20 m² × 5 cm 88 vriec.

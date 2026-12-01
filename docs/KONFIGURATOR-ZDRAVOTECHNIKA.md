@@ -956,3 +956,24 @@ Stav 26. 11. 2026 (vetva `k14`). Kde sa stavba od textu §2 – §8 odchýlila a
    na obrazovke veci, štarty bez miestností, „Vrátiť“ z oznamu miestnosti, kód miestnosti, bez ceny so skokom, vzorová
    zákazka, klávesnica, súbeh, odoslaná verzia). Upravené očakávanie: `e2e/k14-sprava-zdravotechnika.spec.ts` – karta WC
    „od 141,57 € za kus · 5 riadkov“ (predtým „Kusy po miestnostiach · 5 riadkov“ – zmena textu karty v bode 5).
+
+## 12. Kolo k25 – radiátor z výkonu a kúrenie
+
+Pripomienky zadávateľa z 1. 12. 2026 (`docs/KOLO-K25.md` R7). Nové voliteľné polia (bez nich bajtovo rovnaký výstup):
+
+- **„Potrebný výkon na m³“** (`DefiniciaKonfiguratora.vykonNaM3` – predvolené 40 W/m³, návrhy novostavba 25 · zateplený
+  35 · nezateplený 45) – v zákazke box pri kroku s pásmami výkonu, hodnotu pre celý konfigurátor zmení číslo alebo čip
+  (`KonfigModulu.vykonNaM3`, operácia `konfig.nastav`, Vrátiť); hodnota z definície je predvolená v poli, nie predoznačená
+  voľba;
+- **pásma objemu a výkonu** (`VolbaPodlaPlochy.velicina: 'objem' | 'vykon'`) – výkon = podlaha × výška × W na m³; veta pri
+  radiátore „Obývačka 52 m³ × 40 W = 2 080 W → Doskový typ 22, 600 × 1400.“; zmena W na m³ typ už pridaného radiátora
+  nemení – veta ponúkne „Zmeniť na …“ (ako plocha pri klimatizácii k17). Výber konkrétneho radiátora z cenníka podľa W
+  kolo nerobí.
+
+**Obsah 03 po doplnení k25:** radiátor – pásma výkonu na type (doskový typ 22 600 × 600 / 1000 / 1400 / 1800 / 2000
+do 1 000 / 1 700 / 2 400 / 3 100 W / nad), typ 21 ostáva voľbou; ventil rohový / priamy / termostatický (ručný ventil
+bez hlavice), spodné pripojenie s H-šrúbením; dlaždice úprava stupačky, merače tepla, spustenie a napustenie, záložný
+zdroj; nový krok **Podlahové kúrenie** (rúra AL-PEX 16 / 20 / 26 – 6,7 m na m² + 10 %, systémová doska, okrajová páska
+z obvodu, termostat a 2 lisovania na miestnosť, rozdeľovač) so súvislosťou na elektrický prívod v 04; 73 tvaroviek HT a KG
+bez ceny (katalóg – rozpočtár ich pridá vlastnou položkou). **„Kompletná zdravotechnika“ v novej zákazke dáva radiátory
+typ 22 podľa výkonu – iná suma ako doteraz.**

@@ -65,7 +65,8 @@ export function nacitanieCien(r: Rozpocet, definicie: Definicie, ceny: CenyCenni
     if (ine.length === 0 && ops.length === 1) continue
     const v = aplikujDavku(po, ops)
     if (!v.ok) continue
-    const zCennika = definicie[novy.definiciaId]?.predajZCennika === true
+    // predaj z cenníka a cenník ako nákup (kolo k25) podľa definície
+    const zCennika = definicie[novy.definiciaId] ?? false
     for (const [id, s] of ine) {
       const predajStary = predajKatalogu(id, stary.ceny, teraz.prirazka, zCennika)
       const predajNovy = predajKatalogu(id, novy.ceny, teraz.prirazka, zCennika)

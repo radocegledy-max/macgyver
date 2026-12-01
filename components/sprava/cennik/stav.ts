@@ -304,13 +304,24 @@ export function textPrirazky(prirazka: Cislo): string {
  * položky predávajú tou istou prirážkou (konfigurátora alebo rovnakou vlastnou); pri zmiešaných prirážkach „predaj
  * podľa položky“. Položka s cenníkovou cenou (predaj = cenník) prirážku nemá a nerozhoduje.
  */
-export function textPredajaSkupiny(polozky: readonly Pick<PolozkaCennika, 'prirazka' | 'vlastnaPrirazka' | 'rezim'>[]): string | null {
+export function textPredajaSkupiny(polozky: readonly Pick<PolozkaCennika, 'prirazka' | 'vlastnaPrirazka' | 'rezim' | 'cennikAkoNakup'>[]): string | null {
+  const prirazka = prirazkaSkupiny(polozky)
+  if (prirazka === undefined) return null
+  return prirazka === null ? 'predaj podľa položky' : `predaj pri prirážke ${textPrirazky(prirazka)}`
+}
+
+/**
+ * Jediná prirážka, ktorou sa položky konfigurátora predávajú (ako `textPredajaSkupiny`): null = zmiešané prirážky,
+ * undefined = žiadna položka. Marža pri hlavičke konfigurátora (k25 R2) ide z nej.
+ */
+export function prirazkaSkupiny(polozky: readonly Pick<PolozkaCennika, 'prirazka' | 'vlastnaPrirazka' | 'rezim' | 'cennikAkoNakup'>[]): Cislo | null | undefined {
   const prva = polozky[0]
-  if (!prva) return null
-  const prirazky = new Set(polozky.filter((p) => p.rezim !== 'list').map((p) => cislo(d(p.vlastnaPrirazka ?? p.prirazka))))
-  if (prirazky.size > 1) return 'predaj podľa položky'
+  if (!prva) return undefined
+  // cenníková cena pri konfigurátore s cenou z cenníka ako nákupom (k25 R3) sa predáva s prirážkou – rozhoduje
+  const prirazky = new Set(polozky.filter((p) => p.rezim !== 'list' || p.cennikAkoNakup).map((p) => cislo(d(p.vlastnaPrirazka ?? p.prirazka))))
+  if (prirazky.size > 1) return null
   const [jedina] = [...prirazky]
-  return `predaj pri prirážke ${textPrirazky(jedina ?? prva.prirazka)}`
+  return jedina ?? prva.prirazka
 }
 
 const ZDROJE: Record<ZdrojCenyCennika, string> = {

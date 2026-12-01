@@ -560,6 +560,113 @@ stiahnuť PDF jednej zákazky; stráž – z terminálu servera POST s hlavičko
 https://macguyver.napadovo.sk' https://macguyver.napadovo.sk/zakazky` → 409, nie 500); obnoviť Skladanie a Ponuku
 (Ctrl R) – konzola bez chýb.
 
+**Kolo k25 (materiál zo spotreby, ceny dodávateľa a kúrenie – pripomienky zadávateľa z 1. 12. 2026, `docs/KOLO-K25.md`):**
+**migrácia 0018** a **doplnenie obsahu** v naplnení Správy; bez novej premennej v `.env` a bez novej závislosti. PDF a XLSX
+01 – 18 sa nemenia (snímky výstupu a zlaté sady bez úpravy očakávaní; seed definície v kóde sa nemenia).
+
+- **Migrácia 0018** (`0018_zadanie_cien_s_dph.sql`): jeden stĺpec `nastavenia.zadanie_cien_s_dph boolean not null default
+  false` (Správa → Ceny a prirážky „Cenníkové ceny dodávateľov zadávam: bez / s DPH“, predvolené bez DPH = dnešné
+  správanie). Iba pridáva, existujúce dáta nemení; staré vydanie stĺpec nečíta.
+- **Doplnenie k25** (`lib/data/jadro/doplnenie`, volá ho `db:napln-spravu` na konci naplnenia v tej istej transakcii):
+  do **aktívnej** definície 01, 02, 03 a 09 **iba pridá** chýbajúce dlaždice, riadky a položky podľa id `k25-…` (Poter
+  a Omietka jadrová s hrúbkou, Porfix, YTONG 30 / 37,5 cm, materiál na poter a omietku, lepidlo na sieťku a Vertex, SDK
+  strop rastrom, radiátor typ 22 z výkonu, ventil a pripojenie, stupačka, merače, spustenie, záložný zdroj, podlahové
+  kúrenie, žľab 70 / 80 / 90 cm, 73 tvaroviek HT a KG bez ceny) a zmení iba hodnoty z výslovného zoznamu, ktoré sa ešte
+  rovnajú seedu (nivelačka 1,6 → 1,7 kg na m² a mm, tvárnice 8,34 → 8 ks na m², UD z obvodu, CD rastrom …). Čo správca
+  zmenil alebo zmazal, nechá a vypíše. V 02 zapne cenu z cenníka dodávateľa ako nákup (`cennikAkoNakup`). Ceny dostanú
+  iba nové položky bez akéhokoľvek záznamu ceny: „príklad“ (Kontrola pred odoslaním na ne upozorní) alebo cena zadávateľa
+  s DPH prepočítaná sadzbou z Nastavení (Baumit Estrich 4,10 → 3,3333 €, StarContact 7,20 → 5,8537 €, nivelák 14,19 →
+  11,5366 €, Vertex 53,50 → 43,4959 €, rabat 0). Každý zápis ide do Histórie zmien so zdrojom **Systém** („Doplnenie
+  podľa pripomienok (k25) – dlaždice a voľby / nová položka cenníka / cena v cenníku / MJ položky cenníka“).
+  Revízia, ktorú používa zákazka, sa nemení – vznikne **revízia N + 1** (copy-on-write); zákazky ostanú na svojej
+  revízii, prázdny konfigurátor rozpracovanej zákazky vezme novú podobu (k24 R8). Chyba jedného konfigurátora dá riadok
+  „POZOR: doplnenie k25: …“ a nezhodí ostatné ani nasadenie.
+
+  **Výpis prvého behu** (fáza C nad testovacou databázou v stave ostrej k24 – zákazky založené kódom k24 na revízii 1
+  01 / 02 / 03 / 09, potom migrácia 0018 a `db:napln-spravu` kódom k25):
+
+  ```
+  Naplnenie Správy (databáza …):
+    Nič nebolo treba doplniť.
+    doplnenie k25: 01 Stavba – práca revízia 1 → 2: +2 dlaždice, +3 voľby, 1 hodnota zmenená, 4 nové položky cenníka, ceny „príklad“: 4
+    doplnenie k25: 02 Stavba – materiál revízia 1 → 2: +2 dlaždice, +1 parameter, +16 riadkov, +1 nastavenie, 12 hodnôt zmenených, 17 nových položiek cenníka, ceny „príklad“: 15, ceny zo zadávateľovho cenníka: 4, doplnené MJ: 1
+    doplnenie k25: 03 Zdravotechnika revízia 1 → 2: +1 krok, +4 dlaždice, +2 parametre, +5 volieb, +6 riadkov, +1 nastavenie, 6 hodnôt zmenených, 99 nových položiek cenníka, ceny „príklad“: 26
+    doplnenie k25: 09 Batérie / sanita / obklad / dlažba / radiátory revízia 1 → 2: +1 parameter, +2 riadky, 2 hodnoty zmenené, 6 nových položiek cenníka, ceny „príklad“: 6
+  ```
+
+  (pod každým konfigurátorom riadky „zmenené: …“ – napr. „spotreba nivelačnej hmoty 1,6 → 1,7 kg na m² a mm“, „UD profil
+  z obvodu miestností v bm“, „typ radiátora podľa potrebného výkonu (pásma výkonu)“). **Druhý beh:** „Nič nebolo treba
+  doplniť.“ a „doplnenie k25: nič nebolo treba doplniť“. Doplnenie **vždy založí novú revíziu** nad revíziou, ktorá
+  vznikla pred nasadením – aj keď ju nepoužíva žiadna zákazka (v ostrej 03 a 09; generálka nad kópiou ostrej 1. 12. 2026
+  našla „revízia 1:“ bez šípky pri 03 a 09 – opravené, `zachovatStarsiuReviziu`). Na mieste upraví iba revíziu z tej
+  istej transakcie (nová inštalácia – výpis „revízia 1:“ bez šípky). Čísla na ostrej databáze sa môžu líšiť (iný cenník,
+  správca mohol hodnoty zmeniť – výpis to povie); generálka nad kópiou ostrej ich ukáže.
+
+Overené fázou C (testovacia DB v stave ostrej k24): zákazka **VZOR** má po doplnení rovnaký súčet (66 131,21 € v testovacej
+databáze) a **text PDF aj hodnoty XLSX bajtovo rovnaké** ako pred doplnením (kód k24 pred, kód k25 po); rovnako rozpracovaná
+zákazka s 01 / 02 / 03 na revízii 1 (7 761,87 €) a zákazka s 09 (2 236,05 €) – ostali na revízii 1 bez nových dlaždíc;
+prázdny 01 a 03 rozpracovanej zákazky ukážu Poter, Omietku jadrovú a krok Podlahové kúrenie; revízia 2 sa otvorí
+v editore („podoba 2“), uloženie dlaždice bez zmeny nevytvorí revíziu ani záznam Histórie; História zmien ukáže
+doplnenie so zdrojom Systém.
+
+Čo uvidí používateľ po nasadení:
+- Rozpočtár: v 01 Poter a Omietka jadrová s poľom „Hrúbka [5] cm · 3 – 8 cm“ (mimo rozsahu veta „Hrúbka 10 cm je mimo
+  3 – 8 cm – overte.“ a bod v Kontrole – nič sa neblokuje); v 02 materiál zo spotreby v celých vreciach s výpočtom slovami
+  („20 m² × 20 kg × 5 cm = 2 000 kg + 10 % rezerva → 88 vriec po 25 kg · vychádza 14,52 € na m²“), SDK strop rastrom
+  („Obývačka 5 × 4 m: 9 radov po 0,5 m × 5 m = 45 m → 12 ks po 4 m = 48 bm“), lepidlo na sieťku, pri „Zobraziť náklad
+  a zisk“ „cenník 3,3333 € · rabat 10 % → naša 3,00 € · predaj 3,30 € (+ 10 %)“; v 03 „Potrebný výkon na m³“ s čipmi
+  „novostavba 25 · zateplený 35 · nezateplený 45“ a veta „Obývačka 52 m³ × 40 W = 2 080 W → Doskový typ 22, 600 × 1400.“
+  (zmena W na m³ typ už pridaného radiátora nemení – ponúkne „Zmeniť na …“), krok Podlahové kúrenie; v 09 dĺžka žľabu
+  70 / 80 / 90 cm; marža z predaja pri posuvníku prirážky a v lište. **„Kompletná zdravotechnika“ v novej zákazke dáva
+  radiátory typ 22 podľa výkonu – iná suma ako doteraz.**
+- Správca: Ceny a prirážky – „Cenníkové ceny dodávateľov zadávam: bez / s DPH“ a marža pri prirážkach; položka cenníka
+  s prepínačom „bez DPH / s DPH“ („4,10 € s DPH = 3,33 € bez DPH …“), import s voľbou „Ceny v súbore sú s DPH“ a stĺpcom
+  „S DPH“; položka 02 s cenníkovou cenou ukáže predaj ako zákazka („Predaj / MJ pri prirážke 10 % · marža 9,09 %“);
+  editor – číslo s rozsahom a návrhmi, „Podľa čísla pri práci“, raster, „V rozpočte“, pásma objemu a výkonu, „Potrebný
+  výkon na m³“, „Cena z cenníka dodávateľa“, „Ďalšie možnosti“ pri každej dlaždici.
+
+**Návrat na vydanie pred k25 (`20261201-150836-00d21e4`):** meno priečinka vydania vždy over `ls /srv/macguyver/releases`.
+Návrat je **bez obnovy databázy, ale s jedným krokom nad definíciami**:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/db/navrat-k25.sql   # pred scripts/navrat.sh alebo hneď po ňom
+scripts/navrat.sh 20261201-150836-00d21e4
+```
+
+Prečo (overené fázou C – kód `main` 00d21e4 v samostatnom worktree, zostavený a spustený nad testovacou databázou po
+doplnení k25 a po práci v k25): staré vydanie má schému definície `strictObject` a **revíziu 2 01 / 02 / 03 neprečíta**
+(schéma k24 nad dokumentmi: 3 z 22 revízií neprejdú – rozsah a návrhy pri čísle, raster, `riadokV`, `cennikAkoNakup`,
+`vykonNaM3`, pásma výkonu). Bez skriptu: Správa → Dlaždice a voľby 01 – 03 „Uložená podoba konfigurátora sa nedá načítať.“
+a nová alebo prázdna zákazka by mala v 01 – 03 namiesto dlaždíc starý tabuľkový konfigurátor. Revízia 2 09 (dĺžka žľabu)
+je pre staré vydanie v poriadku. Skript vráti ukazovateľ aktívnej revízie týchto konfigurátorov na najnovšiu revíziu bez
+polí k25 (výpis „navrat-k25: stavba-praca – aktívna podoba späť na revíziu 1“ …, História zmien so zdrojom Systém), revízie
+ani zákazky nemení a nič nemaže; druhé spustenie „nič netreba vracať“. Po ňom k24 beží: editor 01 – 03 „podoba 1“,
+prázdna zákazka má dlaždice a uloží revíziu 1, PDF a XLSX bez zmeny.
+- Zákazky, ktoré v k25 dostali obsah v 01 / 02 / 03 (revízia 2), staré vydanie ukáže v tých konfigurátoroch **ako tabuľku
+  položiek** (riadky, súčty, PDF a XLSX sú tie isté – overené bajtovo; úprava v tabuľke sa uloží a Vrátiť funguje); skript
+  vypíše ich počet. Po opätovnom nasadení k25 majú znova dlaždice.
+- Voľby zákaziek (`modul.volby`, aj W na m³ `vykonNaM3`) skript nemení – staré vydanie ich pri tabuľkovom konfigurátore
+  nečíta a uloženie v tabuľke ich nezmaže (overené). Stĺpec 0018 staré vydanie ignoruje; História zmien so záznamami
+  doplnenia a ceny „s DPH“ (`sDph` v hodnote záznamu), Ceny a prirážky, položka cenníka zadaná s DPH aj zoznam skriptov
+  agenta (skript s dlaždicami k25) sa v k24 otvoria bez chyby (bez HTTP 5xx).
+- **Pozor (iba nová inštalácia):** revízia upravená doplnením na mieste (výpis „revízia N:“ bez šípky – naplnenie
+  a doplnenie v jednej transakcii) – skript ju nevráti („POZOR … treba obnoviť databázu zo zálohy“) a návrat preň znamená
+  obnovu databázy zo zálohy (časť 5). Nad existujúcou databázou (ostrá) doplnenie vždy založí novú revíziu.
+- **Opätovné nasadenie k25 po návrate:** doplnenie sa samo nezopakuje (obsah k25 je v stope revízií, berie ho ako
+  zmazaný správcom – výpis „nič nebolo treba doplniť“). Revíziu k25 vráti príkaz z hlavičky `scripts/db/navrat-k25.sql`
+  (aktívna = najnovšia revízia 01 / 02 / 03) – overené.
+
+Čo overiť po nasadení: v logu nasadenia migrácia 0018 a výpis „doplnenie k25: … revízia N → N + 1“ pri 01, 02, 03 a 09
+**so šípkou** (bez šípky = pozri návrat), žiadny riadok „POZOR“; Zákazky – VZOR so súčtom ako pred nasadením
+(66 527,76 €), stiahnuť PDF VZOR-u; Správa → História zmien – „Doplnenie podľa pripomienok (k25) – …“ so zdrojom Systém;
+Správa → Ceny a prirážky – „bez DPH“ zvolené (nič sa nezmenilo potichu), marža pri prirážkach; Správa → Konfigurátory →
+02 → Dlaždice a voľby – Materiál na poter (riadok „20 kg na m² × číslo pri práci (cm)“, náhľad), **nič neukladať**;
+Položky a ceny – Baumit Estrich – poter „Predaj / MJ pri prirážke … · marža …“; v novej skúšobnej zákazke (potom ju
+archivovať) 01 Poter 5 cm v jednej miestnosti → 02 „Materiál ku všetkým prácam“ → „… → N vriec po 25 kg“, 03 radiátor
+s vetou „… m³ × 40 W = … W → …“, 09 sprcha so žľabom 80 cm; Kontrola pred odoslaním s cenami „príklad“ nových položiek;
+**overiť u zadávateľa ceny lepidla StarContact (7,20 €) a sieťky Vertex (1,07 € za m²) – doplnenie ich bralo ako ceny
+s DPH**; konzola bez chýb.
+
 ## 4. Tajomstvá a nastavenia
 
 `.env` (vzor s komentármi je `.env.example`):

@@ -4,11 +4,12 @@ import { useId, useRef, type ReactNode } from 'react'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { CIP, CIP_PRIDAT, CIP_VOLNY, CIP_VYBRANY, Volba } from '@/components/ui/Volba'
-import { parseNum } from '@/lib/kalkulacia'
-import { volbyParametra, type HodnotyVyskytu } from '@/lib/kalkulacia/konfigurator'
+import { fcislo, parseNum } from '@/lib/kalkulacia'
+import { cislaMimoRozsahu, volbyParametra, type HodnotyVyskytu } from '@/lib/kalkulacia/konfigurator'
 import type { Dlazdica, Parameter, ParameterSVolbami, VolbaPriplatku, Vyskyt } from '@/lib/kalkulacia/konfigurator/typy'
 import { zvolParameter } from '@/lib/konfigurator/dynamicky/akcie'
 import { cenyVolieb, doPolaMnozstva, textPriplatku, vzorTextu } from '@/lib/konfigurator/dynamicky/pohlad'
+import { textRozsahu, vetaMimoRozsahu } from '@/lib/konfigurator/dynamicky/rozsah'
 import { vRozsahu } from '@/lib/operacie/cisla'
 import { useDynamicky } from './KontextDynamicky'
 import { PoleCisla } from './PoleCisla'
@@ -158,22 +159,47 @@ export function ParameterVolby({
 
   if (parameter.typ === 'cislo') {
     const h = hodnoty[parameter.id]
+    // rozsah pri poli a veta mimo neho (kolo k25 R5) – ráta sa so zadaným číslom, nič sa neblokuje
+    const rozsah = textRozsahu(parameter, parameter.jednotka)
+    const mimo = cislaMimoRozsahu({ parametre: [parameter] }, hodnoty)[0]
     return (
       <RiadokEditora popis={parameter.nazov} rz={`parameter-${parameter.id}`}>
         <div className="flex flex-wrap items-center gap-2">
           <PoleCisla
-            hodnota={h?.typ === 'cislo' ? pocetDesatin(h.hodnota) : ''}
+            // číslo s rozsahom (kolo k25) bez zbytočných núl – „Hrúbka [5] cm“; ostatné ako doteraz („4,00“)
+            hodnota={h?.typ === 'cislo' ? (rozsah ? fcislo(h.hodnota, 0, 3) : pocetDesatin(h.hodnota)) : ''}
             onPotvrd={(t) => {
               const c = parseNum(t)
               if (c !== null && vRozsahu(c, 'mnozstvo')) zvol(c)
             }}
             jednotka={parameter.jednotka}
-            nazov={`${parameter.nazov} (${parameter.jednotka})`}
+            nazov={`${parameter.nazov} (${parameter.jednotka})${rozsah ? `, ${rozsah}` : ''}`}
             sirka="w-[64px]"
             disabled={!upravy}
+            upozornenie={mimo !== undefined}
           />
+          {rozsah && (
+            <span className="text-[13px] text-ink-2 num" data-rz="rozsah-cisla">
+              {rozsah}
+            </span>
+          )}
           {parameter.popis && <span className="text-[13px] text-ink-2">{parameter.popis}</span>}
+          {/* čipy návrhov (nič predoznačené): klik vloží číslo – jeden krok Vrátiť */}
+          {upravy &&
+            parameter.navrhy?.map((n) => (
+              <button key={n.hodnota} type="button" onClick={() => zvol(n.hodnota)} className={cx(CIP, CIP_VOLNY)} data-rz="navrh-cisla">
+                {n.popis} {fcislo(n.hodnota, 0, 3)}
+              </button>
+            ))}
         </div>
+        <p aria-live="polite" className="empty:hidden mt-1.5 flex items-start gap-1.5 text-[13px] text-warn-ink" data-rz="mimo-rozsahu">
+          {mimo && (
+            <>
+              <Icon name="upozornenie" size={16} className="mt-px shrink-0" />
+              <span>{vetaMimoRozsahu(mimo)}</span>
+            </>
+          )}
+        </p>
       </RiadokEditora>
     )
   }

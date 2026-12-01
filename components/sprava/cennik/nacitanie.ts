@@ -8,6 +8,7 @@ import { dnesnyDatum } from '@/lib/cennik'
 import type { Cislo } from '@/lib/kalkulacia'
 import {
   detailPolozkyCennika,
+  dphCennika,
   nastaveniaKonfiguratorov,
   poctyCennika,
   zoznamCennika,
@@ -29,7 +30,7 @@ export type DataObrazovkyCennika = Omit<ObrazovkaCennikaProps, 'vlozeny'>
  * jedným ľahkým dotazom (`poctyCennika`), zoznam iba jednu stranu – celý cenník sa do pamäte nenačítava.
  */
 export async function nacitajObrazovkuCennika(stav: StavCennika, upravy: boolean, moznosti: { modul?: string } = {}): Promise<{ ok: true; data: DataObrazovkyCennika } | Chyba> {
-  const [strana, poctyOdpoved, sablony, dodavatelia, jednotky, nastavenia, detail] = await Promise.all([
+  const [strana, poctyOdpoved, sablony, dodavatelia, jednotky, nastavenia, detail, dph] = await Promise.all([
     zoznamCennika(filterZoStavu(stav)),
     poctyCennika(filterPoctovZoStavu(stav), moznosti.modul ? { modul: moznosti.modul } : {}),
     zoznamSablonSekcii(),
@@ -37,6 +38,8 @@ export async function nacitajObrazovkuCennika(stav: StavCennika, upravy: boolean
     zoznamMernychJednotiek(),
     upravy ? nastaveniaKonfiguratorov() : Promise.resolve(null),
     stav.polozka && stav.polozka !== 'nova' ? detailPolozkyCennika(stav.polozka) : Promise.resolve(null),
+    // k25 R1: sadzba DPH a predvolené „s DPH“ pre formulár ceny a import (iba Admin ceny zadáva)
+    upravy ? dphCennika() : Promise.resolve(null),
   ])
   for (const v of [strana, poctyOdpoved, sablony, dodavatelia, jednotky]) if (!v.ok) return v
   if (!strana.ok || !poctyOdpoved.ok || !sablony.ok || !dodavatelia.ok || !jednotky.ok) return { ok: false, dovod: 'chyba', sprava: 'Cenník sa nepodarilo načítať.' }
@@ -53,6 +56,14 @@ export async function nacitajObrazovkuCennika(stav: StavCennika, upravy: boolean
     prirazky,
     dnes: dnesnyDatum(),
     sDefiniciou: nastavenia?.ok ? nastavenia.moduly.filter((m) => m.maDefiniciu).map((m) => m.kod) : [],
+    dph: dph?.ok ? dph.dph : null,
+    // k25 R3 (fáza C): konfigurátory s cenou z cenníka dodávateľa ako nákupom – náhľad predaja novej položky
+    cennikAkoNakup: [
+      ...new Set([
+        ...(nastavenia?.ok ? nastavenia.moduly.filter((m) => m.cennikAkoNakup).map((m) => m.kod) : []),
+        ...strana.polozky.flatMap((p) => (p.cennikAkoNakup && p.modulKod ? [p.modulKod] : [])),
+      ]),
+    ],
   }
   return {
     ok: true,
