@@ -328,6 +328,8 @@ const CASTI_DEFINICIE: Record<string, string> = {
   poradie: 'Poradie krokov a rýchlych štartov',
   // box „Ceny a riadky v zákazke“ (prepis podľa položky, zlučovanie riadkov, predaj podľa cenníka)
   volby: 'Ceny a riadky v zákazke',
+  // kolo k25 (R7)
+  vykonNaM3: 'Potrebný výkon na m³',
 }
 
 /** Voľby definície v boxe „Ceny a riadky v zákazke“ – ľudský názov zapnutej voľby (ako v Správe). */
@@ -338,6 +340,8 @@ const VOLBY_DEFINICIE: Record<string, string> = {
   // 05 Podlaha (docs/KONFIGURATOR-PODLAHA.md §6.2 bod 11)
   rozpocetPoSekciach: 'rozpočet naživo po sekciách cenníka',
   udajeDoRiadku: 'údaje výrobku do ponuky',
+  // kolo k25 (R3) – box „Cena z cenníka dodávateľa“
+  cennikAkoNakup: 'cenník − rabat je nákup a pridám prirážku',
 }
 
 /** Názov poľa: rozpočet zákazky podľa porovnania verzií, Správa podľa obrazoviek Správy. */
@@ -501,6 +505,11 @@ function textCastiDefinicie(pole: string, x: unknown): string {
     const zapnute = Object.keys(VOLBY_DEFINICIE).filter((k) => o[k] === true)
     return zapnute.length ? zapnute.map((k) => VOLBY_DEFINICIE[k]).join(' · ') : 'nič zapnuté'
   }
+  // kolo k25 (R7): „40 W na m³ · novostavba 25 · zateplený 35“
+  if (pole === 'vykonNaM3' && typeof o.predvolene === 'string') {
+    const navrhy = Array.isArray(o.navrhy) ? (o.navrhy as { hodnota?: unknown; popis?: unknown }[]).map((n) => `${String(n.popis)} ${String(n.hodnota).replace('.', ',')}`) : []
+    return skrat([`${o.predvolene.replace('.', ',')} W na m³`, ...navrhy].join(' · '))
+  }
   return 'zmenené'
 }
 
@@ -545,6 +554,9 @@ const POLIA_DEFINICIE: Record<string, string> = {
   navrhyMiestnosti: 'návrhy „Naraz:“',
   prepojenie: 'návrh z iného konfigurátora',
   poznamky: 'vety v bloku',
+  // kolo k25 (R7) – potrebný výkon na m³
+  predvolene: 'predvolený výkon',
+  navrhy: 'návrhy pri poli',
   ...VOLBY_DEFINICIE,
 }
 

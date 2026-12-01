@@ -305,9 +305,13 @@ export function castiDefinicie(def: DefiniciaKonfiguratora | null): Map<string, 
     ...(def.udajeDoRiadku === true ? { udajeDoRiadku: true } : {}),
     // k17 (J-N6-5): súčty v MJ – iba keď sú (časť 01 – 05 má tvar ako doteraz)
     ...(def.sucetMnozstva ? { sucetMnozstva: def.sucetMnozstva } : {}),
+    // k25 (R3): cena z cenníka dodávateľa ako nákup – iba keď je (bez nej by sa samotná voľba neuložila)
+    ...(def.cennikAkoNakup === true ? { cennikAkoNakup: true } : {}),
   })
   // k17 (J-N3-2): zhody počtov s iným konfigurátorom – vlastná časť, iba keď sú
   if (def.zhodyPoctov) m.set('zhodyPoctov', def.zhodyPoctov)
+  // k25 (R7): potrebný výkon na m³ – vlastná časť, iba keď je
+  if (def.vykonNaM3) m.set('vykonNaM3', def.vykonNaM3)
   m.set('poradie', { kroky: def.kroky.map((k) => k.id), rychleStarty: def.rychleStarty.map((r) => r.id) })
   for (const k of def.kroky) {
     m.set(`krok:${k.id}`, { ...k, dlazdice: k.dlazdice.map((d) => d.id), detaily: k.detaily ? { ...k.detaily, dlazdice: k.detaily.dlazdice.map((d) => d.id) } : null })
