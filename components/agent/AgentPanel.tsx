@@ -349,6 +349,12 @@ function VysledokViet({ v }: { v: Extract<VysledokAgenta, { druh: 'vety' }> }) {
         </Rozbalenie>
       )}
       {v.vratene && <p className="mt-2 text-[13px] text-ink-2">Vrátené – zákazka je ako predtým.</p>}
+      {/* druhý čin (kolo k24, fáza C – „Pridať to isté aj do …“), kým je krok výsledku posledný */}
+      {moze && v.cin && (
+        <Button variant="quiet" size="sm" onClick={v.cin.onClick} data-rz="cin-vysledku" className="-ml-3 mt-1 whitespace-normal text-left">
+          {v.cin.text}
+        </Button>
+      )}
       {moze && (
         <Button variant="quiet" size="sm" onClick={vratit} className="-ml-3 mt-1">
           <Icon name="vratit" size={16} />

@@ -43,6 +43,7 @@ import { adresaKroku } from '@/lib/konfigurator/ciel'
 import { odobratVsetky } from '@/components/modul/dynamicky/PovodnePolozky'
 import { krokyZOperacii } from '@/lib/agent/zo-zakazky'
 import { vetaKamAgenta } from '@/lib/konfigurator/dynamicky/kam'
+import { chybajuceVDruhu, oznamDruhu, pridajToIste, tlacidloDruhu, type ChybaDruhu } from '@/lib/konfigurator/dynamicky/druh'
 import { nepridaneZoStartu, vetaPrepojeniaPriPovodnych, vetyNepridania } from '@/lib/konfigurator/dynamicky/nepridane'
 import { povodnePolozky as povodneModuluPohladu, vetaPovodnychOznamu } from '@/lib/konfigurator/dynamicky/pohlad'
 import { prikazReducer, type StavPrikazu } from '@/lib/asistent/pohlad'
@@ -188,7 +189,11 @@ export type VysledokAgenta =
    * `prikaz` (kolo k23 a-B5) = príkaz, ktorý zákazku zmenil bez AI – pole sa po ňom vyprázdni (dvojťuk ho nezopakuje)
    * a príkaz ostane vo výsledku
    */
-  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean; prikaz?: string }
+  /**
+   * `cin` (kolo k24, fáza C – a-A1) = druhý čin vo výsledku: štart frázou, ktorý dal veci iba do prvej miestnosti druhu,
+   * ponúkne „Pridať to isté aj do miestností Kúpeľňa 2 a WC 2“ – ten istý čin ako oznam po ťuku na kartu a Kontrola
+   */
+  | { druh: 'vety'; ai: boolean; ton: TonVysledku; vety: VetyVysledku; vratit: number | null; vratene?: boolean; prikaz?: string; cin?: { text: string; onClick: () => void } }
   | { druh: 'volby'; ai: boolean; text: string; volby: Volba[] }
   /** príkaz poradcu (AI alebo cieľ bez AI): priebeh, návrh s Prijať / Zamietnuť, odpoveď */
   | { druh: 'ai'; ai: boolean; prikaz: string; stav: StavPrikazu; kod: string | null }
@@ -1116,7 +1121,7 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
         neviem(null)
         return
       }
-      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null; uz: string[] } = { v: null, obsah: undefined, nepridane: null, uz: [] }
+      const drz: { v: VysledokPridaniaZoStartu | null; obsah: ObsahZakazky | undefined; nepridane: string | null; uz: string[]; druh: ChybaDruhu | null } = { v: null, obsah: undefined, nepridane: null, uz: [], druh: null }
       const vysledokUpravy = o.uprav((k0, konfig) => {
         const k = sKontextom(k0, o.definicia)
         drz.obsah = k.obsah
@@ -1138,6 +1143,8 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
           // zapnuté karty prepojenia, ktorým štart nič nepridal (Dlažba, Obklad po „kúpeľňa s vaňou“) – „Už sú
           // v zákazke“, nie „Nepridané“ (kolo k19 A3, fáza C)
           drz.uz = np.uz.map((d) => d.nazov)
+          // miestnosti rovnakého druhu bez vecí prvej – čin „Pridať to isté“ ako oznam po ťuku na kartu (fáza C k24)
+          if (x.pridane.length > 0) drz.druh = chybajuceVDruhu(k.definicia, x.konfig, k.miestnosti)
         }
         const prvy = x.pridane[0]
         const vyskyt = prvy ? x.konfig.dlazdice[prvy.dlazdica]?.vyskyty[0]?.id : undefined
@@ -1178,7 +1185,18 @@ export function AgentProvider({ rola, children }: { rola: Rola; children: ReactN
       const modulPo = stavPo.rozpocet.moduly.find((m) => m.kod === o.kod)
       const vmPo = stavPo.vysledok.moduly[o.kod]
       const povodne = modulPo && vmPo && pridane.length > 0 ? povodneModuluPohladu(modulPo.polozky, vmPo) : null
-      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null })
+      // „Pridať to isté aj do …“ – jedna zmena s Vrátiť (pridajToIste nedá nič tam, kde už vec je)
+      const ch = ulozene ? drz.druh : null
+      const cin = ch
+        ? {
+            text: tlacidloDruhu(ch),
+            onClick: () => {
+              const u = o.uprav?.((_k, konfig) => ({ konfig: pridajToIste(konfig, ch), ukaz: null }))
+              if (u === 'ulozene') setVysledok({ druh: 'vety', ai: false, ton: 'ok', vety: vety(`${oznamDruhu(ch)}.`), vratit: obchod.poslednyKrok() })
+            },
+          }
+        : null
+      setVysledok({ druh: 'vety', ai: false, ton: ulozene ? 'ok' : 'tichy', vety: povodne ? { ...vv, dalsie: [...vv.dalsie, vetaPovodnychOznamu(povodne)] } : vv, vratit: ulozene ? obchod.poslednyKrok() : null, ...(cin ? { cin } : {}) })
       void uloha({ druh: 'pravidlo', vysledok: ulozene ? 'hotovo' : 'nic', text })
     },
     [obchod, bezPrava, rezimPrava, novsia, obsluhaDlazdic, neviem, sKontextom, uloha],
