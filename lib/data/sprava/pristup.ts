@@ -7,13 +7,14 @@
  * - **čítanie nastavení konfigurátorov a histórie zmien**: iba Admin,
  * - texty ponuky a poradie dlaždíc: každý prihlásený (idú do ponuky a na rozcestník).
  *
- * Bez práva odpoveď `{ ok: false, dovod: 'pristup', sprava }` (nie výnimka). Neprihlásený → presmerovanie na
- * prihlásenie (`vyzadujPouzivatela`). Výnimky → slovenská hláška bez vnútorných detailov (`odpovedZChyby`).
+ * Bez práva odpoveď `{ ok: false, dovod: 'pristup', sprava }` (nie výnimka). Neprihlásený (server action) → odpoveď
+ * „Prihlásenie skončilo – prihláste sa znova.“ (`pouzivatelAkcie`, kolo k24 a-A3 – nepresmeruje, rozpísaná zmena
+ * v Správe ostane). Výnimky → slovenská hláška bez vnútorných detailov (`odpovedZChyby`).
  */
-import { vyzadujPouzivatela, type PrihlasenyPouzivatel } from '@/lib/auth/straz'
+import type { PrihlasenyPouzivatel } from '@/lib/auth/straz'
 import type { Rola } from '@/lib/auth/role'
 import { chyba, jeVynimkaNext, odpovedZChyby, type ChybaOdpovede, type Odpoved } from '../odpovede'
-import { obnovStranky } from '../spolocne'
+import { obnovStranky, pouzivatelAkcie } from '../spolocne'
 
 export const IBA_ADMIN_SPRAVA: ChybaOdpovede = chyba(
   'pristup',
@@ -36,7 +37,8 @@ async function sRolou<T extends object>(
   akcia: (p: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
   moznosti: { obnovit?: boolean; prelozit?: (e: unknown) => ChybaOdpovede | Odpoved<T> | null } = {},
 ): Promise<Odpoved<T>> {
-  const pouzivatel = await vyzadujPouzivatela()
+  const pouzivatel = await pouzivatelAkcie()
+  if ('ok' in pouzivatel) return pouzivatel
   if (!roly.includes(pouzivatel.rola)) return bezPrava
   try {
     const vysledok = await akcia(pouzivatel)

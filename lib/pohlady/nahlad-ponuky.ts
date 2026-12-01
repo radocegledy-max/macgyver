@@ -6,6 +6,7 @@
  * dodávateľa a interných poznámok (R40) – ten istý, z ktorého sa kreslí PDF. Volajúci pred volaním počká na
  * uloženie rozpracovaných zmien (`obchod.cakajNaUlozenie()`).
  */
+import { KONIEC_PRIHLASENIA } from '@/lib/auth/hlasky'
 import { ziskajPouzivatela } from '@/lib/auth/straz'
 import { chyba, jeVynimkaNext, type Odpoved } from '@/lib/data/odpovede'
 import { nacitajPonukuPreKlienta } from '@/lib/klient/server'
@@ -13,7 +14,8 @@ import type { PonukaPreKlienta } from '@/lib/klient/typy'
 
 export async function nahladPonuky(): Promise<Odpoved<{ ponuka: PonukaPreKlienta }>> {
   const pouzivatel = await ziskajPouzivatela()
-  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return chyba('pristup', 'Prihláste sa, prosím, znova.')
+  // kolo k24 (fáza C, a-A3): tá istá veta ako uloženie a ostatné akcie
+  if (!pouzivatel || pouzivatel.musiZmenitHeslo) return chyba('pristup', KONIEC_PRIHLASENIA)
   try {
     const nacitane = await nacitajPonukuPreKlienta()
     if (!nacitane) return chyba('neexistuje', 'Nie je vybraná žiadna zákazka.')

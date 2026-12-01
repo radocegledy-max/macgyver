@@ -36,10 +36,12 @@ export function obnovStranky(): void {
 }
 
 /**
- * Prihlásený používateľ pre zápis; prihlásenie skončilo → odpoveď s vetou „Prihlásenie skončilo – prihláste sa znova.“
- * (server action nepresmeruje – kolo k24 a-A3; stránka a route handler presmerujú ako doteraz).
+ * Prihlásený používateľ server action; prihlásenie skončilo → odpoveď s vetou „Prihlásenie skončilo – prihláste sa
+ * znova.“ (server action nepresmeruje – kolo k24 a-A3; stránka a route handler presmerujú ako doteraz). Pomocníci
+ * Správy a agenta (`sRolou`, `sPravom`, `admin`) ho volajú ako prvý krok – akcia s odpoveďou `Odpoved` tak povie
+ * vetu o prihlásení namiesto všeobecnej chyby (fáza C k24).
  */
-async function pouzivatelZapisu(): Promise<PrihlasenyPouzivatel | ChybaOdpovede> {
+export async function pouzivatelAkcie(): Promise<PrihlasenyPouzivatel | ChybaOdpovede> {
   try {
     return await vyzadujPouzivatela()
   } catch (e) {
@@ -57,7 +59,7 @@ export async function zapis<T extends object>(
   akcia: (ktoId: string, pouzivatel: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
   moznosti: { obnovit?: boolean } = {},
 ): Promise<Odpoved<T>> {
-  const pouzivatel = await pouzivatelZapisu()
+  const pouzivatel = await pouzivatelAkcie()
   if ('ok' in pouzivatel) return pouzivatel
   if (!(await smieUpravovat(pouzivatel))) return BEZ_PRAVA
   try {
@@ -80,7 +82,7 @@ export async function akciaAdmina<T extends object>(
   akcia: (admin: PrihlasenyPouzivatel) => Promise<Odpoved<T>>,
   moznosti: { obnovit?: boolean; prelozit?: (e: unknown) => ChybaOdpovede | null } = {},
 ): Promise<Odpoved<T>> {
-  const pouzivatel = await pouzivatelZapisu()
+  const pouzivatel = await pouzivatelAkcie()
   if ('ok' in pouzivatel) return pouzivatel
   if (pouzivatel.rola !== 'admin') return IBA_ADMIN
   try {
