@@ -30,6 +30,10 @@
  *   ceny „príklad“ iba položkám bez ceny; 03 – 05 rovnako (`definicie-seed.ts`).
  * - **konfigurátory 06 – 18** z registra naplnení (`naplnenie/register.ts`, spoločný pomocník `naplnenie/pomocnik.ts`)
  *   po 01 – 05: iba moduly bez revízie, krížové odkazy dvojprechodom.
+ * - **doplnenie k25** (`doplnenie/doplnenie.ts`, docs/KOLO-K25.md R9) na koniec: obsah z pripomienok zadávateľa do
+ *   aktívnych definícií 01, 02, 03 a 09 (iba pridá podľa id `k25-…`, hodnoty zo zoznamu iba ak ich správca nemenil,
+ *   nová revízia cez „Uložiť do Správy“ – zákazky ostanú na svojej). Ktokoľvek volá naplnenie (nasadenie, nová
+ *   inštalácia, príprava E2E), dostane aj doplnenie; `doplnenie: false` ho vynechá (testy naplnenia 01 – 18).
  *
  * Všetko v jednej transakcii so zámkom; každý zápis ide do AuditLogu so zdrojom `system` a operáciou
  * `sprava.naplnenie`.
@@ -49,6 +53,8 @@ import { naplnDefinicie, popisDefinicii, prazdnyVysledokDefinicii, type Vysledok
 import { naplnModuly, popisModulov } from './naplnenie/pomocnik'
 import { REGISTER_NAPLNENI } from './naplnenie/register'
 import type { NaplnenieModulu, VysledokModulov } from './naplnenie/typy'
+import { doplnObsah } from './doplnenie/doplnenie'
+import type { VysledokDoplnenia } from './doplnenie/typy'
 import { naplnUvodneZostavy } from './uvodne-zostavy'
 import { nacitajRiadkyVerzii } from './riadky'
 import { poslednaVerzia, VZOR_ZAKAZKA_ID } from './zakazky'
@@ -105,6 +111,8 @@ export type VysledokNaplnenia = {
   definicie: VysledokDefinicii
   /** konfigurátory 06 – 18 z registra naplnení: iba moduly, ktorým sa založila revízia 1 (naplnenie/pomocnik.ts) */
   moduly: VysledokModulov
+  /** doplnenie k25 do aktívnych definícií (doplnenie/doplnenie.ts); null = vynechané (`doplnenie: false`) */
+  doplnenie: VysledokDoplnenia | null
 }
 
 /** Polia predvolených textov konfigurátora (názvy ako v AuditLogu) a kľúče vo výsledku. */
@@ -135,10 +143,20 @@ export function porovnajKodyMiestnosti(a: string, b: string): number {
 const jePrazdny = (o: Record<string, string>) => Object.keys(o).length === 0
 
 /**
- * Naplní Správu zo vzorovej zákazky (jedna transakcia). `ktoId` = kto spustil (skript: null = systém); `register` =
- * naplnenia konfigurátorov 06 – 18 (predvolene `REGISTER_NAPLNENI`; testy pomocníka dajú vlastný).
+ * Naplnenie bez doplnenia k25 – testy, ktoré overujú naplnenie 01 – 18 nad revíziou 1 seedu (obsah aj počty položiek
+ * cenníka); doplnenie má vlastné testy (`doplnenie/doplnenie.db.test.ts`).
  */
-export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string | null; register?: readonly NaplnenieModulu[] } = {}): Promise<VysledokNaplnenia> {
+export const BEZ_DOPLNENIA = { doplnenie: false } as const
+
+/**
+ * Naplní Správu zo vzorovej zákazky (jedna transakcia). `ktoId` = kto spustil (skript: null = systém); `register` =
+ * naplnenia konfigurátorov 06 – 18 (predvolene `REGISTER_NAPLNENI`; testy pomocníka dajú vlastný); `doplnenie: false` =
+ * bez doplnenia k25 (predvolene áno).
+ */
+export async function naplnSpravu(
+  databaza: Databaza,
+  moznosti: { ktoId?: string | null; register?: readonly NaplnenieModulu[]; doplnenie?: boolean } = {},
+): Promise<VysledokNaplnenia> {
   const ktoId = moznosti.ktoId ?? null
   const register = moznosti.register ?? REGISTER_NAPLNENI
   return databaza.transaction(async (tx) => {
@@ -169,6 +187,7 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
       zostavy: { nove: 0, vynechanePolozky: 0 },
       definicie: prazdnyVysledokDefinicii(),
       moduly: {},
+      doplnenie: null,
     }
 
     const verzia = await poslednaVerzia(tx, VZOR_ZAKAZKA_ID)
@@ -188,6 +207,8 @@ export async function naplnSpravu(databaza: Databaza, moznosti: { ktoId?: string
     vysledok.moduly = await naplnModuly(tx, register, audit, zaznam, ktoId)
     // MJ nových položiek konfigurátorov 06 – 18 hneď do číselníka (inak by ich doplnilo až ďalšie naplnenie)
     if (Object.keys(vysledok.moduly).length > 0) await naplnMerneJednotky(tx, vysledok, audit, zaznam, ktoId)
+    // obsah z pripomienok zadávateľa do aktívnych definícií (kolo k25) – po naplnení, nad tým, čo je v Správe
+    if (moznosti.doplnenie !== false) vysledok.doplnenie = await doplnObsah(tx, { ktoId })
     await zapisAudit(tx, audit)
     return vysledok
   })
