@@ -418,14 +418,25 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
           <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
           <input
             type="search"
+            data-ui="pole"
             value={dopyt}
             onChange={(e) => onDopyt(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onHladaj()
             }}
-            placeholder="Hľadať názov, kód, výrobcu"
-            className={cx(TRIEDA_POLA, 'pl-10')}
+            placeholder="Hľadať názov, kód, výrobcu…"
+            className={cx(TRIEDA_POLA, 'rounded-full pl-10 pr-10')}
           />
+          {dopyt && (
+            <button
+              type="button"
+              aria-label="Vymazať hľadanie"
+              onClick={() => onDopyt('')}
+              className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+            >
+              <Icon name="zavriet" size={14} />
+            </button>
+          )}
         </label>
         {!pevnyModul && (
           <VyberFiltra popis="Konfigurátor" value={stav.modul ?? ''} onChange={(e) => prejdi({ modul: e.currentTarget.value || null })} className="w-full md:w-64">

@@ -111,7 +111,7 @@ function Cin({ cin, hlavny, nazov, children }: { cin: CinListy; hlavny: boolean;
 }
 
 /**
- * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, biela, linka nad ňou; nad riadkom
+ * Spodná lišta krokov 1 – 3 (Vzhľad B §3, predloha `footer`): lepkavá na spodku okna, priesvitná Apple plocha, linka nad ňou; nad riadkom
  * lišty stav ukladania a hláška obchodu na každej šírke („Neuložené (3) – bez pripojenia · Skúsiť znova“, konflikt –
  * kolo k23 a-A2, a-A3) alebo oznam obrazovky; vľavo stav
  * („V tomto konfigurátore **2 položky** · **479,02 €**“), vpravo tiché **Späť** a hlavné tlačidlo s názvom toho, čo
@@ -139,7 +139,7 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
     </p>
   )
   return (
-    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line bg-card pb-[env(safe-area-inset-bottom)]">
+    <section aria-label="Postup v kroku" data-rz="spodna-lista" className="sticky bottom-0 z-30 mt-auto border-t border-line sklo pb-[env(safe-area-inset-bottom)]">
       {/* tichý stav ukladania (kolo k23 a-A2) – bez neho prázdny, nezaberá miesto */}
       <div data-rz="ulozenie-listy" className="flex w-full max-w-[80rem] px-4 md:px-6 lg:px-10">
         <RiadokUlozenia />
@@ -158,7 +158,7 @@ export function SpodnaLista({ spat, stav, popisStavu, cinStavu, oznam, dalej }: 
             {cinStavu}
           </div>
         )}
-        <div className={cx('flex w-full items-center gap-2 md:w-auto md:shrink-0', UZKA.tlacidla)}>
+        <div className={cx('ml-auto flex w-full items-center justify-end gap-2 md:w-auto md:shrink-0', UZKA.tlacidla)}>
           {spat && (
             <Cin cin={spat} hlavny={false}>
               {spat.text ?? 'Späť'}

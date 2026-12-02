@@ -1,14 +1,17 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { cx } from '@/components/ui/cx'
+import { Icon } from '@/components/ui/Icon'
 import type { Hlasenie } from '@/components/ui/RiadokStavu'
 import { VyberFirmy } from '@/components/zakazky/VyberFirmy'
 import { upravZakazku } from '@/lib/data/zakazky'
 import { nazovFirmy, ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { cisloPonukyZakazky } from '@/lib/klient/zostav'
+import { trasaSpravy } from '@/lib/pohlady/sprava'
 
-/** Firma zákazky a firmy na výber pre riadok „Ponuku vystavuje“ (zostaví server stránky Ponuka). */
+/** Firma zákazky a firmy na výber pre pás „Dodávateľ ponuky“ (zostaví server stránky Ponuka). */
 export type FirmaPonukyUdaje = {
   /** všetky firmy (`firmyNaVyber`) */
   firmy: readonly FirmaNaVyber[]
@@ -29,7 +32,9 @@ export type FirmaPonukyProps = FirmaPonukyUdaje & {
   cisloVerzie: number
   /** rola smie meniť zákazku (Admin, Rozpočtár) */
   menit: boolean
-  /** oznam do riadku stavu obrazovky („Ponuku vystavuje …“ s „Vrátiť“, chyba) */
+  /** Admin – zobrazí odkaz na číselník firiem */
+  admin?: boolean
+  /** oznam do riadku stavu obrazovky („Dodávateľ ponuky: …“ s „Vrátiť“, chyba) */
   onHlasenie: (h: Hlasenie | null) => void
   /** firma zákazky sa zmenila – prekresliť hlavičku a kontrolu (`router.refresh()`), náhľad načítať znova */
   onZmena: () => void
@@ -39,26 +44,41 @@ export type FirmaPonukyProps = FirmaPonukyUdaje & {
 /** Veta s názvom firmy na konci: bodka sa nezdvojí („… s. r. o.“). */
 const veta = (text: string) => (text.endsWith('.') ? text : `${text}.`)
 
-/** Text riadku bez výberu: „Ponuku vystavuje: **Firma**“ (Čitateľ) / „Ponuku vystavila: **Firma**“ (odoslaná verzia). */
+/** Čistý riadok bez prepínania (Čitateľ alebo už odoslaná/uzamknutá verzia ponuky). */
 function Veta({ sloveso, nazov, className }: { sloveso: string; nazov: string; className?: string }) {
   return (
-    <p data-rz="firma-ponuky" className={cx('text-[14px] font-semibold text-ink-2', className)}>
-      {sloveso}: <span className="font-extrabold text-ink [overflow-wrap:anywhere]">{nazov}</span>
-    </p>
+    <div
+      data-rz="firma-ponuky"
+      className={cx('flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card bg-card px-4 py-3 text-[14px] font-semibold text-ink-2 ramik', className)}
+    >
+      <Icon name="domov" size={16} className="shrink-0 text-accent-ink" />
+      <span>{sloveso}:</span>
+      <span className="font-extrabold text-ink [overflow-wrap:anywhere]">{nazov}</span>
+    </div>
   )
 }
 
 /**
- * Riadok **Ponuku vystavuje** na Ponuke a v náhľade pre klienta (kolo k9) – iba pri `ukazatVyberFirmy` (dve a viac
- * aktívnych firiem alebo neaktívna firma zákazky):
- * - Admin a Rozpočtár: čipy firiem (`VyberFirmy`), zmena **jedným klikom** bez potvrdzovania → `upravZakazku`
- *   s `firmaId`, oznam „Ponuku vystavuje <firma>. Číslo ponuky je teraz AB-2026-003/1.“ (kolo k10 – číslo z radu
- *   firmy) s „Vrátiť“ (vráti predošlú firmu aj jej číslo s verziou riadku z odpovede), potom `onZmena` (hlavička,
- *   kontrola, súčty a náhľad sa prekreslia);
- * - Len na čítanie: iba veta s názvom firmy;
- * - odoslaná (uzamknutá) verzia: „Ponuku vystavila: <firma zo snímky>“ (zmena firmy zákazky sa týka neodoslaných verzií).
+ * Karta **Dodávateľ ponuky** na Ponuke a v náhľade pre klienta – vždy viditeľná, aby bolo pri každom vystavení ponuky
+ * jednoznačné a 1 klikom prepínateľné, ktorá firma ponuku vystavuje:
+ * - Admin a Rozpočtár: čipy firiem (`VyberFirmy`), zmena jedným klikom bez potvrdzovania → `upravZakazku`
+ *   s `firmaId`, oznam s novým číslom ponuky a „Vrátiť“; pre Admina aj priamy vstup do číselníka firiem;
+ * - Len na čítanie: prehľadná karta s názvom dodávateľa ponuky;
+ * - odoslaná (uzamknutá) verzia: „Dodávateľ ponuky (vystavila): <firma zo snímky>“.
  */
-export function FirmaPonuky({ firmy, firmaId, vystavila, zakazkaId, verziaRiadku, cisloVerzie, menit, onHlasenie, onZmena, className }: FirmaPonukyProps) {
+export function FirmaPonuky({
+  firmy,
+  firmaId,
+  vystavila,
+  zakazkaId,
+  verziaRiadku,
+  cisloVerzie,
+  menit,
+  admin = false,
+  onHlasenie,
+  onZmena,
+  className,
+}: FirmaPonukyProps) {
   const koren = useRef<HTMLDivElement>(null)
   // vybraná firma hneď po kliku (server ju potvrdí, inak sa vráti); nová firma zo servera (po obnovení) ju prepíše
   const [vybrana, setVybrana] = useState(firmaId)
@@ -77,10 +97,10 @@ export function FirmaPonuky({ firmy, firmaId, vystavila, zakazkaId, verziaRiadku
     aktualna.current = firmaId
   }, [firmaId])
 
-  if (vystavila !== null) return firmy.length > 1 ? <Veta sloveso="Ponuku vystavila" nazov={vystavila} className={className} /> : null
+  if (vystavila !== null) return <Veta sloveso="Dodávateľ ponuky (vystavila)" nazov={vystavila} className={className} />
   if (!ukazatVyberFirmy(firmy, firmaId)) return null
   const nazov = (id: string) => nazovFirmy(firmy.find((f) => f.id === id) ?? { nazov: '' })
-  if (!menit) return <Veta sloveso="Ponuku vystavuje" nazov={nazov(firmaId)} className={className} />
+  if (!menit) return <Veta sloveso="Dodávateľ ponuky" nazov={nazov(firmaId)} className={className} />
 
   const zmen = async (novaId: string, vratenie: boolean) => {
     const predosla = aktualna.current
@@ -112,7 +132,7 @@ export function FirmaPonuky({ firmy, firmaId, vystavila, zakazkaId, verziaRiadku
     } else {
       onHlasenie({
         druh: 'ok',
-        text: `${veta(`Ponuku vystavuje ${nazov(novaId)}`)} Číslo ponuky je teraz ${cislo}.`,
+        text: `${veta(`Dodávateľ ponuky je ${nazov(novaId)}`)} Číslo ponuky je teraz ${cislo}.`,
         akcia: { text: 'Vrátiť', onClick: () => void zmen(predosla, true) },
       })
     }
@@ -120,8 +140,28 @@ export function FirmaPonuky({ firmy, firmaId, vystavila, zakazkaId, verziaRiadku
   }
 
   return (
-    <div ref={koren} data-rz="firma-ponuky" className={className}>
-      <VyberFirmy firmy={firmy} value={vybrana} onVyber={(id) => void zmen(id, false)} aktualnaId={firmaId} rozlozenie="riadok" />
+    <div
+      ref={koren}
+      data-rz="firma-ponuky"
+      className={cx('flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-card bg-card px-4 py-3 ramik', className)}
+    >
+      <VyberFirmy
+        firmy={firmy}
+        value={vybrana}
+        onVyber={(id) => void zmen(id, false)}
+        aktualnaId={firmaId}
+        rozlozenie="riadok"
+        popis="Dodávateľ ponuky"
+      />
+      {admin && (
+        <Link
+          href={trasaSpravy('firma')}
+          className="ml-auto inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[13px] font-bold text-accent-ink transition-colors duration-150 hover:bg-accent-soft"
+        >
+          <span>Číselník firiem</span>
+          <Icon name="chevron" size={14} strokeWidth={2.4} />
+        </Link>
+      )}
     </div>
   )
 }

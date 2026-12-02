@@ -1,0 +1,49 @@
+import { count, eq } from 'drizzle-orm'
+import type { Metadata } from 'next'
+import { DashboardPrehlad } from '@/components/dashboard/DashboardPrehlad'
+import { Stranka } from '@/components/ram/Stranka'
+import { stavAgenta } from '@/lib/agent/akcie'
+import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { firmyNaVyber } from '@/lib/data/firmy'
+import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
+import { zoznamZakaziek } from '@/lib/data/zakazky'
+import { db } from '@/lib/db/klient'
+import { dodavatel, katalogPolozka } from '@/lib/db/schema'
+import { vidiSpravu } from '@/lib/pohlady/sprava'
+
+export const metadata: Metadata = { title: 'Dashboard' }
+
+/**
+ * Hlavný Dashboard (`/`): predvolená obrazovka po prihlásení, pri ťuknutí na logo MacGyver aj pri otvorení PWA.
+ * Funguje aj na prázdnej databáze bez aktívnej zákazky.
+ */
+export default async function DashboardStranka() {
+  const pouzivatel = await vyzadujPouzivatela()
+  const [zakazky, aktivny, upravy, firmy, agent, cennikPocty, dodavateliaPocty] = await Promise.all([
+    zoznamZakaziek(),
+    nacitajAktivnyRozpocetAkJe(),
+    smieUpravovat(pouzivatel),
+    firmyNaVyber(),
+    stavAgenta(),
+    db().select({ pocet: count() }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true)),
+    db().select({ pocet: count() }).from(dodavatel).where(eq(dodavatel.aktivny, true)),
+  ])
+  const skripty = agent.ok ? agent.stav.skripty.map(({ id, nazov, popis }) => ({ id, nazov, popis })) : []
+
+  return (
+    <Stranka>
+      <DashboardPrehlad
+        pouzivatelMeno={pouzivatel.meno}
+        zakazky={zakazky}
+        pocetPoloziekCennika={cennikPocty[0]?.pocet ?? 0}
+        pocetDodavatelov={dodavateliaPocty[0]?.pocet ?? 0}
+        aktivnaId={aktivny?.zakazka.id ?? null}
+        upravy={upravy}
+        admin={pouzivatel.rola === 'admin'}
+        vidiSpravu={vidiSpravu(pouzivatel.rola)}
+        firmy={firmy.ok ? firmy.firmy : []}
+        skripty={skripty}
+      />
+    </Stranka>
+  )
+}

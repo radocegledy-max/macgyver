@@ -11,7 +11,7 @@ import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { detailFirmy } from '@/lib/data/firmy'
 import type { CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { chybajuceUdajeFirmy, nazovFirmy, type Firma } from '@/lib/firmy/vstupy'
-import { obrazovkaSpravy, trasaSpravy } from '@/lib/pohlady/sprava'
+import { trasaSpravy } from '@/lib/pohlady/sprava'
 import { formatujCas } from '@/lib/store/texty'
 import { NovaFirma } from './NovaFirma'
 import { StavFirmy } from './StavFirmy'
@@ -21,28 +21,22 @@ import { CastLoga, CastUdajovFirmy } from './UdajeFirmy'
 
 export type UpravaFirmyProps = {
   firma: Firma
-  /** počet všetkých firiem – 1 = obrazovka ako do kola k9 („Firmy a ponuka“ rovno s úpravou jedinej firmy) */
+  /** počet všetkých firiem v číselníku */
   pocetFiriem: number
   /** je zákazka, ktorej PDF poslúži ako ukážka (posledná otvorená, inak vzor) */
   ukazkovePdf: boolean
   /** firma práve pridaná / skopírovaná (`?nova=`) – tichá hláška hore */
   nova?: 'pridana' | 'kopia' | null
-  /** názov práve odstránenej firmy (`?odstranena=`, po odstránení predposlednej) */
+  /** názov práve odstránenej firmy (`?odstranena=`) */
   odstranena?: string | null
   /** rok, počítadlá čísel a predpony firiem – pole predpony a Nová firma (kolo k10) */
   cislovanie: CislovanieFiriem
 }
 
 /**
- * Úprava firmy (Správa → Firmy a ponuka, Vzhľad B §4.7): časti v boxoch – vľavo formuláre Údaje firmy (s overením IČ
- * DPH vo VIES) a Texty ponuky, vpravo úzky stĺpec (od 1 280 px, inak pod nimi) Logo (nahranie hneď po výbere súboru),
- * Ukážka ponuky (PDF aktívnej zákazky s touto firmou) a Stav. Chýbajúce údaje (v PDF by ostal zástupný text) ohlási
- * tiché upozornenie nad boxmi. Firma je jeden riadok so spoločnou verziou: po každom uložení dostanú všetky časti
- * čerstvú firmu; pri konflikte ponúknu „Načítať znova“.
- *
- * S **jedinou firmou** je to obrazovka „Firmy a ponuka“ ako do kola k9 – nadpis obrazovky, nenápadne „Pridať ďalšiu
- * firmu“ v hlavičke a v bloku Stav „Vytvoriť kópiu“. S viacerými firmami je nad nadpisom (názov firmy) tichý odkaz
- * „‹ Firmy a ponuka“ späť na zoznam.
+ * Úprava firmy (Správa → Firmy a ponuka): časti v boxoch – vľavo formuláre Údaje firmy (s overením IČ DPH vo VIES)
+ * a Texty ponuky, vpravo úzky stĺpec Logo, Ukážka ponuky a Stav. Nad nadpisom je vždy odkaz „‹ Firmy a ponuka“ späť
+ * do číselníka dodávateľov ponuky a tlačidlo „Pridať ďalšiu firmu“.
  */
 export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova = null, odstranena = null, cislovanie }: UpravaFirmyProps) {
   const [firma, setFirma] = useStavZoServera(zoServera)
@@ -50,7 +44,6 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
   const [hlasenie] = useState<Hlasenie | null>(() =>
     nova ? { druh: 'ok', text: HLASKA_NOVEJ[nova] } : odstranena ? { druh: 'ok', text: `Firma „${odstranena}“ je odstránená.` } : null,
   )
-  const jedina = pocetFiriem <= 1
   const zmenene = [formatujCas(firma.zmenene.kedy), firma.zmenene.kto].filter(Boolean).join(' · ')
   const chybaju = textChybajucichUdajov(chybajuceUdajeFirmy(firma))
 
@@ -70,25 +63,18 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
 
   return (
     <>
-      {jedina ? (
-        <HlavickaSpravy
-          obrazovka={obrazovkaSpravy('firma')}
-          pod={pod}
-          akcie={
-            <Button variant="quiet" onClick={() => setNovaFirma(true)} aria-haspopup="dialog" data-rz="pridat-dalsiu-firmu">
-              <Icon name="plus" />
-              Pridať ďalšiu firmu
-            </Button>
-          }
-        />
-      ) : (
-        <HlavickaSpravy
-          nadtitul={<OdkazSpat href={trasaSpravy('firma')} text="Firmy a ponuka" rz="spat-na-firmy" />}
-          nazov={<span className="wrap-break-word">{nazovFirmy(firma)}</span>}
-          popis={popisFirmy(firma)}
-          pod={pod}
-        />
-      )}
+      <HlavickaSpravy
+        nadtitul={<OdkazSpat href={trasaSpravy('firma')} text="Firmy a ponuka" rz="spat-na-firmy" />}
+        nazov={<span className="wrap-break-word">{nazovFirmy(firma)}</span>}
+        popis={popisFirmy(firma)}
+        pod={pod}
+        akcie={
+          <Button variant="secondary" onClick={() => setNovaFirma(true)} aria-haspopup="dialog" data-rz="pridat-dalsiu-firmu">
+            <Icon name="plus" />
+            Pridať ďalšiu firmu
+          </Button>
+        }
+      />
 
       <RiadokStavu hlasenie={hlasenie} className="[&:not(:empty)]:mt-3 [&>p:not(.rounded-xl)]:px-0" />
 
@@ -136,7 +122,7 @@ export function UpravaFirmy({ firma: zoServera, pocetFiriem, ukazkovePdf, nova =
         </div>
       </div>
 
-      {jedina && <NovaFirma otvoreny={novaFirma} onZavri={() => setNovaFirma(false)} cislovanie={cislovanie} />}
+      <NovaFirma otvoreny={novaFirma} onZavri={() => setNovaFirma(false)} cislovanie={cislovanie} />
     </>
   )
 }

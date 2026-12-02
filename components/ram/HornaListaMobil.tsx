@@ -48,9 +48,14 @@ export function HornaListaMobil(props: BocnyPanelProps) {
     return () => m.removeEventListener('change', zmena)
   }, [otvorena])
 
+  const naDashboarde = cesta === TRASY.dashboard
+  const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
+  const vSprave = cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)
+  const naUcte = cesta === TRASY.ucet || cesta.startsWith(`${TRASY.ucet}/`)
+
   return (
     <>
-      <header data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'} className="bg-panel pt-[env(safe-area-inset-top)] text-panel-ink lg:hidden">
+      <header data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'} className="sticky top-0 z-30 bg-panel pt-[env(safe-area-inset-top)] text-panel-ink lg:hidden">
         <div className="flex min-h-14 items-center gap-2 px-4 md:px-6">
           <Logo />
           {vZakazke && zakazka && (
@@ -88,6 +93,74 @@ export function HornaListaMobil(props: BocnyPanelProps) {
         {vZakazke && <UpravovaliAj zakazkaId={props.zakazka?.id ?? null} className="-mt-1 px-4 pb-2 text-xs font-semibold leading-[1.35] text-panel-ink-2 md:px-6" />}
         {vZakazke && <PasKrokov />}
       </header>
+
+      {/* iOS spodný dok (Jozef HIG: max 4 jednoslovné miesta v dosahu palca, priesvitný povrch, skrytý v krokoch zákazky kde je SpodnaLista) */}
+      {!vZakazke && (
+        <nav
+          aria-label="Spodná navigácia"
+          data-rz="spodny-dok"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line sklo pb-[env(safe-area-inset-bottom)] lg:hidden"
+        >
+          <ul className="mx-auto grid max-w-lg grid-cols-4 px-2 py-1">
+            <li>
+              <Link
+                href={TRASY.dashboard}
+                aria-current={naDashboarde ? 'page' : undefined}
+                className={triedaDoku(naDashboarde)}
+              >
+                <Icon name="domov" size={20} strokeWidth={naDashboarde ? 2.2 : 1.75} />
+                <span>Domov</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                href={TRASY.zakazky}
+                aria-current={naZakazkach ? 'page' : undefined}
+                className={triedaDoku(naZakazkach)}
+              >
+                <Icon name="zoznam" size={20} strokeWidth={naZakazkach ? 2.2 : 1.75} />
+                <span>Zákazky</span>
+              </Link>
+            </li>
+            {props.sprava.length > 0 ? (
+              <li>
+                <Link
+                  href={TRASY.sprava}
+                  aria-current={vSprave ? 'page' : undefined}
+                  className={triedaDoku(vSprave)}
+                >
+                  <Icon name="nastroj" size={20} strokeWidth={vSprave ? 2.2 : 1.75} />
+                  <span>Správa</span>
+                </Link>
+              </li>
+            ) : (
+              <li>
+                <Link
+                  href={TRASY.ucet}
+                  aria-current={naUcte ? 'page' : undefined}
+                  className={triedaDoku(naUcte)}
+                >
+                  <Icon name="pouzivatel" size={20} strokeWidth={naUcte ? 2.2 : 1.75} />
+                  <span>Účet</span>
+                </Link>
+              </li>
+            )}
+            <li>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={otvorena}
+                onClick={() => setOtvorena(true)}
+                className={cx(triedaDoku(otvorena), 'w-full')}
+              >
+                <Icon name="menu" size={20} strokeWidth={otvorena ? 2.2 : 1.75} />
+                <span>Menu</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      )}
+
       {otvorena && (
         <Zasuvka
           onZavri={() => {
@@ -100,6 +173,13 @@ export function HornaListaMobil(props: BocnyPanelProps) {
         </Zasuvka>
       )}
     </>
+  )
+}
+
+function triedaDoku(aktivna: boolean): string {
+  return cx(
+    'flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-colors duration-150',
+    aktivna ? 'text-accent' : 'text-ink-2 hover:text-ink',
   )
 }
 

@@ -73,6 +73,7 @@ export function Pole({ popis, napoveda, chyba, jednotka, className, id, ref, 'ar
         <input
           ref={ref}
           id={idPola}
+          data-ui="pole"
           autoComplete="off"
           aria-invalid={chyba ? true : undefined}
           aria-describedby={popisPola(idPola, napoveda, chyba, zvonka)}
@@ -99,6 +100,7 @@ export function VyberPola({ popis, napoveda, chyba, className, id, ref, children
         <select
           ref={ref}
           id={idPola}
+          data-ui="pole"
           aria-invalid={chyba ? true : undefined}
           aria-describedby={popisPola(idPola, napoveda, chyba, zvonka)}
           {...rest}

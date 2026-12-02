@@ -1,16 +1,17 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Dialog, PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
-import { Pole } from '@/components/ui/Pole'
+import { Pole, TRIEDA_STITKU } from '@/components/ui/Pole'
+import { Prepinac } from '@/components/ui/Prepinac'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { zalozFirmu } from '@/lib/data/firmy'
 import { firmaSPredponou, navrhPredpony, type CislovanieFiriem } from '@/lib/firmy/cislovanie'
 import { trasaFirmy } from '@/lib/pohlady/sprava'
 import { chybaPredponyVoFormulari, PolePredpony } from './PolePredpony'
-import { VETA_NOVEJ_FIRMY } from './texty'
+import { vetaPlatitela, VETA_NOVEJ_FIRMY } from './texty'
 
 export type NovaFirmaProps = {
   otvoreny: boolean
@@ -20,15 +21,13 @@ export type NovaFirmaProps = {
 }
 
 /**
- * Dialóg „Nová firma“ (Pridať firmu): Názov firmy a Predpona čísla ponuky. Nová firma začína prázdna (kolo k10 – úvod,
- * záver ani platnosť sa nepreberajú z predvolenej firmy; údaje, logo a texty sa doplnia v úprave firmy, ktorá sa po
- * pridaní hneď otvorí). Predponu formulár navrhuje z názvu, kým ju používateľ sám neprepíše (`navrhPredpony` –
- * obsadená dostane číslicu); pod poľom ukážka čísla ďalšej ponuky. Prázdna predpona, ktorú už má iná firma, = server
- * použije návrh (ukážka to rovno ukáže). Celú firmu (aj údaje a logo) skopíruje „Vytvoriť kópiu“ pri firme.
+ * Dialóg „Nová firma“ (Pridať dodávateľa ponuky do číselníka): Názov firmy, nepovinné IČO / IČ DPH,
+ * prepínač Platiteľ DPH (Apple Switch) a Predpona čísla ponuky s návrhom z názvu. Po uložení sa hneď
+ * otvorí detail novej firmy na doplnenie adresy, loga a textov ponuky.
  */
 export function NovaFirma({ otvoreny, onZavri, cislovanie }: NovaFirmaProps) {
   return (
-    <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová firma" popis={VETA_NOVEJ_FIRMY} rz="nova-firma">
+    <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová firma (dodávateľ ponuky)" popis={VETA_NOVEJ_FIRMY} rz="nova-firma">
       <Formular cislovanie={cislovanie} onZrus={onZavri} />
     </Dialog>
   )
@@ -36,12 +35,20 @@ export function NovaFirma({ otvoreny, onZavri, cislovanie }: NovaFirmaProps) {
 
 function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus: () => void }) {
   const router = useRouter()
+  const id = useId()
   const pole = useRef<HTMLInputElement>(null)
+  const poleIco = useRef<HTMLInputElement>(null)
+  const poleIcDph = useRef<HTMLInputElement>(null)
   const polePredpony = useRef<HTMLDivElement>(null)
   const [nazov, setNazov] = useState('')
+  const [ico, setIco] = useState('')
+  const [icDph, setIcDph] = useState('')
+  const [platitelDph, setPlatitelDph] = useState(true)
   // null = predpona sa navrhuje z názvu (používateľ ju ešte neprepísal)
   const [vlastna, setVlastna] = useState<string | null>(null)
   const [chyba, setChyba] = useState<string | undefined>()
+  const [chybaIco, setChybaIco] = useState<string | undefined>()
+  const [chybaIcDph, setChybaIcDph] = useState<string | undefined>()
   const [chybaPredpony, setChybaPredpony] = useState<string | undefined>()
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(null)
   const pracuje = hlasenie?.druh === 'pracuje'
@@ -61,12 +68,20 @@ function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus
     }
     if (zivaChyba) return fokusPredpony()
     setHlasenie({ druh: 'pracuje', text: 'Pridáva sa…' })
-    const v = await zalozFirmu({ nazov, adresa: '', ico: '', dic: '', icDph: '', predponaCisla: predpona })
+    const v = await zalozFirmu({ nazov, adresa: '', ico, dic: '', icDph, platitelDph, predponaCisla: predpona })
     if (!v.ok) {
       setHlasenie(null)
       if (v.pole === 'predponaCisla') {
         setChybaPredpony(v.sprava)
         return fokusPredpony()
+      }
+      if (v.pole === 'ico') {
+        setChybaIco(v.sprava)
+        return poleIco.current?.focus()
+      }
+      if (v.pole === 'icDph') {
+        setChybaIcDph(v.sprava)
+        return poleIcDph.current?.focus()
       }
       setChyba(v.sprava)
       return pole.current?.focus()
@@ -83,7 +98,7 @@ function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus
         void pridaj()
       }}
     >
-      <div className="grid gap-5">
+      <div className="grid gap-4">
         <Pole
           ref={pole}
           popis="Názov firmy"
@@ -96,9 +111,45 @@ function Formular({ cislovanie, onZrus }: { cislovanie: CislovanieFiriem; onZrus
           chyba={chyba}
           maxLength={200}
           autoComplete="organization"
-          placeholder="napr. Správcovia s. r. o."
+          placeholder="napr. RSNET s. r. o."
           data-autofocus
         />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Pole
+            ref={poleIco}
+            popis="IČO (nepovinné)"
+            value={ico}
+            onChange={(e) => {
+              setIco(e.currentTarget.value)
+              setChybaIco(undefined)
+            }}
+            chyba={chybaIco}
+            inputMode="numeric"
+            placeholder="napr. 36631221"
+          />
+          <Pole
+            ref={poleIcDph}
+            popis="IČ DPH (nepovinné)"
+            value={icDph}
+            onChange={(e) => {
+              setIcDph(e.currentTarget.value)
+              setChybaIcDph(undefined)
+            }}
+            chyba={chybaIcDph}
+            placeholder="napr. SK7120002153"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-xl bg-pas px-3.5 py-2.5 ramik">
+          <div className="min-w-0">
+            <p id={`${id}-dph`} className={TRIEDA_STITKU}>
+              Platiteľ DPH
+            </p>
+            <p id={`${id}-dph-veta`} className="mt-0.5 text-xs font-medium text-ink-2">
+              {vetaPlatitela(platitelDph)}
+            </p>
+          </div>
+          <Prepinac zapnuty={platitelDph} onPrepni={setPlatitelDph} oznacenie={`${id}-dph`} popis={`${id}-dph-veta`} className="-mr-2" />
+        </div>
         <div ref={polePredpony}>
           <PolePredpony
             value={predpona}

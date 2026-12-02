@@ -50,6 +50,7 @@ export const MAX_POLOZIEK_PALETY = 24
  */
 export function zakladnePolozkyPalety({ novy = true }: { novy?: boolean } = {}): PolozkaPalety[] {
   return [
+    { id: 'dashboard', tag: '⌂', nazov: 'Dashboard', druh: 'Obrazovka', kluceHladania: 'domov prehľad', ciel: { href: TRASY.dashboard } },
     { id: 'zakazky', tag: '≡', nazov: 'Zákazky', druh: 'Obrazovka', ciel: { href: TRASY.zakazky } },
     ...(novy ? [{ id: 'novy', tag: '+', nazov: 'Nová zákazka', druh: 'Akcia', kluceHladania: 'založiť', ciel: { href: TRASY.novaZakazka } } as const] : []),
   ]

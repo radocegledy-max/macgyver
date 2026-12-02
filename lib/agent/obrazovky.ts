@@ -14,7 +14,7 @@ export const trasaAgenta = (zalozka: ZalozkaAgenta = 'skripty') => (zalozka === 
 
 /** Obrazovka podľa trasy (rám aplikácie). */
 export function obrazovkaZCesty(cesta: string): ObrazovkaAgenta {
-  if (cesta === TRASY.zakazky) return 'zakazky'
+  if (cesta === TRASY.dashboard || cesta === TRASY.zakazky) return 'zakazky'
   if (cesta.startsWith(`${TRASY.zakazky}/`)) return 'zakazka'
   if (cesta === TRASY.konfiguratory) return 'konfiguratory'
   if (cesta === TRASY.vymery) return 'vymery'

@@ -48,10 +48,17 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
+        name: 'Dashboard',
+        short_name: 'Dashboard',
+        description: 'Hlavný prehľad zákaziek a ukazovateľov',
+        url: '/',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+      },
+      {
         name: 'Zákazky',
         short_name: 'Zákazky',
         description: 'Prehľad všetkých zákaziek a rozpočtov',
-        url: '/',
+        url: '/zakazky',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {

@@ -205,9 +205,9 @@ export function DetailZakazky({ zakazka: z, verzie, vydane, zmeny, aktivnaId, ak
                 </dd>
               </div>
             ))}
-            {firmy.length > 1 && (
+            {firmy.length > 0 && (
               <div className={RIADOK_UDAJA} data-rz="firma-zakazky">
-                <dt className="stitok-stlpca pt-[3px] text-ink-2">Ponuku vystavuje</dt>
+                <dt className="stitok-stlpca pt-[3px] text-ink-2">Dodávateľ ponuky</dt>
                 <dd className="break-words font-bold">{z.firma.nazov || 'Firma bez názvu'}</dd>
               </div>
             )}

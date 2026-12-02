@@ -6,8 +6,9 @@ import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button } from '@/components/ui/Button'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA, VyberPola } from '@/components/ui/Pole'
+import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Segmented } from '@/components/ui/Segmented'
 import { BoxTabulky, TABULKA, Tabulka, TabulkaHlavicka, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HESLO_NASTAVENE } from '@/lib/auth/cesty'
@@ -17,12 +18,12 @@ import { jeVzorFirmy } from '@/lib/data/vzor'
 import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
-import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, zoradZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
+import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
 import { NovaZakazka, type SkriptNovejZakazky, type ZdrojZakazky } from './NovaZakazka'
 import { popisRiadkuZakazky, RiadokZakazky } from './RiadokZakazky'
 
-/** Hľadanie a výber stavu sa ukážu až pri väčšom počte zákaziek (Koncept 3 §4.1). */
+/** Prah počtu zákaziek (ponechaný pre spätnú kompatibilitu exportu). */
 export const ZAKAZIEK_BEZ_FILTRA = 8
 
 export type PrehladZakaziekProps = {
@@ -34,32 +35,23 @@ export type PrehladZakaziekProps = {
   upravy: boolean
   /** správca – archivovať a obnoviť vzor firmy smie iba on (kolo k24 a-A2) */
   spravca?: boolean
-  /** firmy, ktoré vystavujú ponuku (kolo k9): výber v Novej zákazke, pri viacerých firmách firma v riadku zákazky */
+  /** firmy, ktoré vystavujú ponuku: výber v Novej zákazke a stĺpec Dodávateľ v riadku zákazky */
   firmy: readonly FirmaNaVyber[]
   /** aktívne skripty firmy – riadok „Začať skriptom“ v Novej zákazke (kolo k10; bez skriptov riadok nie je) */
   skripty?: readonly SkriptNovejZakazky[]
 }
 
 /**
- * Zákazky (Vzhľad B §4.1, domov po prihlásení): nadpis „Zákazky“ s jediným hlavným činom „Nová zákazka“ (krátky
- * dialóg; otvorí ho aj adresa `?nova` – paleta, návrat zo sprievodcu) a jeden box s tabuľkou: Zákazka (názov, číslo ·
- * klient), Stav (štítok), Suma bez DPH, Posledná zmena, ⋯. Celý riadok otvorí zákazku (aktivuje jej najnovšiu verziu;
- * s ocenenými položkami Ponuka, inak krok 1). Hľadanie (číslo, názov, klient, adresa – bez diakritiky) a výber stavu sú nad
- * tabuľkou až od 9 zákaziek; dovtedy sa ukazujú všetky (aj ukončené). S filtrom „Všetky“ = bez ukončených (tie sú vo
- * výbere „Ukončené“). Akcie riadku sú v ponuke ⋯. Archivované zákazky sú schované pod tichým „Archivované zákazky (N)“
- * s „Obnoviť“. Rola Len na čítanie nezakladá a nemení stav. Pri viacerých firmách (kolo k9) má tabuľka tichý stĺpec
- * Firma (firma, ktorá ponuku vystavuje).
- *
- * Kolo k24: vzor firmy má v riadku tichý štítok „vzor firmy“ a archivovať / obnoviť ho smie iba správca (a-A2); po
- * vynútenej zmene hesla (`?heslo=nastavene`) tichá veta „Heslo je nastavené. Začnite tlačidlom Nová zákazka.“ – iba pri
- * tomto príchode, parameter sa z adresy hneď odstráni (a-C5).
+ * Zákazky (Jozef Apple HIG jednotná šablóna podstránky):
+ * hlavička s jediným hlavným činom „Nová zákazka“ vpravo, nad zoznamom Apple Mail pilulkové vyhľadávanie
+ * a kompaktný segmentový prepínač stavov, pod tým zoskupená tabuľka so stĺpcom Dodávateľ ponuky.
  */
 export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, spravca = false, firmy, skripty = [] }: PrehladZakaziekProps) {
   const router = useRouter()
   const id = useId()
   const karty = useMemo(() => zakazky.map((z) => kartaZakazky(z, aktivnaId)), [zakazky, aktivnaId])
   const archiv = useMemo(() => archivovane.map((z) => kartaZakazky(z, null)), [archivovane])
-  const sFiltrom = karty.length > ZAKAZIEK_BEZ_FILTRA
+  const sFiltrom = karty.length > 0
   const [filter, setFilter] = useState<FilterEvidencie>('vsetky')
   const [dopyt, setDopyt] = useState('')
   // `?nova` (paleta, návrat zo sprievodcu) otvorí dialóg – aj na už otvorenom zozname
@@ -86,13 +78,22 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
   }, [hesloNastavene, router])
   const [ukazArchiv, setUkazArchiv] = useState(false)
   const pracuje = hlasenie?.druh === 'pracuje'
-  const sFirmou = firmy.length > 1
+  const sFirmou = firmy.length > 0
 
   const pocty = useMemo(() => poctyEvidencie(karty), [karty])
   const odlozenyDopyt = useDeferredValue(dopyt)
   const vybrane = useMemo(
-    () => (sFiltrom ? vyberZakazky(karty, { filter, dopyt: odlozenyDopyt, triedenie: 'zmena' }) : zoradZakazky(karty, 'zmena')),
-    [karty, sFiltrom, filter, odlozenyDopyt],
+    () => vyberZakazky(karty, { filter, dopyt: odlozenyDopyt, triedenie: 'zmena' }),
+    [karty, filter, odlozenyDopyt],
+  )
+  const volbyStavu = useMemo(
+    () =>
+      FILTRE_EVIDENCIE.filter((f) => f.kluc === 'vsetky' || f.kluc === 'rozpracovane' || f.kluc === 'odoslane' || pocty[f.kluc] > 0 || filter === f.kluc).map((f) => ({
+        value: f.kluc,
+        label: f.kluc === 'vsetky' ? 'Všetky' : f.nazov,
+        count: pocty[f.kluc],
+      })),
+    [pocty, filter],
   )
 
   // zákazka s ocenenými položkami sa otvorí na Ponuke (kde pokračovať je tam vidieť), prázdna na kroku 1; vždy jej
@@ -156,6 +157,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
         akcie={
           upravy && (
             <Button onClick={() => setZalozenie('prazdna')} aria-haspopup="dialog">
+              <Icon name="plus" />
               Nová zákazka
             </Button>
           )
@@ -163,25 +165,34 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
       />
 
       {sFiltrom && (
-        <div className="mt-6 flex flex-wrap items-end gap-3" data-rz="filtre-zakaziek">
-          <label className="relative block min-w-0 flex-[1_1_260px]">
-            <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
-            <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
-            <input type="search" value={dopyt} onChange={(e) => setDopyt(e.target.value)} placeholder="Hľadať zákazku" className={`${TRIEDA_POLA} pl-10`} />
-          </label>
-          <VyberPola
-            popis={<span className="sr-only">Stav zákazky</span>}
-            value={filter}
-            onChange={(e) => setFilter(e.currentTarget.value as FilterEvidencie)}
-            className="w-full sm:w-56"
-            data-rz="filter-stavu"
-          >
-            {FILTRE_EVIDENCIE.map((f) => (
-              <option key={f.kluc} value={f.kluc}>
-                {f.kluc === 'vsetky' ? 'Všetky stavy' : f.nazov} ({pocty[f.kluc]})
-              </option>
-            ))}
-          </VyberPola>
+        <div className="mt-5 flex flex-col gap-3" data-rz="filtre-zakaziek">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block min-w-0 flex-[1_1_260px] max-w-md">
+              <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
+              <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input
+                type="search"
+                data-ui="pole"
+                value={dopyt}
+                onChange={(e) => setDopyt(e.target.value)}
+                placeholder="Hľadať zákazku, klienta, číslo…"
+                className={`${TRIEDA_POLA} rounded-full pl-10 pr-10`}
+              />
+              {dopyt && (
+                <button
+                  type="button"
+                  aria-label="Vymazať hľadanie"
+                  onClick={() => setDopyt('')}
+                  className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+                >
+                  <Icon name="zavriet" size={14} />
+                </button>
+              )}
+            </label>
+          </div>
+          <div className="flex items-center">
+            <Segmented label="Stav zákazky" variant="filter" value={filter} onChange={setFilter} options={volbyStavu} />
+          </div>
         </div>
       )}
 
@@ -201,10 +212,10 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
           {textPrazdnehoVyberu(filter, odlozenyDopyt)}
         </p>
       ) : (
-        <Tabulka nazov="Zákazky" className={sFiltrom ? 'mt-4' : 'mt-6'} data-rz="tabulka-zakaziek">
+        <Tabulka nazov="Zákazky" className="mt-4" data-rz="tabulka-zakaziek">
           <TabulkaHlavicka>
             <TabulkaStlpec>Zákazka</TabulkaStlpec>
-            {sFirmou && <TabulkaStlpec className="hidden md:table-cell">Firma</TabulkaStlpec>}
+            {sFirmou && <TabulkaStlpec className="hidden md:table-cell">Dodávateľ</TabulkaStlpec>}
             <TabulkaStlpec className="hidden md:table-cell">Stav</TabulkaStlpec>
             <TabulkaStlpec cislo>
               Suma <span className="max-md:sr-only">bez DPH</span>
@@ -267,6 +278,7 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
           otvoreny={zalozenie !== null}
           onZavri={zrusZalozenie}
           firmy={firmy}
+          admin={spravca}
           zdrojNaZaciatku={zalozenie ?? 'prazdna'}
           skripty={skripty}
           // agent: „nová zákazka <názov>“ a čip skriptu na Zákazkách (`?nova=1&nazov=…&skript=…`)

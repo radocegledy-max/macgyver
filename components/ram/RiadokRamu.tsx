@@ -146,7 +146,7 @@ function RiadokNadpisu({ akcie, children }: { akcie?: ReactNode; children: React
   return (
     <div className="mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       {children}
-      <div className="flex flex-wrap items-center gap-2 sm:-mt-1">{akcie}</div>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:-mt-1">{akcie}</div>
     </div>
   )
 }

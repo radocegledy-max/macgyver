@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA, VyberPola } from '@/components/ui/Pole'
+import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
+import { Segmented } from '@/components/ui/Segmented'
 import { RIADOK_CIN } from '@/components/ui/Tabulka'
 import { plural } from '@/lib/kalkulacia/format'
 import { obrazovkaSpravy } from '@/lib/pohlady/sprava'
@@ -78,32 +79,41 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
       />
 
       {dodavatelia.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-end gap-3" data-rz="filtre-dodavatelov">
-          <label className="relative block min-w-0 flex-[1_1_260px]">
+        <div className="mt-5 flex flex-wrap items-center gap-3" data-rz="filtre-dodavatelov">
+          <label className="relative block min-w-0 flex-[1_1_260px] max-w-md">
             <span className="sr-only">Hľadať dodávateľa (názov, IČO, IČ DPH, kontakt)</span>
-            <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
+            <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input
               ref={hladanie}
               type="search"
+              data-ui="pole"
               value={dopyt}
               onChange={(e) => setDopyt(e.target.value)}
-              placeholder="Hľadať názov, IČO, IČ DPH, kontakt"
-              className={cx(TRIEDA_POLA, 'pl-10')}
+              placeholder="Hľadať názov, IČO, IČ DPH, kontakt…"
+              className={cx(TRIEDA_POLA, 'rounded-full pl-10 pr-10')}
             />
+            {dopyt && (
+              <button
+                type="button"
+                aria-label="Vymazať hľadanie"
+                onClick={() => setDopyt('')}
+                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+              >
+                <Icon name="zavriet" size={14} />
+              </button>
+            )}
           </label>
-          <VyberPola
-            popis={<span className="sr-only">Stav dodávateľa</span>}
+          <Segmented
+            label="Stav dodávateľa"
+            variant="filter"
             value={filter}
-            onChange={(e) => setFilter(e.currentTarget.value as FilterDodavatelov)}
-            className="w-full sm:w-56"
-            data-rz="filter-stavu"
-          >
-            {FILTRE_DODAVATELOV.map((f) => (
-              <option key={f.kluc} value={f.kluc}>
-                {f.kluc === 'vsetci' ? 'Všetky stavy' : f.nazov} ({pocty[f.kluc]})
-              </option>
-            ))}
-          </VyberPola>
+            onChange={setFilter}
+            options={FILTRE_DODAVATELOV.map((f) => ({
+              value: f.kluc,
+              label: f.kluc === 'vsetci' ? 'Všetci' : f.nazov,
+              count: pocty[f.kluc],
+            }))}
+          />
         </div>
       )}
 

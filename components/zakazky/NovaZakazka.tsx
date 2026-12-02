@@ -64,19 +64,24 @@ export type NovaZakazkaProps = {
   nazovNaZaciatku?: string
   /** skript zvolený v paneli agenta (čip skriptu na Zákazkách); inak nič zvolené */
   skriptNaZaciatku?: string | null
+  /** správca – ukáže odkaz na číselník firiem pri výbere dodávateľa ponuky */
+  admin?: boolean
 }
 
 /**
- * Nová zákazka (Koncept 3 §4.1) – krátky dialóg: názov, klient a adresa (nepovinné) → Založiť zákazku → krok 1.
- * Ostatné spôsoby (zo vzoru, z Excelu, s AI sprievodcom) sú schované pod jedným tichým odkazom „Iný spôsob založenia“
- * v tom istom dialógu. Akcie a overenia sú doterajšie (`zalozZakazku`, `nahladImportu`, `zalozZakazkuZExcelu`; import
- * z Excelu má náhľad pred uložením – počet položiek, súčty z enginu a problémy importéra).
- *
- * Pri dvoch a viac aktívnych firmách (kolo k9) je pod klientom voľba **Ponuku vystavuje** (firma – čipy, predvybraná predvolená firma) –
- * ide do prázdnej zákazky, zákazky zo vzoru aj z Excelu. S jednou firmou sa nepýta nič (zákazka dostane predvolenú).
- * AI sprievodca ide vlastnou cestou a použije predvolenú firmu.
+ * Nová zákazka – krátky dialóg: názov, klient a adresa (nepovinné) a výber Dodávateľa ponuky → Založiť zákazku → krok 1.
+ * Ostatné spôsoby (zo vzoru, z Excelu, s AI sprievodcom) sú pod odkazom „Iný spôsob založenia“.
  */
-export function NovaZakazka({ otvoreny, onZavri, firmy, zdrojNaZaciatku = 'prazdna', skripty = [], nazovNaZaciatku = '', skriptNaZaciatku = null }: NovaZakazkaProps) {
+export function NovaZakazka({
+  otvoreny,
+  onZavri,
+  firmy,
+  zdrojNaZaciatku = 'prazdna',
+  skripty = [],
+  nazovNaZaciatku = '',
+  skriptNaZaciatku = null,
+  admin = false,
+}: NovaZakazkaProps) {
   const skript = skripty.some((s) => s.id === skriptNaZaciatku) ? skriptNaZaciatku : null
   return (
     <Dialog otvoreny={otvoreny} onZavri={onZavri} nadpis="Nová zákazka" rz="nova-zakazka" sirka="siroky">
@@ -88,6 +93,7 @@ export function NovaZakazka({ otvoreny, onZavri, firmy, zdrojNaZaciatku = 'prazd
         skripty={skripty}
         nazovNaZaciatku={nazovNaZaciatku}
         skriptNaZaciatku={skript}
+        admin={admin}
       />
     </Dialog>
   )
@@ -136,6 +142,7 @@ function Formular({
   skripty,
   nazovNaZaciatku,
   skriptNaZaciatku,
+  admin,
 }: {
   zdrojNaZaciatku: ZdrojZakazky
   firmy: readonly FirmaNaVyber[]
@@ -143,6 +150,7 @@ function Formular({
   skripty: readonly SkriptNovejZakazky[]
   nazovNaZaciatku: string
   skriptNaZaciatku: string | null
+  admin: boolean
 }) {
   const router = useRouter()
   const id = useId()
@@ -301,7 +309,7 @@ function Formular({
               {vetaPrevzatychKontaktov(kontakty)}
             </p>
           )}
-          {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} className="md:col-span-2" />}
+          {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} popis="Dodávateľ ponuky" spravaOdkaz={admin} className="md:col-span-2" />}
           {zdroj === 'prazdna' && skripty.length > 0 && <ZacatSkriptom skripty={skripty} value={skriptId} onVyber={setSkriptId} />}
           {zdroj === 'excel' && (
             <label className="flex flex-col gap-1.5 text-sm font-semibold md:col-span-2">

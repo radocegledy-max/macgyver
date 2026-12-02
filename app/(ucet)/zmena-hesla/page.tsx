@@ -25,8 +25,8 @@ export default async function StrankaZmenyHesla({
   const pouzivatel = await vyzadujPouzivatela({ povolitZmenuHesla: true })
   if (!pouzivatel.musiZmenitHeslo) redirect(CESTA_UCTU)
   const { spat: ciel, novaKarta } = parametrePrihlasenia(await searchParams)
-  // domov po prihlásení sú Zákazky (Koncept 3 §4.1) – s oznamom, že heslo je nastavené (kolo k24 a-C5)
-  const pokracovat = ciel === '/' ? `${TRASY.zakazky}?${HESLO_NASTAVENE.kluc}=${HESLO_NASTAVENE.hodnota}` : ciel
+  // domov po prihlásení je Dashboard (`/`) – s oznamom, že heslo je nastavené (kolo k24 a-C5)
+  const pokracovat = ciel === '/' ? `${TRASY.dashboard}?${HESLO_NASTAVENE.kluc}=${HESLO_NASTAVENE.hodnota}` : ciel
 
   return (
     <>

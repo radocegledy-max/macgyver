@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { NumberInput } from '@/components/ui/NumberInput'
 import { TRIEDA_POLA, TRIEDA_STITKU } from '@/components/ui/Pole'
+import { Prepinac } from '@/components/ui/Prepinac'
 import { cx } from '@/components/ui/cx'
 import { UpravaZakazky, type FokusUpravy } from '@/components/zakazky/UpravaZakazky'
 import { ukazatVyberFirmy, type FirmaNaVyber } from '@/lib/firmy/vstupy'
@@ -142,16 +143,25 @@ export function DialogDph({ onZavri }: { onZavri: () => void }) {
           </p>
         )}
       </div>
-      <label className="mt-4 flex min-h-11 items-center gap-3 font-semibold">
-        <input
-          type="checkbox"
-          checked={prenesenie}
-          onChange={(e) => vykonaj(zmenaPrenesenia(obchod.stav().rozpocet, e.currentTarget.checked))}
-          className="shrink-0"
+      <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-pas px-3.5 py-2.5 ramik">
+        <div className="min-w-0">
+          <p id={`${id}-prenesenie`} className={TRIEDA_STITKU}>
+            Prenesenie daňovej povinnosti
+          </p>
+          {prenesenie && (
+            <p id={`${id}-prenesenie-popis`} className="mt-0.5 text-xs font-medium text-ink-2">
+              {POZNAMKA_PRENESENIA}
+            </p>
+          )}
+        </div>
+        <Prepinac
+          zapnuty={prenesenie}
+          onPrepni={(v) => vykonaj(zmenaPrenesenia(obchod.stav().rozpocet, v))}
+          oznacenie={`${id}-prenesenie`}
+          popis={prenesenie ? `${id}-prenesenie-popis` : undefined}
+          className="-mr-2"
         />
-        Prenesenie daňovej povinnosti
-      </label>
-      {prenesenie && <p className="text-[13px] font-medium text-ink-2">{POZNAMKA_PRENESENIA}</p>}
+      </div>
     </Dialog>
   )
 }
