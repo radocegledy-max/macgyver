@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { Chip, type ChipTone } from '@/components/ui/Chip'
+import { cx } from '@/components/ui/cx'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { nastavAktivnuFirmu, nastavPredvolenuFirmu, vytvorKopiuFirmy, zmazFirmu } from '@/lib/data/firmy'
@@ -93,20 +94,14 @@ export function StavFirmy({ firma: f, pocetFiriem, onUlozene, onObnov }: StavFir
   return (
     <BoxCasti id="stav" nadpis="Stav" data-rz="stav-firmy">
       <TeloBoxu>
-        {jedina ? (
-          <p className="text-[14px] font-medium text-ink">Všetky ponuky vystavuje táto firma.</p>
-        ) : (
-          <>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium text-ink">
-              <Chip tone={TON_STAVU[stav]} data-rz="stitok-stavu">
-                {STITOK_STAVU[stav]}
-              </Chip>
-              {VETA_STAVU[stav]}
-            </p>
-            <p className="mt-1.5 text-[13px] font-medium text-ink-2">{textPouzitia(f.pocetZakaziek)}</p>
-          </>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2 xl:flex-col">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium text-ink">
+          <Chip tone={TON_STAVU[stav]} data-rz="stitok-stavu">
+            {STITOK_STAVU[stav]}
+          </Chip>
+          {VETA_STAVU[stav]}
+        </p>
+        <p className="mt-1.5 text-[13px] font-medium text-ink-2">{textPouzitia(f.pocetZakaziek)}</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2 xl:flex-col">
           {!jedina && stav === 'aktivna' && (
             <Button variant="secondary" aria-disabled={pracuje || undefined} onClick={() => void predvolena()} className={TLACIDLO}>
               Nastaviť ako predvolenú
@@ -126,9 +121,9 @@ export function StavFirmy({ firma: f, pocetFiriem, onUlozene, onObnov }: StavFir
               onClick={() => {
                 if (!pracuje) setMazanie(true)
               }}
-              className={TLACIDLO}
+              className={cx(TLACIDLO, 'mt-4 text-error hover:bg-error-soft hover:text-error')}
             >
-              Odstrániť
+              Odstrániť firmu
             </Button>
           )}
         </div>

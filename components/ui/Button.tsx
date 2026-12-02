@@ -52,6 +52,8 @@ export function buttonClass({
   className,
 }: { variant?: ButtonVariant; size?: ButtonSize; className?: string | undefined } = {}): string {
   return cx(
+    'ui-btn',
+    `ui-btn-${size}`,
     'inline-flex items-center justify-center text-center leading-tight transition-colors duration-150 disabled:cursor-default disabled:opacity-50',
     SIZE[size],
     VARIANT[variant],
@@ -65,13 +67,13 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>
 }
 
-export function Button({ variant, size, className, type = 'button', ...rest }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', className, type = 'button', ...rest }: ButtonProps) {
   return <button type={type} className={buttonClass({ variant, size, className })} {...rest} />
 }
 
 export type ButtonLinkProps = ComponentProps<typeof Link> & { variant?: ButtonVariant; size?: ButtonSize }
 
 /** Odkaz (navigácia) vo vzhľade tlačidla – napr. „Ďalej“ v spodnej lište, „Otvoriť sprievodcu“. */
-export function ButtonLink({ variant, size, className, ...rest }: ButtonLinkProps) {
+export function ButtonLink({ variant = 'primary', size = 'md', className, ...rest }: ButtonLinkProps) {
   return <Link className={buttonClass({ variant, size, className })} {...rest} />
 }

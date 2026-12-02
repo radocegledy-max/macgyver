@@ -28,10 +28,10 @@ describe('Logo – MacGyver by Správcovia (variant 02 Skladací meter M)', () =
     expect(sPodtitulom).toContain('by Správcovia')
   })
 
-  it('Logo odkazuje na Zákazky s prístupným názvom MacGyver – Zákazky', () => {
+  it('Logo odkazuje na Dashboard s prístupným názvom MacGyver – Dashboard', () => {
     const html = renderToStaticMarkup(<Logo />)
-    expect(html).toContain('href="/zakazky"')
-    expect(html).toContain('aria-label="MacGyver – Zákazky"')
+    expect(html).toContain('href="/"')
+    expect(html).toContain('aria-label="MacGyver – Dashboard"')
     expect(html).toContain('>MacGyver</span>')
   })
 })

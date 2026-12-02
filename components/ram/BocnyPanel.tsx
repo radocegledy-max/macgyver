@@ -5,13 +5,14 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { cx } from '@/components/ui/cx'
-import { Icon } from '@/components/ui/Icon'
+import { Icon, type IconName } from '@/components/ui/Icon'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { cisloKonfiguratora, zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { modulPodlaKodu, TRASY } from '@/lib/moduly'
 import { klucZCesty, trasaSpravy, type KlucSpravy, type SkupinaSpravy } from '@/lib/pohlady/sprava'
 import { plytkoRovnake } from '@/lib/store'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
+import { IKONA_SPRAVY } from './ikonySpravy'
 import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, pocetVyplnenychVymer, stavKroku, textDalsichKonfiguratorov, textKrokuVymery, textVybranych, type CisloKroku, type StavKroku } from './kroky'
 import { Logo } from './Logo'
 import { PonukaUctu, type PouzivatelRamu } from './PonukaUctu'
@@ -58,7 +59,7 @@ export function BocnyPanel(props: BocnyPanelProps) {
 }
 
 /**
- * Obsah bočného panela (aj v zásuvke na mobile): logo; mimo zákazky Zákazky a Správa (v Správe jej obrazovky v troch
+ * Obsah bočného panela (aj v zásuvke na mobile): logo; mimo zákazky Dashboard, Zákazky a Správa (v Správe jej obrazovky v troch
  * skupinách); v zákazke „‹ Zákazky“, číslo a názov zákazky, štyri kroky zvisle so stavom a tichým údajom a pod
  * Skladaním zapnuté konfigurátory so sumou bez DPH; dole „Zákazka spolu“ (v zákazke) a ponuka účtu.
  */
@@ -82,25 +83,49 @@ export function ObsahPanela({ sprava, pouzivatel, zakazka }: BocnyPanelProps) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Mimo zákazky: Zákazky, Správa a jej obrazovky
+// Mimo zákazky: Dashboard, Zákazky, Správa a jej obrazovky (Apple macOS / iOS sidebar)
 // ---------------------------------------------------------------------------------------------------------------
 
 function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]; cesta: string }) {
+  const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
   const vSprave = cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)
   const aktivna = klucZCesty(cesta)
   const id = useId()
   return (
-    <nav aria-label="Hlavná navigácia" data-rz="navigacia-panela" className="-mx-1 mt-7 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-4">
-      <ul className="flex flex-col gap-0.5">
+    <nav aria-label="Hlavná navigácia" data-rz="navigacia-panela" className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-4">
+      <ul className="flex flex-col gap-1">
         <li>
-          <Link href={TRASY.zakazky} aria-current={cesta === TRASY.zakazky ? 'page' : undefined} className={polozkaHlavna(cesta === TRASY.zakazky ? 'stranka' : naZakazkach ? 'cast' : null)}>
+          <Link
+            href={TRASY.dashboard}
+            data-ui="nav-item"
+            aria-current={naDashboarde ? 'page' : undefined}
+            className={polozkaHlavna(naDashboarde ? 'stranka' : null)}
+          >
+            <IkonaPanela name="domov" aktivna={naDashboarde} />
+            Dashboard
+          </Link>
+        </li>
+        <li>
+          <Link
+            href={TRASY.zakazky}
+            data-ui="nav-item"
+            aria-current={cesta === TRASY.zakazky ? 'page' : undefined}
+            className={polozkaHlavna(cesta === TRASY.zakazky ? 'stranka' : naZakazkach ? 'cast' : null)}
+          >
+            <IkonaPanela name="zoznam" aktivna={naZakazkach} />
             Zákazky
           </Link>
         </li>
         {sprava.length > 0 && (
           <li>
-            <Link href={TRASY.sprava} aria-current={cesta === TRASY.sprava ? 'page' : undefined} className={polozkaHlavna(cesta === TRASY.sprava ? 'stranka' : vSprave ? 'cast' : null)}>
+            <Link
+              href={TRASY.sprava}
+              data-ui="nav-item"
+              aria-current={cesta === TRASY.sprava ? 'page' : undefined}
+              className={polozkaHlavna(cesta === TRASY.sprava ? 'stranka' : vSprave ? 'cast' : null)}
+            >
+              <IkonaPanela name="nastroj" aktivna={vSprave} />
               Správa
             </Link>
           </li>
@@ -109,7 +134,7 @@ function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]
       {vSprave &&
         sprava.map((s) => (
           <div key={s.kluc} className="mt-5">
-            <p id={`${id}-${s.kluc}`} className={cx(STITOK, 'px-3 pb-1.5')}>
+            <p id={`${id}-${s.kluc}`} className={cx(STITOK, 'px-2.5 pb-1.5')}>
               {s.nazov}
             </p>
             <ul aria-labelledby={`${id}-${s.kluc}`} className="flex flex-col gap-0.5" data-rz="menu-spravy">
@@ -117,8 +142,14 @@ function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]
                 const zapnuta = o.kluc === aktivna
                 return (
                   <li key={o.kluc}>
-                    <Link href={trasaSpravy(o.kluc as KlucSpravy)} aria-current={zapnuta ? 'page' : undefined} className={polozkaVnorena(zapnuta)}>
-                      {o.nazov}
+                    <Link
+                      href={trasaSpravy(o.kluc as KlucSpravy)}
+                      data-ui="nav-item"
+                      aria-current={zapnuta ? 'page' : undefined}
+                      className={polozkaVnorena(zapnuta)}
+                    >
+                      <IkonaPanela name={IKONA_SPRAVY[o.kluc] ?? 'nastroj'} aktivna={zapnuta} mala />
+                      <span className="truncate">{o.nazov}</span>
                     </Link>
                   </li>
                 )
@@ -130,13 +161,29 @@ function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]
   )
 }
 
+/** Tónovaný Apple squircle pre položky bočného panela (26×26 r7 hlavné, 22×22 r6 vnorené). */
+function IkonaPanela({ name, aktivna, mala = false }: { name: IconName; aktivna: boolean; mala?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'grid shrink-0 place-items-center transition-colors duration-150',
+        mala ? 'size-[22px] rounded-[6px]' : 'size-[26px] rounded-[7px]',
+        aktivna ? 'bg-panel-kruh text-white' : 'bg-panel-aktivny/70 text-panel-ink-2',
+      )}
+    >
+      <Icon name={name} size={mala ? 13 : 15} strokeWidth={1.85} />
+    </span>
+  )
+}
+
 /**
  * Hlavná položka mimo zákazky: `stranka` = práve otvorená obrazovka (plocha), `cast` = som v jej časti (údaje zákazky,
  * obrazovka Správy – biely text bez plochy, plochu má vnorená položka), null = inde.
  */
 function polozkaHlavna(stav: 'stranka' | 'cast' | null): string {
   return cx(
-    'flex min-h-11 items-center rounded-xl px-3 text-[15px] font-bold transition-colors duration-150',
+    'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-[14px] font-bold transition-colors duration-150',
     FOCUS,
     stav === 'stranka' ? 'bg-panel-aktivny text-white' : stav === 'cast' ? 'text-white hover:bg-panel-aktivny' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
   )
@@ -144,7 +191,7 @@ function polozkaHlavna(stav: 'stranka' | 'cast' | null): string {
 
 function polozkaVnorena(aktivna: boolean): string {
   return cx(
-    'flex min-h-11 items-center rounded-xl px-3 text-[13px] font-semibold transition-colors duration-150',
+    'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-[13px] font-semibold transition-colors duration-150',
     FOCUS,
     aktivna ? 'bg-panel-aktivny text-white' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
   )

@@ -74,9 +74,11 @@ describe('výber firmy', () => {
     expect(nazovFirmy({ udaje: { nazov: ' ABC ' } })).toBe('ABC')
   })
 
-  it('s jednou aktívnou firmou sa nič nepýta; s dvoma áno; neaktívna firma zákazky sa dá prepnúť', () => {
-    expect(ukazatVyberFirmy([a])).toBe(false)
-    expect(ukazatVyberFirmy([a, c])).toBe(false)
+  it('výber dodávateľa ponuky je viditeľný vždy pri aspoň jednej voliteľnej firme; neaktívna firma zákazky sa dá prepnúť', () => {
+    expect(ukazatVyberFirmy([])).toBe(false)
+    expect(ukazatVyberFirmy([c])).toBe(false)
+    expect(ukazatVyberFirmy([a])).toBe(true)
+    expect(ukazatVyberFirmy([a, c])).toBe(true)
     expect(ukazatVyberFirmy([a, b])).toBe(true)
     expect(ukazatVyberFirmy([a, c], 'c')).toBe(true)
     expect(firmyVoVybere([a, b, c]).map((f) => f.id)).toEqual(['a', 'b'])

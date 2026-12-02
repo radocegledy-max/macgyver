@@ -100,7 +100,7 @@ export function FormularPrihlasenia({
       setPrihlaseny(true)
       return
     }
-    window.location.assign(spat === '/' ? TRASY.zakazky : spat)
+    window.location.assign(spat === '/' ? TRASY.dashboard : spat)
   }
 
   async function odosliHeslo(udalost: FormEvent<HTMLFormElement>) {

@@ -21,7 +21,7 @@ export type StrankaProps = HTMLAttributes<HTMLElement> & {
 export function Stranka({ as = 'main', className, children, ...rest }: StrankaProps) {
   const Prvok = as
   return (
-    <Prvok className={cx('w-full max-w-[80rem] px-4 pb-16 pt-4 md:px-6 md:pt-5 lg:px-10 lg:pt-6', className)} {...rest}>
+    <Prvok className={cx('w-full max-w-[80rem] px-4 pb-24 pt-4 md:px-6 md:pt-5 lg:px-10 lg:pb-16 lg:pt-6', className)} {...rest}>
       {children}
     </Prvok>
   )

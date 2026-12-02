@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { BezOpravnenia } from '@/components/nastavenia/BezOpravnenia'
 import { ChybaNacitania } from '@/components/sprava/ChybaNacitania'
 import { UpravaFirmy } from '@/components/sprava/firmy/UpravaFirmy'
@@ -7,7 +7,7 @@ import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { cislovanieFiriem, detailFirmy, zoznamFiriem } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { nazovFirmy } from '@/lib/firmy/vstupy'
-import { obrazovkaSpravy, smieVidietSpravu, trasaSpravy } from '@/lib/pohlady/sprava'
+import { obrazovkaSpravy, smieVidietSpravu } from '@/lib/pohlady/sprava'
 
 const OBRAZOVKA = obrazovkaSpravy('firma')
 
@@ -17,9 +17,8 @@ export async function generateMetadata({ params }: PageProps<'/sprava/firma/[id]
 }
 
 /**
- * Správa · Firmy a ponuka · jedna firma (kolo k9, iba Admin): úprava firmy s tichým „‹ Firmy a ponuka“ – údaje,
- * texty ponuky, logo, ukážka ponuky a stav (predvolená, deaktivácia, kópia, odstránenie). Neznáme id → 404; jediná
- * firma → `/sprava/firma` (tam je jej úprava bez zoznamu). `?nova=pridana|kopia` = tichá hláška po pridaní / kópii.
+ * Správa · Firmy a ponuka · detail jednej firmy (iba Admin): úprava firmy s odkazom „‹ Firmy a ponuka“ späť do
+ * číselníka – údaje, VIES, platiteľ DPH, predpona číslovania, texty ponuky, logo, ukážka PDF a stav.
  */
 export default async function FirmaStranka({ params, searchParams }: PageProps<'/sprava/firma/[id]'>) {
   const pouzivatel = await vyzadujPouzivatela()
@@ -30,7 +29,6 @@ export default async function FirmaStranka({ params, searchParams }: PageProps<'
   if (!c.ok) return c.dovod === 'pristup' ? <BezOpravnenia nazov={OBRAZOVKA.nazov} /> : <ChybaNacitania nazov={OBRAZOVKA.nazov} sprava={c.sprava} />
   const firma = v.firmy.find((f) => f.id === id)
   if (!firma) notFound()
-  if (v.firmy.length === 1) redirect(trasaSpravy('firma'))
   const nova = (await searchParams).nova
   return (
     <UpravaFirmy

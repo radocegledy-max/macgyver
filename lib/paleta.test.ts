@@ -9,12 +9,13 @@ import { DEFINICIA_02_ID, definicie0102, konfig01, rozpocet0102, vyskyt } from '
 const ciel = (p: PolozkaPalety) => ('href' in p.ciel ? p.ciel.href : 'akcia')
 
 describe('základ palety (Koncept 3 §4.8)', () => {
-  it('Zákazky a Nová zákazka; Len na čítanie bez Novej zákazky; žiadny rozcestník ani Zhrnutie', () => {
+  it('Dashboard, Zákazky a Nová zákazka; Len na čítanie bez Novej zákazky; žiadny rozcestník ani Zhrnutie', () => {
     expect(zakladnePolozkyPalety().map((p) => [p.tag, p.nazov, p.druh, ciel(p)])).toEqual([
+      ['⌂', 'Dashboard', 'Obrazovka', '/'],
       ['≡', 'Zákazky', 'Obrazovka', '/zakazky'],
       ['+', 'Nová zákazka', 'Akcia', '/zakazky?nova=1'],
     ])
-    expect(zakladnePolozkyPalety({ novy: false }).map((p) => p.nazov)).toEqual(['Zákazky'])
+    expect(zakladnePolozkyPalety({ novy: false }).map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky'])
     const vsetko = [...zakladnePolozkyPalety(), ...polozkyZakazkyVPalete({ skladanie: 'okna', konfiguratory: ['okna'] })]
     expect(vsetko.some((p) => /zhrnutie|rozcestn/i.test(p.nazov))).toBe(false)
   })
@@ -22,7 +23,7 @@ describe('základ palety (Koncept 3 §4.8)', () => {
   it('zákazka: štyri kroky (Skladanie = prvý zapnutý konfigurátor) a jej konfigurátory v poradí skladania', () => {
     const z = polozkyZakazkyVPalete({ skladanie: 'stavba-praca', konfiguratory: ['stavba-praca', 'baterie-sanita-obklad-dlazba-radiatory', 'okna'] })
     expect(z.map((p) => [p.tag, p.nazov, p.druh, ciel(p)])).toEqual([
-      ['1', 'Konfigurátory', 'Krok zákazky', '/'],
+      ['1', 'Konfigurátory', 'Krok zákazky', '/konfiguratory'],
       ['2', 'Výmery', 'Krok zákazky', '/vymery'],
       ['3', 'Skladanie', 'Krok zákazky', '/modul/stavba-praca'],
       ['4', 'Ponuka', 'Krok zákazky', '/ponuka'],
@@ -32,7 +33,7 @@ describe('základ palety (Koncept 3 §4.8)', () => {
     ])
     // bez zapnutého konfigurátora vedie Skladanie na krok 1; neznámy kód sa vynechá
     const prazdna = polozkyZakazkyVPalete({ skladanie: null, konfiguratory: ['neznamy'] })
-    expect(prazdna.map(ciel)).toEqual(['/', '/vymery', '/', '/ponuka'])
+    expect(prazdna.map(ciel)).toEqual(['/konfiguratory', '/vymery', '/konfiguratory', '/ponuka'])
   })
 })
 
@@ -102,7 +103,7 @@ describe('účet a Správa v palete', () => {
       ['→', 'Odhlásiť sa', 'Účet', 'akcia'],
     ])
     const admin = [...zakladnePolozkyPalety(), ...ucet, ...polozkySpravyVPalete('admin')]
-    expect(filtrujPaletu(admin, '').map((p) => p.nazov)).toEqual(['Zákazky', 'Nová zákazka'])
+    expect(filtrujPaletu(admin, '').map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky', 'Nová zákazka'])
     expect(filtrujPaletu(admin, 'pouzivat').map((p) => [p.nazov, p.druh, ciel(p)])).toEqual([['Používatelia', 'Správa · Firma', '/sprava/pouzivatelia']])
     expect(filtrujPaletu(admin, 'sprava').map((p) => p.nazov)).toEqual([
       'Položky a ceny',

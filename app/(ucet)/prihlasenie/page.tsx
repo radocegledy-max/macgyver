@@ -24,8 +24,8 @@ export default async function StrankaPrihlasenia({
   const pouzivatel = await ziskajPouzivatela()
   if (pouzivatel?.musiZmenitHeslo) redirect(adresaZmenyHesla(p.spat, { novaKarta: p.novaKarta }))
   if (pouzivatel && p.novaKarta) return <PrihlasenyVNovejKarte />
-  // domov po prihlásení sú Zákazky (Koncept 3 §4.1); iná stránka, z ktorej prišiel, má prednosť
-  if (pouzivatel) redirect(p.spat === '/' ? TRASY.zakazky : p.spat)
+  // domov po prihlásení je Dashboard (`/`), iná stránka, z ktorej prišiel, má prednosť
+  if (pouzivatel) redirect(p.spat === '/' ? TRASY.dashboard : p.spat)
 
   return <FormularPrihlasenia spat={p.spat} koniec={p.koniec} novaKarta={p.novaKarta} email={p.email} />
 }

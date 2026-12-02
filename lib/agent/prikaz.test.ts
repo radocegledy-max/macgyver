@@ -314,9 +314,10 @@ describe('pridaj <vec> – počet a miestnosť (kolo k14, 03 Zdravotechnika)', (
 
 describe('obrazovky', () => {
   it('obrazovka podľa trasy', () => {
+    expect(obrazovkaZCesty('/')).toBe('zakazky')
     expect(obrazovkaZCesty('/zakazky')).toBe('zakazky')
     expect(obrazovkaZCesty('/zakazky/123')).toBe('zakazka')
-    expect(obrazovkaZCesty('/')).toBe('konfiguratory')
+    expect(obrazovkaZCesty('/konfiguratory')).toBe('konfiguratory')
     expect(obrazovkaZCesty('/vymery')).toBe('vymery')
     expect(obrazovkaZCesty('/modul/podlaha')).toBe('skladanie')
     expect(obrazovkaZCesty('/ponuka')).toBe('ponuka')

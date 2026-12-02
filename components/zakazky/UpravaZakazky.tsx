@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { PATA_DIALOGU_V_TELE } from '@/components/ui/Dialog'
-import { Pole } from '@/components/ui/Pole'
+import { Pole, TRIEDA_STITKU } from '@/components/ui/Pole'
+import { Prepinac } from '@/components/ui/Prepinac'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { useFocusNaChybu } from '@/components/ui/useFocusNaChybu'
@@ -77,6 +78,7 @@ export function UpravaZakazky({
   /** tichý blok pod poľami (Ponuka: dátum vystavenia a platnosť) */
   doplnok?: ReactNode
 }) {
+  const id = useId()
   const [udaje, setUdaje] = useState({
     nazov: karta.nazov,
     meno: karta.klient.meno ?? '',
@@ -150,7 +152,7 @@ export function UpravaZakazky({
       )}
       <div className="grid gap-4">
         <Pole popis="Názov zákazky" value={udaje.nazov} onChange={zmen('nazov')} required {...prvy('nazov')} />
-        {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} aktualnaId={karta.firma.id} />}
+        {vyberFirmy && <VyberFirmy firmy={firmy} value={firmaId} onVyber={setFirmaId} aktualnaId={karta.firma.id} popis="Dodávateľ ponuky" spravaOdkaz={admin} />}
         <PoleKlienta
           popis="Klient"
           value={udaje.meno}
@@ -205,12 +207,16 @@ export function UpravaZakazky({
       </p>
       {doplnok}
       {admin && (
-        <div className="mt-3">
-          <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <input type="checkbox" checked={aiPovolene} onChange={(e) => setAiPovolene(e.currentTarget.checked)} className="shrink-0" />
-            AI pre túto zákazku
-          </label>
-          <p className="text-[13px] font-medium text-ink-2">Vypnutá AI sa v zákazke nepoužije; skripty, kontroly a výpočty fungujú ďalej. Pre celú aplikáciu ju vypnete v Správe.</p>
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-pas px-3.5 py-2.5 ramik">
+          <div className="min-w-0">
+            <p id={`${id}-ai`} className={TRIEDA_STITKU}>
+              AI pre túto zákazku
+            </p>
+            <p id={`${id}-ai-popis`} className="mt-0.5 text-xs font-medium text-ink-2">
+              Vypnutá AI sa v zákazke nepoužije; skripty, kontroly a výpočty fungujú ďalej.
+            </p>
+          </div>
+          <Prepinac zapnuty={aiPovolene} onPrepni={setAiPovolene} oznacenie={`${id}-ai`} popis={`${id}-ai-popis`} className="-mr-2" />
         </div>
       )}
       <RiadokStavu hlasenie={hlasenie} />

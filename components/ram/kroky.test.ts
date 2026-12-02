@@ -23,12 +23,12 @@ describe('kroky zákazky', () => {
   })
 
   it('aktívny krok podľa trasy', () => {
-    expect(krokPodlaTrasy('/')).toBe(1)
+    expect(krokPodlaTrasy('/konfiguratory')).toBe(1)
     expect(krokPodlaTrasy('/vymery')).toBe(2)
     expect(krokPodlaTrasy('/modul/dvere')).toBe(3)
     expect(krokPodlaTrasy('/ponuka')).toBe(4)
-    // /zhrnutie presmeruje na /ponuka ešte na serveri – pás ju nikdy neuvidí
-    for (const mimo of ['/zakazky', '/zakazky/abc', '/sprava/cennik', '/ucet', '/novy', '/vymeryx', '/modul', '/zhrnutie']) {
+    // / je Dashboard (mimo zákazky); /zhrnutie presmeruje na /ponuka ešte na serveri
+    for (const mimo of ['/', '/zakazky', '/zakazky/abc', '/sprava/cennik', '/ucet', '/novy', '/vymeryx', '/modul', '/zhrnutie']) {
       expect(krokPodlaTrasy(mimo), mimo).toBeNull()
       expect(jeTrasaZakazky(mimo), mimo).toBe(false)
     }
@@ -45,8 +45,8 @@ describe('kroky zákazky', () => {
     expect(prvyZapnutyKonfigurator(moduly, [])).toBe('okna')
     expect(prvyZapnutyKonfigurator([{ kod: 'okna', zapnuty: false }], ['okna'])).toBeNull()
     expect(adresaKroku(3, 'dvere')).toBe('/modul/dvere')
-    expect(adresaKroku(3, null)).toBe('/')
-    expect([1, 2, 4].map((c) => adresaKroku(c as 1 | 2 | 4, 'dvere'))).toEqual(['/', '/vymery', '/ponuka'])
+    expect(adresaKroku(3, null)).toBe('/konfiguratory')
+    expect([1, 2, 4].map((c) => adresaKroku(c as 1 | 2 | 4, 'dvere'))).toEqual(['/konfiguratory', '/vymery', '/ponuka'])
   })
 
   it('stav kroku: pred aktuálnym hotový, aktuálny, za ním ďalší', () => {
@@ -81,7 +81,7 @@ describe('kroky zákazky', () => {
   })
 
   it('tichý kontext obrazovky podľa trasy', () => {
-    expect(kontextTrasy('/')).toBe('Konfigurátory · krok 1 zo 4')
+    expect(kontextTrasy('/konfiguratory')).toBe('Konfigurátory · krok 1 zo 4')
     expect(kontextTrasy('/vymery')).toBe('Výmery · krok 2 zo 4')
     expect(kontextTrasy('/ponuka')).toBe('Ponuka · krok 4 zo 4')
     // kolo k22 C6: číslo konfigurátora ako bočný panel a poradie medzi zapnutými (radová číslovka)
@@ -94,6 +94,7 @@ describe('kroky zákazky', () => {
     expect(kontextTrasy('/sprava')).toBe('Správa')
     expect(kontextTrasy('/ucet')).toBe('Účet')
     expect(kontextTrasy('/zakazky/abc')).toBe('Zákazky · údaje zákazky')
+    expect(kontextTrasy('/')).toBe('')
     expect(kontextTrasy('/zakazky')).toBe('')
     expect(kontextTrasy('/novy')).toBe('')
   })

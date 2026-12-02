@@ -160,9 +160,9 @@ export function TextLoga({ tmave = false, podtitul = false, className }: { tmave
 
 /**
  * Logo MacGyver v bočnom paneli a hornej lište na mobile: šesťuholníkový znak Správcovia so skladacím metrom M a slovo
- * „MacGyver“, vedie na Zákazky. Prístupný názov začína viditeľným textom („MacGyver – Zákazky“, WCAG 2.5.3).
+ * „MacGyver“, vedie na Dashboard. Prístupný názov začína viditeľným textom („MacGyver – Dashboard“, WCAG 2.5.3).
  */
-export function Logo({ href = TRASY.zakazky, ciel = 'Zákazky', tmave = true, className }: { href?: string; ciel?: string; tmave?: boolean; className?: string }) {
+export function Logo({ href = TRASY.dashboard, ciel = 'Dashboard', tmave = true, className }: { href?: string; ciel?: string; tmave?: boolean; className?: string }) {
   return (
     <Link
       href={href}

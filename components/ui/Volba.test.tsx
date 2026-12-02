@@ -43,17 +43,17 @@ describe('Volba – rádio ako čip (fieldset / legend, šípky natívne)', () =
   })
 })
 
-describe('Prepinac – role="switch"', () => {
-  it('tlačidlo switch s aria-checked a názvom z textu (aria-labelledby), cieľ 44 px; zapnutý = akcent', () => {
+describe('Prepinac – role="switch" (Apple Switch)', () => {
+  it('tlačidlo switch s aria-checked a názvom z textu (aria-labelledby), cieľ 44 px; zapnutý = Apple zelená', () => {
     const zap = renderToStaticMarkup(<Prepinac zapnuty onPrepni={nic} oznacenie="sp-n" />)
     expect(zap).toMatch(/^<button type="button" role="switch" aria-checked="true" aria-labelledby="sp-n"/)
     expect(zap).toContain('size-11')
-    expect(zap).toContain('bg-accent')
-    expect(zap).toContain('translate-x-[14px]')
+    expect(zap).toContain('bg-[#34C759]')
+    expect(zap).toContain('translate-x-[18px]')
     const vyp = renderToStaticMarkup(<Prepinac zapnuty={false} onPrepni={nic} nazov="Sokel z dlažby" disabled />)
     expect(vyp).toContain('aria-checked="false"')
     expect(vyp).toContain('aria-label="Sokel z dlažby"')
-    expect(vyp).toContain('bg-zaskrtnutie')
+    expect(vyp).toContain('bg-ramik')
     expect(vyp).toContain('disabled=""')
   })
 })

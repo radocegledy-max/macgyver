@@ -77,8 +77,10 @@ export function cisloNaDveMiesta(cislo: number): string {
 
 /** Trasy obrazoviek (R12). Jediné miesto, kde sú napísané. */
 export const TRASY = {
+  /** hlavný dashboard (domov po prihlásení, klik na logo MacGyver aj štart PWA) */
+  dashboard: '/',
   /** krok 1 zákazky – výber konfigurátorov („Čo sa bude v tejto zákazke robiť?“) */
-  konfiguratory: '/',
+  konfiguratory: '/konfiguratory',
   vymery: '/vymery',
   /**
    * Výmery zákazky s návratom do konfigurátora (`z` = kód modulu, `polozka` = položka, pri ktorej sa výmera hľadala,

@@ -58,7 +58,7 @@ export function BoxCasti({ nadpis, popis, akcie, uroven = 2, children, className
           </Nadpis>
           {popis && <p className="mt-1 text-[13px] font-medium text-ink-2">{popis}</p>}
         </div>
-        {akcie !== undefined && <div className="flex flex-wrap items-center gap-2">{akcie}</div>}
+        {akcie !== undefined && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{akcie}</div>}
       </div>
       {children !== undefined && <div className="mt-3.5 overflow-hidden rounded-card border border-line bg-card">{children}</div>}
     </section>

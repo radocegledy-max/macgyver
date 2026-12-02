@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { cx } from './cx'
+import { Icon } from './Icon'
 
 /**
  * Vzhľad čipu voľby (predloha dynamického konfigurátora `.chip`): výška 40 px, odsadenie 13 px, plný polomer, rámik
@@ -83,6 +84,7 @@ export function Volba({ name, value, checked, onVyber, children, doplnok, disabl
         }}
         className="sr-only"
       />
+      {checked && <Icon name="fajka" size={13} strokeWidth={2.8} className="shrink-0 text-accent-ink" />}
       <span>{children}</span>
       {doplnok !== undefined && doplnok !== null && doplnok !== '' && <span className={cx(DOPLNOK_CIPU, checked && 'text-accent-ink')}>{doplnok}</span>}
     </label>

@@ -49,14 +49,11 @@ export function nazovFirmy(f: { nazov: string } | { udaje: { nazov: string } }):
 }
 
 /**
- * Ukázať výber firmy? Iba keď sú aspoň dve aktívne firmy, alebo keď má zákazka neaktívnu firmu (dá sa prepnúť na
- * aktívnu). S jednou firmou sa nikde nič nepýta.
+ * Ukázať výber dodávateľa ponuky? Vždy, keď existuje aspoň jedna aktívna firma (alebo aktuálna firma zákazky), aby bolo
+ * pri každom založení zákazky aj pri každom vystavení ponuky hneď jasné a voliteľné, kto ponuku vystavuje.
  */
 export function ukazatVyberFirmy(firmy: readonly FirmaNaVyber[], aktualnaId?: string | null): boolean {
-  const aktivne = firmy.filter((f) => f.aktivna)
-  if (aktivne.length >= 2) return true
-  const aktualna = aktualnaId ? firmy.find((f) => f.id === aktualnaId) : undefined
-  return aktualna !== undefined && !aktualna.aktivna && aktivne.length >= 1
+  return firmyVoVybere(firmy, aktualnaId).length >= 1
 }
 
 /** Firmy, ktoré výber ponúkne: aktívne a k tomu aktuálna firma zákazky, ak je neaktívna. */

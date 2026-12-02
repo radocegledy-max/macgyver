@@ -15,6 +15,7 @@ import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import { Potvrdenie } from '@/components/ui/Potvrdenie'
+import { Prepinac } from '@/components/ui/Prepinac'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { TlacidloNovsejVerzie } from '@/components/zakazky/NovaVerzia'
@@ -438,6 +439,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
         verziaRiadku={karta.verziaRiadku}
         cisloVerzie={verzia.cislo}
         menit={upravy}
+        admin={admin}
         onHlasenie={setHlasenie}
         onZmena={() => router.refresh()}
         className="mt-4"
@@ -493,10 +495,12 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               interne={interne}
               menitelna={menitelna}
               prepinac={
-                <label className="-my-1.5 flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold text-ink-2">
-                  <input type="checkbox" data-rz="interne-udaje" checked={interne} onChange={(e) => nastavInterne(e.currentTarget.checked)} className="shrink-0" />
-                  Zobraziť náklad a zisk (vidíte iba vy, klient nie)
-                </label>
+                <div className="-my-1.5 flex items-center gap-2.5">
+                  <Prepinac zapnuty={interne} onPrepni={nastavInterne} oznacenie="ponuka-interne-udaje" rz="interne-udaje" className="-ml-2" />
+                  <span id="ponuka-interne-udaje" className="text-[14px] font-semibold text-ink-2">
+                    Zobraziť náklad a zisk (vidíte iba vy, klient nie)
+                  </span>
+                </div>
               }
               onVypni={(r) => zmenVPonuke(r, false)}
               onPrirazka={(r) => setDialog({ druh: 'prirazka', kod: r.kod })}
@@ -528,6 +532,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 Odoslanie
               </h2>
               <p className="mt-0.5 text-[13px] font-medium text-ink-2">Klient dostane PDF bez nákladu, prirážky a zisku.</p>
+              <div className="mt-3 rounded-xl bg-pas px-3.5 py-2.5 text-[13px] ramik" data-rz="dodavatel-odoslania">
+                <p className="stitok-stlpca text-ink-2">Dodávateľ ponuky</p>
+                <p className="mt-0.5 font-extrabold text-ink [overflow-wrap:anywhere]">{firmaPonuky.nazov}</p>
+              </div>
               <div className="mt-4 grid gap-2">
                 <OdkazStiahnutia href={adresaPdf()} className={buttonClass({ variant: 'primary', className: 'w-full' })}>
                   <Icon name="sipkaDole" size={18} strokeWidth={2.2} />
@@ -542,7 +550,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
               {potvrdit && (
                 // Zrušiť aj Esc vrátia focus na „Odoslať klientovi“
                 <Potvrdenie
-                  otazka={`Odoslať verziu ${verzia.cislo} klientovi a uzamknúť ju?`}
+                  otazka={`Odoslať verziu ${verzia.cislo} za dodávateľa „${firmaPonuky.nazov}“ a uzamknúť ju?`}
                   popis={`PDF klientovi pošlete sami. Uzamknutie sa nedá vrátiť. Ďalšie zmeny urobíte v novej verzii (kópii).${
                     pripravena
                       ? ''
