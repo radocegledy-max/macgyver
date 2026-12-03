@@ -411,11 +411,11 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
   const otvorene = viac || skryteZvolene > 0
 
   return (
-    <div className={className} data-rz="filtre-cennika">
+    <div className={cx('rounded-card border border-line bg-card p-4', className)} data-rz="filtre-cennika">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="relative block w-full md:w-auto md:min-w-60 md:flex-1">
+        <label className="relative flex w-full items-center rounded-[10px] border border-transparent bg-card-2/85 transition-colors focus-within:border-ramik focus-within:bg-card md:w-auto md:min-w-60 md:flex-1">
           <span className="sr-only">Hľadať v cenníku (názov, kód, výrobca)</span>
-          <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
+          <Icon name="hladat" size={16} className="pointer-events-none ml-3 shrink-0 text-ink-3" />
           <input
             type="search"
             data-ui="pole"
@@ -425,14 +425,14 @@ function FiltreCennika({ stav, pocty, kontext, pevnyModul, dopyt, onDopyt, onHla
               if (e.key === 'Enter') onHladaj()
             }}
             placeholder="Hľadať názov, kód, výrobcu…"
-            className={cx(TRIEDA_POLA, 'rounded-full pl-10 pr-10')}
+            className="min-h-11 w-full min-w-0 bg-transparent py-2 pl-2.5 pr-9 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none md:text-base"
           />
           {dopyt && (
             <button
               type="button"
               aria-label="Vymazať hľadanie"
               onClick={() => onDopyt('')}
-              className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+              className="absolute right-1.5 grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-3 hover:text-ink"
             >
               <Icon name="zavriet" size={14} />
             </button>

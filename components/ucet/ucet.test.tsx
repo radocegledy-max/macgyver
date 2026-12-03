@@ -18,21 +18,20 @@ import { ZmenaHesla } from './ZmenaHesla'
 const ZAKAZANE = ['rounded-3xl', 'elev-card', 'font-display', 'data-g', 'h-11 items-center gap-1.5 rounded-xl bg-card-2', 'stavba-ink']
 const TIEN = /\bshadow-(sm|md|lg|xl|2xl)\b/
 
-describe('RamUctu – tmavý panel s vetou a formulár mimo rámu aplikácie', () => {
-  it('slovo MacGyver so znakom nie je odkaz, panel s jednou vetou, prepínač témy je tiché tlačidlo 44 px s názvom', () => {
+describe('RamUctu – Geppetto rozdelený brand panel a formulár mimo rámu aplikácie', () => {
+  it('slovo MacGyver so znakom nie je odkaz, hero panel s claimom, prepínač témy je tiché tlačidlo 44 px s názvom', () => {
     const html = renderToStaticMarkup(
       <RamUctu>
         <p>obsah</p>
       </RamUctu>,
     )
-    expect(html).toContain('<main class="mx-auto w-full max-w-[432px]')
-    // tmavý panel (od 1 024 px) s logom a jednou vetou; vo formulári logo iba na mobile
-    expect(html).toMatch(/<aside aria-label="MacGyver" class="hidden [^"]*bg-panel[^"]*lg:flex">/)
-    expect(html).toContain('Rozpočty a ponuky rekonštrukcií – od výmer po PDF.')
-    expect(html.match(/>MacGyver<\/span>/g)).toHaveLength(2)
+    expect(html).toContain('<main class="mx-auto flex w-full max-w-[448px]')
+    expect(html).toMatch(/<aside aria-label="MacGyver" class="[^"]*bg-\[#4F65AB\][^"]*">/)
+    expect(html).toContain('Od prvej výmery')
+    expect(html).toContain('k hotovej ponuke.')
+    expect(html).toContain('>MacGyver</span>')
     expect(html).toContain('by Správcovia')
     expect(html).toMatch(/<svg aria-hidden="true"[^>]*viewBox="0 0 240 240"/)
-    expect(html).toMatch(/<span class="inline-flex items-center gap-2\.5 text-ink min-h-11 lg:hidden">/)
     expect(html).not.toContain('<a ')
     expect(html).toContain('aria-label="Prepnúť na tmavý režim"')
     expect(html).toContain('size-11')

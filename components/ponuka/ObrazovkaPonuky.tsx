@@ -511,7 +511,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
             <Vypnute obsah={obsah} menitelna={menitelna} onZapni={(r) => zmenVPonuke(r, true)} />
           </div>
 
-          <div className={cx('grid min-w-0 items-start gap-5', interne ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1')}>
+          <div className={cx('grid min-w-0 items-start gap-5', interne ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:grid-cols-1')}>
             {smieOdoslatVerziu && (
               <KontrolaPonuky
                 brzdy={obsah.brzdy}
@@ -527,7 +527,7 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 onDruh={pridajDoDruhu}
               />
             )}
-            <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card bg-card px-5 pb-4 pt-4 ramik">
+            <section aria-labelledby="odoslanie-ponuky" data-rz="ciny-ponuky" className="rounded-card border border-line border-t-[3px] border-t-accent bg-card px-5 pb-4 pt-4">
               <h2 id="odoslanie-ponuky" className={NADPIS_CASTI}>
                 Odoslanie
               </h2>

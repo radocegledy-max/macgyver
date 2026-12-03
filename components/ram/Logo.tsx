@@ -141,15 +141,58 @@ export function ZnakLoga({ tmave = false, className }: { tmave?: boolean; classN
   )
 }
 
-/** Logo ako text (prihlásenie – nie je odkaz): znak a slovo „MacGyver“ (vizuálne verzálkami podľa dizajn manuálu). */
-export function TextLoga({ tmave = false, podtitul = false, className }: { tmave?: boolean; podtitul?: boolean; className?: string }) {
+/**
+ * Logo ako text (prihlásenie – nie je odkaz): znak v zaoblenej aplikačnej ikone (Geppetto lockup) a slovo „MacGyver“
+ * s voliteľným podtitulom „by Správcovia“.
+ */
+export function TextLoga({
+  tmave = false,
+  podtitul = false,
+  kompakt = false,
+  ikonaBox = false,
+  className,
+}: {
+  tmave?: boolean
+  podtitul?: boolean
+  kompakt?: boolean
+  /** zaoblený štvorcový box aplikačnej ikony (ako v Geppette bočnom paneli) */
+  ikonaBox?: boolean
+  className?: string
+}) {
   return (
-    <span className={cx('inline-flex items-center gap-2.5', tmave ? 'text-white' : 'text-ink', className)}>
-      <ZnakLoga tmave={tmave} className={podtitul ? 'size-10' : 'size-8'} />
-      <span className="flex flex-col leading-none">
-        <span className={cx('font-extrabold uppercase tracking-[0.04em]', podtitul ? 'text-xl' : 'text-[17px]')}>MacGyver</span>
+    <span className={cx('inline-flex items-center', kompakt ? 'gap-2.5' : 'gap-3', tmave ? 'text-white' : 'text-ink', className)}>
+      {ikonaBox ? (
+        <span
+          aria-hidden="true"
+          className={cx(
+            'grid shrink-0 place-items-center border',
+            kompakt ? 'size-9 rounded-[10px]' : 'size-11 rounded-[12px]',
+            tmave
+              ? 'border-white/25 bg-white/12'
+              : 'border-panel-line bg-card',
+          )}
+        >
+          <ZnakLoga tmave={tmave} className={kompakt ? 'size-6' : 'size-7'} />
+        </span>
+      ) : (
+        <ZnakLoga tmave={tmave} className={podtitul ? 'size-10' : 'size-8'} />
+      )}
+      <span className="flex min-w-0 flex-col leading-none">
+        <span
+          className={cx(
+            'font-extrabold tracking-[-0.028em]',
+            kompakt ? 'text-[18px]' : podtitul ? 'text-[21px]' : 'text-[19px]',
+          )}
+        >
+          MacGyver
+        </span>
         {podtitul && (
-          <span className={cx('mt-1 text-[10px] font-bold uppercase tracking-[0.16em]', tmave ? 'text-panel-accent' : 'text-accent')}>
+          <span
+            className={cx(
+              'mt-[3px] text-[9.5px] font-bold uppercase tracking-[0.16em]',
+              tmave ? 'text-white/80' : 'text-panel-ink-2',
+            )}
+          >
             by Správcovia
           </span>
         )}
@@ -159,17 +202,34 @@ export function TextLoga({ tmave = false, podtitul = false, className }: { tmave
 }
 
 /**
- * Logo MacGyver v bočnom paneli a hornej lište na mobile: šesťuholníkový znak Správcovia so skladacím metrom M a slovo
- * „MacGyver“, vedie na Dashboard. Prístupný názov začína viditeľným textom („MacGyver – Dashboard“, WCAG 2.5.3).
+ * Logo MacGyver v bočnom paneli a hornej lište na mobile (Geppetto `.shop-brand` lockup): zaoblená aplikačná ikona
+ * so skladacím metrom M, názov „MacGyver“ a podtitul „by Správcovia“, vedie na Dashboard (`/`).
+ * Prístupný názov začína viditeľným textom („MacGyver – Dashboard“, WCAG 2.5.3).
  */
-export function Logo({ href = TRASY.dashboard, ciel = 'Dashboard', tmave = true, className }: { href?: string; ciel?: string; tmave?: boolean; className?: string }) {
+export function Logo({
+  href = TRASY.dashboard,
+  ciel = 'Dashboard',
+  tmave = false,
+  kompakt = false,
+  className,
+}: {
+  href?: string
+  ciel?: string
+  tmave?: boolean
+  kompakt?: boolean
+  className?: string
+}) {
   return (
     <Link
       href={href}
       aria-label={`MacGyver – ${ciel}`}
-      className={cx('flex min-h-11 shrink-0 items-center rounded-xl pr-1', tmave && 'focus-visible:outline-panel-accent', className)}
+      className={cx(
+        'flex min-h-11 shrink-0 items-center rounded-xl pr-1 transition-opacity duration-150 hover:opacity-90',
+        tmave && 'focus-visible:outline-panel-accent',
+        className,
+      )}
     >
-      <TextLoga tmave={tmave} />
+      <TextLoga tmave={tmave} podtitul ikonaBox kompakt={kompakt} />
     </Link>
   )
 }

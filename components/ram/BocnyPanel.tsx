@@ -1,21 +1,21 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { cx } from '@/components/ui/cx'
-import { Icon, type IconName } from '@/components/ui/Icon'
+import { Icon } from '@/components/ui/Icon'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { cisloKonfiguratora, zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { modulPodlaKodu, TRASY } from '@/lib/moduly'
 import { klucZCesty, trasaSpravy, type KlucSpravy, type SkupinaSpravy } from '@/lib/pohlady/sprava'
 import { plytkoRovnake } from '@/lib/store'
 import { useRozpocet, useVysledok } from '@/lib/store/react'
-import { IKONA_SPRAVY } from './ikonySpravy'
 import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, pocetVyplnenychVymer, stavKroku, textDalsichKonfiguratorov, textKrokuVymery, textVybranych, type CisloKroku, type StavKroku } from './kroky'
 import { Logo } from './Logo'
 import { PonukaUctu, type PouzivatelRamu } from './PonukaUctu'
+import { IKONA_SKUPINY_SPRAVY, KLUCOVE_SLOVA_MENU, nacitajStavSkupin, tokenyHladania, ulozStavSkupin, zhodaVHladani } from './stromNavigacie'
 import { UpravovaliAj } from './UpravovaliAj'
 import { usePrvyKonfigurator } from './useKrokyZakazky'
 
@@ -33,16 +33,14 @@ export type BocnyPanelProps = {
   zakazka: ZakazkaPanela | null
 }
 
-/** Focus v tmavom paneli: obrys svetlým akcentom (#A5B4FC – na #0E1020 aj #1C2040 ≥ 3 : 1). */
-const FOCUS = 'focus-visible:outline-panel-accent'
-/** Štítok skupiny na tmavom (11 px / 800, verzálky, 0,08 em). */
-const STITOK = 'text-[11px] font-extrabold uppercase tracking-[0.08em] text-panel-ink-2'
+/** Štítok sekcie v svetlom bočnom paneli (Geppetto Apple HIG). */
+const STITOK = 'text-[11px] font-bold uppercase tracking-[0.06em] text-panel-ink-2'
 
 /**
- * Bočný panel Vzhľadu B (§3, predloha `aside.side`): 272 px, celá výška okna, lepkavý, tmavý v oboch režimoch – jediná
- * navigácia aplikácie od 1 024 px (pod 1 024 px je jeho obsah v zásuvke hornej lišty, `HornaListaMobil`). Je to
- * orientačný bod `banner` (logo, navigácia, účet). Obsah kreslí `ObsahPanela`. Pri 1 024 – 1 279 px sa skryje, kým je
- * otvorený panel Agent (miesto dostane obsah – `RamAplikacie`, kolo k18 R5).
+ * Bočný panel v štýle Geppetto Apple HIG (`shop-sidebar` + `shop-nav-tree`):
+ * 268 px, lepkavý cez celú výšku okna, svetlý povrch (`#F8F8FA`, v tmavom režime `#18191F`) s vlasovou pravou hranou.
+ * Mimo zákazky ukazuje pripnuté položky (`Dashboard`, `Zákazky`, `Správa`), okamžité vyhľadávanie v menu a rozbaľovací
+ * strom skupín Správy; v zákazke zobrazuje postup 4 krokov, zapnuté konfigurátory s cenami a kartu „Zákazka spolu“.
  */
 export function BocnyPanel(props: BocnyPanelProps) {
   const cesta = usePathname()
@@ -51,7 +49,7 @@ export function BocnyPanel(props: BocnyPanelProps) {
     <header
       data-rz="bocny-panel"
       data-stav={jeTrasaZakazky(cesta) && zakazka !== null ? 'zakazka' : 'mimo'}
-      className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col self-start overflow-hidden bg-panel px-5 py-6 text-panel-ink lg:flex lg:max-xl:group-data-[agent=otvoreny]/ram:hidden dark:border-r dark:border-panel-line"
+      className="sticky top-0 hidden h-dvh w-[268px] shrink-0 flex-col self-start overflow-hidden border-r border-panel-line bg-panel px-3.5 py-4 text-panel-ink lg:flex lg:max-xl:group-data-[agent=otvoreny]/ram:hidden"
     >
       <ObsahPanela {...props} />
     </header>
@@ -59,22 +57,22 @@ export function BocnyPanel(props: BocnyPanelProps) {
 }
 
 /**
- * Obsah bočného panela (aj v zásuvke na mobile): logo; mimo zákazky Dashboard, Zákazky a Správa (v Správe jej obrazovky v troch
- * skupinách); v zákazke „‹ Zákazky“, číslo a názov zákazky, štyri kroky zvisle so stavom a tichým údajom a pod
- * Skladaním zapnuté konfigurátory so sumou bez DPH; dole „Zákazka spolu“ (v zákazke) a ponuka účtu.
+ * Obsah bočného panela (desktop aj mobilná zásuvka v zákazke): logo MacGyver by Správcovia, navigácia
+ * (mimo zákazky Geppetto stromové menu s hľadaním, v zákazke 4 kroky + konfigurátory) a spodný blok účtu.
  */
 export function ObsahPanela({ sprava, pouzivatel, zakazka }: BocnyPanelProps) {
   const cesta = usePathname()
   const shell = useUdajeShellu()
   const vZakazke = jeTrasaZakazky(cesta) && shell.zakazka !== null
-  // pod 1 024 px je obsah v zásuvke, ktorá sa posúva celá – nič sa nezmenšuje pod obsah (kolo k24 a-C4)
   return (
     <div className="flex min-h-0 flex-1 flex-col max-lg:min-h-fit">
-      <Logo className="self-start" />
+      <div className="px-1.5">
+        <Logo className="self-start" />
+      </div>
       {vZakazke ? <NavigaciaZakazky zakazka={zakazka} cesta={cesta} /> : <NavigaciaMimo sprava={sprava} cesta={cesta} />}
-      <div data-rz="spodok-panela" className="mt-auto shrink-0 border-t border-panel-line pt-5">
+      <div data-rz="spodok-panela" className="mt-auto shrink-0 border-t border-panel-line pt-3">
         {vZakazke && <ZakazkaSpolu />}
-        <div className={vZakazke ? 'mt-4' : undefined}>
+        <div className={vZakazke ? 'mt-3' : undefined}>
           <PonukaUctu pouzivatel={pouzivatel} />
         </div>
       </div>
@@ -83,122 +81,281 @@ export function ObsahPanela({ sprava, pouzivatel, zakazka }: BocnyPanelProps) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Mimo zákazky: Dashboard, Zákazky, Správa a jej obrazovky (Apple macOS / iOS sidebar)
+// Mimo zákazky: Geppetto `shop-nav-tree` (pripnuté položky + živé hľadanie + rozbaľovacie stromové skupiny)
 // ---------------------------------------------------------------------------------------------------------------
 
 function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]; cesta: string }) {
   const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
-  const vSprave = cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)
-  const aktivna = klucZCesty(cesta)
-  const id = useId()
+  const naSpraveHub = cesta === TRASY.sprava
+  const vSprave = naSpraveHub || cesta.startsWith(`${TRASY.sprava}/`)
+  const [dopyt, setDopyt] = useState('')
+  const tokeny = useMemo(() => tokenyHladania(dopyt), [dopyt])
+
+  const pripnute = useMemo(
+    () => [
+      { kluc: 'dashboard', nazov: 'Dashboard', href: TRASY.dashboard, ikona: 'domov' as const, aktivna: naDashboarde, ciastocna: false },
+      { kluc: 'zakazky', nazov: 'Zákazky', href: TRASY.zakazky, ikona: 'zoznam' as const, aktivna: cesta === TRASY.zakazky, ciastocna: naZakazkach && cesta !== TRASY.zakazky },
+      ...(sprava.length > 0
+        ? [{ kluc: 'sprava', nazov: 'Správa', href: TRASY.sprava, ikona: 'nastroj' as const, aktivna: naSpraveHub, ciastocna: vSprave && !naSpraveHub }]
+        : []),
+    ],
+    [cesta, naDashboarde, naSpraveHub, naZakazkach, sprava.length, vSprave],
+  )
+
+  const viditelnePripnute = useMemo(
+    () => pripnute.filter((p) => zhodaVHladani(`${p.nazov} ${KLUCOVE_SLOVA_MENU[p.kluc] ?? ''}`, tokeny)),
+    [pripnute, tokeny],
+  )
+
   return (
-    <nav aria-label="Hlavná navigácia" data-rz="navigacia-panela" className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-4">
-      <ul className="flex flex-col gap-1">
-        <li>
-          <Link
-            href={TRASY.dashboard}
-            data-ui="nav-item"
-            aria-current={naDashboarde ? 'page' : undefined}
-            className={polozkaHlavna(naDashboarde ? 'stranka' : null)}
-          >
-            <IkonaPanela name="domov" aktivna={naDashboarde} />
-            Dashboard
-          </Link>
-        </li>
-        <li>
-          <Link
-            href={TRASY.zakazky}
-            data-ui="nav-item"
-            aria-current={cesta === TRASY.zakazky ? 'page' : undefined}
-            className={polozkaHlavna(cesta === TRASY.zakazky ? 'stranka' : naZakazkach ? 'cast' : null)}
-          >
-            <IkonaPanela name="zoznam" aktivna={naZakazkach} />
-            Zákazky
-          </Link>
-        </li>
-        {sprava.length > 0 && (
-          <li>
-            <Link
-              href={TRASY.sprava}
-              data-ui="nav-item"
-              aria-current={cesta === TRASY.sprava ? 'page' : undefined}
-              className={polozkaHlavna(cesta === TRASY.sprava ? 'stranka' : vSprave ? 'cast' : null)}
-            >
-              <IkonaPanela name="nastroj" aktivna={vSprave} />
-              Správa
-            </Link>
-          </li>
-        )}
-      </ul>
-      {vSprave &&
-        sprava.map((s) => (
-          <div key={s.kluc} className="mt-5">
-            <p id={`${id}-${s.kluc}`} className={cx(STITOK, 'px-2.5 pb-1.5')}>
-              {s.nazov}
-            </p>
-            <ul aria-labelledby={`${id}-${s.kluc}`} className="flex flex-col gap-0.5" data-rz="menu-spravy">
-              {s.obrazovky.map((o) => {
-                const zapnuta = o.kluc === aktivna
-                return (
-                  <li key={o.kluc}>
-                    <Link
-                      href={trasaSpravy(o.kluc as KlucSpravy)}
-                      data-ui="nav-item"
-                      aria-current={zapnuta ? 'page' : undefined}
-                      className={polozkaVnorena(zapnuta)}
-                    >
-                      <IkonaPanela name={IKONA_SPRAVY[o.kluc] ?? 'nastroj'} aktivna={zapnuta} mala />
-                      <span className="truncate">{o.nazov}</span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
+    <nav aria-label="Hlavná navigácia" data-rz="navigacia-panela" className="-mx-1 mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-3">
+      {/* Pripnuté hlavné sekcie (Geppetto .nav-pinned) */}
+      {viditelnePripnute.length > 0 && (
+        <ul className="flex flex-col gap-0.5" role="list" aria-label="Rýchly prístup">
+          {viditelnePripnute.map((p) => (
+            <li key={p.kluc}>
+              <Link
+                href={p.href}
+                data-ui="nav-item"
+                aria-current={p.aktivna ? 'page' : undefined}
+                className={polozkaPripnuta(p.aktivna ? 'stranka' : p.ciastocna ? 'cast' : null)}
+              >
+                <Icon
+                  name={p.ikona}
+                  size={17}
+                  strokeWidth={1.75}
+                  className={cx('shrink-0', p.aktivna ? 'text-na-akcente' : 'text-panel-ink-2')}
+                />
+                <span className="min-w-0 flex-1 truncate">{p.nazov}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Vyhľadávanie + rozbaľovacie stromové skupiny Správy (zdieľané aj s mobilným Menu › popoverom) */}
+      {sprava.length > 0 && (
+        <StromMenuSpravy
+          sprava={sprava}
+          cesta={cesta}
+          dopyt={dopyt}
+          onDopyt={setDopyt}
+          pripnuteZhody={viditelnePripnute}
+          oddelitHore
+        />
+      )}
     </nav>
   )
 }
 
-/** Tónovaný Apple squircle pre položky bočného panela (26×26 r7 hlavné, 22×22 r6 vnorené). */
-function IkonaPanela({ name, aktivna, mala = false }: { name: IconName; aktivna: boolean; mala?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cx(
-        'grid shrink-0 place-items-center transition-colors duration-150',
-        mala ? 'size-[22px] rounded-[6px]' : 'size-[26px] rounded-[7px]',
-        aktivna ? 'bg-panel-kruh text-white' : 'bg-panel-aktivny/70 text-panel-ink-2',
-      )}
-    >
-      <Icon name={name} size={mala ? 13 : 15} strokeWidth={1.85} />
-    </span>
-  )
-}
-
 /**
- * Hlavná položka mimo zákazky: `stranka` = práve otvorená obrazovka (plocha), `cast` = som v jej časti (údaje zákazky,
- * obrazovka Správy – biely text bez plochy, plochu má vnorená položka), null = inde.
+ * Zdieľaný blok Geppetto stromového menu: živé hľadanie (`Hľadať v menu…`) + rozbaľovacie `<details data-nav-group>`
+ * skupiny s počtom položiek, otočným chevronom a zvislou vodiacou čiarou vetvy.
+ * Používa sa v desktopovom bočnom paneli aj v mobilnom vyskakovacom paneli `Menu ›`.
  */
-function polozkaHlavna(stav: 'stranka' | 'cast' | null): string {
-  return cx(
-    'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-[14px] font-bold transition-colors duration-150',
-    FOCUS,
-    stav === 'stranka' ? 'bg-panel-aktivny text-white' : stav === 'cast' ? 'text-white hover:bg-panel-aktivny' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
+export function StromMenuSpravy({
+  sprava,
+  cesta,
+  dopyt,
+  onDopyt,
+  pripnuteZhody = [],
+  oddelitHore = false,
+  onVyber,
+}: {
+  sprava: readonly SkupinaMenuSpravy[]
+  cesta: string
+  dopyt: string
+  onDopyt: (hodnota: string) => void
+  pripnuteZhody?: readonly { href: string; nazov: string }[]
+  oddelitHore?: boolean
+  onVyber?: () => void
+}) {
+  const router = useRouter()
+  const id = useId()
+  const aktivna = klucZCesty(cesta)
+  const tokeny = useMemo(() => tokenyHladania(dopyt), [dopyt])
+  const filtruje = tokeny.length > 0
+  const [ulozeneSkupiny, setUlozeneSkupiny] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizácia uložených skupín z localStorage po hydratácii
+    setUlozeneSkupiny(nacitajStavSkupin())
+  }, [])
+
+  const filtrovaneSkupiny = useMemo(
+    () =>
+      sprava
+        .map((s) => {
+          const obrazovky = s.obrazovky.filter((o) =>
+            zhodaVHladani(`${o.nazov} ${s.nazov} ${KLUCOVE_SLOVA_MENU[o.kluc] ?? ''}`, tokeny),
+          )
+          const maAktivnu = s.obrazovky.some((o) => o.kluc === aktivna)
+          return { ...s, obrazovky, maAktivnu }
+        })
+        .filter((s) => s.obrazovky.length > 0),
+    [sprava, tokeny, aktivna],
+  )
+
+  const vsetkyZhodyHref = useMemo(() => {
+    const ciele = [
+      ...pripnuteZhody.map((p) => p.href),
+      ...filtrovaneSkupiny.flatMap((s) => s.obrazovky.map((o) => trasaSpravy(o.kluc as KlucSpravy))),
+    ]
+    return ciele
+  }, [pripnuteZhody, filtrovaneSkupiny])
+
+  const zmenSkupinu = (kluc: string, otvorena: boolean) => {
+    if (filtruje) return
+    setUlozeneSkupiny((prev) => {
+      const dalsie = { ...prev, [kluc]: otvorena }
+      ulozStavSkupin(dalsie)
+      return dalsie
+    })
+  }
+
+  return (
+    <div className={cx('flex flex-col gap-2', oddelitHore && 'mt-2.5 border-t border-panel-line pt-2.5')}>
+      {/* Geppetto .nav-search-wrap */}
+      <div className="relative flex items-center">
+        <Icon
+          name="hladat"
+          size={15}
+          className="pointer-events-none absolute left-2.5 text-panel-ink-2"
+        />
+        <input
+          type="search"
+          value={dopyt}
+          onChange={(e) => onDopyt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && dopyt) {
+              e.stopPropagation()
+              onDopyt('')
+            } else if (e.key === 'Enter' && filtruje && vsetkyZhodyHref.length === 1) {
+              e.preventDefault()
+              const ciel = vsetkyZhodyHref[0]
+              if (ciel) {
+                onDopyt('')
+                onVyber?.()
+                router.push(ciel)
+              }
+            }
+          }}
+          placeholder="Hľadať v menu…"
+          aria-label="Hľadať v menu"
+          autoComplete="off"
+          data-rz="hladanie-menu"
+          className="min-h-11 w-full min-w-0 rounded-[9px] border border-panel-line bg-card-2/80 pl-8 pr-8 text-[15px] text-panel-ink transition-colors duration-150 placeholder:text-panel-ink-2 focus:border-accent focus:bg-card focus:outline-none lg:min-h-[34px] lg:text-[13px]"
+        />
+        {dopyt && (
+          <button
+            type="button"
+            aria-label="Vymazať hľadanie v menu"
+            onClick={() => onDopyt('')}
+            className="absolute right-1 grid size-8 place-items-center rounded-[7px] text-panel-ink-2 transition-colors hover:bg-panel-aktivny hover:text-panel-ink lg:size-7"
+          >
+            <Icon name="zavriet" size={13} />
+          </button>
+        )}
+      </div>
+
+      {/* Geppetto .nav-groups */}
+      <div className="flex flex-col gap-0.5" data-rz="menu-spravy">
+        {filtrovaneSkupiny.map((s) => {
+          const predvoleneOtvorena = Object.prototype.hasOwnProperty.call(ulozeneSkupiny, s.kluc)
+            ? Boolean(ulozeneSkupiny[s.kluc])
+            : s.maAktivnu || s.kluc === 'firma'
+          const otvorena = filtruje ? true : s.maAktivnu || predvoleneOtvorena
+          return (
+            <details
+              key={s.kluc}
+              data-nav-group={s.kluc}
+              open={otvorena}
+              onToggle={(e) => zmenSkupinu(s.kluc, e.currentTarget.open)}
+              className="min-w-0"
+            >
+              <summary
+                data-ui="nav-item"
+                className={cx(
+                  'flex min-h-11 list-none items-center gap-2 rounded-[8px] px-2 py-1.5 text-[13.5px] font-bold transition-colors duration-150 select-none hover:bg-panel-aktivny lg:text-[13px]',
+                  s.maAktivnu ? 'bg-accent-soft text-panel-ink' : 'text-panel-ink',
+                )}
+              >
+                <Icon
+                  name={IKONA_SKUPINY_SPRAVY[s.kluc]}
+                  size={16}
+                  strokeWidth={1.75}
+                  className={cx('shrink-0', s.maAktivnu ? 'text-panel-accent' : 'text-panel-ink-2')}
+                />
+                <span className="min-w-0 flex-1 truncate">{s.nazov}</span>
+                <span className="shrink-0 rounded-full bg-card-2 px-1.5 py-0.5 text-[11px] font-bold leading-none text-panel-ink-2 num">
+                  {s.obrazovky.length}
+                </span>
+                <span
+                  aria-hidden="true"
+                  data-nav-chevron=""
+                  className="grid size-4 shrink-0 place-items-center text-panel-ink-2 transition-transform duration-150"
+                >
+                  <Icon name="chevron" size={13} strokeWidth={2.2} />
+                </span>
+              </summary>
+              <ul
+                aria-labelledby={`${id}-${s.kluc}`}
+                className="mb-1.5 ml-3.5 mt-0.5 flex flex-col gap-0.5 border-l-[1.5px] border-panel-line pl-2.5"
+              >
+                {s.obrazovky.map((o) => {
+                  const zapnuta = o.kluc === aktivna
+                  return (
+                    <li key={o.kluc}>
+                      <Link
+                        href={trasaSpravy(o.kluc as KlucSpravy)}
+                        data-ui="nav-leaf"
+                        aria-current={zapnuta ? 'page' : undefined}
+                        onClick={onVyber}
+                        className={polozkaVetvy(zapnuta)}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{o.nazov}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </details>
+          )
+        })}
+      </div>
+
+      {filtruje && vsetkyZhodyHref.length === 0 && (
+        <p className="rounded-[9px] bg-card-2 px-3 py-2.5 text-[12.5px] font-medium text-panel-ink-2">
+          Žiadna položka v menu nezodpovedá hľadaniu.
+        </p>
+      )}
+    </div>
   )
 }
 
-function polozkaVnorena(aktivna: boolean): string {
+function polozkaPripnuta(stav: 'stranka' | 'cast' | null): string {
   return cx(
-    'flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-[13px] font-semibold transition-colors duration-150',
-    FOCUS,
-    aktivna ? 'bg-panel-aktivny text-white' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
+    'flex min-h-11 items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-[14px] transition-colors duration-150 lg:text-[13.5px]',
+    stav === 'stranka'
+      ? 'bg-accent font-bold text-na-akcente'
+      : stav === 'cast'
+        ? 'bg-accent-soft font-bold text-panel-accent hover:bg-panel-aktivny'
+        : 'font-semibold text-panel-ink hover:bg-panel-aktivny',
+  )
+}
+
+function polozkaVetvy(aktivna: boolean): string {
+  return cx(
+    'flex min-h-11 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[14px] transition-colors duration-150 lg:text-[13px]',
+    aktivna
+      ? 'bg-accent font-bold text-na-akcente'
+      : 'font-medium text-panel-ink-2 hover:bg-panel-aktivny hover:text-panel-ink',
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// V zákazke: číslo a názov, kroky, konfigurátory
+// V zákazke: číslo a názov, 4 kroky, konfigurátory (Geppetto svetlý pracovný panel)
 // ---------------------------------------------------------------------------------------------------------------
 
 function NavigaciaZakazky({ zakazka, cesta }: { zakazka: ZakazkaPanela | null; cesta: string }) {
@@ -207,11 +364,15 @@ function NavigaciaZakazky({ zakazka, cesta }: { zakazka: ZakazkaPanela | null; c
   const z = shell.zakazka
   return (
     <>
-      <Link href={TRASY.zakazky} data-rz="spat-na-zakazky" className={cx('-ml-1 mt-4 inline-flex min-h-11 items-center gap-1 self-start rounded-lg px-1 text-[13px] font-semibold text-panel-ink-2 transition-colors duration-150 hover:text-white', FOCUS)}>
+      <Link
+        href={TRASY.zakazky}
+        data-rz="spat-na-zakazky"
+        className="mt-3 inline-flex min-h-9 items-center gap-1 self-start rounded-lg px-2 text-[13px] font-semibold text-panel-ink-2 transition-colors duration-150 hover:bg-panel-aktivny hover:text-panel-ink"
+      >
         <Icon name="chevron" size={14} strokeWidth={2.4} className="rotate-180" />
         Zákazky
       </Link>
-      <div className="mt-2 shrink-0">
+      <div className="mt-1.5 shrink-0 rounded-xl border border-panel-line bg-card px-3 py-2.5">
         {zakazka && (
           <p className={STITOK} data-rz="cislo-zakazky-panela">
             Zákazka <span className="num">{zakazka.cislo}</span>
@@ -223,18 +384,17 @@ function NavigaciaZakazky({ zakazka, cesta }: { zakazka: ZakazkaPanela | null; c
               href={TRASY.zakazka(zakazka.id)}
               data-rz="nazov-zakazky"
               title="Údaje zákazky"
-              className={cx('mt-1 block rounded-md text-[15px] font-bold leading-[1.35] text-white [overflow-wrap:anywhere] hover:underline hover:underline-offset-2', FOCUS)}
+              className="mt-1 block rounded-md text-[14.5px] font-bold leading-[1.3] text-panel-ink [overflow-wrap:anywhere] hover:text-accent hover:underline hover:underline-offset-2"
             >
               {z.nazov}
             </Link>
           ) : (
-            <p data-rz="nazov-zakazky" className="mt-1 text-[15px] font-bold leading-[1.35] text-white [overflow-wrap:anywhere]">
+            <p data-rz="nazov-zakazky" className="mt-1 text-[14.5px] font-bold leading-[1.3] text-panel-ink [overflow-wrap:anywhere]">
               {z.nazov}
             </p>
           ))}
         {z?.oznacenie && <p className="mt-0.5 text-xs font-bold text-panel-accent">{z.oznacenie}</p>}
-        {/* kto zákazku pred chvíľou upravoval (kolo k23 a-A3) */}
-        <UpravovaliAj zakazkaId={zakazka?.id ?? null} className="mt-1 text-xs font-semibold leading-[1.35] text-panel-ink-2" />
+        <UpravovaliAj zakazkaId={zakazka?.id ?? null} className="mt-1 text-xs font-medium leading-[1.35] text-panel-ink-2" />
       </div>
       <KrokyZakazky aktivny={aktivny} cesta={cesta} />
     </>
@@ -248,7 +408,7 @@ function KrokyZakazky({ aktivny, cesta }: { aktivny: CisloKroku; cesta: string }
   const vyplnenych = useRozpocet((s) => pocetVyplnenychVymer(s.rozpocet.vymery, s.vysledok.vymery.hodnoty))
   const udaje: Record<CisloKroku, string> = { 1: textVybranych(vybranych), 2: textKrokuVymery(miestnosti, vyplnenych), 3: '', 4: '' }
   return (
-    <nav aria-label="Postup zákazky" data-rz="kroky-panela" className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col px-1 pb-4 max-lg:min-h-fit">
+    <nav aria-label="Postup zákazky" data-rz="kroky-panela" className="-mx-1 mt-4 flex min-h-0 flex-1 flex-col px-1 pb-3 max-lg:min-h-fit">
       <ol className="flex min-h-0 flex-1 flex-col gap-0.5 max-lg:min-h-fit">
         {KROKY.map((k) => {
           const stav = stavKroku(k.cislo, aktivny)
@@ -259,10 +419,14 @@ function KrokyZakazky({ aktivny, cesta }: { aktivny: CisloKroku; cesta: string }
                 aria-current={stav === 'aktualny' ? 'step' : undefined}
                 data-krok={k.cislo}
                 data-stav={stav}
+                data-ui="nav-item"
                 className={cx(
-                  'flex min-h-11 shrink-0 items-center gap-3 rounded-xl text-[14px] transition-colors duration-150 hover:text-white',
-                  FOCUS,
-                  stav === 'aktualny' ? 'font-extrabold text-white' : stav === 'hotovy' ? 'font-semibold text-panel-ink' : 'font-semibold text-panel-ink-2',
+                  'flex min-h-11 shrink-0 items-center gap-2.5 rounded-[8px] px-2 text-[13.5px] transition-colors duration-150',
+                  stav === 'aktualny'
+                    ? 'bg-accent-soft font-extrabold text-panel-ink'
+                    : stav === 'hotovy'
+                      ? 'font-semibold text-panel-ink hover:bg-panel-aktivny'
+                      : 'font-medium text-panel-ink-2 hover:bg-panel-aktivny hover:text-panel-ink',
                 )}
               >
                 <KruhKroku cislo={k.cislo} stav={stav} />
@@ -282,14 +446,18 @@ function KrokyZakazky({ aktivny, cesta }: { aktivny: CisloKroku; cesta: string }
   )
 }
 
-/** Kruh kroku (24 px): hotový = #23264A s fajkou #A5B4FC, aktuálny = plný #5B5BF0 s bielym číslom, budúci = obrys. */
+/** Kruh kroku (24 px): hotový = jemná akcentová s fajkou, aktuálny = plný akcent, budúci = jemný obrys. */
 export function KruhKroku({ cislo, stav, className }: { cislo: CisloKroku; stav: StavKroku; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cx(
         'grid size-6 shrink-0 place-items-center rounded-full text-xs font-extrabold num',
-        stav === 'hotovy' ? 'bg-panel-line text-panel-accent' : stav === 'aktualny' ? 'bg-panel-kruh text-white' : 'text-panel-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-panel-buduci)]',
+        stav === 'hotovy'
+          ? 'bg-accent-soft text-accent-ink'
+          : stav === 'aktualny'
+            ? 'bg-panel-kruh text-white'
+            : 'text-panel-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-panel-buduci)]',
         className,
       )}
     >
@@ -299,15 +467,7 @@ export function KruhKroku({ cislo, stav, className }: { cislo: CisloKroku; stav:
 }
 
 /**
- * Zapnuté konfigurátory pod krokom Skladanie (v poradí zákazky): číslo, názov na jednom riadku (skrátený bodkami, celý
- * v `title` a v prístupnom názve), vpravo predaj bez DPH (12 px, tabulárne číslice) alebo „—“ (bez položiek); aktuálny
- * zvýraznený a po otvorení posunutý do výhľadu. Dlhý zoznam sa posúva vo vlastnom boxe (panel ostáva celý viditeľný),
- * kým nie je na konci, spodok boxu jemne prechádza do farby panela a pod boxom je tichý text „a ďalších 11“ (koľko
- * konfigurátorov pod viditeľnou časťou nevidno celých – kolo k19 C5; na konci zoznamu prázdny riadok, aby sa výška
- * boxu pri posune nemenila; čítačka má celý zoznam, text je iba vizuálny).
- *
- * Pod 1 024 px (zásuvka hornej lišty) zoznam nemá vlastný box: rastie s obsahom a posúva sa celá zásuvka, takže
- * „a ďalších N“ nevzniká (kolo k24 a-C4 – pri 18 konfigurátoroch na telefóne nebolo jasné, že sa zoznam posúva).
+ * Zapnuté konfigurátory pod krokom Skladanie (v poradí zákazky) s Geppetto stromovou zvislou vodiacou čiarou.
  */
 function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const moduly = useRozpocet((s) => s.rozpocet.moduly)
@@ -316,10 +476,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
   const zapnute = useMemo(() => zapnuteKonfiguratory(moduly, poradie), [moduly, poradie])
   const aktualny = krokPodlaTrasy(cesta) === 3 ? decodeURIComponent(cesta.slice('/modul/'.length).split('/')[0] ?? '') : null
   const zoznam = useRef<HTMLUListElement>(null)
-  // pod zoznamom ešte niečo je (prechod do farby panela) a koľko konfigurátorov pod viditeľnou časťou nevidno celých –
-  // po posune, zmene veľkosti a zmene zoznamu
   const [dalsie, setDalsie] = useState(false)
-  // zoznam sa posúva – miesto pre „a ďalších N“ je pod ním stále (aj prázdne na konci), aby posun nemenil výšku zoznamu
   const [pretece, setPretece] = useState(false)
   const [skrytych, setSkrytych] = useState(0)
   useEffect(() => {
@@ -329,7 +486,6 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
       setDalsie(z.scrollTop + z.clientHeight < z.scrollHeight - 2)
       setPretece(z.scrollHeight > z.clientHeight + 1)
       const spodok = z.scrollTop + z.clientHeight + 1
-      // položky sú v `relative` zozname – offsetTop je od jeho vrchu
       setSkrytych(Array.from(z.children).filter((li) => li instanceof HTMLElement && li.offsetTop + li.offsetHeight > spodok).length)
     }
     over()
@@ -341,12 +497,10 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
       pozorovatel.disconnect()
     }
   }, [zapnute.length])
-  // aktuálny konfigurátor do výhľadu (iba posun boxu, stránka sa nehýbe) – znova, keď riadok „a ďalších N“ zoznam skráti
   useEffect(() => {
     const z = zoznam.current
     const a = z?.querySelector<HTMLElement>('[aria-current="page"]')
     if (!z || !a) return
-    // odkaz je v `relative` zozname – offsetTop je od jeho vrchu
     const hore = a.offsetTop
     if (hore < z.scrollTop || hore + a.offsetHeight > z.scrollTop + z.clientHeight) z.scrollTo({ top: Math.max(0, hore - (z.clientHeight - a.offsetHeight) / 2) })
   }, [aktualny, pretece])
@@ -359,8 +513,8 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
         data-rz="konfiguratory-panela"
         data-dalsie={dalsie || undefined}
         className={cx(
-          'relative -mr-1 mb-1.5 ml-3 mt-0.5 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin] max-lg:min-h-fit max-lg:overflow-visible',
-          dalsie && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]',
+          'relative -mr-1 mb-1 ml-4 mt-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-l-[1.5px] border-panel-line pl-2 pr-1 [scrollbar-color:var(--color-panel-buduci)_transparent] [scrollbar-width:thin] max-lg:min-h-fit max-lg:overflow-visible',
+          dalsie && '[mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]',
         )}
       >
         {zapnute.map((kod) => {
@@ -375,21 +529,29 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
                 href={TRASY.modul(kod)}
                 aria-current={je ? 'page' : undefined}
                 data-konfigurator={kod}
+                data-ui="nav-leaf"
                 title={nazov}
                 className={cx(
-                  'flex min-h-11 items-center justify-between gap-2 rounded-xl py-1.5 pl-2.5 pr-2 text-[13px] font-semibold transition-colors duration-150',
-                  FOCUS,
-                  je ? 'bg-panel-aktivny text-white' : 'text-panel-ink hover:bg-panel-aktivny hover:text-white',
+                  'flex min-h-11 items-center justify-between gap-2 rounded-[8px] px-2 py-1 text-[13px] transition-colors duration-150',
+                  je
+                    ? 'bg-accent font-bold text-na-akcente'
+                    : 'font-medium text-panel-ink hover:bg-panel-aktivny',
                 )}
               >
                 <span className="flex min-w-0 items-baseline gap-1.5">
-                  {cislo !== undefined && <span className={cx('shrink-0 font-extrabold num', je ? 'text-panel-accent' : 'text-panel-ink-2')}>{cisloKonfiguratora(cislo)}</span>}
+                  {cislo !== undefined && (
+                    <span className={cx('shrink-0 font-extrabold num', je ? 'text-na-akcente/90' : 'text-panel-ink-2')}>
+                      {cisloKonfiguratora(cislo)}
+                    </span>
+                  )}
                   <span className="min-w-0 truncate">{nazov}</span>
                 </span>
                 {suma !== null ? (
-                  <span className="shrink-0 text-xs font-bold num">{eur(suma)}</span>
+                  <span className={cx('shrink-0 text-xs font-bold num', je ? 'text-na-akcente' : 'text-panel-ink')}>
+                    {eur(suma)}
+                  </span>
                 ) : (
-                  <span className="shrink-0 text-xs text-panel-ink-2">
+                  <span className={cx('shrink-0 text-xs', je ? 'text-na-akcente/80' : 'text-panel-ink-2')}>
                     <span aria-hidden="true">—</span>
                     <span className="sr-only">bez položiek</span>
                   </span>
@@ -400,7 +562,7 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
         })}
       </ul>
       {pretece && (
-        <p aria-hidden="true" data-rz="dalsie-konfiguratory" className="mb-1.5 ml-5 h-5 shrink-0 text-xs font-medium leading-5 text-panel-ink-2">
+        <p aria-hidden="true" data-rz="dalsie-konfiguratory" className="mb-1 ml-6 h-5 shrink-0 text-xs font-medium leading-5 text-panel-ink-2">
           {textDalsichKonfiguratorov(skrytych)}
         </p>
       )}
@@ -409,18 +571,17 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
 }
 
 /**
- * „Zákazka spolu“ na spodku panela: suma bez DPH (28 px / 800) a „bez DPH · N položiek“ – živo z obchodu rozpočtu.
- * Firma zákazky nie je platiteľ DPH (kolo k10): suma je celá suma ponuky – iba „N položiek“.
+ * „Zákazka spolu“ na spodku panela v štýle Geppetto `.summary` karty s hornou akcentovou linkou.
  */
 function ZakazkaSpolu() {
   const { sumy } = useUdajeShellu()
   const poloziek = useVysledok((v) => Object.values(v.moduly).reduce((n, m) => n + (m.zapnuty ? m.pocetPoloziek : 0), 0))
   if (!sumy) return null
   return (
-    <div data-rz="zakazka-spolu">
-      <p className="text-xs font-medium text-panel-ink-2">Zákazka spolu</p>
-      <p className="text-[28px] font-extrabold leading-[1.2] tracking-[-0.01em] text-white num">{eur(sumy.bezDph)}</p>
-      <p className="text-xs font-medium text-panel-ink-2">
+    <div data-rz="zakazka-spolu" className="rounded-xl border border-panel-line border-t-[3px] border-t-accent bg-card px-3.5 py-2.5">
+      <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-panel-ink-2">Zákazka spolu</p>
+      <p className="mt-0.5 text-[24px] font-extrabold leading-[1.2] tracking-[-0.02em] text-panel-ink num">{eur(sumy.bezDph)}</p>
+      <p className="mt-0.5 text-xs font-medium text-panel-ink-2">
         {sumy.platitelDph ? 'bez DPH · ' : ''}
         {plural(poloziek, 'položka', 'položky', 'položiek')}
       </p>
