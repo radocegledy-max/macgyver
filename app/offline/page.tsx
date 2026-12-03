@@ -15,7 +15,7 @@ export default function OfflineStranka() {
     <main className="grid min-h-dvh place-items-center bg-bg px-5 py-10 text-ink">
       <div className="w-full max-w-md rounded-card border border-line bg-card p-7 text-center">
         <div className="mb-5 flex justify-center">
-          <TextLoga podtitul />
+          <TextLoga podtitul ikonaBox />
         </div>
         <h1 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">Ste bez internetového pripojenia</h1>
         <p className="mt-2.5 text-[14px] leading-[1.5] text-ink-2">

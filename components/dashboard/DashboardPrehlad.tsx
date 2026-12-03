@@ -36,11 +36,10 @@ export type DashboardPrehladProps = {
 }
 
 /**
- * Hlavný Dashboard MacGyver by Správcovia (`/` – Jozef Apple HIG × Apple Health craft):
- * - Jediná hlavná primárna akcia obrazovky („Nová zákazka“ na pravej hrane v dosahu palca),
- * - Rýchle pokračovanie v otvorenej zákazke ako čistá zoskupená karta,
- * - 4 prehľadné KPI dlaždice s tónovanými Apple squircle ikonami a vizuálnym pomerom odoslaných ponúk,
- * - Tvrdé oddelenie pracovných dát (Posledné zákazky + Práca) od nastavenia a číselníkov (Správa a číselníky).
+ * Hlavný Dashboard MacGyver by Správcovia (`/` – Geppetto Apple HIG systém):
+ * - Horná uvítacia / pracovná hero karta (Geppetto `.shop-hero`) s 1-klikovým pokračovaním v otvorenej zákazke,
+ * - Zjednotený 4-stĺpcový KPI pás v jednej bielej 16 px karte s vlasovými čiarami (Geppetto `.apple-kpi-strip`),
+ * - Tvrdé oddelenie pracovných dát (Posledné zákazky) od rýchlych akcií a číselníkov Správy (`.apple-sec` + `.apple-group`).
  */
 export function DashboardPrehlad({
   pouzivatelMeno,
@@ -61,7 +60,6 @@ export function DashboardPrehlad({
   const aktivnaKarta = useMemo(() => karty.find((k) => k.aktivna) ?? null, [karty])
   const pocetAktivnychFiriem = useMemo(() => firmy.filter((f) => f.aktivna).length, [firmy])
 
-  // Vizuálny podiel odoslaných/schválených ponúk z objemu aktívnych rozpočtov (0–100 %)
   const podielOdoslanych = useMemo(() => {
     const celkom = d(suhrn.objemAktivnychBezDph)
     if (celkom.lte(0)) return 0
@@ -90,10 +88,10 @@ export function DashboardPrehlad({
   const prveMeno = pouzivatelMeno.trim().split(/\s+/)[0] || pouzivatelMeno
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       <HlavickaObrazovky
         nadpis="Dashboard"
-        popis={`Vitaj späť, ${prveMeno}. Prehľad rozpočtov, ponúk a dodávateľov.`}
+        popis={`Vitaj späť, ${prveMeno}. Prehľad zákaziek, rozpočtov a cenových ponúk.`}
         akcie={
           upravy && (
             <Button onClick={() => setZalozenie('prazdna')} aria-haspopup="dialog">
@@ -104,25 +102,26 @@ export function DashboardPrehlad({
         }
       />
 
-      <RiadokStavu hlasenie={hlasenie} className="mt-4" />
+      <RiadokStavu hlasenie={hlasenie} />
 
-      {/* Otvorená zákazka – čistá zoskupená karta s 1-klikovým pokračovaním (bez druhého primárneho tlačidla) */}
+      {/* Geppetto .shop-hero karta otvorenej zákazky */}
       {aktivnaKarta && (
         <section
           aria-label="Otvorená zákazka"
           data-rz="dashboard-aktivna"
-          className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-card border border-accent-2 bg-card px-5 py-4"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-accent-2 bg-accent-soft px-5 py-5 sm:px-6"
         >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.06em] text-accent-ink">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                Otvorená zákazka
+              <span className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-accent-ink">
+                Otvorená zákazka · <span className="num">{aktivnaKarta.cislo}</span>
               </span>
               <StitokStavu stav={aktivnaKarta.stav} verzia={rozpracovanaVerzia(aktivnaKarta)} />
             </div>
-            <p className="mt-1.5 truncate text-[16px] font-extrabold text-ink">{aktivnaKarta.nazov}</p>
-            <p className="mt-0.5 text-sm font-medium text-ink-2">
+            <h2 className="mt-1.5 truncate text-[20px] font-bold leading-snug tracking-[-0.02em] text-ink sm:text-[22px]">
+              {aktivnaKarta.nazov}
+            </h2>
+            <p className="mt-1 text-sm font-medium text-ink-2">
               {popisRiadkuZakazky(aktivnaKarta)}
               {aktivnaKarta.firma.nazov && <> · {aktivnaKarta.firma.nazov}</>}
               {aktivnaKarta.bezDph !== null && (
@@ -134,7 +133,7 @@ export function DashboardPrehlad({
             </p>
           </div>
           <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <Button variant="quiet" disabled={pracuje} onClick={() => router.push(TRASY.konfiguratory)}>
+            <Button variant="secondary" disabled={pracuje} onClick={() => router.push(TRASY.konfiguratory)}>
               Konfigurátory
             </Button>
             <Button variant="secondary" disabled={pracuje} onClick={() => void otvor(aktivnaKarta)}>
@@ -145,76 +144,73 @@ export function DashboardPrehlad({
         </section>
       )}
 
-      {/* 4 Apple Health-style KPI dlaždice */}
-      <section aria-label="Súhrnné ukazovatele" data-rz="dashboard-kpi" className="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="rounded-card border border-line bg-card p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stitok-stlpca text-ink-2">Aktívne zákazky</span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink">
-              <Icon name="zoznam" size={16} strokeWidth={1.85} />
-            </span>
-          </div>
-          <p className="num mt-3 text-[28px] font-extrabold leading-none tracking-[-0.02em] text-ink">{suhrn.pocetAktivnych}</p>
-          <p className="mt-2 text-xs font-medium text-ink-2">
+      {/* Geppetto .apple-kpi-strip: jedna zjednotená biela 16 px karta rozdelená vlasovými čiarami */}
+      <section
+        aria-label="Súhrnné ukazovatele"
+        data-rz="dashboard-kpi"
+        className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-card border border-line bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+      >
+        <div className="px-5 py-4 sm:border-b sm:border-r sm:border-line lg:border-b-0 lg:border-r-0">
+          <span className="block text-[12px] font-semibold tracking-[0.02em] text-ink-2">Aktívne zákazky</span>
+          <strong className="num mt-1 block text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink">
+            {suhrn.pocetAktivnych}
+          </strong>
+          <span className="mt-1 block text-[12.5px] font-medium text-ink-2">
             {plural(suhrn.pocetRozpracovanych, 'rozpracovaná', 'rozpracované', 'rozpracovaných')} · {suhrn.pocetOdoslanych} odosl.
-          </p>
+          </span>
         </div>
 
-        <div className="rounded-card border border-line bg-card p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stitok-stlpca text-ink-2">Objem bez DPH</span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink">
-              <Icon name="vrstvy" size={16} strokeWidth={1.85} />
-            </span>
-          </div>
-          <p className="num mt-3 truncate text-[22px] font-extrabold leading-none tracking-[-0.02em] text-ink sm:text-[26px]">
+        <div className="px-5 py-4 sm:border-b sm:border-line lg:border-b-0">
+          <span className="block text-[12px] font-semibold tracking-[0.02em] text-ink-2">Objem bez DPH</span>
+          <strong className="num mt-1 block truncate text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
             {eur(suhrn.objemAktivnychBezDph)}
-          </p>
-          <p className="mt-2 text-xs font-medium text-ink-2">Aktívne rozpočty spolu</p>
+          </strong>
+          <span className="mt-1 block text-[12.5px] font-medium text-ink-2">Aktívne rozpočty spolu</span>
         </div>
 
-        <div className="rounded-card border border-line bg-card p-4 sm:p-5">
+        <div className="px-5 py-4 sm:border-r sm:border-line lg:border-r-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="stitok-stlpca text-ink-2">Odoslané ponuky</span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-profit-soft text-profit">
-              <Icon name="fajka" size={15} strokeWidth={2.4} />
-            </span>
+            <span className="text-[12px] font-semibold tracking-[0.02em] text-ink-2">Odoslané ponuky</span>
+            <span className="num text-[12px] font-bold text-ink-2">{podielOdoslanych} %</span>
           </div>
-          <p className="num mt-3 truncate text-[22px] font-extrabold leading-none tracking-[-0.02em] text-ink sm:text-[26px]">
+          <strong className="num mt-1 block truncate text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink">
             {eur(suhrn.objemOdoslanychBezDph)}
-          </p>
-          <div className="mt-2.5 flex items-center gap-2">
-            <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-card-2">
-              <span className="block h-full rounded-full bg-profit transition-all duration-300" style={{ width: `${podielOdoslanych}%` }} />
-            </span>
-            <span className="text-xs font-bold text-ink-2 num">{podielOdoslanych} %</span>
+          </strong>
+          <div aria-hidden="true" className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-card-2">
+            <span
+              className={
+                podielOdoslanych >= 50
+                  ? 'block h-full rounded-full bg-profit transition-all duration-200'
+                  : podielOdoslanych > 0
+                    ? 'block h-full rounded-full bg-accent transition-all duration-200'
+                    : 'block h-full rounded-full bg-card-3'
+              }
+              style={{ width: `${podielOdoslanych}%` }}
+            />
           </div>
         </div>
 
-        <div className="rounded-card border border-line bg-card p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="stitok-stlpca text-ink-2">Cenník a moduly</span>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-card-2 text-ink-2">
-              <Icon name="dlazba" size={16} strokeWidth={1.85} />
-            </span>
-          </div>
-          <p className="num mt-3 text-[28px] font-extrabold leading-none tracking-[-0.02em] text-ink">{pocetPoloziekCennika}</p>
-          <p className="mt-2 text-xs font-medium text-ink-2">
-            {MODULY.length} modulov · {plural(pocetDodavatelov, 'dodávateľ', 'dodávatelia', 'dodávateľov')}
-          </p>
+        <div className="px-5 py-4">
+          <span className="block text-[12px] font-semibold tracking-[0.02em] text-ink-2">Cenník a firmy</span>
+          <strong className="num mt-1 block text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink">
+            {pocetPoloziekCennika}
+          </strong>
+          <span className="mt-1 block text-[12.5px] font-medium text-ink-2">
+            {MODULY.length} modulov · {plural(pocetAktivnychFiriem, 'firma', 'firmy', 'firiem')} · {pocetDodavatelov} dodáv.
+          </span>
         </div>
       </section>
 
-      {/* Dáta (vľavo) vs Rýchle akcie & Správa (vpravo) – prísne oddelené sekcie */}
-      <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <section aria-labelledby="dash-posledne" className="lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between gap-3 px-1">
-            <h2 id="dash-posledne" className="stitok-stlpca text-ink-2">
+      {/* Dáta (vľavo) vs Rýchle akcie & Správa (vpravo) – Geppetto .apple-sec + .apple-group */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <section aria-labelledby="dash-posledne" className="flex flex-col gap-2 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <h2 id="dash-posledne" className="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-2">
               Posledné zákazky
             </h2>
             <Link
               href={TRASY.zakazky}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-bold text-accent-ink transition-colors duration-150 hover:bg-card-2"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-bold text-accent-ink transition-colors duration-150 hover:bg-card-2"
             >
               Všetky
               <Icon name="chevron" size={14} strokeWidth={2.4} />
@@ -222,8 +218,8 @@ export function DashboardPrehlad({
           </div>
 
           {suhrn.posledne.length === 0 ? (
-            <div className="rounded-card border border-line bg-card p-6 text-center">
-              <p className="font-bold text-ink">Zatiaľ nemáš žiadnu zákazku</p>
+            <div className="rounded-card border border-line bg-card p-7 text-center">
+              <p className="text-[15px] font-bold text-ink">Zatiaľ nemáš žiadnu zákazku</p>
               <p className="mt-1 text-sm text-ink-2">
                 {upravy ? 'Vytvor prvý rozpočet tlačidlom Nová zákazka.' : 'Keď rozpočtár založí zákazku, zobrazí sa tu.'}
               </p>
@@ -235,18 +231,29 @@ export function DashboardPrehlad({
                   <li key={k.id}>
                     <button
                       type="button"
+                      data-ui="apple-row"
                       disabled={pracuje}
                       onClick={() => void otvor(k)}
-                      className="flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:px-5"
+                      className="flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:px-5"
                     >
+                      <span
+                        aria-hidden="true"
+                        className={
+                          k.aktivna
+                            ? 'hidden size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink sm:grid'
+                            : 'hidden size-[34px] shrink-0 place-items-center rounded-[9px] bg-card-2 text-ink-2 sm:grid'
+                        }
+                      >
+                        <Icon name="zoznam" size={17} strokeWidth={1.75} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-[15px] font-bold text-ink">{k.nazov}</span>
+                          <span className="truncate text-[15px] font-semibold text-ink">{k.nazov}</span>
                           {jeVzorFirmy(k.id) && <Chip tone="neutral">{STITOK_VZORU}</Chip>}
                           {k.aktivna && <Chip tone="accent">otvorená</Chip>}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-ink-2">
-                          <span>{popisRiadkuZakazky(k)}</span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
+                          <span className="num">{popisRiadkuZakazky(k)}</span>
                           {k.firma.nazov && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -258,7 +265,7 @@ export function DashboardPrehlad({
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="num text-[15px] font-extrabold text-ink">{k.bezDph !== null ? eur(k.bezDph) : '—'}</p>
+                        <p className="num text-[15px] font-bold text-ink">{k.bezDph !== null ? eur(k.bezDph) : '—'}</p>
                         <p className="mt-0.5 hidden text-xs text-ink-3 sm:block">{k.zmenene}</p>
                       </div>
                       <Icon name="chevron" size={16} className="shrink-0 text-ink-3" />
@@ -270,9 +277,9 @@ export function DashboardPrehlad({
           )}
         </section>
 
-        <div className="grid content-start gap-6">
-          <section aria-labelledby="dash-praca">
-            <h2 id="dash-praca" className="stitok-stlpca mb-2 px-1 text-ink-2">
+        <div className="flex flex-col gap-5">
+          <section aria-labelledby="dash-praca" className="flex flex-col gap-2">
+            <h2 id="dash-praca" className="px-1 text-[12px] font-bold uppercase tracking-[0.05em] text-ink-2">
               Práca
             </h2>
             <div className="overflow-hidden rounded-card border border-line bg-card">
@@ -281,15 +288,16 @@ export function DashboardPrehlad({
                   <li>
                     <button
                       type="button"
+                      data-ui="apple-row"
                       onClick={() => setZalozenie('prazdna')}
-                      className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
                     >
                       <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink">
                         <Icon name="plus" size={17} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-bold text-ink">Nová zákazka</span>
-                        <span className="block text-xs text-ink-2">Prázdna, zo vzoru, z Excelu alebo AI</span>
+                        <span className="block text-[14.5px] font-semibold text-ink">Nová zákazka</span>
+                        <span className="block text-[12.5px] text-ink-2">Prázdna, zo vzoru, z Excelu alebo AI</span>
                       </span>
                       <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                     </button>
@@ -299,14 +307,15 @@ export function DashboardPrehlad({
                 <li>
                   <Link
                     href={TRASY.zakazky}
-                    className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                    data-ui="apple-row"
+                    className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
                   >
                     <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-card-2 text-ink-2">
                       <Icon name="zoznam" size={17} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-bold text-ink">Evidencia zákaziek</span>
-                      <span className="block text-xs text-ink-2">Vyhľadávanie, stavy a archív</span>
+                      <span className="block text-[14.5px] font-semibold text-ink">Evidencia zákaziek</span>
+                      <span className="block text-[12.5px] text-ink-2">Tabuľka, nástenka stavov a archív</span>
                     </span>
                     <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                   </Link>
@@ -316,8 +325,8 @@ export function DashboardPrehlad({
           </section>
 
           {vidiSpravu && (
-            <section aria-labelledby="dash-sprava">
-              <h2 id="dash-sprava" className="stitok-stlpca mb-2 px-1 text-ink-2">
+            <section aria-labelledby="dash-sprava" className="flex flex-col gap-2">
+              <h2 id="dash-sprava" className="px-1 text-[12px] font-bold uppercase tracking-[0.05em] text-ink-2">
                 Správa a číselníky
               </h2>
               <div className="overflow-hidden rounded-card border border-line bg-card">
@@ -326,14 +335,15 @@ export function DashboardPrehlad({
                     <li>
                       <Link
                         href="/sprava/firma"
-                        className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                        data-ui="apple-row"
+                        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
                       >
                         <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink">
                           <Icon name="domov" size={17} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[14px] font-bold text-ink">Firmy a dodávatelia ponuky</span>
-                          <span className="block text-xs text-ink-2">
+                          <span className="block text-[14.5px] font-semibold text-ink">Firmy a dodávatelia ponuky</span>
+                          <span className="block text-[12.5px] text-ink-2">
                             {plural(pocetAktivnychFiriem, 'aktívna firma', 'aktívne firmy', 'aktívnych firiem')} · číselník
                           </span>
                         </span>
@@ -345,14 +355,15 @@ export function DashboardPrehlad({
                   <li>
                     <Link
                       href="/sprava/cennik"
-                      className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                      data-ui="apple-row"
+                      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
                     >
                       <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-card-2 text-ink-2">
                         <Icon name="zoznam" size={17} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-bold text-ink">Položky a ceny</span>
-                        <span className="block text-xs text-ink-2">{plural(pocetPoloziekCennika, 'položka', 'položky', 'položiek')} v cenníku</span>
+                        <span className="block text-[14.5px] font-semibold text-ink">Položky a ceny</span>
+                        <span className="block text-[12.5px] text-ink-2">{plural(pocetPoloziekCennika, 'položka', 'položky', 'položiek')} v cenníku</span>
                       </span>
                       <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                     </Link>
@@ -361,14 +372,15 @@ export function DashboardPrehlad({
                   <li>
                     <Link
                       href={TRASY.sprava}
-                      className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                      data-ui="apple-row"
+                      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
                     >
                       <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-card-2 text-ink-2">
                         <Icon name="nastroj" size={17} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-bold text-ink">Všetky nastavenia Správy</span>
-                        <span className="block text-xs text-ink-2">Konfigurátory, dodávatelia, používatelia</span>
+                        <span className="block text-[14.5px] font-semibold text-ink">Číselníky a nastavenia</span>
+                        <span className="block text-[12.5px] text-ink-2">Konfigurátory, dodávatelia, používatelia</span>
                       </span>
                       <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                     </Link>
@@ -390,6 +402,6 @@ export function DashboardPrehlad({
           skripty={skripty}
         />
       )}
-    </>
+    </div>
   )
 }

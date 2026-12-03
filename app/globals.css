@@ -52,11 +52,11 @@
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.4;
 
-  /* tvary (§2): box 12 px, tlačidlo a pole 10 px, štítok 8 px; staršie `rounded-2xl` / `rounded-3xl` = box */
-  --radius-card: 0.75rem;
+  /* tvary (Geppetto Apple HIG): box 16 px, tlačidlo a pole 10 px, štítok 8 px */
+  --radius-card: 1rem;
   --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
-  --radius-3xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1rem;
 
   --color-bg: #F6F6F9;
   --color-card: #FFFFFF;
@@ -93,14 +93,14 @@
   --color-ai: #54545A;
   --color-ai-soft: #F3F3F7;
 
-  /* bočný panel – v oboch režimoch tmavý (Správcovia grafitová identita) */
-  --color-panel: #2B2C32;
-  --color-panel-ink: #ECEDF2;
-  --color-panel-ink-2: #B8BAC6;
-  --color-panel-aktivny: #3E3F47;
-  --color-panel-line: #484952;
-  --color-panel-accent: #BAC7EC;
-  --color-panel-buduci: #5E606D;
+  /* bočný panel – Geppetto Apple HIG svetlý panel (#F8F8FA) s akcentom MacGyver by Správcovia */
+  --color-panel: #F8F8FA;
+  --color-panel-ink: #2B2B30;
+  --color-panel-ink-2: #54545A;
+  --color-panel-aktivny: #E8ECF8;
+  --color-panel-line: #E2E3EA;
+  --color-panel-accent: #364A8A;
+  --color-panel-buduci: #B4B8CA;
   --color-panel-kruh: #4F65AB;
   --color-logo: #8496CC;
 
@@ -189,6 +189,14 @@
     --color-error-soft: #3A1418;
     --color-ai: #B2B4C2;
     --color-ai-soft: #24252C;
+    --color-panel: #18191F;
+    --color-panel-ink: #F0F1F5;
+    --color-panel-ink-2: #B2B4C2;
+    --color-panel-aktivny: #272B3B;
+    --color-panel-line: #2E303B;
+    --color-panel-accent: #BAC7EC;
+    --color-panel-buduci: #5E606D;
+    --color-panel-kruh: #4F65AB;
     color-scheme: dark;
   }
 
@@ -310,10 +318,26 @@
     transform: scale(0.985);
   }
 
-  /* macOS myš / desktop (Jozef C): kompaktná presná hustota pri zachovaní 44 px dotykových cieľov na iOS a tabletoch */
+  /* Geppetto stromová navigácia (<details data-nav-group>): skrytie natívnej šípky a plynulé otočenie chevronu */
+  details[data-nav-group] > summary::-webkit-details-marker {
+    display: none;
+  }
+  details[data-nav-group] > summary::marker {
+    content: "";
+  }
+  details[data-nav-group][open] > summary [data-nav-chevron] {
+    transform: rotate(90deg);
+  }
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* macOS myš / desktop (Geppetto Apple HIG): kompaktná presná hustota pri zachovaní 44 px dotykových cieľov na iOS a tabletoch */
   @media (hover: hover) and (pointer: fine) and (min-width: 64rem) {
     .ui-btn-md {
-      min-height: 2.25rem;
+      min-height: 2.125rem;
       padding-inline: 0.875rem;
     }
     .ui-btn-sm {
@@ -321,23 +345,29 @@
       padding-inline: 0.75rem;
     }
     .ui-btn-lg {
-      min-height: 2.5rem;
+      min-height: 2.25rem;
     }
     .ui-btn-tight {
-      min-height: 2.125rem;
+      min-height: 2rem;
     }
     .ui-btn-icon {
-      width: 2.25rem;
-      height: 2.25rem;
+      width: 2.125rem;
+      height: 2.125rem;
     }
     [data-ui="pole"] {
       min-height: 2.25rem;
     }
     [data-ui="seg-btn"] {
-      min-height: 2rem;
+      min-height: 1.875rem;
     }
     [data-ui="nav-item"] {
-      min-height: 2.25rem;
+      min-height: 2.0625rem;
+    }
+    [data-ui="nav-leaf"] {
+      min-height: 1.875rem;
+    }
+    [data-ui="apple-row"] {
+      min-height: 3rem;
     }
     [data-ui="switch-track"] {
       width: 2.375rem;

@@ -10,7 +10,7 @@ import { Logo } from '@/components/ram/Logo'
 export function RamMimoAplikacie({ children, rz }: { children: ReactNode; rz?: string }) {
   return (
     <div className="flex min-h-dvh flex-col bg-bg lg:flex-row">
-      <header className="flex min-h-14 shrink-0 items-center bg-panel px-4 md:px-6 lg:min-h-dvh lg:w-[272px] lg:flex-col lg:items-start lg:px-5 lg:py-6 dark:lg:border-r dark:lg:border-panel-line">
+      <header className="flex min-h-14 shrink-0 items-center border-b border-panel-line bg-panel px-4 py-2 md:px-6 lg:min-h-dvh lg:w-[268px] lg:flex-col lg:items-start lg:border-b-0 lg:border-r lg:px-5 lg:py-4">
         <Logo />
       </header>
       <main id="obsah" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-4 focus:outline-none md:px-6 md:pt-5 lg:px-10 lg:pt-6" data-rz={rz}>

@@ -8,45 +8,75 @@ import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
 import { TRASY } from '@/lib/moduly'
-import { KruhKroku, ObsahPanela, type BocnyPanelProps } from './BocnyPanel'
+import { KruhKroku, ObsahPanela, StromMenuSpravy, type BocnyPanelProps } from './BocnyPanel'
 import { adresaKroku, jeTrasaZakazky, krokPodlaTrasy, KROKY, stavKroku, type CisloKroku } from './kroky'
 import { Logo } from './Logo'
+import { PonukaUctu } from './PonukaUctu'
 import { UpravovaliAj } from './UpravovaliAj'
 import { usePrvyKonfigurator } from './useKrokyZakazky'
 
-/** Šírka, od ktorej je bočný panel (lg, 1 024 px) – zásuvka sa pri nej zavrie. */
+/** Šírka, od ktorej je bočný panel (lg, 1 024 px) – zásuvka / vyskakovacie menu sa pri nej zavrie. */
 const SIRKA_PANELA = '(min-width: 64rem)'
 
 /**
- * Horná lišta pod 1 024 px (Vzhľad B §3 Mobil): bočný panel sa zmení na tmavú lištu – logo, v zákazke názov zákazky
- * (→ údaje zákazky) a tlačidlo ☰ **Otvoriť menu**, ktoré vysunie obsah bočného panela ako zásuvku **Menu** cez celú
- * výšku (modálny `<dialog>`: pasca focusu, Esc, klik vedľa a návrat focusu na tlačidlo; nie „Ponuka“ – to je krok 4,
- * kolo k24 b-C9). Pod lištou v zákazke tenký pás štyroch krokov (`PasKrokov`). Od 1 024 px sa nekreslí (`lg:hidden`).
+ * Svetlá mobilná a tabletová navigácia v štýle Geppetto (`<= 1023px`, Ceco A2):
+ * - Lepkavá svetlá horná lišta (`bg-panel border-b border-panel-line`) s bezpečným iOS Dynamic Island odsadením:
+ *   1. riadok: Logo MacGyver by Správcovia vľavo + kompaktný chip účtu vpravo (alebo v zákazke názov + tlačidlo ☰);
+ *   2. riadok mimo zákazky: Geppetto `nav-top-bar` – horizontálne pripnuté záložky (`Dashboard`, `Zákazky`, `Správa`)
+ *      + tlačidlo **`Menu ›`** vpravo, ktoré otvára vyskakovací biely stromový panel s vyhľadávaním;
+ *   2. riadok v zákazke: svetlý 4-krokový pás (`PasKrokov`).
+ * - Dole mimo krokov zákazky čistý svetlý iOS spodný dok (`Domov · Zákazky · Správa · Menu`) s aktívnou tónovanou pilulkou.
  */
 export function HornaListaMobil(props: BocnyPanelProps) {
   const cesta = usePathname()
   const { zakazka } = useUdajeShellu()
   const vZakazke = jeTrasaZakazky(cesta) && zakazka !== null
-  const [otvorena, setOtvorena] = useState(false)
-  const tlacidlo = useRef<HTMLButtonElement>(null)
+  const [otvorenaZasuvka, setOtvorenaZasuvka] = useState(false)
+  const [otvorenyPopover, setOtvorenyPopover] = useState(false)
+  const [dopytMenu, setDopytMenu] = useState('')
+  const tlacidloZasuvky = useRef<HTMLButtonElement>(null)
+  const popoverObal = useRef<HTMLDivElement>(null)
 
-  // prechod na inú obrazovku zásuvku zavrie (aj Späť v prehliadači)
+  // prechod na inú obrazovku zavrie otvorené menu (aj Späť v prehliadači)
   const [poslednaCesta, setPoslednaCesta] = useState(cesta)
   if (cesta !== poslednaCesta) {
     setPoslednaCesta(cesta)
-    if (otvorena) setOtvorena(false)
+    if (otvorenaZasuvka) setOtvorenaZasuvka(false)
+    if (otvorenyPopover) setOtvorenyPopover(false)
   }
 
-  // od 1 024 px je panel vedľa obsahu – zásuvka nemá zmysel
+  // od 1 024 px je pevný bočný panel – mobilné menu sa zavrie
   useEffect(() => {
-    if (!otvorena) return
+    if (!otvorenaZasuvka && !otvorenyPopover) return
     const m = window.matchMedia(SIRKA_PANELA)
     const zmena = () => {
-      if (m.matches) setOtvorena(false)
+      if (m.matches) {
+        setOtvorenaZasuvka(false)
+        setOtvorenyPopover(false)
+      }
     }
     m.addEventListener('change', zmena)
     return () => m.removeEventListener('change', zmena)
-  }, [otvorena])
+  }, [otvorenaZasuvka, otvorenyPopover])
+
+  // klik mimo vyskakovacieho stromového panelu Menu › ho zavrie (presne ako Geppetto shopNavBindGlobals)
+  useEffect(() => {
+    if (!otvorenyPopover) return
+    const klik = (e: MouseEvent) => {
+      if (popoverObal.current && !popoverObal.current.contains(e.target as Node)) {
+        setOtvorenyPopover(false)
+      }
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOtvorenyPopover(false)
+    }
+    document.addEventListener('mousedown', klik)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', klik)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [otvorenyPopover])
 
   const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
@@ -55,53 +85,146 @@ export function HornaListaMobil(props: BocnyPanelProps) {
 
   return (
     <>
-      <header data-rz="horna-lista" data-stav={vZakazke ? 'zakazka' : 'mimo'} className="sticky top-0 z-30 bg-panel pt-[env(safe-area-inset-top)] text-panel-ink lg:hidden">
-        <div className="flex min-h-14 items-center gap-2 px-4 md:px-6">
-          <Logo />
-          {vZakazke && zakazka && (
-            <span className="min-w-0 flex-1 border-l border-panel-line pl-3">
-              {props.zakazka ? (
-                <Link
-                  href={TRASY.zakazka(props.zakazka.id)}
-                  data-rz="nazov-zakazky"
-                  title="Údaje zákazky"
-                  className="flex min-h-11 min-w-0 items-center rounded-md text-[14px] font-bold text-white focus-visible:outline-panel-accent"
-                >
-                  <span className="truncate">{zakazka.nazov}</span>
-                </Link>
-              ) : (
-                <span data-rz="nazov-zakazky" className="block truncate text-[14px] font-bold text-white">
-                  {zakazka.nazov}
-                </span>
-              )}
-            </span>
+      <header
+        data-rz="horna-lista"
+        data-stav={vZakazke ? 'zakazka' : 'mimo'}
+        className="sticky top-0 z-30 border-b border-panel-line bg-panel pt-[env(safe-area-inset-top)] text-panel-ink lg:hidden"
+      >
+        <div className="flex min-h-[58px] items-center justify-between gap-3 px-4 py-2 md:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Logo kompakt />
+            {vZakazke && zakazka && (
+              <span className="min-w-0 flex-1 border-l border-panel-line pl-2.5">
+                {props.zakazka ? (
+                  <Link
+                    href={TRASY.zakazka(props.zakazka.id)}
+                    data-rz="nazov-zakazky"
+                    title="Údaje zákazky"
+                    className="flex min-h-11 min-w-0 items-center rounded-md text-[14px] font-bold text-panel-ink"
+                  >
+                    <span className="truncate">{zakazka.nazov}</span>
+                  </Link>
+                ) : (
+                  <span data-rz="nazov-zakazky" className="block truncate text-[14px] font-bold text-panel-ink">
+                    {zakazka.nazov}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+
+          {vZakazke ? (
+            <button
+              ref={tlacidloZasuvky}
+              type="button"
+              data-rz="otvorit-panel"
+              aria-haspopup="dialog"
+              aria-expanded={otvorenaZasuvka}
+              onClick={() => setOtvorenaZasuvka(true)}
+              className="grid size-11 shrink-0 place-items-center rounded-[10px] border border-panel-line bg-card text-panel-ink transition-colors duration-150 hover:bg-panel-aktivny"
+            >
+              <Icon name="menu" />
+              <span className="sr-only">Otvoriť menu</span>
+            </button>
+          ) : (
+            <PonukaUctu pouzivatel={props.pouzivatel} mobil />
           )}
-          <button
-            ref={tlacidlo}
-            type="button"
-            data-rz="otvorit-panel"
-            aria-haspopup="dialog"
-            aria-expanded={otvorena}
-            onClick={() => setOtvorena(true)}
-            className="ml-auto grid size-11 shrink-0 place-items-center rounded-xl text-panel-ink transition-colors duration-150 hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent"
-          >
-            <Icon name="menu" />
-            <span className="sr-only">Otvoriť menu</span>
-          </button>
         </div>
-        {/* kto zákazku pred chvíľou upravoval (kolo k23 a-A3) – tichý riadok pod názvom zákazky na celú šírku lišty */}
-        {vZakazke && <UpravovaliAj zakazkaId={props.zakazka?.id ?? null} className="-mt-1 px-4 pb-2 text-xs font-semibold leading-[1.35] text-panel-ink-2 md:px-6" />}
+
+        {/* Riadok 2 mimo zákazky: Geppetto pripnuté záložky + tlačidlo Menu › s vyskakovacím stromom */}
+        {!vZakazke && (
+          <div ref={popoverObal} className="relative border-t border-panel-line/70 px-4 py-1.5 md:px-6">
+            <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="Rýchly prístup"
+                className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                <Link
+                  href={TRASY.dashboard}
+                  aria-current={naDashboarde ? 'page' : undefined}
+                  className={triedaPripnutejZalozky(naDashboarde)}
+                >
+                  <Icon name="domov" size={16} strokeWidth={1.85} />
+                  <span>Dashboard</span>
+                </Link>
+                <Link
+                  href={TRASY.zakazky}
+                  aria-current={cesta === TRASY.zakazky ? 'page' : undefined}
+                  className={triedaPripnutejZalozky(naZakazkach)}
+                >
+                  <Icon name="zoznam" size={16} strokeWidth={1.85} />
+                  <span>Zákazky</span>
+                </Link>
+                {props.sprava.length > 0 && (
+                  <Link
+                    href={TRASY.sprava}
+                    aria-current={cesta === TRASY.sprava ? 'page' : undefined}
+                    className={triedaPripnutejZalozky(vSprave)}
+                  >
+                    <Icon name="nastroj" size={16} strokeWidth={1.85} />
+                    <span>Správa</span>
+                  </Link>
+                )}
+              </div>
+
+              {props.sprava.length > 0 && (
+                <button
+                  type="button"
+                  data-rz="otvorit-panel"
+                  aria-expanded={otvorenyPopover}
+                  aria-controls="mobilny-strom-menu"
+                  onClick={() => setOtvorenyPopover((o) => !o)}
+                  className={cx(
+                    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[13.5px] font-bold transition-colors duration-150',
+                    otvorenyPopover
+                      ? 'border-accent-2 bg-accent-soft text-accent-ink'
+                      : 'border-panel-line bg-card text-panel-ink hover:bg-panel-aktivny',
+                  )}
+                >
+                  <Icon name="menu" size={16} />
+                  <span>Menu</span>
+                  <Icon
+                    name="chevron"
+                    size={13}
+                    strokeWidth={2.3}
+                    className={cx('transition-transform duration-150', otvorenyPopover && 'rotate-90')}
+                  />
+                </button>
+              )}
+            </div>
+
+            {otvorenyPopover && props.sprava.length > 0 && (
+              <div
+                id="mobilny-strom-menu"
+                data-rz="zasuvka-menu"
+                className="absolute inset-x-4 top-[calc(100%+6px)] z-50 max-h-[min(72dvh,560px)] overflow-y-auto rounded-[14px] bg-card p-3 tien md:left-auto md:right-6 md:w-[360px]"
+              >
+                <StromMenuSpravy
+                  sprava={props.sprava}
+                  cesta={cesta}
+                  dopyt={dopytMenu}
+                  onDopyt={setDopytMenu}
+                  onVyber={() => setOtvorenyPopover(false)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* V zákazke: kto upravoval + svetlý 4-krokový pás */}
+        {vZakazke && <UpravovaliAj zakazkaId={props.zakazka?.id ?? null} className="-mt-1 px-4 pb-2 text-xs font-medium leading-[1.35] text-panel-ink-2 md:px-6" />}
         {vZakazke && <PasKrokov />}
       </header>
 
-      {/* iOS spodný dok (Jozef HIG: max 4 jednoslovné miesta v dosahu palca, priesvitný povrch, skrytý v krokoch zákazky kde je SpodnaLista) */}
+      {/* Svetlý iOS spodný dok (Geppetto shop-bottom-nav + Apple HIG 4 položky v dosahu palca) */}
       {!vZakazke && (
         <nav
           aria-label="Spodná navigácia"
           data-rz="spodny-dok"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-line sklo pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-panel-line bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
-          <ul className="mx-auto grid max-w-lg grid-cols-4 px-2 py-1">
+          <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 px-2.5 py-1.5">
             <li>
               <Link
                 href={TRASY.dashboard}
@@ -149,11 +272,11 @@ export function HornaListaMobil(props: BocnyPanelProps) {
               <button
                 type="button"
                 aria-haspopup="dialog"
-                aria-expanded={otvorena}
-                onClick={() => setOtvorena(true)}
-                className={cx(triedaDoku(otvorena), 'w-full')}
+                aria-expanded={otvorenaZasuvka}
+                onClick={() => setOtvorenaZasuvka(true)}
+                className={cx(triedaDoku(otvorenaZasuvka), 'w-full')}
               >
-                <Icon name="menu" size={20} strokeWidth={otvorena ? 2.2 : 1.75} />
+                <Icon name="menu" size={20} strokeWidth={otvorenaZasuvka ? 2.2 : 1.75} />
                 <span>Menu</span>
               </button>
             </li>
@@ -161,13 +284,13 @@ export function HornaListaMobil(props: BocnyPanelProps) {
         </nav>
       )}
 
-      {otvorena && (
+      {otvorenaZasuvka && (
         <Zasuvka
           onZavri={() => {
-            setOtvorena(false)
-            tlacidlo.current?.focus({ preventScroll: true })
+            setOtvorenaZasuvka(false)
+            tlacidloZasuvky.current?.focus({ preventScroll: true })
           }}
-          onOdkaz={() => setOtvorena(false)}
+          onOdkaz={() => setOtvorenaZasuvka(false)}
         >
           <ObsahPanela {...props} />
         </Zasuvka>
@@ -176,16 +299,26 @@ export function HornaListaMobil(props: BocnyPanelProps) {
   )
 }
 
+function triedaPripnutejZalozky(aktivna: boolean): string {
+  return cx(
+    'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 text-[13.5px] transition-colors duration-150',
+    aktivna
+      ? 'bg-accent font-bold text-na-akcente'
+      : 'font-semibold text-panel-ink-2 hover:bg-panel-aktivny hover:text-panel-ink',
+  )
+}
+
 function triedaDoku(aktivna: boolean): string {
   return cx(
-    'flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-colors duration-150',
-    aktivna ? 'text-accent' : 'text-ink-2 hover:text-ink',
+    'flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[10px] border px-1 text-[11.5px] font-bold transition-colors duration-150',
+    aktivna
+      ? 'border-accent-2 bg-accent-soft text-accent-ink'
+      : 'border-transparent text-panel-ink-2 hover:bg-panel-aktivny hover:text-panel-ink',
   )
 }
 
 /**
- * Zásuvka s obsahom bočného panela: modálny `<dialog>` vľavo cez celú výšku (najviac 320 px). Klik na odkaz v nej ju
- * zavrie (`onOdkaz` – aj odkaz na práve otvorenú obrazovku).
+ * Zásuvka s obsahom bočného panela (svetlý Geppetto povrch): modálny `<dialog>` vľavo cez celú výšku.
  */
 function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -212,15 +345,19 @@ function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz:
         if (e.target === e.currentTarget) onZavri()
         else if (e.target instanceof Element && e.target.closest('a[href]')) onOdkaz()
       }}
-      className="m-0 h-dvh max-h-none w-[min(320px,calc(100vw-48px))] max-w-none overflow-visible bg-transparent p-0 text-panel-ink backdrop:bg-[rgb(14_16_32/0.55)]"
+      className="m-0 h-dvh max-h-none w-[min(320px,calc(100vw-48px))] max-w-none overflow-visible bg-transparent p-0 text-panel-ink backdrop:bg-[rgb(14_16_32/0.45)]"
     >
-      <div data-rz="bocny-panel" data-zasuvka="" className="relative flex h-full flex-col overflow-y-auto bg-panel px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] shadow-[0_0_48px_rgb(0_0_0/0.35)]">
+      <div
+        data-rz="bocny-panel"
+        data-zasuvka=""
+        className="relative flex h-full flex-col overflow-y-auto border-r border-panel-line bg-panel px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] shadow-[0_0_48px_rgb(0_0_0/0.22)]"
+      >
         <button
           type="button"
           data-autofocus
           aria-label="Zavrieť menu"
           onClick={onZavri}
-          className="absolute right-3 top-5 z-10 grid size-11 place-items-center rounded-xl text-panel-ink transition-colors duration-150 hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent"
+          className="absolute right-3 top-4 z-10 grid size-11 place-items-center rounded-[10px] text-panel-ink-2 transition-colors duration-150 hover:bg-panel-aktivny hover:text-panel-ink"
         >
           <Icon name="zavriet" />
         </button>
@@ -231,8 +368,7 @@ function Zasuvka({ onZavri, onOdkaz, children }: { onZavri: () => void; onOdkaz:
 }
 
 /**
- * Tenký pás štyroch krokov pod hornou lištou na mobile (Vzhľad B §3): kruhy krokov spojené linkou, aktuálny s názvom
- * (ostatné majú názov pre čítačku). Ten istý stav krokov ako bočný panel; „Skladanie“ vedie na prvý zapnutý konfigurátor.
+ * Tenký svetlý pás štyroch krokov pod hornou lištou v zákazke na mobile.
  */
 function PasKrokov() {
   const cesta = usePathname()
@@ -251,8 +387,8 @@ function PasKrokov() {
                 data-krok={k.cislo}
                 data-stav={stav}
                 className={cx(
-                  'flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-1 text-[13px] focus-visible:outline-panel-accent',
-                  stav === 'aktualny' ? 'font-extrabold text-white' : 'font-semibold text-panel-ink',
+                  'flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-1 text-[13px]',
+                  stav === 'aktualny' ? 'font-extrabold text-panel-ink' : 'font-semibold text-panel-ink-2',
                 )}
               >
                 <KruhKroku cislo={k.cislo} stav={stav} />

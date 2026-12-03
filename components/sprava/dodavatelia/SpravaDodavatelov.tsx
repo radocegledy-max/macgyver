@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Segmented } from '@/components/ui/Segmented'
 import { RIADOK_CIN } from '@/components/ui/Tabulka'
@@ -79,10 +78,10 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
       />
 
       {dodavatelia.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-3" data-rz="filtre-dodavatelov">
-          <label className="relative block min-w-0 flex-[1_1_260px] max-w-md">
+        <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card p-4" data-rz="filtre-dodavatelov">
+          <label className="relative flex min-w-0 flex-[1_1_260px] max-w-md items-center rounded-[10px] border border-transparent bg-card-2/85 transition-colors focus-within:border-ramik focus-within:bg-card">
             <span className="sr-only">Hľadať dodávateľa (názov, IČO, IČ DPH, kontakt)</span>
-            <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <Icon name="hladat" size={16} className="pointer-events-none ml-3 shrink-0 text-ink-3" />
             <input
               ref={hladanie}
               type="search"
@@ -90,14 +89,14 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
               value={dopyt}
               onChange={(e) => setDopyt(e.target.value)}
               placeholder="Hľadať názov, IČO, IČ DPH, kontakt…"
-              className={cx(TRIEDA_POLA, 'rounded-full pl-10 pr-10')}
+              className="min-h-11 w-full min-w-0 bg-transparent py-2 pl-2.5 pr-9 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none md:text-base"
             />
             {dopyt && (
               <button
                 type="button"
                 aria-label="Vymazať hľadanie"
                 onClick={() => setDopyt('')}
-                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+                className="absolute right-1.5 grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-3 hover:text-ink"
               >
                 <Icon name="zavriet" size={14} />
               </button>
@@ -114,7 +113,7 @@ export function SpravaDodavatelov({ dodavatelia: pociatocni, upravy }: { dodavat
               count: pocty[f.kluc],
             }))}
           />
-        </div>
+        </section>
       )}
 
       <RiadokStavu hlasenie={hlasenie} className="mt-3" />

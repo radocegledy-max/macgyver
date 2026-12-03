@@ -15,36 +15,57 @@ import { inicialy } from './kroky'
 export type PouzivatelRamu = { meno: string; rola: Rola }
 
 /**
- * Ponuka účtu na spodku bočného panela (Vzhľad B §3, predloha: kruh 30 px s iniciálami a meno) – v zákazke aj mimo
- * nej. Otvorí sa nad tlačidlom: Môj účet, Tmavý režim (zapnuté / vypnuté, voľba sa uloží), Odhlásiť sa. Nad položkami
- * tichý riadok „Prihlásený: meno“ a pri role Len na čítanie aj rola. Prístupný názov tlačidla „Účet – meno“.
+ * Ponuka účtu v štýle Geppetto (`shop-account-menu`):
+ * - v bočnom paneli (predvolené): iniciály v tónovanom kruhu, meno, podtitul `Účet · <rola>`, otvára sa nahor;
+ * - v mobilnej hornej lište (`mobil`): kompaktný chip vpravo (max 156 px) s menom, rolou a zobáčikom, otvára sa nadol.
  */
-export function PonukaUctu({ pouzivatel }: { pouzivatel: PouzivatelRamu }) {
+export function PonukaUctu({ pouzivatel, mobil = false }: { pouzivatel: PouzivatelRamu; mobil?: boolean }) {
   const { tema, prepni } = useTema()
   const { mozeInstalovat } = useStavPwa()
   const [odhlasuje, setOdhlasuje] = useState(false)
+  const nazovRoly = NAZVY_ROL[pouzivatel.rola]
   return (
     <PonukaAkcii
-      rz="ponuka-uctu"
-      smer="hore"
-      zarovnanie="vlavo"
-      className="w-full"
+      rz={mobil ? 'ponuka-uctu-mobil' : 'ponuka-uctu'}
+      smer={mobil ? 'dole' : 'hore'}
+      zarovnanie={mobil ? 'vpravo' : 'vlavo'}
+      className={mobil ? 'max-w-[164px]' : 'w-full'}
       hlavicka={
         <>
           Prihlásený: <span className="font-bold text-ink">{pouzivatel.meno}</span>
-          {pouzivatel.rola === 'citatel' && <span className="block font-bold text-warn-ink">{NAZVY_ROL.citatel}</span>}
+          <span className="block text-xs font-medium text-ink-2">{nazovRoly}</span>
         </>
       }
       tlacidlo={
-        <>
-          <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-full bg-panel-line text-[11px] font-extrabold text-white">
-            {inicialy(pouzivatel.meno)}
-          </span>
-          <span className="sr-only">Účet – </span>
-          <span className="min-w-0 flex-1 truncate text-left">{pouzivatel.meno}</span>
-        </>
+        mobil ? (
+          <>
+            <span className="min-w-0 flex-1 text-left leading-tight">
+              <span className="block truncate text-[13px] font-bold text-panel-ink">{pouzivatel.meno}</span>
+              <span className="mt-0.5 block truncate text-[10.5px] font-medium text-panel-ink-2">Účet · {nazovRoly}</span>
+            </span>
+            <span className="sr-only">Účet – {pouzivatel.meno}</span>
+            <span aria-hidden="true" className="shrink-0 text-[10px] text-panel-ink-2">
+              ▾
+            </span>
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true" className="grid size-[32px] shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-extrabold text-accent-ink">
+              {inicialy(pouzivatel.meno)}
+            </span>
+            <span className="sr-only">Účet – </span>
+            <span className="min-w-0 flex-1 text-left leading-tight">
+              <span className="block truncate text-[13.5px] font-bold text-panel-ink">{pouzivatel.meno}</span>
+              <span className="mt-0.5 block truncate text-[11.5px] font-medium text-panel-ink-2">Účet · {nazovRoly}</span>
+            </span>
+          </>
+        )
       }
-      triedaTlacidla="min-h-11 w-full gap-2.5 rounded-xl px-1 text-[14px] font-semibold text-panel-ink hover:bg-panel-aktivny hover:text-white focus-visible:outline-panel-accent aria-expanded:bg-panel-aktivny aria-expanded:text-white"
+      triedaTlacidla={
+        mobil
+          ? 'min-h-11 max-w-[164px] gap-1.5 rounded-[10px] border border-panel-line bg-card px-2.5 py-1.5 text-panel-ink hover:bg-panel-aktivny aria-expanded:border-accent-2 aria-expanded:bg-accent-soft'
+          : 'min-h-11 w-full gap-2.5 rounded-[10px] px-2 py-1.5 text-panel-ink hover:bg-panel-aktivny aria-expanded:bg-panel-aktivny'
+      }
       polozky={[
         { druh: 'odkaz', text: 'Môj účet', href: TRASY.ucet, rz: 'moj-ucet' },
         { druh: 'prepinac', text: 'Tmavý režim', zapnuty: tema === 'dark', onClick: prepni, rz: 'tmavy-rezim' },

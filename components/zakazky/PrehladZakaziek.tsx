@@ -1,12 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { usePolozkyPalety } from '@/components/shell/PaletaProvider'
 import { Button } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
-import { TRIEDA_POLA } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { Segmented } from '@/components/ui/Segmented'
 import { BoxTabulky, TABULKA, Tabulka, TabulkaHlavicka, TabulkaStlpec } from '@/components/ui/Tabulka'
@@ -14,17 +15,24 @@ import { TichyBlok } from '@/components/ui/TichyBlok'
 import { HESLO_NASTAVENE } from '@/lib/auth/cesty'
 import { aktivujZakazku, archivujZakazku, obnovZakazku } from '@/lib/data/zakazky'
 import type { PrehladZakazky as Zakazka } from '@/lib/data/typy'
-import { jeVzorFirmy } from '@/lib/data/vzor'
+import { jeVzorFirmy, STITOK_VZORU } from '@/lib/data/vzor'
+import type { StavZakazky } from '@/lib/db/typy'
 import type { FirmaNaVyber } from '@/lib/firmy/vstupy'
+import { d } from '@/lib/kalkulacia/desatinne'
+import { eur, plural } from '@/lib/kalkulacia/format'
 import { TRASY } from '@/lib/moduly'
 import type { PolozkaPalety } from '@/lib/paleta'
-import { FILTRE_EVIDENCIE, poctyEvidencie, textPrazdnehoVyberu, vyberZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
+import { FILTRE_EVIDENCIE, nazovStavu, poctyEvidencie, rozpracovanaVerzia, textPrazdnehoVyberu, vyberZakazky, type FilterEvidencie } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
 import { NovaZakazka, type SkriptNovejZakazky, type ZdrojZakazky } from './NovaZakazka'
-import { popisRiadkuZakazky, RiadokZakazky } from './RiadokZakazky'
+import { popisRiadkuZakazky, RiadokZakazky, StitokStavu } from './RiadokZakazky'
 
 /** Prah počtu zákaziek (ponechaný pre spätnú kompatibilitu exportu). */
 export const ZAKAZIEK_BEZ_FILTRA = 8
+
+type RezimZobrazenia = 'tabulka' | 'nastenka'
+
+const STLPCE_NASTENKY: readonly StavZakazky[] = ['rozpracovane', 'odoslane', 'schvalene', 'realizacia', 'ukoncene']
 
 export type PrehladZakaziekProps = {
   zakazky: Zakazka[]
@@ -35,16 +43,19 @@ export type PrehladZakaziekProps = {
   upravy: boolean
   /** správca – archivovať a obnoviť vzor firmy smie iba on (kolo k24 a-A2) */
   spravca?: boolean
-  /** firmy, ktoré vystavujú ponuku: výber v Novej zákazke a stĺpec Dodávateľ v riadku zákazky */
+  /** firmy, ktoré vystavujú ponuku: výber v Novej zákazke, filter a stĺpec Dodávateľ v riadku zákazky */
   firmy: readonly FirmaNaVyber[]
   /** aktívne skripty firmy – riadok „Začať skriptom“ v Novej zákazke (kolo k10; bez skriptov riadok nie je) */
   skripty?: readonly SkriptNovejZakazky[]
 }
 
 /**
- * Zákazky (Jozef Apple HIG jednotná šablóna podstránky):
- * hlavička s jediným hlavným činom „Nová zákazka“ vpravo, nad zoznamom Apple Mail pilulkové vyhľadávanie
- * a kompaktný segmentový prepínač stavov, pod tým zoskupená tabuľka so stĺpcom Dodávateľ ponuky.
+ * Zákazky v štýle Geppetto (`quote-list.js` + `apple-ui.css`):
+ * - Hlavička `MACGYVER / PONUKY A ROZPOČTY` + jediné hlavné tlačidlo `+ Nová zákazka`,
+ * - Zjednotený biely filtračný panel: Apple Mail vyhľadávanie, filter dodávateľa ponuky (pri viacerých firmách),
+ *   segmentový prepínač stavu a prepínač zobrazenia **Tabuľka / Nástenka podľa stavu**,
+ * - Súhrnný riadok počtu a celkového objemu bez DPH,
+ * - Zobrazenie Tabuľka alebo Geppetto Kanban Nástenka podľa stavu + zbalený Archív.
  */
 export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, spravca = false, firmy, skripty = [] }: PrehladZakaziekProps) {
   const router = useRouter()
@@ -54,7 +65,9 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
   const sFiltrom = karty.length > 0
   const [filter, setFilter] = useState<FilterEvidencie>('vsetky')
   const [dopyt, setDopyt] = useState('')
-  // `?nova` (paleta, návrat zo sprievodcu) otvorí dialóg – aj na už otvorenom zozname
+  const [firmaFilter, setFirmaFilter] = useState('')
+  const [rezim, setRezim] = useState<RezimZobrazenia>('tabulka')
+
   const parametre = useSearchParams()
   const novaZAdresy = upravy && parametre.get('nova') !== null
   const [zalozenie, setZalozenie] = useState<ZdrojZakazky | null>(novaZAdresy ? 'prazdna' : null)
@@ -65,10 +78,9 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
   }
   const zrusZalozenie = () => {
     setZalozenie(null)
-    // bez `?nova` v adrese – ďalšie „Nová zákazka“ z palety dialóg znova otvorí
     if (novaZAdresy) router.replace(TRASY.zakazky, { scroll: false })
   }
-  // po vynútenej zmene hesla (kolo k24 a-C5): oznam iba pri tomto príchode – parameter z adresy hneď preč
+
   const hesloNastavene = parametre.get(HESLO_NASTAVENE.kluc) === HESLO_NASTAVENE.hodnota
   const [hlasenie, setHlasenie] = useState<Hlasenie | null>(() =>
     hesloNastavene ? { druh: 'ok', text: upravy ? 'Heslo je nastavené. Začnite tlačidlom Nová zákazka.' : 'Heslo je nastavené.' } : null,
@@ -82,10 +94,26 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
 
   const pocty = useMemo(() => poctyEvidencie(karty), [karty])
   const odlozenyDopyt = useDeferredValue(dopyt)
-  const vybrane = useMemo(
-    () => vyberZakazky(karty, { filter, dopyt: odlozenyDopyt, triedenie: 'zmena' }),
-    [karty, filter, odlozenyDopyt],
-  )
+  const vybrane = useMemo(() => {
+    const zaklad = vyberZakazky(karty, { filter, dopyt: odlozenyDopyt, triedenie: 'zmena' })
+    if (!firmaFilter) return zaklad
+    return zaklad.filter((k) => k.firma.id === firmaFilter)
+  }, [karty, filter, odlozenyDopyt, firmaFilter])
+
+  const suhrnVyberu = useMemo(() => {
+    let suma = d('0')
+    let sCenou = 0
+    for (const k of vybrane) {
+      if (k.bezDph !== null) {
+        suma = suma.plus(k.bezDph)
+        sCenou += 1
+      }
+    }
+    return { suma: suma.toFixed(2), bezCeny: vybrane.length - sCenou }
+  }, [vybrane])
+
+  const maAktivnyFilter = filter !== 'vsetky' || dopyt.trim() !== '' || firmaFilter !== ''
+
   const volbyStavu = useMemo(
     () =>
       FILTRE_EVIDENCIE.filter((f) => f.kluc === 'vsetky' || f.kluc === 'rozpracovane' || f.kluc === 'odoslane' || pocty[f.kluc] > 0 || filter === f.kluc).map((f) => ({
@@ -96,8 +124,14 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
     [pocty, filter],
   )
 
-  // zákazka s ocenenými položkami sa otvorí na Ponuke (kde pokračovať je tam vidieť), prázdna na kroku 1; vždy jej
-  // najnovšia verzia – aj aktívnej zákazky, v ktorej je otvorená staršia verzia (cookie bez pevnej verzie, kolo k22 A2)
+  const stlpceNastenky = useMemo(() => {
+    if (filter !== 'vsetky') {
+      return STLPCE_NASTENKY.filter((s) => s === filter)
+    }
+    const sPolozkami = new Set(vybrane.map((k) => k.stav))
+    return STLPCE_NASTENKY.filter((s) => s === 'rozpracovane' || s === 'odoslane' || s === 'schvalene' || sPolozkami.has(s))
+  }, [filter, vybrane])
+
   const otvor = async (k: KartaZakazky) => {
     setHlasenie({ druh: 'pracuje', text: 'Otvára sa zákazka…' })
     const v = await aktivujZakazku(k.id)
@@ -121,7 +155,6 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
     )
   }
 
-  // paleta Ctrl K: zákazky (otvoriť, údaje) a spôsoby založenia
   const polozkyPalety = useMemo<PolozkaPalety[]>(() => {
     const out: PolozkaPalety[] = karty.flatMap((k): PolozkaPalety[] => [
       {
@@ -145,7 +178,6 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
       }
     }
     return out
-    // otvor je stabilný vzhľadom na router; zmena kariet = nová registrácia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [karty, upravy])
   usePolozkyPalety(polozkyPalety)
@@ -164,39 +196,99 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
         }
       />
 
+      {/* Geppetto jednotný filtračný panel (vyhľadávanie + dodávateľ + prepínač Tabuľka/Nástenka + stavy) */}
       {sFiltrom && (
-        <div className="mt-5 flex flex-col gap-3" data-rz="filtre-zakaziek">
+        <section className="mt-5 flex flex-col gap-3 rounded-card border border-line bg-card p-4 sm:p-5" data-rz="filtre-zakaziek">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="relative block min-w-0 flex-[1_1_260px] max-w-md">
+            {/* Geppetto .apple-search-box */}
+            <label className="relative flex min-w-0 flex-[1_1_240px] items-center rounded-[10px] border border-transparent bg-card-2/85 transition-colors focus-within:border-ramik focus-within:bg-card">
               <span className="sr-only">Hľadať zákazku (číslo, názov, klient, adresa)</span>
-              <Icon name="hladat" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+              <Icon name="hladat" size={16} className="pointer-events-none ml-3 shrink-0 text-ink-3" />
               <input
                 type="search"
                 data-ui="pole"
                 value={dopyt}
                 onChange={(e) => setDopyt(e.target.value)}
-                placeholder="Hľadať zákazku, klienta, číslo…"
-                className={`${TRIEDA_POLA} rounded-full pl-10 pr-10`}
+                placeholder="Hľadať zákazku, klienta alebo číslo…"
+                className="min-h-11 w-full min-w-0 bg-transparent py-2 pl-2.5 pr-9 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none md:text-base"
               />
               {dopyt && (
                 <button
                   type="button"
                   aria-label="Vymazať hľadanie"
                   onClick={() => setDopyt('')}
-                  className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-2 hover:text-ink"
+                  className="absolute right-1.5 grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-card-3 hover:text-ink"
                 >
                   <Icon name="zavriet" size={14} />
                 </button>
               )}
             </label>
+
+            {/* Filter podľa dodávateľa ponuky (pri viacerých firmách) */}
+            {firmy.length > 1 && (
+              <label className="relative flex min-w-[200px] items-center">
+                <span className="sr-only">Dodávateľ ponuky</span>
+                <select
+                  data-ui="pole"
+                  aria-label="Dodávateľ ponuky"
+                  value={firmaFilter}
+                  onChange={(e) => setFirmaFilter(e.target.value)}
+                  className="min-h-11 w-full appearance-none rounded-[10px] bg-card py-2 pl-3 pr-9 text-[15px] font-medium text-ink ramik-pola md:text-sm"
+                >
+                  <option value="">Všetci dodávatelia</option>
+                  {firmy.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nazov}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="dole" size={15} className="pointer-events-none absolute right-3 text-ink-2" />
+              </label>
+            )}
+
+            {/* Geppetto prepínač zobrazenia Tabuľka / Nástenka */}
+            <div className="ml-auto">
+              <Segmented
+                label="Zobrazenie zákaziek"
+                value={rezim}
+                onChange={setRezim}
+                options={[
+                  { value: 'tabulka', label: 'Tabuľka' },
+                  { value: 'nastenka', label: 'Nástenka' },
+                ]}
+              />
+            </div>
           </div>
-          <div className="flex items-center">
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented label="Stav zákazky" variant="filter" value={filter} onChange={setFilter} options={volbyStavu} />
+            {maAktivnyFilter && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  setFilter('vsetky')
+                  setDopyt('')
+                  setFirmaFilter('')
+                }}
+              >
+                Zrušiť filtre
+              </Button>
+            )}
           </div>
-        </div>
+        </section>
       )}
 
       <RiadokStavu hlasenie={hlasenie} className="mt-4" />
+
+      {/* Geppetto súhrnný pás počtu a sumy vybraných zákaziek */}
+      {karty.length > 0 && (
+        <p role="status" className="mt-4 px-1 text-[13px] font-medium text-ink-2 num">
+          {vybrane.length} z {plural(karty.length, 'zákazky', 'zákaziek', 'zákaziek')} · spolu{' '}
+          <strong className="font-bold text-ink">{eur(suhrnVyberu.suma)}</strong> bez DPH
+          {suhrnVyberu.bezCeny > 0 && <> · {suhrnVyberu.bezCeny} bez ocenených položiek</>}
+        </p>
+      )}
 
       {karty.length === 0 ? (
         <TichyBlok as="section" aria-labelledby={`${id}-prazdne`} className="mt-6" role="status">
@@ -208,11 +300,87 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
           </p>
         </TichyBlok>
       ) : vybrane.length === 0 ? (
-        <p role="status" className="mt-6 text-ink-2">
-          {textPrazdnehoVyberu(filter, odlozenyDopyt)}
-        </p>
+        <TichyBlok as="section" className="mt-4 text-center" role="status">
+          <p className="font-bold text-ink">Žiadne zákazky v tomto výbere</p>
+          <p className="mt-1 text-sm text-ink-2">{textPrazdnehoVyberu(filter, odlozenyDopyt)}</p>
+        </TichyBlok>
+      ) : rezim === 'nastenka' ? (
+        /* Geppetto .quote-board Kanban nástenka podľa stavu */
+        <section
+          aria-label="Nástenka zákaziek podľa stavu"
+          data-rz="nastenka-zakaziek"
+          className="mt-3 flex items-start gap-4 overflow-x-auto pb-4"
+        >
+          {stlpceNastenky.map((stavStlpca) => {
+            const polozky = vybrane.filter((k) => k.stav === stavStlpca)
+            return (
+              <section
+                key={stavStlpca}
+                data-stlpec-stavu={stavStlpca}
+                className="flex min-h-[180px] min-w-[272px] flex-1 basis-[280px] flex-col gap-3 rounded-[14px] bg-card-2 p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <h2 className="text-[14px] font-bold text-ink">{nazovStavu(stavStlpca)}</h2>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-xs font-bold text-ink-2 num">{polozky.length}</span>
+                </div>
+                {polozky.length === 0 ? (
+                  <p className="px-1 py-4 text-center text-xs font-medium text-ink-3">Žiadna zákazka</p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {polozky.map((k) => (
+                      <article
+                        key={k.id}
+                        data-zakazka={k.id}
+                        className="rounded-[12px] border border-line bg-card p-4 transition-colors hover:border-ramik"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-2 num">
+                          <span>{k.cislo}</span>
+                          {k.aktivna && <Chip tone="accent">otvorená</Chip>}
+                        </div>
+                        <h3 className="mt-1.5">
+                          <button
+                            type="button"
+                            disabled={pracuje}
+                            onClick={() => void otvor(k)}
+                            className="text-left text-[15px] font-bold leading-snug text-ink hover:text-accent hover:underline"
+                          >
+                            {k.nazov}
+                          </button>
+                        </h3>
+                        {k.klient.meno && <p className="mt-1 text-[13px] text-ink-2">{k.klient.meno}</p>}
+                        {sFirmou && k.firma.nazov && (
+                          <p className="mt-1 text-xs font-medium text-ink-3">Dodávateľ: {k.firma.nazov}</p>
+                        )}
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-2 pt-2.5">
+                          <strong className="num text-[15px] font-extrabold text-ink">
+                            {k.bezDph !== null ? eur(k.bezDph) : '—'}
+                          </strong>
+                          <Link
+                            href={TRASY.zakazka(k.id)}
+                            className="text-xs font-bold text-accent-ink hover:underline"
+                          >
+                            Údaje ›
+                          </Link>
+                        </div>
+                        {jeVzorFirmy(k.id) && (
+                          <div className="mt-2">
+                            <Chip tone="neutral">{STITOK_VZORU}</Chip>
+                          </div>
+                        )}
+                        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-ink-3">
+                          <span>{k.zmenene}</span>
+                          {rozpracovanaVerzia(k) && <StitokStavu stav={k.stav} verzia={rozpracovanaVerzia(k)} />}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </section>
       ) : (
-        <Tabulka nazov="Zákazky" className="mt-4" data-rz="tabulka-zakaziek">
+        <Tabulka nazov="Zákazky" className="mt-3" data-rz="tabulka-zakaziek">
           <TabulkaHlavicka>
             <TabulkaStlpec>Zákazka</TabulkaStlpec>
             {sFirmou && <TabulkaStlpec className="hidden md:table-cell">Dodávateľ</TabulkaStlpec>}
@@ -281,7 +449,6 @@ export function PrehladZakaziek({ zakazky, archivovane, aktivnaId, upravy, sprav
           admin={spravca}
           zdrojNaZaciatku={zalozenie ?? 'prazdna'}
           skripty={skripty}
-          // agent: „nová zákazka <názov>“ a čip skriptu na Zákazkách (`?nova=1&nazov=…&skript=…`)
           nazovNaZaciatku={novaZAdresy ? (parametre.get('nazov') ?? '').slice(0, 200) : ''}
           skriptNaZaciatku={novaZAdresy ? parametre.get('skript') : null}
         />

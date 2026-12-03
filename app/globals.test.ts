@@ -90,17 +90,29 @@ const ZADANIE_TMAVE: Record<string, string> = {
   '--color-vybrany': '#272B3B',
 }
 
-/** Bočný panel – v oboch režimoch tmavý (Správcovia grafitová identita); tmavý režim ho nemení. */
+/** Bočný panel – Geppetto Apple HIG svetlý panel (#F8F8FA) s akcentom MacGyver by Správcovia. */
 const PANEL: Record<string, string> = {
-  '--color-panel': '#2B2C32',
-  '--color-panel-ink': '#ECEDF2',
-  '--color-panel-ink-2': '#B8BAC6',
-  '--color-panel-aktivny': '#3E3F47',
-  '--color-panel-line': '#484952',
+  '--color-panel': '#F8F8FA',
+  '--color-panel-ink': '#2B2B30',
+  '--color-panel-ink-2': '#54545A',
+  '--color-panel-aktivny': '#E8ECF8',
+  '--color-panel-line': '#E2E3EA',
+  '--color-panel-accent': '#364A8A',
+  '--color-panel-buduci': '#B4B8CA',
+  '--color-panel-kruh': '#4F65AB',
+  '--color-logo': '#8496CC',
+}
+
+/** Bočný panel v tmavom režime obsahu (Apple dark sidebar). */
+const PANEL_TMAVY: Record<string, string> = {
+  '--color-panel': '#18191F',
+  '--color-panel-ink': '#F0F1F5',
+  '--color-panel-ink-2': '#B2B4C2',
+  '--color-panel-aktivny': '#272B3B',
+  '--color-panel-line': '#2E303B',
   '--color-panel-accent': '#BAC7EC',
   '--color-panel-buduci': '#5E606D',
   '--color-panel-kruh': '#4F65AB',
-  '--color-logo': '#8496CC',
 }
 
 /** Farebné tokeny obsahu, ktoré musí mať každý režim (tie isté úlohy farieb). */
@@ -143,7 +155,7 @@ const PARY: [text: string, plocha: string][] = [
   ['na-akcente', 'accent-hover'],
 ]
 
-/** Text × plocha v bočnom paneli (rovnaké v oboch režimoch). `#FFFFFF` = biely text aktívnej položky a čísla. */
+/** Text × plocha v bočnom paneli (overuje sa v svetlom aj tmavom režime). */
 const PARY_PANELA: [text: string, plocha: string][] = [
   ['panel-ink', 'panel'],
   ['panel-ink-2', 'panel'],
@@ -165,17 +177,17 @@ function farba(tokeny: Map<string, string>, rezim: string, nazov: string): strin
   return v
 }
 
-describe('tokeny v app/globals.css (Vzhľad B §2)', () => {
+describe('tokeny v app/globals.css (Geppetto Apple HIG × MacGyver by Správcovia)', () => {
   it('svetlý režim má farby zo zadania', async () => {
     const { svetly } = await tokeny()
     expect(Object.fromEntries(Object.keys(ZADANIE).map((k) => [k, svetly.get(k)?.toUpperCase()]))).toEqual(ZADANIE)
   })
 
-  it('tmavý režim obsahu má farby zo zadania; bočný panel je v oboch režimoch ten istý tmavý', async () => {
+  it('tmavý režim obsahu má farby zo zadania; bočný panel sa prispôsobuje svetlému (Geppetto) aj tmavému režimu', async () => {
     const { svetly, tmavy } = await tokeny()
     expect(Object.fromEntries(Object.keys(ZADANIE_TMAVE).map((k) => [k, tmavy.get(k)?.toUpperCase()]))).toEqual(ZADANIE_TMAVE)
     expect(Object.fromEntries(Object.keys(PANEL).map((k) => [k, svetly.get(k)?.toUpperCase()]))).toEqual(PANEL)
-    for (const k of Object.keys(PANEL)) expect(tmavy.has(k), k).toBe(false)
+    expect(Object.fromEntries(Object.keys(PANEL_TMAVY).map((k) => [k, tmavy.get(k)?.toUpperCase()]))).toEqual(PANEL_TMAVY)
   })
 
   it('tmavý režim má tie isté úlohy farieb (všetky farebné tokeny) a je skutočne tmavý', async () => {
@@ -196,16 +208,12 @@ describe('tokeny v app/globals.css (Vzhľad B §2)', () => {
         const pomer = kontrast(farba(t, rezim, `--color-${text}`), farba(t, rezim, `--color-${plocha}`))
         if (pomer < 4.5) pod.push(`${rezim}: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
       }
-    }
-    // panel je v :root (tmavý režim ho neprepisuje – stráži test vyššie)
-    const panel = svetly
-    for (const [text, plocha] of PARY_PANELA) {
-      const pomer = kontrast(farba(panel, 'panel', `--color-${text}`), farba(panel, 'panel', `--color-${plocha}`))
-      if (pomer < 4.5) pod.push(`panel: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
-    }
-    for (const plocha of ['panel', 'panel-aktivny', 'panel-line', 'panel-kruh']) {
-      const pomer = kontrast('#FFFFFF', farba(panel, 'panel', `--color-${plocha}`))
-      if (pomer < 4.5) pod.push(`panel: biela na ${plocha} = ${pomer.toFixed(2)}`)
+      for (const [text, plocha] of PARY_PANELA) {
+        const pomer = kontrast(farba(t, rezim, `--color-${text}`), farba(t, rezim, `--color-${plocha}`))
+        if (pomer < 4.5) pod.push(`${rezim} panel: ${text} na ${plocha} = ${pomer.toFixed(2)}`)
+      }
+      const pomerKruh = kontrast('#FFFFFF', farba(t, rezim, '--color-panel-kruh'))
+      if (pomerKruh < 4.5) pod.push(`${rezim} panel: biela na panel-kruh = ${pomerKruh.toFixed(2)}`)
     }
     expect(pod).toEqual([])
   })
@@ -259,9 +267,9 @@ describe('tokeny v app/globals.css (Vzhľad B §2)', () => {
     expect(vystup).toMatch(/\.stitok-stlpca \{\s*font-size: 11px;\s*line-height: 1\.4;\s*font-weight: 800;\s*letter-spacing: 0\.06em;\s*text-transform: uppercase;/)
   })
 
-  it('tvary: box 12 px, tlačidlo a pole 10 px; utility rámikov, tieňa a šírky obsahu existujú', async () => {
+  it('tvary: box 16 px (Geppetto Apple HIG), tlačidlo a pole 10 px; utility rámikov, tieňa a šírky obsahu existujú', async () => {
     const { svetly } = await tokeny()
-    expect(svetly.get('--radius-card')).toBe('0.75rem')
+    expect(svetly.get('--radius-card')).toBe('1rem')
     expect(svetly.get('--radius-xl')).toBe('0.625rem')
     const vystup = await skompiluj(['ramik', 'ramik-pola', 'ramik-vybrany', 'tien', 'max-w-obsah', 'max-w-siroky', 'rounded-card', 'bg-pas', 'text-accent'])
     expect(vystup).toMatch(/\.ramik \{\s*box-shadow: inset 0 0 0 1px var\(--color-line\)/)

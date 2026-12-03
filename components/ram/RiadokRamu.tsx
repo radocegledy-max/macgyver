@@ -43,8 +43,14 @@ export function RiadokRamu({ kontext, className, bezUprav = false }: { kontext?:
   // radšej zalomí nad nástroje – nič sa neprekrýva
   const text = kontext === undefined || typeof kontext === 'string'
   return (
-    <div data-rz="riadok-ramu" className={cx('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
-      <div data-rz="kontext" className={cx('min-w-0 text-[13px] font-medium text-ink-2', text && 'flex-[1_1_0%]')}>
+    <div data-rz="riadok-ramu" className={cx('flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
+      <div
+        data-rz="kontext"
+        className={cx(
+          'min-w-0 text-[12px] font-bold uppercase tracking-[0.04em] text-ink-2',
+          text && 'flex-[1_1_0%]',
+        )}
+      >
         {kontext === undefined ? <KontextZTrasy /> : typeof kontext === 'string' ? <TextKontextu text={kontext} /> : kontext}
       </div>
       <NastrojeRamu bezUprav={bezUprav} />
@@ -54,18 +60,18 @@ export function RiadokRamu({ kontext, className, bezUprav = false }: { kontext?:
 
 /** Textový kontext na jeden riadok – pri nedostatku miesta skrátený bodkami, celý v `title`. */
 function TextKontextu({ text }: { text: string }) {
+  const oznacenie = text ? `MacGyver / ${text}` : 'MacGyver'
   return (
-    <span className="block truncate" title={text}>
-      {text}
+    <span className="block truncate" title={oznacenie}>
+      {oznacenie}
     </span>
   )
 }
 
 /**
- * Hlavička obrazovky v ráme (kreslí ju `HlavickaObrazovky`): s kontextom prvý riadok (kontext vľavo, nástroje vpravo)
- * a pod ním nadpis s akciami; **bez kontextu** (Zákazky – trasa kontext nemá a obrazovka ho nedala) prázdny prvý riadok
- * nevzniká – nástroje rámu (Hľadať …) stoja v riadku nadpisu vľavo od akcií obrazovky („Nová zákazka“). Mimo rámu
- * (prihlásenie, 404) iba kontext ako tichý riadok, nadpis a akcie.
+ * Hlavička obrazovky v ráme (kreslí ju `HlavickaObrazovky`): v štýle Geppetto `.shop-topbar` s verzálkovým
+ * kontextom `MACGYVER / …`, nadpisom, akciami vpravo a spodnou vlasovou deliacou čiarou (`border-b border-line pb-4`).
+ * Mimo rámu (prihlásenie, 404) iba kontext ako tichý riadok, nadpis a akcie bez čiary.
  */
 export function HlavickaRamu({
   kontext,
@@ -99,20 +105,29 @@ export function HlavickaRamu({
 function HlavickaVRame({ kontext, akcie, className, bezUprav, children }: { kontext?: ReactNode; akcie?: ReactNode; className?: string; bezUprav: boolean; children: ReactNode }) {
   const cesta = usePathname()
   const bezKontextu = (kontext === undefined || kontext === null || kontext === '') && kontextTrasy(cesta) === ''
+  const predvolenyKicker = cesta === '/' ? 'Prehľad' : cesta === '/zakazky' ? 'Ponuky a rozpočty' : cesta === '/novy' ? 'Nová zákazka' : ''
   if (bezKontextu)
     return (
-      <header className={className}>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          {children}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+      <header className={cx('border-b border-line pb-4', className)}>
+        {predvolenyKicker && (
+          <div data-rz="riadok-ramu" className="mb-1 flex min-h-8 items-center justify-between gap-4">
+            <p data-rz="kontext" className="min-w-0 truncate text-[12px] font-bold uppercase tracking-[0.04em] text-ink-2">
+              MacGyver / {predvolenyKicker}
+            </p>
             <NastrojeRamu bezUprav={bezUprav} />
+          </div>
+        )}
+        <div className="flex min-h-11 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          {children}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {!predvolenyKicker && <NastrojeRamu bezUprav={bezUprav} />}
             {akcie}
           </div>
         </div>
       </header>
     )
   return (
-    <header className={className}>
+    <header className={cx('border-b border-line pb-4', className)}>
       <RiadokRamu kontext={kontext ?? undefined} bezUprav={bezUprav} />
       {!bezUprav && <PasVzoru />}
       <RiadokNadpisu akcie={akcie}>{children}</RiadokNadpisu>
@@ -130,23 +145,21 @@ function PasVzoru() {
   const vzor = useVzorRamu()
   if (!vzor || !jeTrasaZakazky(cesta) || zakazka === null) return null
   return (
-    <p data-rz="pas-vzoru" className="my-2 rounded-xl bg-card-2 px-3 py-2 text-[13px] font-semibold text-ink-2">
+    <p data-rz="pas-vzoru" className="my-2 rounded-xl border border-warn/20 bg-warn-soft px-3.5 py-2 text-[13px] font-semibold text-warn-ink">
       {VETA_VZORU}
     </p>
   )
 }
 
 /**
- * Nadpis (a veta) a vpravo od neho akcie obrazovky; na mobile sa akcie zalomia pod nadpis. Akcie stoja vždy v línii
- * nadpisu (tlačidlo 44 px na strede riadku `h1` 36 px) – nie na strede bloku s vetou a tichým riadkom, takže hlavné
- * tlačidlo je na každej obrazovke v tej istej výške.
+ * Nadpis (a veta) a vpravo od neho akcie obrazovky; na mobile sa akcie zalomia pod nadpis (zarovnané vpravo v pásme palca).
  */
 function RiadokNadpisu({ akcie, children }: { akcie?: ReactNode; children: ReactNode }) {
   if (!akcie) return <div className="mt-1">{children}</div>
   return (
     <div className="mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       {children}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:-mt-1">{akcie}</div>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:-mt-0.5">{akcie}</div>
     </div>
   )
 }

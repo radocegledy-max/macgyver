@@ -11,8 +11,8 @@ describe('PWA manifest (app/manifest.ts)', () => {
     expect(m.start_url).toBe('/')
     expect(m.display).toBe('standalone')
     expect(m.lang).toBe('sk')
-    expect(m.background_color).toBe('#2B2C32')
-    expect(m.theme_color).toBe('#2B2C32')
+    expect(m.background_color).toBe('#F6F6F9')
+    expect(m.theme_color).toBe('#F8F8FA')
 
     const ikony = m.icons ?? []
     expect(ikony.some((i) => i.sizes === '192x192' && i.purpose === 'any')).toBe(true)
