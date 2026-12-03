@@ -12,11 +12,11 @@ import { PrepinacTemy } from './PrepinacTemy'
  */
 export function RamUctu({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh grid-cols-1 bg-card lg:grid-cols-2">
+    <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_1fr] bg-card lg:grid-cols-2 lg:grid-rows-1">
       {/* Značkový hero panel (Geppetto .login-brand) v palete Správcovia */}
       <aside
         aria-label="MacGyver"
-        className="relative flex flex-col justify-between overflow-hidden bg-[#4F65AB] px-6 py-6 text-white lg:px-[10%] lg:py-[9vh] dark:bg-[#242B45]"
+        className="relative flex flex-col justify-between overflow-hidden bg-[#4F65AB] px-6 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white lg:px-[10%] lg:py-[9vh] dark:bg-[#242B45]"
       >
         {/* Jemné sústredné oblúky v pravom dolnom rohu (Geppetto geometrický motív vo farbách Správcovia) */}
         <div
