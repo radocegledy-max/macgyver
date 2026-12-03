@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useUdajeShellu } from '@/components/shell/ShellProvider'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { eur, plural } from '@/lib/kalkulacia/format'
 import { cisloKonfiguratora, zapnuteKonfiguratory } from '@/lib/konfigurator/skladanie'
 import { modulPodlaKodu, TRASY } from '@/lib/moduly'
@@ -538,13 +539,16 @@ function KonfiguratoryPanela({ cesta }: { cesta: string }) {
                     : 'font-medium text-panel-ink hover:bg-panel-aktivny',
                 )}
               >
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  {cislo !== undefined && (
-                    <span className={cx('shrink-0 font-extrabold num', je ? 'text-na-akcente/90' : 'text-panel-ink-2')}>
-                      {cisloKonfiguratora(cislo)}
-                    </span>
-                  )}
-                  <span className="min-w-0 truncate">{nazov}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {cislo !== undefined && <IkonaKonfiguratora cislo={cislo} velkost="xs" aktivna={je} />}
+                  <span className="flex min-w-0 items-baseline gap-1">
+                    {cislo !== undefined && (
+                      <span className={cx('shrink-0 text-[11px] font-extrabold num', je ? 'text-na-akcente/90' : 'text-panel-ink-2')}>
+                        {cisloKonfiguratora(cislo)}
+                      </span>
+                    )}
+                    <span className="min-w-0 truncate">{nazov}</span>
+                  </span>
                 </span>
                 {suma !== null ? (
                   <span className={cx('shrink-0 text-xs font-bold num', je ? 'text-na-akcente' : 'text-panel-ink')}>

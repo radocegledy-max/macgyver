@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { BoxCasti, TeloBoxu } from '@/components/nastavenia/spolocne'
 import { Button } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { Pole } from '@/components/ui/Pole'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
@@ -33,7 +34,7 @@ function RiadokKonfiguratora({ m, zaklada, onPrepni }: { m: PohladModuluPlanu; z
   const idDovodu = `rz-w-dovod-${m.kod}`
   return (
     <li className={cx('border-t border-line-2 transition-colors duration-150 first:border-t-0', m.zapnuty && 'bg-vybrany')}>
-      <label className="grid min-h-16 cursor-pointer grid-cols-[44px_28px_minmax(0,1fr)] items-center gap-x-2 py-2.5 pl-3 pr-5 has-[:disabled]:cursor-default">
+      <label className="grid min-h-16 cursor-pointer grid-cols-[44px_32px_28px_minmax(0,1fr)] items-center gap-x-2.5 py-2.5 pl-3 pr-5 has-[:disabled]:cursor-default">
         <span className="grid size-11 place-items-center">
           <input
             type="checkbox"
@@ -44,6 +45,7 @@ function RiadokKonfiguratora({ m, zaklada, onPrepni }: { m: PohladModuluPlanu; z
             className="shrink-0"
           />
         </span>
+        <IkonaKonfiguratora cislo={m.cislo} velkost="sm" vybrana={m.zapnuty} ticha={!m.zapnuty} />
         <span className="text-[13px] font-extrabold text-ink-2 num">{String(m.cislo).padStart(2, '0')}</span>
         <span className="min-w-0">
           <span className="block text-[15px] font-bold text-ink">{m.nazov}</span>

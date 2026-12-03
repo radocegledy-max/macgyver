@@ -235,6 +235,14 @@
     --color-error-soft: #FEE2E2;
     --color-ai: #54545A;
     --color-ai-soft: #F3F3F7;
+    --color-panel: #F8F8FA;
+    --color-panel-ink: #2B2B30;
+    --color-panel-ink-2: #54545A;
+    --color-panel-aktivny: #E8ECF8;
+    --color-panel-line: #E2E3EA;
+    --color-panel-accent: #364A8A;
+    --color-panel-buduci: #B4B8CA;
+    --color-panel-kruh: #4F65AB;
     color-scheme: light;
     color: var(--color-ink);
   }

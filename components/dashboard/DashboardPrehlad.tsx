@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Chip'
 import { HlavickaObrazovky } from '@/components/ui/HlavickaObrazovky'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
 import { NovaZakazka, type SkriptNovejZakazky, type ZdrojZakazky } from '@/components/zakazky/NovaZakazka'
 import { popisRiadkuZakazky, StitokStavu } from '@/components/zakazky/RiadokZakazky'
@@ -22,12 +23,20 @@ import { rozpracovanaVerzia } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
 import { zhrnutieDashboardu } from './zhrnutie'
 
+export type AktivnyKonfiguratorDashboard = {
+  kod: string
+  cislo: number
+  nazov: string
+  pocetPoloziek: number
+}
+
 export type DashboardPrehladProps = {
   pouzivatelMeno: string
   zakazky: Zakazka[]
   pocetPoloziekCennika: number
   pocetDodavatelov: number
   aktivnaId: string | null
+  aktivneKonfiguratory?: readonly AktivnyKonfiguratorDashboard[]
   upravy: boolean
   admin?: boolean
   vidiSpravu: boolean
@@ -35,9 +44,12 @@ export type DashboardPrehladProps = {
   skripty: readonly SkriptNovejZakazky[]
 }
 
+const MAX_CIPOV_KONFIGURATOROV = 8
+
 /**
  * Hlavný Dashboard MacGyver by Správcovia (`/` – Geppetto Apple HIG systém):
- * - Horná uvítacia / pracovná hero karta (Geppetto `.shop-hero`) s 1-klikovým pokračovaním v otvorenej zákazke,
+ * - Horná uvítacia / pracovná hero karta (Geppetto `.shop-hero`) s 1-klikovým pokračovaním v otvorenej zákazke
+ *   a rýchlymi čipmi jej zapnutých konfigurátorov s izometrickými ikonami zo starého MacGyvera,
  * - Zjednotený 4-stĺpcový KPI pás v jednej bielej 16 px karte s vlasovými čiarami (Geppetto `.apple-kpi-strip`),
  * - Tvrdé oddelenie pracovných dát (Posledné zákazky) od rýchlych akcií a číselníkov Správy (`.apple-sec` + `.apple-group`).
  */
@@ -47,6 +59,7 @@ export function DashboardPrehlad({
   pocetPoloziekCennika,
   pocetDodavatelov,
   aktivnaId,
+  aktivneKonfiguratory = [],
   upravy,
   admin = false,
   vidiSpravu,
@@ -109,38 +122,71 @@ export function DashboardPrehlad({
         <section
           aria-label="Otvorená zákazka"
           data-rz="dashboard-aktivna"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-accent-2 bg-accent-soft px-5 py-5 sm:px-6"
+          className="rounded-card border border-accent-2 bg-accent-soft px-5 py-5 sm:px-6"
         >
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-accent-ink">
-                Otvorená zákazka · <span className="num">{aktivnaKarta.cislo}</span>
-              </span>
-              <StitokStavu stav={aktivnaKarta.stav} verzia={rozpracovanaVerzia(aktivnaKarta)} />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-accent-ink">
+                  Otvorená zákazka · <span className="num">{aktivnaKarta.cislo}</span>
+                </span>
+                <StitokStavu stav={aktivnaKarta.stav} verzia={rozpracovanaVerzia(aktivnaKarta)} />
+              </div>
+              <h2 className="mt-1.5 truncate text-[20px] font-bold leading-snug tracking-[-0.02em] text-ink sm:text-[22px]">
+                {aktivnaKarta.nazov}
+              </h2>
+              <p className="mt-1 text-sm font-medium text-ink-2">
+                {popisRiadkuZakazky(aktivnaKarta)}
+                {aktivnaKarta.firma.nazov && <> · {aktivnaKarta.firma.nazov}</>}
+                {aktivnaKarta.bezDph !== null && (
+                  <>
+                    {' · '}
+                    <span className="num font-bold text-ink">{eur(aktivnaKarta.bezDph)}</span> bez DPH
+                  </>
+                )}
+              </p>
             </div>
-            <h2 className="mt-1.5 truncate text-[20px] font-bold leading-snug tracking-[-0.02em] text-ink sm:text-[22px]">
-              {aktivnaKarta.nazov}
-            </h2>
-            <p className="mt-1 text-sm font-medium text-ink-2">
-              {popisRiadkuZakazky(aktivnaKarta)}
-              {aktivnaKarta.firma.nazov && <> · {aktivnaKarta.firma.nazov}</>}
-              {aktivnaKarta.bezDph !== null && (
-                <>
-                  {' · '}
-                  <span className="num font-bold text-ink">{eur(aktivnaKarta.bezDph)}</span> bez DPH
-                </>
+            <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <Button variant="secondary" disabled={pracuje} onClick={() => router.push(TRASY.konfiguratory)}>
+                Konfigurátory
+              </Button>
+              <Button variant="secondary" disabled={pracuje} onClick={() => void otvor(aktivnaKarta)}>
+                {cielOtvorenia(aktivnaKarta.bezDph) === 'ponuka' ? 'Otvoriť ponuku' : 'Pokračovať'}
+                <Icon name="sipkaVpravo" size={16} strokeWidth={2.2} />
+              </Button>
+            </div>
+          </div>
+
+          {aktivneKonfiguratory.length > 0 && (
+            <div
+              data-rz="dashboard-konfiguratory"
+              className="mt-4 flex flex-wrap items-center gap-2 border-t border-accent-2/80 pt-3.5"
+            >
+              {aktivneKonfiguratory.slice(0, MAX_CIPOV_KONFIGURATOROV).map((m) => (
+                <Link
+                  key={m.kod}
+                  href={TRASY.modul(m.kod)}
+                  title={`${m.nazov}${m.pocetPoloziek > 0 ? ` (${plural(m.pocetPoloziek, 'položka', 'položky', 'položiek')})` : ''}`}
+                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-[10px] border border-line bg-card px-2.5 py-1 text-[13px] font-semibold text-ink transition-colors duration-150 hover:border-accent/40 hover:bg-pas"
+                >
+                  <IkonaKonfiguratora cislo={m.cislo} velkost="xs" />
+                  <span className="max-w-[180px] truncate">{m.nazov}</span>
+                  {m.pocetPoloziek > 0 && (
+                    <span className="shrink-0 text-[11.5px] font-bold text-ink-2 num">{m.pocetPoloziek}</span>
+                  )}
+                </Link>
+              ))}
+              {aktivneKonfiguratory.length > MAX_CIPOV_KONFIGURATOROV && (
+                <Link
+                  href={TRASY.konfiguratory}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-[10px] border border-accent-2 bg-card/75 px-3 py-1 text-[13px] font-bold text-accent-ink transition-colors duration-150 hover:bg-card"
+                >
+                  +{aktivneKonfiguratory.length - MAX_CIPOV_KONFIGURATOROV} ďalších
+                  <Icon name="chevron" size={13} strokeWidth={2.4} />
+                </Link>
               )}
-            </p>
-          </div>
-          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <Button variant="secondary" disabled={pracuje} onClick={() => router.push(TRASY.konfiguratory)}>
-              Konfigurátory
-            </Button>
-            <Button variant="secondary" disabled={pracuje} onClick={() => void otvor(aktivnaKarta)}>
-              {cielOtvorenia(aktivnaKarta.bezDph) === 'ponuka' ? 'Otvoriť ponuku' : 'Pokračovať'}
-              <Icon name="sipkaVpravo" size={16} strokeWidth={2.2} />
-            </Button>
-          </div>
+            </div>
+          )}
         </section>
       )}
 

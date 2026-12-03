@@ -7,6 +7,7 @@ export { Dialog, PATA_DIALOGU, PATA_DIALOGU_V_TELE, type DialogProps } from './D
 export { DlazdicaVyberu, type DlazdicaVyberuProps } from './DlazdicaVyberu'
 export { HlavickaObrazovky, type HlavickaObrazovkyProps } from './HlavickaObrazovky'
 export { Icon, ikonaDlazdice, NAZVY_IKON, type IconName, type IconProps } from './Icon'
+export { IkonaKonfiguratora, type IkonaKonfiguratoraProps, type VelkostIkonyKonfiguratora } from './IkonaKonfiguratora'
 export { Kbd, type KbdProps } from './Kbd'
 export { OdkazSpat, type OdkazSpatProps } from './OdkazSpat'
 export { NumberInput, type NumberInputProps } from './NumberInput'

@@ -12,6 +12,7 @@ import { BoxCasti, STLPCE_NASTAVENI, TeloBoxu } from '@/components/nastavenia/sp
 import { CastSpravy, Zaskrtnutie } from '@/components/sprava/prvky'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import { Pole } from '@/components/ui/Pole'
 import { RiadokStavu, type Hlasenie } from '@/components/ui/RiadokStavu'
@@ -92,6 +93,7 @@ export function NastaveniaKonfiguratora({ detail, obsah }: NastaveniaKonfigurato
   return (
     <div data-rz="nastavenie-konfiguratora">
       <HlavickaSpravy
+        ikona={<IkonaKonfiguratora cislo={n.cislo} velkost="lg" ticha={n.skryty} className="mt-0.5" />}
         nadtitul={
           <span className="flex items-center justify-between gap-3">
             <OdkazSpat href={trasaSpravy('konfiguratory')} text="Konfigurátory" rz="spat-na-zoznam" />
