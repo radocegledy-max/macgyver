@@ -5,6 +5,7 @@ import { Stranka } from '@/components/ram/Stranka'
 import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { OdkazSpat } from '@/components/ui/OdkazSpat'
 import type { Polozka } from '@/lib/kalkulacia'
 import { pct } from '@/lib/kalkulacia/format'
@@ -177,22 +178,25 @@ export function TabulkaKonfiguratora() {
           </>
         }
       >
-        <div className="min-w-0">
-          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-            {/* číslo tichou farbou ako v nastavení konfigurátora v Správe („05 Podlaha“) */}
-            <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
-          </h1>
-          <p className="mt-1.5 text-base font-medium text-ink-2">
-            {upravy ? (
-              <>
-                Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.
-                {sGenerovanymi && ' Riadky z konfigurátora meníte voľbou v konfigurátore, tu im dopíšete výkres a poznámky.'}
-              </>
-            ) : (
-              // iba na čítanie (Čitateľ, odoslaná verzia) – bez sľubu úprav (kolo k19 C8)
-              'Tabuľka všetkých riadkov konfigurátora – Enter a šípky sa posúvajú po bunkách.'
-            )}
-          </p>
+        <div className="flex min-w-0 items-start gap-3.5">
+          <IkonaKonfiguratora cislo={katalog.cislo} velkost="lg" className="mt-0.5" />
+          <div className="min-w-0">
+            <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+              {/* číslo tichou farbou ako v nastavení konfigurátora v Správe („05 Podlaha“) */}
+              <span className="text-ink-2 num">{cisloKonfiguratora(katalog.cislo)}</span> {katalog.nazov}
+            </h1>
+            <p className="mt-1.5 text-base font-medium text-ink-2">
+              {upravy ? (
+                <>
+                  Tabuľka všetkých riadkov konfigurátora – bunky upravíte priamo, Enter a šípky sa posúvajú.
+                  {sGenerovanymi && ' Riadky z konfigurátora meníte voľbou v konfigurátore, tu im dopíšete výkres a poznámky.'}
+                </>
+              ) : (
+                // iba na čítanie (Čitateľ, odoslaná verzia) – bez sľubu úprav (kolo k19 C8)
+                'Tabuľka všetkých riadkov konfigurátora – Enter a šípky sa posúvajú po bunkách.'
+              )}
+            </p>
+          </div>
         </div>
       </HlavickaRamu>
       <StavUkladania bezTichehoStavu />

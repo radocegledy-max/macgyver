@@ -8,6 +8,7 @@ import { HlavickaRamu } from '@/components/ram/RiadokRamu'
 import { SpodnaLista } from '@/components/ram/SpodnaLista'
 import { Stranka } from '@/components/ram/Stranka'
 import { Button, ButtonLink } from '@/components/ui/Button'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { TichyBlok } from '@/components/ui/TichyBlok'
 import { ZalozkyOdkazy } from '@/components/ui/Zalozky'
 import { cx } from '@/components/ui/cx'
@@ -164,11 +165,14 @@ export function Skladanie() {
     <>
       <Stranka>
         <HlavickaRamu akcie={<TichyStavUkladania className="hidden text-[13px] text-ink-3 md:block" />}>
-          <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-            {katalog.nazov}
-            {/* názov sekcie pre čítačku – po zmene sekcie (Ďalej, Späť) ide focus sem */}
-            <span className="sr-only"> – {aktivny.nazov}</span>
-          </h1>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <IkonaKonfiguratora cislo={katalog.cislo} velkost="lg" />
+            <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+              {katalog.nazov}
+              {/* názov sekcie pre čítačku – po zmene sekcie (Ďalej, Späť) ide focus sem */}
+              <span className="sr-only"> – {aktivny.nazov}</span>
+            </h1>
+          </div>
         </HlavickaRamu>
         <StavUkladania bezTichehoStavu />
         {interne && <UpozorneniePrirazky />}
@@ -259,11 +263,14 @@ export function VypnutyKonfigurator() {
     <>
       <Stranka>
         <HlavickaRamu kontext={`${cisloKonfiguratora(katalog.cislo)} ${katalog.nazov}`}>
-          <div className="min-w-0">
-            <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
-              Tento konfigurátor je vypnutý
-            </h1>
-            <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
+          <div className="flex min-w-0 items-start gap-3.5">
+            <IkonaKonfiguratora cislo={katalog.cislo} velkost="lg" ticha className="mt-0.5" />
+            <div className="min-w-0">
+              <h1 tabIndex={-1} data-rz="nadpis-kroku" className={TRIEDA_NADPISU}>
+                Tento konfigurátor je vypnutý
+              </h1>
+              <p className="mt-1.5 text-base font-medium text-ink-2">Jeho položky nepôjdu do ponuky. Zapnite ho, ak ho chcete skladať.</p>
+            </div>
           </div>
         </HlavickaRamu>
         <div className="mt-6 flex flex-wrap gap-2">

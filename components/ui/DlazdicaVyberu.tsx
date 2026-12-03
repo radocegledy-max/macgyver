@@ -38,9 +38,17 @@ export function DlazdicaVyberu({ nazov, obrazok, popis, vybrana, className, type
       {...rest}
     >
       {obrazok && (
-        // ilustrácia z public/assets (nie next/image – malé statické WebP)
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={obrazok} alt="" width={72} height={72} loading="lazy" decoding="async" className="size-[72px] object-contain" />
+        <span
+          aria-hidden="true"
+          className={cx(
+            'grid size-[78px] place-items-center rounded-[14px] border p-1.5 transition-colors duration-150 sm:size-[84px]',
+            vybrana ? 'border-accent/20 bg-card' : 'border-line/70 bg-card-2/85',
+          )}
+        >
+          {/* ilustrácia z public/assets (nie next/image – malé statické WebP) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={obrazok} alt="" width={72} height={72} loading="lazy" decoding="async" className="size-[66px] object-contain sm:size-[72px]" />
+        </span>
       )}
       <span>{nazov}</span>
       {popis && <span className="-mt-1 text-[13px] font-medium text-ink-2">{popis}</span>}

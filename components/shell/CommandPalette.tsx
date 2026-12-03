@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { jeTrasaZakazky } from '@/components/ram/kroky'
 import { usePrvyKonfigurator } from '@/components/ram/useKrokyZakazky'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { Kbd } from '@/components/ui/Kbd'
 import { cx } from '@/components/ui/cx'
 import { PRIORITA_ESC, useEsc } from '@/lib/klavesnica/esc'
@@ -182,32 +183,40 @@ function OknoPalety({ zaklad, doplnkove, zavri }: Okno) {
               <div id={`${id}-g${gi}`} role="presentation" className="px-3 pb-1 pt-2 stitok-stlpca text-ink-2">
                 {g.nazov}
               </div>
-              {g.riadky.map(({ p, i }) => (
-                <div
-                  key={p.id}
-                  id={idPolozky(i)}
-                  role="option"
-                  aria-selected={i === aktivna}
-                  onClick={() => vyber(p)}
-                  onMouseMove={() => i !== aktivna && setAktivna(i)}
-                  className={cx(
-                    'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-left text-[14px] font-bold transition-colors duration-150',
-                    i === aktivna ? 'bg-vybrany text-ink' : 'text-ink',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
+              {g.riadky.map(({ p, i }) => {
+                const zhodaModulu = p.druh === 'Konfigurátor zákazky' ? /^modul-(\d+)$/.exec(p.id) : null
+                const cisloModulu = zhodaModulu ? Number(zhodaModulu[1]) : null
+                return (
+                  <div
+                    key={p.id}
+                    id={idPolozky(i)}
+                    role="option"
+                    aria-selected={i === aktivna}
+                    onClick={() => vyber(p)}
+                    onMouseMove={() => i !== aktivna && setAktivna(i)}
                     className={cx(
-                      'grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1.5 text-[11px] font-extrabold num',
-                      i === aktivna ? 'bg-accent text-na-akcente' : 'bg-accent-soft text-accent-ink',
+                      'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-left text-[14px] font-bold transition-colors duration-150',
+                      i === aktivna ? 'bg-vybrany text-ink' : 'text-ink',
                     )}
                   >
-                    {p.tag}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{p.nazov}</span>
-                  <span className="shrink-0 text-[13px] font-medium text-ink-2 max-sm:hidden">{p.druh}</span>
-                </div>
-              ))}
+                    {cisloModulu !== null ? (
+                      <IkonaKonfiguratora cislo={cisloModulu} velkost="xs" vybrana={i === aktivna} className="size-7 rounded-lg" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className={cx(
+                          'grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1.5 text-[11px] font-extrabold num',
+                          i === aktivna ? 'bg-accent text-na-akcente' : 'bg-accent-soft text-accent-ink',
+                        )}
+                      >
+                        {p.tag}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{p.nazov}</span>
+                    <span className="shrink-0 text-[13px] font-medium text-ink-2 max-sm:hidden">{p.druh}</span>
+                  </div>
+                )
+              })}
             </div>
           ))}
         </div>

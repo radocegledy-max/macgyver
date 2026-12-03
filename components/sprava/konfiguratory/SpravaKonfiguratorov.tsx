@@ -4,6 +4,7 @@ import { textMarze } from '@/components/sprava/ceny/marza'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { RIADOK_CIN, TABULKA_NAD_RIADKOM, Tabulka, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
 import { pct, plural } from '@/lib/kalkulacia/format'
@@ -120,12 +121,15 @@ function RiadokKonfiguratora({ m, polozky, zostavy, stlpecZostav }: { m: Nastave
         <span className="inline-flex min-h-11 items-center">{cisloNaDveMiesta(m.cislo)}</span>
       </TabulkaBunka>
       <TabulkaBunka>
-        <Link href={trasa} className={cx(RIADOK_CIN, 'flex min-h-11 flex-col justify-center')}>
-          <span className="text-[15px] font-bold leading-snug text-ink">{m.nazov}</span>
-          <span className="text-sm font-medium text-ink-2 md:hidden">{popisKonfiguratora(polozky, zostavy ?? null, prirazka, marza)}</span>
+        <Link href={trasa} className={cx(RIADOK_CIN, 'flex min-h-11 items-center gap-3')}>
+          <IkonaKonfiguratora cislo={m.cislo} velkost="md" ticha={m.skryty} />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold leading-snug text-ink">{m.nazov}</span>
+            <span className="block text-sm font-medium text-ink-2 md:hidden">{popisKonfiguratora(polozky, zostavy ?? null, prirazka, marza)}</span>
+          </span>
         </Link>
         {(m.skryty || m.predvoleneZapnuty) && (
-          <span className={cx('mt-1 flex flex-wrap gap-1.5', !m.skryty && 'md:hidden')}>
+          <span className={cx('mt-1 flex flex-wrap gap-1.5 pl-[50px]', !m.skryty && 'md:hidden')}>
             {m.skryty && <Chip>skrytý v kroku 1</Chip>}
             {m.predvoleneZapnuty && (
               <Chip tone="accent" className="md:hidden">

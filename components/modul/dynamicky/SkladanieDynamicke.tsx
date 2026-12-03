@@ -9,6 +9,7 @@ import { cx } from '@/components/ui/cx'
 import { ButtonLink } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { NADPIS_CASTI } from '@/components/ui/Nadpisy'
 import type { DefiniciaKonfiguratora, Krok } from '@/lib/kalkulacia/konfigurator/typy'
 import { dlazdicaKonfigu, jeZapnuta, jeZlozita, konfigModulu, najdiVyskyt } from '@/lib/konfigurator/dynamicky/akcie'
@@ -279,9 +280,12 @@ function Obrazovka() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Stranka>
           <HlavickaRamu akcie={<TichyStavUkladania className="hidden text-[13px] text-ink-3 md:block" />}>
-            <h1 tabIndex={-1} className={TRIEDA_NADPISU} data-rz="nadpis-konfiguratora">
-              {katalog.nazov}
-            </h1>
+            <div className="flex min-w-0 items-center gap-3.5">
+              <IkonaKonfiguratora cislo={katalog.cislo} velkost="lg" />
+              <h1 tabIndex={-1} className={TRIEDA_NADPISU} data-rz="nadpis-konfiguratora">
+                {katalog.nazov}
+              </h1>
+            </div>
           </HlavickaRamu>
           <StavUkladania bezTichehoStavu />
           {interne && <UpozorneniePrirazky />}

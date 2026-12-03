@@ -9,6 +9,7 @@ import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
 import { db } from '@/lib/db/klient'
 import { dodavatel, katalogPolozka } from '@/lib/db/schema'
+import { modulPodlaKodu } from '@/lib/moduly'
 import { vidiSpravu } from '@/lib/pohlady/sprava'
 
 export const metadata: Metadata = { title: 'Dashboard' }
@@ -29,6 +30,12 @@ export default async function DashboardStranka() {
     db().select({ pocet: count() }).from(dodavatel).where(eq(dodavatel.aktivny, true)),
   ])
   const skripty = agent.ok ? agent.stav.skripty.map(({ id, nazov, popis }) => ({ id, nazov, popis })) : []
+  const aktivneKonfiguratory = (aktivny?.rozpocet.moduly ?? []).flatMap((m) => {
+    if (!m.zapnuty) return []
+    const cislo = modulPodlaKodu(m.kod)?.cislo
+    if (cislo === undefined) return []
+    return [{ kod: m.kod, cislo, nazov: m.nazov, pocetPoloziek: m.polozky.length }]
+  })
 
   return (
     <Stranka>
@@ -38,6 +45,7 @@ export default async function DashboardStranka() {
         pocetPoloziekCennika={cennikPocty[0]?.pocet ?? 0}
         pocetDodavatelov={dodavateliaPocty[0]?.pocet ?? 0}
         aktivnaId={aktivny?.zakazka.id ?? null}
+        aktivneKonfiguratory={aktivneKonfiguratory}
         upravy={upravy}
         admin={pouzivatel.rola === 'admin'}
         vidiSpravu={vidiSpravu(pouzivatel.rola)}

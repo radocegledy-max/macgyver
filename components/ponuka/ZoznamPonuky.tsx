@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { cx } from '@/components/ui/cx'
 import { Icon } from '@/components/ui/Icon'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { PonukaAkcii, type PolozkaPonuky } from '@/components/ui/PonukaAkcii'
 import { Rozbalenie } from '@/components/ui/Rozbalenie'
 import { TABULKA, TABULKA_NAD_RIADKOM, TabulkaBunka, TabulkaHlavicka, TabulkaRiadok, TabulkaStlpec } from '@/components/ui/Tabulka'
@@ -113,10 +114,15 @@ export function ZoznamPonuky({ obsah, interne, prepinac, menitelna, onVypni, onP
               <TabulkaRiadok key={r.kod} data-modul={r.kod}>
                 <TabulkaBunka className="hidden w-12 pr-1 text-[13px] font-extrabold text-ink-2 num md:table-cell">{cisloNaDveMiesta(r.cislo)}</TabulkaBunka>
                 <TabulkaBunka className="max-md:pr-2">
-                  <span className="block text-[15px] font-bold leading-snug wrap-break-word">{r.nazov}</span>
-                  <span className="block text-[13px] font-medium text-ink-2 md:hidden">
-                    <span className="font-extrabold num">{cisloNaDveMiesta(r.cislo)}</span> · {popisRiadku(r)}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <IkonaKonfiguratora cislo={r.cislo} velkost="sm" />
+                    <div className="min-w-0">
+                      <span className="block text-[15px] font-bold leading-snug wrap-break-word">{r.nazov}</span>
+                      <span className="block text-[13px] font-medium text-ink-2 md:hidden">
+                        <span className="font-extrabold num">{cisloNaDveMiesta(r.cislo)}</span> · {popisRiadku(r)}
+                      </span>
+                    </div>
+                  </div>
                 </TabulkaBunka>
                 <TabulkaBunka data-rz="popis-riadku" className="hidden min-w-28 text-[13px] font-medium text-ink-2 md:table-cell">
                   {popisRiadku(r)}
@@ -240,8 +246,9 @@ export function Vypnute({ obsah, menitelna, onZapni, className = 'mt-3' }: { obs
         <p className="border-b border-line bg-hlavicka px-5 py-2.5 text-[13px] font-medium text-ink-2">Položky ostali v zákazke, do ponuky a súčtov nejdú.</p>
         <ul aria-label="Vypnuté konfigurátory">
           {obsah.vypnute.map((r) => (
-            <li key={r.kod} data-modul={r.kod} className={cx(TABULKA.riadok, 'flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5')}>
-              <span className="w-8 shrink-0 text-[13px] font-extrabold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span>
+            <li key={r.kod} data-modul={r.kod} className={cx(TABULKA.riadok, 'flex flex-wrap items-center gap-x-3.5 gap-y-1 px-5 py-2.5')}>
+              <span className="w-7 shrink-0 text-[13px] font-extrabold text-ink-2 num">{cisloNaDveMiesta(r.cislo)}</span>
+              <IkonaKonfiguratora cislo={r.cislo} velkost="sm" ticha />
               <span className="min-w-0 flex-[1_1_200px]">
                 <span className="block font-bold text-ink-2">{r.nazov}</span>
                 <span className="block text-[13px] font-medium text-ink-2">{popisRiadku(r)}</span>

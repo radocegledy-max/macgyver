@@ -5,9 +5,11 @@ import { textMarze } from '@/components/sprava/ceny/marza'
 import { TABULKA } from '@/components/sprava/prvky'
 import { Chip } from '@/components/ui/Chip'
 import { cx } from '@/components/ui/cx'
+import { IkonaKonfiguratora } from '@/components/ui/IkonaKonfiguratora'
 import { NahladObrazka } from '@/components/ui/Obrazok'
 import type { Cislo } from '@/lib/kalkulacia'
 import { fd, mjL } from '@/lib/kalkulacia/format'
+import { modulPodlaKodu } from '@/lib/moduly'
 import type { PolozkaCennika } from '@/lib/sprava/typy'
 import { jeCenaPrikladu } from './formular'
 import { cenaMj, cisloModulu, klucSkupiny, nazovModulu, nazovSekcie, prirazkaSkupiny, skupinyStrany, textPredajaSkupiny, textRabatu, udajeRiadku, type SkupinaStrany } from './stav'
@@ -136,7 +138,7 @@ function RiadokSkupiny({ stlpcov, children }: { stlpcov: number; children: React
     <tr className={TABULKA.skupina}>
       <th scope="rowgroup" colSpan={stlpcov} className="p-0 font-normal">
         {/* najviac šírka boxu (`cqw` – box je `@container`), aby text skupiny úzku tabuľku nerozšíril */}
-        <span className="sticky left-0 flex w-max max-w-[min(calc(100vw-48px),100cqw)] flex-wrap items-baseline gap-x-2 px-5 py-2.5 text-[13px] leading-5">{children}</span>
+        <span className="sticky left-0 flex w-max max-w-[min(calc(100vw-48px),100cqw)] flex-wrap items-center gap-x-2 px-5 py-2 text-[13px] leading-5">{children}</span>
       </th>
     </tr>
   )
@@ -207,11 +209,14 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
           </th>
         </tr>
       </thead>
-      {skupiny.map((s) => (
+      {skupiny.map((s) => {
+        const cislo = s.modulKod ? modulPodlaKodu(s.modulKod)?.cislo : undefined
+        return (
         <tbody key={s.kluc} data-skupina={s.kluc}>
           <RiadokSkupiny stlpcov={stlpcov}>
             {!jedenModul && (
               <>
+                {cislo !== undefined && <IkonaKonfiguratora cislo={cislo} velkost="xs" />}
                 <span className="font-extrabold text-ink">
                   <span className="text-ink-2 num">{cisloModulu(s.modulKod)}</span> {nazovModulu(s.modulKod)}
                 </span>
@@ -304,7 +309,8 @@ export function ZoznamCennika({ polozky, poctySkupin, upravy, jedenModul = false
             )
           })}
         </tbody>
-      ))}
+        )
+      })}
     </table>
   )
 }
