@@ -28,7 +28,7 @@ export type SkupinaPrehladuSpravy = {
  *   s vlasovými deliacimi čiarami, zaoblenými ikonami `34×34 r9`, živými počtami a šípkou `›`,
  * - Dole tichá karta Systémových pravidiel.
  */
-export function PrehladSpravy({ skupiny }: { skupiny: readonly SkupinaPrehladuSpravy[] }) {
+export function PrehladSpravy({ skupiny, admin = false }: { skupiny: readonly SkupinaPrehladuSpravy[]; admin?: boolean }) {
   const [dopyt, setDopyt] = useState('')
   const tokeny = useMemo(() => tokenyHladania(dopyt), [dopyt])
 
@@ -126,6 +126,42 @@ export function PrehladSpravy({ skupiny }: { skupiny: readonly SkupinaPrehladuSp
             </div>
           </section>
         ))
+      )}
+
+      {/* Centrálne zálohovanie (Trezor ↗ – iba Admin) */}
+      {admin && (
+        <section aria-labelledby="sprava-zalohy" className="flex flex-col gap-2">
+          <h2 id="sprava-zalohy" className="px-1 text-[12px] font-bold uppercase tracking-[0.05em] text-ink-2">
+            Zálohy a obnova
+          </h2>
+          <div className="overflow-hidden rounded-card border border-line bg-card">
+            <a
+              href="https://trezor.cegledy.sk"
+              target="_blank"
+              rel="noreferrer"
+              data-ui="apple-row"
+              className="flex min-h-[58px] items-center gap-3.5 px-4 py-3 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:px-5"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink"
+              >
+                <Icon name="vrstvy" size={18} strokeWidth={1.7} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold leading-snug text-ink">
+                  Trezor · Centrálne zálohy ↗
+                </span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-ink-2">
+                  Nočné zálohy databázy MacGyvera (Supabase), núdzové CSV exporty a obnova na Synology NAS.
+                </span>
+              </span>
+              <span className="hidden shrink-0 text-[12.5px] font-semibold text-accent-ink sm:inline">
+                trezor.cegledy.sk
+              </span>
+            </a>
+          </div>
+        </section>
       )}
 
       {/* Geppetto Systémové pravidlá */}

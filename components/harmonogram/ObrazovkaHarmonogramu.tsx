@@ -374,6 +374,13 @@ export function ObrazovkaHarmonogramu({
                 </Button>
               </>
             )}
+            <Link
+              href={TRASY.diktatorZoZakazky(zakazkaId)}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-[13px] font-bold text-ink transition-colors hover:bg-card-2"
+            >
+              <Icon name="kalendar" size={14} />
+              Otvoriť v Diktátorovi
+            </Link>
             {vidiSpravu && (
               <Link
                 href="/sprava/harmonogram"
