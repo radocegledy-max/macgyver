@@ -101,6 +101,10 @@ export const TRASY = {
   /** otvorí alebo pripraví projekt Diktátora priamo z konkrétnej zákazky */
   diktatorZoZakazky: (id: string) => `/diktator?zakazka=${encodeURIComponent(id)}`,
   zakazky: '/zakazky',
+  /** archív rozsiahlych projektov (Heksov roh, Poliklinika Lučenec a ďalšie viacpodlažné stavby) */
+  projekty: '/projekty',
+  projekt: (slug: string) => `/projekty/${slug}`,
+  novyProjekt: '/projekty?novy=1',
   /** detail zákazky v evidencii (zákazku neaktivuje) */
   zakazka: (id: string) => `/zakazky/${id}`,
   /**

@@ -21,6 +21,7 @@ import { eur, plural } from '@/lib/kalkulacia/format'
 import { MODULY, TRASY } from '@/lib/moduly'
 import { rozpracovanaVerzia } from '@/lib/pohlady/evidencia'
 import { cielOtvorenia, kartaZakazky, type KartaZakazky } from '@/lib/pohlady/zakazky'
+import type { PrehladRozsiahlehoProjektu } from '@/lib/projekty'
 import { zhrnutieDashboardu } from './zhrnutie'
 
 export type AktivnyKonfiguratorDashboard = {
@@ -33,6 +34,7 @@ export type AktivnyKonfiguratorDashboard = {
 export type DashboardPrehladProps = {
   pouzivatelMeno: string
   zakazky: Zakazka[]
+  rozsiahleProjekty?: readonly PrehladRozsiahlehoProjektu[]
   pocetPoloziekCennika: number
   pocetDodavatelov: number
   pocetProjektovDiktatora?: number
@@ -57,6 +59,7 @@ const MAX_CIPOV_KONFIGURATOROV = 8
 export function DashboardPrehlad({
   pouzivatelMeno,
   zakazky,
+  rozsiahleProjekty = [],
   pocetPoloziekCennika,
   pocetDodavatelov,
   pocetProjektovDiktatora = 0,
@@ -323,6 +326,65 @@ export function DashboardPrehlad({
               </ul>
             </div>
           )}
+
+          {rozsiahleProjekty.length > 0 && (
+            <div className="mt-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-3 px-1">
+                <h2 className="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-2">
+                  Rozsiahle projekty · Archív stavieb
+                </h2>
+                <Link
+                  href={TRASY.projekty}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-bold text-accent-ink transition-colors duration-150 hover:bg-card-2"
+                >
+                  Archív ({rozsiahleProjekty.length})
+                  <Icon name="chevron" size={14} strokeWidth={2.4} />
+                </Link>
+              </div>
+              <div className="overflow-hidden rounded-card border border-line bg-card">
+                <ul className="divide-y divide-line-2" data-rz="dashboard-rozsiahle-projekty">
+                  {rozsiahleProjekty.slice(0, 4).map((p) => (
+                    <li key={p.id}>
+                      <Link
+                        href={TRASY.projekt(p.slug)}
+                        data-ui="apple-row"
+                        className="flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 transition-colors duration-150 hover:bg-pas sm:px-5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="hidden size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink sm:grid"
+                        >
+                          <Icon name="budova" size={17} strokeWidth={1.75} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-[15px] font-semibold text-ink">{p.nazov}</span>
+                            <Chip tone="accent">{p.celkovaPlochaM2.toLocaleString('sk-SK')} m²</Chip>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2 num">
+                            <span>{p.cislo}</span>
+                            {p.lokalita && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{p.lokalita}</span>
+                              </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span>{plural(p.pocetMiestnosti, 'miestnosť', 'miestnosti', 'miestností')}</span>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right num">
+                          <p className="text-[15px] font-bold text-ink">{eur(p.predajBezDph)}</p>
+                          <p className="mt-0.5 hidden text-xs text-ink-3 sm:block">{eur(p.predajNaM2BezDph)} / m²</p>
+                        </div>
+                        <Icon name="chevron" size={16} className="shrink-0 text-ink-3" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
         </section>
 
         <div className="flex flex-col gap-5">
@@ -364,6 +426,23 @@ export function DashboardPrehlad({
                     <span className="min-w-0 flex-1">
                       <span className="block text-[14.5px] font-semibold text-ink">Evidencia zákaziek</span>
                       <span className="block text-[12.5px] text-ink-2">Tabuľka, nástenka stavov a archív</span>
+                    </span>
+                    <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href={TRASY.projekty}
+                    data-ui="apple-row"
+                    className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                  >
+                    <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink">
+                      <Icon name="budova" size={17} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14.5px] font-semibold text-ink">Rozsiahle projekty</span>
+                      <span className="block text-[12.5px] text-ink-2">Heksov roh, Poliklinika a agent Milan</span>
                     </span>
                     <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                   </Link>
