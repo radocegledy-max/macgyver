@@ -62,6 +62,7 @@ const KROKY_PALETY = [
   { cislo: 2, nazov: 'Výmery', href: () => TRASY.vymery },
   { cislo: 3, nazov: 'Skladanie', href: (prvy: string | null) => (prvy ? TRASY.modul(prvy) : TRASY.konfiguratory) },
   { cislo: 4, nazov: 'Ponuka', href: () => TRASY.ponuka },
+  { cislo: 5, nazov: 'Harmonogram', href: () => TRASY.harmonogram },
 ] as const
 
 /**

@@ -18,6 +18,7 @@ export const KLUCOVE_SLOVA_MENU: Readonly<Record<string, string>> = {
   ceny: 'ceny prirazky marza dph sadzby zisk',
   konfiguratory: 'konfiguratory moduly zostavy dlazdice kroky sablony',
   ciselniky: 'ciselniky jednotky miestnosti mj plochy',
+  harmonogram: 'harmonogram profesie etapy nadvaznosti kalendar terminy stavbari elektrikari stolari',
   firma: 'firma firmy dodavatel ponuky pdf logo ico dic icdph cislovanie texty',
   pouzivatelia: 'pouzivatelia ucty roly hesla pristupy kolegovia',
   agent: 'agent ai skripty zvyklosti kredit limity automatizacia',

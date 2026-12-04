@@ -6,6 +6,7 @@ import { PrehladSpravy } from '@/components/sprava/PrehladSpravy'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { dodavatel, firma, katalogPolozka } from '@/lib/db/schema'
+import { nacitajSablonuHarmonogramuDb } from '@/lib/data/harmonogram'
 import { plural } from '@/lib/kalkulacia/format'
 import { MODULY } from '@/lib/moduly'
 import { skupinySpravy, type KlucSpravy } from '@/lib/pohlady/sprava'
@@ -21,16 +22,18 @@ export default async function SpravaStranka() {
   const skupiny = skupinySpravy(pouzivatel.rola)
   if (skupiny.length === 0) return <BezOpravnenia nazov="Správa" />
 
-  const [[polozky], [dodavatelia], [firmy]] = await Promise.all([
+  const [[polozky], [dodavatelia], [firmy], harmonogramSablona] = await Promise.all([
     db().select({ pocet: count() }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true)),
     db().select({ pocet: count() }).from(dodavatel).where(eq(dodavatel.aktivny, true)),
     db().select({ pocet: count() }).from(firma),
+    nacitajSablonuHarmonogramuDb(),
   ])
 
   const pocty: Partial<Record<KlucSpravy, string>> = {
     cennik: plural(polozky?.pocet ?? 0, 'položka', 'položky', 'položiek'),
     dodavatelia: plural(dodavatelia?.pocet ?? 0, 'dodávateľ', 'dodávatelia', 'dodávateľov'),
     konfiguratory: `${MODULY.length} modulov`,
+    harmonogram: `${harmonogramSablona.sablona.profesie.length} profesií`,
     firma: plural(firmy?.pocet ?? 0, 'firma', 'firmy', 'firiem'),
   }
 

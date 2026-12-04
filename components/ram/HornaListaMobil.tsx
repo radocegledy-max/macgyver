@@ -387,8 +387,8 @@ function PasKrokov() {
                 data-krok={k.cislo}
                 data-stav={stav}
                 className={cx(
-                  'flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-1 text-[13px]',
-                  stav === 'aktualny' ? 'font-extrabold text-panel-ink' : 'font-semibold text-panel-ink-2',
+                  'flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-[13px]',
+                  stav === 'aktualny' ? 'min-w-11 font-extrabold text-panel-ink' : 'min-w-9 font-semibold text-panel-ink-2',
                 )}
               >
                 <KruhKroku cislo={k.cislo} stav={stav} />
@@ -398,7 +398,7 @@ function PasKrokov() {
                   {stav === 'hotovy' && <span className="sr-only"> (hotový)</span>}
                 </span>
               </Link>
-              {i < KROKY.length - 1 && <span aria-hidden="true" className="mx-1 h-px min-w-3 flex-1 bg-panel-line" />}
+              {i < KROKY.length - 1 && <span aria-hidden="true" className="mx-0.5 h-px min-w-2 flex-1 bg-panel-line" />}
             </li>
           )
         })}

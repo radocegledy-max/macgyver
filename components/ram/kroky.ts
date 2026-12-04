@@ -6,7 +6,7 @@
 import { cisloKonfiguratora, zZo } from '@/lib/konfigurator/skladanie'
 import { TRASY } from '@/lib/moduly'
 
-export type CisloKroku = 1 | 2 | 3 | 4
+export type CisloKroku = 1 | 2 | 3 | 4 | 5
 
 export type Krok = { cislo: CisloKroku; nazov: string }
 
@@ -15,17 +15,20 @@ export const KROKY: readonly Krok[] = [
   { cislo: 2, nazov: 'Výmery' },
   { cislo: 3, nazov: 'Skladanie' },
   { cislo: 4, nazov: 'Ponuka' },
+  { cislo: 5, nazov: 'Harmonogram' },
 ]
 
 /**
- * Aktívny krok podľa trasy: `/` → 1, `/vymery` → 2, `/modul/[kod]` → 3, `/ponuka` → 4 (`/zhrnutie` presmeruje na `/ponuka`); iná trasa
- * (Zákazky, údaje zákazky, Správa, účet, sprievodca) nie je v zákazke → `null`.
+ * Aktívny krok podľa trasy: `/konfiguratory` → 1, `/vymery` → 2, `/modul/[kod]` → 3, `/ponuka` → 4, `/harmonogram` → 5
+ * (`/zhrnutie` presmeruje na `/ponuka`); iná trasa (Dashboard, Zákazky, údaje zákazky, Správa, účet, sprievodca) nie je
+ * v zákazke → `null`.
  */
 export function krokPodlaTrasy(cesta: string): CisloKroku | null {
   if (cesta === TRASY.konfiguratory) return 1
   if (cesta === TRASY.vymery) return 2
   if (cesta.startsWith('/modul/')) return 3
   if (cesta === TRASY.ponuka || cesta.startsWith(`${TRASY.ponuka}/`)) return 4
+  if (cesta === TRASY.harmonogram || cesta.startsWith(`${TRASY.harmonogram}/`)) return 5
   return null
 }
 
@@ -67,6 +70,8 @@ export function adresaKroku(cislo: CisloKroku, prvyKonfigurator: string | null):
       return prvyKonfigurator ? TRASY.modul(prvyKonfigurator) : TRASY.konfiguratory
     case 4:
       return TRASY.ponuka
+    case 5:
+      return TRASY.harmonogram
   }
 }
 
@@ -159,7 +164,7 @@ export function kontextTrasy(
     const poradie = kratkyKontextSkladania(konfigurator)
     return poradie ? `${predponaKontextuSkladania(konfigurator)} · ${poradie}` : 'Skladanie'
   }
-  if (krok !== null) return `${KROKY[krok - 1]?.nazov ?? ''} · krok ${krok} zo 4`
+  if (krok !== null) return `${KROKY[krok - 1]?.nazov ?? ''} · krok ${krok} z 5`
   if (cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)) return skupinaSpravy ? `Správa · ${skupinaSpravy}` : 'Správa'
   if (cesta === TRASY.ucet) return 'Účet'
   if (cesta.startsWith(`${TRASY.zakazky}/`)) return 'Zákazky · údaje zákazky'

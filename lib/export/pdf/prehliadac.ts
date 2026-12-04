@@ -186,12 +186,14 @@ async function vykresli(html: string, zrusene: { stav: boolean }, vystup: Vystup
 }
 
 /**
- * HTML → PDF (A4). Výnimka je vždy {@link ChybaPdf} so slovenskou hláškou; podrobnosti idú iba do logu servera.
+ * HTML → PDF (A4 na výšku alebo na šírku). Výnimka je vždy {@link ChybaPdf} so slovenskou hláškou; podrobnosti idú
+ * iba do logu servera.
  */
-export async function vykresliPdf(html: string): Promise<Buffer> {
+export async function vykresliPdf(html: string, { krajina = false }: { krajina?: boolean } = {}): Promise<Buffer> {
   return vRade(html, (stranka) =>
     stranka.pdf({
       format: 'A4',
+      landscape: krajina,
       printBackground: true,
       preferCSSPageSize: true,
       tagged: true,

@@ -4,6 +4,7 @@ import { pouzivatel } from './auth.ts'
 import { stavZakazky } from './enumy.ts'
 import { firma, type ViesJson } from './firma.ts'
 import { casovaPeciatka, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import type { HarmonogramZakazky } from '@/lib/harmonogram/typy'
 
 /**
  * Zákazka. Osobné údaje klienta sú v samostatnej tabuľke `zakazka_klient`,
@@ -35,6 +36,8 @@ export const zakazka = pgTable(
       .references(() => firma.id, { onDelete: 'restrict' }),
     /** AI pre túto zákazku (admin ju vie vypnúť aj globálne v Nastaveniach). */
     aiPovolene: boolean('ai_povolene').notNull().default(true),
+    /** Harmonogram prác a dodávok v nadväznostiach (migrácia 0019); `null` = zatiaľ neuložený (navrhne sa z rozpočtu). */
+    harmonogram: jsonb('harmonogram').$type<HarmonogramZakazky>(),
     /** Archivovaná zákazka sa nezobrazuje v prehľade; `null` = aktívna. */
     archivovanaKedy: casovaPeciatka('archivovana_kedy'),
     archivovalId: text('archivoval_id').references(() => pouzivatel.id, { onDelete: 'set null' }),

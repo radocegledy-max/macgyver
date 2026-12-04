@@ -40,6 +40,10 @@ export function nazovSuboruXlsx(p: PodkladyNazvu): string {
   return `Rozpocet-${zaklad(p)}-v${p.verzia}${p.modul ? `-${castNazvu(p.modul, 40)}` : ''}.xlsx`
 }
 
+export function nazovSuboruHarmonogramuPdf(zakazka: string): string {
+  return `Harmonogram-${castNazvu(zakazka)}.pdf`
+}
+
 /** Hlavička Content-Disposition s ASCII názvom aj názvom podľa RFC 5987. */
 export function prilohaSuboru(nazov: string): string {
   return `attachment; filename="${nazov.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(nazov)}`

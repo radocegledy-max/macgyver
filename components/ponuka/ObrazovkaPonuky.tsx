@@ -576,6 +576,10 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                   Náhľad pre klienta
                   <Icon name="sipkaVpravo" size={16} className="text-ink-2" />
                 </Link>
+                <Link href={TRASY.harmonogram} className={TICHY_CIN} data-rz="otvorit-harmonogram">
+                  Harmonogram prác
+                  <Icon name="kalendar" size={16} className="text-ink-2" />
+                </Link>
                 {upravy && (
                   <OdkazStiahnutia href={ADRESA_XLSX} className={TICHY_CIN} aria-label="Excel – interný rozpočet s nákupom a prirážkami">
                     <span>
@@ -606,10 +610,16 @@ export function ObrazovkaPonuky({ hlavicka: h, verzia, karta, vydane, upravy, ad
                 })
               }
             />
-            <ButtonLink href={adresaSkladania} variant="quiet" size="tight" data-rz="spat-na-skladanie" className="mt-2">
-              <Icon name="spat" size={16} strokeWidth={2.2} />
-              Späť na skladanie
-            </ButtonLink>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <ButtonLink href={adresaSkladania} variant="quiet" size="tight" data-rz="spat-na-skladanie">
+                <Icon name="spat" size={16} strokeWidth={2.2} />
+                Späť na skladanie
+              </ButtonLink>
+              <ButtonLink href={TRASY.harmonogram} variant="secondary" size="md" data-rz="dalej-harmonogram">
+                Ďalej: Harmonogram prác
+                <Icon name="sipkaVpravo" size={16} strokeWidth={2.2} />
+              </ButtonLink>
+            </div>
           </div>
         </div>
       )}
