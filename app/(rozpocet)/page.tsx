@@ -5,6 +5,7 @@ import { Stranka } from '@/components/ram/Stranka'
 import { stavAgenta } from '@/lib/agent/akcie'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
 import { firmyNaVyber } from '@/lib/data/firmy'
+import { zoznamRozsiahlychProjektovDb } from '@/lib/data/projekty'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
 import { db } from '@/lib/db/klient'
@@ -20,8 +21,9 @@ export const metadata: Metadata = { title: 'Dashboard' }
  */
 export default async function DashboardStranka() {
   const pouzivatel = await vyzadujPouzivatela()
-  const [zakazky, aktivny, upravy, firmy, agent, cennikPocty, dodavateliaPocty] = await Promise.all([
+  const [zakazky, rozsiahleProjekty, aktivny, upravy, firmy, agent, cennikPocty, dodavateliaPocty] = await Promise.all([
     zoznamZakaziek(),
+    zoznamRozsiahlychProjektovDb(),
     nacitajAktivnyRozpocetAkJe(),
     smieUpravovat(pouzivatel),
     firmyNaVyber(),
@@ -42,6 +44,7 @@ export default async function DashboardStranka() {
       <DashboardPrehlad
         pouzivatelMeno={pouzivatel.meno}
         zakazky={zakazky}
+        rozsiahleProjekty={rozsiahleProjekty}
         pocetPoloziekCennika={cennikPocty[0]?.pocet ?? 0}
         pocetDodavatelov={dodavateliaPocty[0]?.pocet ?? 0}
         aktivnaId={aktivny?.zakazka.id ?? null}

@@ -97,6 +97,10 @@ export const TRASY = {
   /** krok 5 zákazky – harmonogram prác a dodávok v nadväznostiach */
   harmonogram: '/harmonogram',
   zakazky: '/zakazky',
+  /** archív rozsiahlych projektov (Heksov roh, Poliklinika Lučenec a ďalšie viacpodlažné stavby) */
+  projekty: '/projekty',
+  projekt: (slug: string) => `/projekty/${slug}`,
+  novyProjekt: '/projekty?novy=1',
   /** detail zákazky v evidencii (zákazku neaktivuje) */
   zakazka: (id: string) => `/zakazky/${id}`,
   /**

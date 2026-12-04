@@ -12,6 +12,7 @@ export const IKONA_SKUPINY_SPRAVY: Record<SkupinaSpravy, IconName> = {
 export const KLUCOVE_SLOVA_MENU: Readonly<Record<string, string>> = {
   dashboard: 'dashboard domov prehlad kpi suhrn',
   zakazky: 'zakazky ponuky rozpocty kalkulacie evidencia nastenka',
+  projekty: 'projekty rozsiahle budovy stavby archiv heksov roh poliklinika lucenec dxf ifc vymery nacenenie milan',
   sprava: 'sprava ciselniky nastavenia administracia',
   cennik: 'cennik polozky ceny material praca nakup predaj import',
   dodavatelia: 'dodavatelia rabat nakupne ceny kontakty',

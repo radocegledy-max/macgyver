@@ -80,6 +80,7 @@ export function HornaListaMobil(props: BocnyPanelProps) {
 
   const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
+  const naProjektoch = cesta === TRASY.projekty || cesta.startsWith(`${TRASY.projekty}/`)
   const vSprave = cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)
   const naUcte = cesta === TRASY.ucet || cesta.startsWith(`${TRASY.ucet}/`)
 
@@ -155,6 +156,14 @@ export function HornaListaMobil(props: BocnyPanelProps) {
                 >
                   <Icon name="zoznam" size={16} strokeWidth={1.85} />
                   <span>Zákazky</span>
+                </Link>
+                <Link
+                  href={TRASY.projekty}
+                  aria-current={cesta === TRASY.projekty ? 'page' : undefined}
+                  className={triedaPripnutejZalozky(naProjektoch)}
+                >
+                  <Icon name="budova" size={16} strokeWidth={1.85} />
+                  <span>Projekty</span>
                 </Link>
                 {props.sprava.length > 0 && (
                   <Link

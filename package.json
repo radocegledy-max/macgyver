@@ -28,7 +28,8 @@
     "vytvor-admina": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/vytvor-admina.ts",
     "obnov-heslo": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/obnov-heslo.ts",
     "ai:overenie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/overenie.ts",
-    "ai:evaluacie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/evaluacie.ts"
+    "ai:evaluacie": "node --env-file-if-exists=.env --import ./scripts/zavadzac.mjs --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ai/evaluacie.ts",
+    "projekty:natiahni": "node scripts/projekty/natiahni-z-repozitarov.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",

@@ -141,6 +141,13 @@
       "when": 1796400000000,
       "tag": "0019_harmonogram",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796486400000,
+      "tag": "0020_rozsiahle_projekty",
+      "breakpoints": true
     }
   ]
 }

@@ -913,6 +913,32 @@ const IKONY = {
       </>
     ),
   },
+  /** viacpodlažná budova – Rozsiahle projekty / archív stavieb */
+  budova: {
+    velkost: 20,
+    hrubka: 1.75,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="M4 21h16" />
+        <path d="M6 21V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5v16" />
+        <path d="M9.5 8h1.5M13 8h1.5M9.5 12h1.5M13 12h1.5M9.5 16h1.5M13 16h1.5" />
+        <path d="M10.5 21v-2.5h3V21" />
+      </>
+    ),
+  },
+  /** iskry – rozpočtársky agent Milan */
+  iskry: {
+    velkost: 18,
+    hrubka: 1.75,
+    zaobleneSpoje: true,
+    obsah: (
+      <>
+        <path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+        <path d="M19 15v4M17 17h4" />
+      </>
+    ),
+  },
   ...IKONY_KONFIGURATORA,
 } satisfies Record<string, Definicia>
 
