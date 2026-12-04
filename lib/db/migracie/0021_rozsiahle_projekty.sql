@@ -1,4 +1,4 @@
--- Archív rozsiahlych projektov a rozpočtársky agent Milan (migrácia 0020).
+-- Archív rozsiahlych projektov a rozpočtársky agent Milan (migrácia 0021).
 -- Čisto aditívna tabuľka pre komplexné viacpodlažné budovy (Heksov roh, Poliklinika Lučenec a ďalšie stavby).
 CREATE TABLE IF NOT EXISTS "rozsiahly_projekt" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

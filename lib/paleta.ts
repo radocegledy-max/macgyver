@@ -60,6 +60,7 @@ export function zakladnePolozkyPalety({ novy = true }: { novy?: boolean } = {}):
       kluceHladania: 'archív budovy heksov roh poliklinika lučenec milan',
       ciel: { href: TRASY.projekty },
     },
+    { id: 'diktator', tag: 'DI', nazov: 'Diktátor', druh: 'Obrazovka', kluceHladania: 'termínovanie gantt kalendár projekty úlohy', ciel: { href: TRASY.diktator } },
     ...(novy ? [{ id: 'novy', tag: '+', nazov: 'Nová zákazka', druh: 'Akcia', kluceHladania: 'založiť', ciel: { href: TRASY.novaZakazka } } as const] : []),
   ]
 }

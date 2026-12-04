@@ -8,6 +8,7 @@ export const IKONA_SPRAVY: Readonly<Record<string, IconName>> = {
   konfiguratory: 'vrstvy',
   ciselniky: 'dlazba',
   harmonogram: 'kalendar',
+  diktator: 'kalendar',
   firma: 'domov',
   pouzivatelia: 'pouzivatel',
   agent: 'asistent',

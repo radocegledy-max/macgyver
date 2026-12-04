@@ -81,8 +81,8 @@ export function HornaListaMobil(props: BocnyPanelProps) {
   const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
   const naProjektoch = cesta === TRASY.projekty || cesta.startsWith(`${TRASY.projekty}/`)
+  const naDiktatore = cesta === TRASY.diktator || cesta.startsWith(`${TRASY.diktator}/`)
   const vSprave = cesta === TRASY.sprava || cesta.startsWith(`${TRASY.sprava}/`)
-  const naUcte = cesta === TRASY.ucet || cesta.startsWith(`${TRASY.ucet}/`)
 
   return (
     <>
@@ -165,6 +165,14 @@ export function HornaListaMobil(props: BocnyPanelProps) {
                   <Icon name="budova" size={16} strokeWidth={1.85} />
                   <span>Projekty</span>
                 </Link>
+                <Link
+                  href={TRASY.diktator}
+                  aria-current={naDiktatore ? 'page' : undefined}
+                  className={triedaPripnutejZalozky(naDiktatore)}
+                >
+                  <Icon name="kalendar" size={16} strokeWidth={1.85} />
+                  <span>Diktátor</span>
+                </Link>
                 {props.sprava.length > 0 && (
                   <Link
                     href={TRASY.sprava}
@@ -221,12 +229,12 @@ export function HornaListaMobil(props: BocnyPanelProps) {
           </div>
         )}
 
-        {/* V zákazke: kto upravoval + svetlý 4-krokový pás */}
+        {/* V zákazke: kto upravoval + svetlý 5-krokový pás */}
         {vZakazke && <UpravovaliAj zakazkaId={props.zakazka?.id ?? null} className="-mt-1 px-4 pb-2 text-xs font-medium leading-[1.35] text-panel-ink-2 md:px-6" />}
         {vZakazke && <PasKrokov />}
       </header>
 
-      {/* Svetlý iOS spodný dok (Geppetto shop-bottom-nav + Apple HIG 4 položky v dosahu palca) */}
+      {/* Svetlý iOS spodný dok (Apple HIG 4 položky v dosahu palca: Domov · Zákazky · Diktátor · Menu) */}
       {!vZakazke && (
         <nav
           aria-label="Spodná navigácia"
@@ -254,38 +262,25 @@ export function HornaListaMobil(props: BocnyPanelProps) {
                 <span>Zákazky</span>
               </Link>
             </li>
-            {props.sprava.length > 0 ? (
-              <li>
-                <Link
-                  href={TRASY.sprava}
-                  aria-current={vSprave ? 'page' : undefined}
-                  className={triedaDoku(vSprave)}
-                >
-                  <Icon name="nastroj" size={20} strokeWidth={vSprave ? 2.2 : 1.75} />
-                  <span>Správa</span>
-                </Link>
-              </li>
-            ) : (
-              <li>
-                <Link
-                  href={TRASY.ucet}
-                  aria-current={naUcte ? 'page' : undefined}
-                  className={triedaDoku(naUcte)}
-                >
-                  <Icon name="pouzivatel" size={20} strokeWidth={naUcte ? 2.2 : 1.75} />
-                  <span>Účet</span>
-                </Link>
-              </li>
-            )}
+            <li>
+              <Link
+                href={TRASY.diktator}
+                aria-current={naDiktatore ? 'page' : undefined}
+                className={triedaDoku(naDiktatore)}
+              >
+                <Icon name="kalendar" size={20} strokeWidth={naDiktatore ? 2.2 : 1.75} />
+                <span>Diktátor</span>
+              </Link>
+            </li>
             <li>
               <button
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={otvorenaZasuvka}
                 onClick={() => setOtvorenaZasuvka(true)}
-                className={cx(triedaDoku(otvorenaZasuvka), 'w-full')}
+                className={cx(triedaDoku(otvorenaZasuvka || vSprave), 'w-full')}
               >
-                <Icon name="menu" size={20} strokeWidth={otvorenaZasuvka ? 2.2 : 1.75} />
+                <Icon name="menu" size={20} strokeWidth={otvorenaZasuvka || vSprave ? 2.2 : 1.75} />
                 <span>Menu</span>
               </button>
             </li>

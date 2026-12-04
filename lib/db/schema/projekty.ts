@@ -12,7 +12,7 @@ import { firma } from './firma.ts'
 import { casovaPeciatka, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
 
 /**
- * Archív rozsiahlych projektov (viacpodlažné budovy, kliniky, polikliniky, areály — migrácia 0020).
+ * Archív rozsiahlych projektov (viacpodlažné budovy, kliniky, polikliniky, areály — migrácia 0021).
  * Drží kompletnú priestorovú štruktúru (podlažia, miestnosti, konštrukcie, riziká), zdrojové podklady
  * (DXF, IFC, SVG, PDF, 3D modely so SHA-256), položkový rozpočet a históriu zásahov agenta Milana.
  */

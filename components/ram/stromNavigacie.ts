@@ -20,6 +20,7 @@ export const KLUCOVE_SLOVA_MENU: Readonly<Record<string, string>> = {
   konfiguratory: 'konfiguratory moduly zostavy dlazdice kroky sablony',
   ciselniky: 'ciselniky jednotky miestnosti mj plochy',
   harmonogram: 'harmonogram profesie etapy nadvaznosti kalendar terminy stavbari elektrikari stolari',
+  diktator: 'diktator terminovanie gantt plynuly kalendar projekty cislovanie ulohy nadvaznosti',
   firma: 'firma firmy dodavatel ponuky pdf logo ico dic icdph cislovanie texty',
   pouzivatelia: 'pouzivatelia ucty roly hesla pristupy kolegovia',
   agent: 'agent ai skripty zvyklosti kredit limity automatizacia',

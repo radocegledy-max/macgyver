@@ -96,6 +96,10 @@ export const TRASY = {
   ponuka: '/ponuka',
   /** krok 5 zákazky – harmonogram prác a dodávok v nadväznostiach */
   harmonogram: '/harmonogram',
+  /** nástroj Diktátor – termínovanie projektov, Gantt, plynulý kalendár a úlohy */
+  diktator: '/diktator',
+  /** otvorí alebo pripraví projekt Diktátora priamo z konkrétnej zákazky */
+  diktatorZoZakazky: (id: string) => `/diktator?zakazka=${encodeURIComponent(id)}`,
   zakazky: '/zakazky',
   /** archív rozsiahlych projektov (Heksov roh, Poliklinika Lučenec a ďalšie viacpodlažné stavby) */
   projekty: '/projekty',

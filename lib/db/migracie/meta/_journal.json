@@ -145,8 +145,15 @@
     {
       "idx": 20,
       "version": "7",
+      "when": 1796430000000,
+      "tag": "0020_diktator",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
       "when": 1796486400000,
-      "tag": "0020_rozsiahle_projekty",
+      "tag": "0021_rozsiahle_projekty",
       "breakpoints": true
     }
   ]

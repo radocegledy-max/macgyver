@@ -37,6 +37,7 @@ export type DashboardPrehladProps = {
   rozsiahleProjekty?: readonly PrehladRozsiahlehoProjektu[]
   pocetPoloziekCennika: number
   pocetDodavatelov: number
+  pocetProjektovDiktatora?: number
   aktivnaId: string | null
   aktivneKonfiguratory?: readonly AktivnyKonfiguratorDashboard[]
   upravy: boolean
@@ -61,6 +62,7 @@ export function DashboardPrehlad({
   rozsiahleProjekty = [],
   pocetPoloziekCennika,
   pocetDodavatelov,
+  pocetProjektovDiktatora = 0,
   aktivnaId,
   aktivneKonfiguratory = [],
   upravy,
@@ -441,6 +443,27 @@ export function DashboardPrehlad({
                     <span className="min-w-0 flex-1">
                       <span className="block text-[14.5px] font-semibold text-ink">Rozsiahle projekty</span>
                       <span className="block text-[12.5px] text-ink-2">Heksov roh, Poliklinika a agent Milan</span>
+                    </span>
+                    <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href={TRASY.diktator}
+                    data-ui="apple-row"
+                    className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-pas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                  >
+                    <span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent-ink">
+                      <Icon name="kalendar" size={17} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14.5px] font-semibold text-ink">Diktátor</span>
+                      <span className="block text-[12.5px] text-ink-2">
+                        {pocetProjektovDiktatora > 0
+                          ? `${plural(pocetProjektovDiktatora, 'aktívny projekt', 'aktívne projekty', 'aktívnych projektov')} · Gantt a plynulý kalendár`
+                          : 'Termínovanie projektov, Gantt a plynulý kalendár'}
+                      </span>
                     </span>
                     <Icon name="chevron" size={15} className="shrink-0 text-ink-3" />
                   </Link>
