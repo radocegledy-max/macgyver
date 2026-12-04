@@ -4,6 +4,7 @@ import { DashboardPrehlad } from '@/components/dashboard/DashboardPrehlad'
 import { Stranka } from '@/components/ram/Stranka'
 import { stavAgenta } from '@/lib/agent/akcie'
 import { smieUpravovat, vyzadujPouzivatela } from '@/lib/auth/straz'
+import { pocetAktivnychProjektovDiktatoraDb } from '@/lib/data/diktator'
 import { firmyNaVyber } from '@/lib/data/firmy'
 import { nacitajAktivnyRozpocetAkJe } from '@/lib/data/rozpocet'
 import { zoznamZakaziek } from '@/lib/data/zakazky'
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: 'Dashboard' }
  */
 export default async function DashboardStranka() {
   const pouzivatel = await vyzadujPouzivatela()
-  const [zakazky, aktivny, upravy, firmy, agent, cennikPocty, dodavateliaPocty] = await Promise.all([
+  const [zakazky, aktivny, upravy, firmy, agent, cennikPocty, dodavateliaPocty, diktatorPocty] = await Promise.all([
     zoznamZakaziek(),
     nacitajAktivnyRozpocetAkJe(),
     smieUpravovat(pouzivatel),
@@ -28,6 +29,7 @@ export default async function DashboardStranka() {
     stavAgenta(),
     db().select({ pocet: count() }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true)),
     db().select({ pocet: count() }).from(dodavatel).where(eq(dodavatel.aktivny, true)),
+    pocetAktivnychProjektovDiktatoraDb(),
   ])
   const skripty = agent.ok ? agent.stav.skripty.map(({ id, nazov, popis }) => ({ id, nazov, popis })) : []
   const aktivneKonfiguratory = (aktivny?.rozpocet.moduly ?? []).flatMap((m) => {
@@ -44,6 +46,7 @@ export default async function DashboardStranka() {
         zakazky={zakazky}
         pocetPoloziekCennika={cennikPocty[0]?.pocet ?? 0}
         pocetDodavatelov={dodavateliaPocty[0]?.pocet ?? 0}
+        pocetProjektovDiktatora={diktatorPocty.aktivne}
         aktivnaId={aktivny?.zakazka.id ?? null}
         aktivneKonfiguratory={aktivneKonfiguratory}
         upravy={upravy}

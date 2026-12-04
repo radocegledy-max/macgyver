@@ -6,6 +6,7 @@ import { PrehladSpravy } from '@/components/sprava/PrehladSpravy'
 import { vyzadujPouzivatela } from '@/lib/auth/straz'
 import { db } from '@/lib/db/klient'
 import { dodavatel, firma, katalogPolozka } from '@/lib/db/schema'
+import { pocetAktivnychProjektovDiktatoraDb } from '@/lib/data/diktator'
 import { nacitajSablonuHarmonogramuDb } from '@/lib/data/harmonogram'
 import { plural } from '@/lib/kalkulacia/format'
 import { MODULY } from '@/lib/moduly'
@@ -22,11 +23,12 @@ export default async function SpravaStranka() {
   const skupiny = skupinySpravy(pouzivatel.rola)
   if (skupiny.length === 0) return <BezOpravnenia nazov="Správa" />
 
-  const [[polozky], [dodavatelia], [firmy], harmonogramSablona] = await Promise.all([
+  const [[polozky], [dodavatelia], [firmy], harmonogramSablona, diktatorPocty] = await Promise.all([
     db().select({ pocet: count() }).from(katalogPolozka).where(eq(katalogPolozka.aktivna, true)),
     db().select({ pocet: count() }).from(dodavatel).where(eq(dodavatel.aktivny, true)),
     db().select({ pocet: count() }).from(firma),
     nacitajSablonuHarmonogramuDb(),
+    pocetAktivnychProjektovDiktatoraDb(),
   ])
 
   const pocty: Partial<Record<KlucSpravy, string>> = {
@@ -34,6 +36,7 @@ export default async function SpravaStranka() {
     dodavatelia: plural(dodavatelia?.pocet ?? 0, 'dodávateľ', 'dodávatelia', 'dodávateľov'),
     konfiguratory: `${MODULY.length} modulov`,
     harmonogram: `${harmonogramSablona.sablona.profesie.length} profesií`,
+    diktator: plural(diktatorPocty.aktivne, 'projekt', 'projekty', 'projektov'),
     firma: plural(firmy?.pocet ?? 0, 'firma', 'firmy', 'firiem'),
   }
 
@@ -53,7 +56,7 @@ export default async function SpravaStranka() {
 
   return (
     <Stranka>
-      <PrehladSpravy skupiny={dataSkupin} />
+      <PrehladSpravy skupiny={dataSkupin} admin={pouzivatel.rola === 'admin'} />
     </Stranka>
   )
 }

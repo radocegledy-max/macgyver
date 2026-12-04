@@ -141,6 +141,13 @@
       "when": 1796400000000,
       "tag": "0019_harmonogram",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796430000000,
+      "tag": "0020_diktator",
+      "breakpoints": true
     }
   ]
 }

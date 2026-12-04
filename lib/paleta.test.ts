@@ -9,13 +9,14 @@ import { DEFINICIA_02_ID, definicie0102, konfig01, rozpocet0102, vyskyt } from '
 const ciel = (p: PolozkaPalety) => ('href' in p.ciel ? p.ciel.href : 'akcia')
 
 describe('základ palety (Koncept 3 §4.8)', () => {
-  it('Dashboard, Zákazky a Nová zákazka; Len na čítanie bez Novej zákazky; žiadny rozcestník ani Zhrnutie', () => {
+  it('Dashboard, Zákazky, Diktátor a Nová zákazka; Len na čítanie bez Novej zákazky; žiadny rozcestník ani Zhrnutie', () => {
     expect(zakladnePolozkyPalety().map((p) => [p.tag, p.nazov, p.druh, ciel(p)])).toEqual([
       ['⌂', 'Dashboard', 'Obrazovka', '/'],
       ['≡', 'Zákazky', 'Obrazovka', '/zakazky'],
+      ['DI', 'Diktátor', 'Obrazovka', '/diktator'],
       ['+', 'Nová zákazka', 'Akcia', '/zakazky?nova=1'],
     ])
-    expect(zakladnePolozkyPalety({ novy: false }).map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky'])
+    expect(zakladnePolozkyPalety({ novy: false }).map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky', 'Diktátor'])
     const vsetko = [...zakladnePolozkyPalety(), ...polozkyZakazkyVPalete({ skladanie: 'okna', konfiguratory: ['okna'] })]
     expect(vsetko.some((p) => /zhrnutie|rozcestn/i.test(p.nazov))).toBe(false)
   })
@@ -104,7 +105,7 @@ describe('účet a Správa v palete', () => {
       ['→', 'Odhlásiť sa', 'Účet', 'akcia'],
     ])
     const admin = [...zakladnePolozkyPalety(), ...ucet, ...polozkySpravyVPalete('admin')]
-    expect(filtrujPaletu(admin, '').map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky', 'Nová zákazka'])
+    expect(filtrujPaletu(admin, '').map((p) => p.nazov)).toEqual(['Dashboard', 'Zákazky', 'Diktátor', 'Nová zákazka'])
     expect(filtrujPaletu(admin, 'pouzivat').map((p) => [p.nazov, p.druh, ciel(p)])).toEqual([['Používatelia', 'Správa · Firma', '/sprava/pouzivatelia']])
     expect(filtrujPaletu(admin, 'sprava').map((p) => p.nazov)).toEqual([
       'Položky a ceny',
@@ -113,6 +114,7 @@ describe('účet a Správa v palete', () => {
       'Konfigurátory',
       'Jednotky a miestnosti',
       'Harmonogram a profesie',
+      'Diktátor',
       'Firmy a ponuka',
       'Používatelia',
       'Agent',
@@ -133,6 +135,7 @@ describe('účet a Správa v palete', () => {
       'Dodávatelia',
       'Jednotky a miestnosti',
       'Harmonogram a profesie',
+      'Diktátor',
     ])
   })
 })

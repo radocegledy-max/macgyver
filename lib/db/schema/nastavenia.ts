@@ -3,6 +3,7 @@ import { bigint, boolean, check, integer, jsonb, numeric, pgTable, smallint, tex
 import { pouzivatel } from './auth.ts'
 import { PREDVOLENY_VYPOCET_MIESTNOSTI, type VypocetMiestnostiJson } from './rozpocet.ts'
 import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import type { NastaveniaDiktatora } from '@/lib/diktator/typy'
 import type { SablonaHarmonogramu } from '@/lib/harmonogram/typy'
 
 /**
@@ -52,6 +53,8 @@ export const nastavenia = pgTable(
     zadanieCienSDph: boolean('zadanie_cien_s_dph').notNull().default(false),
     /** Číselník profesií s farbami a predvolené nadväznosti etáp harmonogramu (migrácia 0019); `null` = vstavaná šablóna. */
     harmonogramSablona: jsonb('harmonogram_sablona').$type<SablonaHarmonogramu>(),
+    /** Konfigurácia nástroja Diktátor (migrácia 0020): zapnuté firmy, číslovanie, šablóny krokov a externé osoby. */
+    diktatorNastavenia: jsonb('diktator_nastavenia').$type<NastaveniaDiktatora>(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },

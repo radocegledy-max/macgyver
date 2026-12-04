@@ -88,6 +88,7 @@ export function ObsahPanela({ sprava, pouzivatel, zakazka }: BocnyPanelProps) {
 function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]; cesta: string }) {
   const naDashboarde = cesta === TRASY.dashboard
   const naZakazkach = cesta === TRASY.zakazky || cesta.startsWith(`${TRASY.zakazky}/`) || cesta === TRASY.novy
+  const naDiktatore = cesta === TRASY.diktator || cesta.startsWith(`${TRASY.diktator}/`)
   const naSpraveHub = cesta === TRASY.sprava
   const vSprave = naSpraveHub || cesta.startsWith(`${TRASY.sprava}/`)
   const [dopyt, setDopyt] = useState('')
@@ -97,11 +98,12 @@ function NavigaciaMimo({ sprava, cesta }: { sprava: readonly SkupinaMenuSpravy[]
     () => [
       { kluc: 'dashboard', nazov: 'Dashboard', href: TRASY.dashboard, ikona: 'domov' as const, aktivna: naDashboarde, ciastocna: false },
       { kluc: 'zakazky', nazov: 'Zákazky', href: TRASY.zakazky, ikona: 'zoznam' as const, aktivna: cesta === TRASY.zakazky, ciastocna: naZakazkach && cesta !== TRASY.zakazky },
+      { kluc: 'diktator', nazov: 'Diktátor', href: TRASY.diktator, ikona: 'kalendar' as const, aktivna: naDiktatore, ciastocna: false },
       ...(sprava.length > 0
         ? [{ kluc: 'sprava', nazov: 'Správa', href: TRASY.sprava, ikona: 'nastroj' as const, aktivna: naSpraveHub, ciastocna: vSprave && !naSpraveHub }]
         : []),
     ],
-    [cesta, naDashboarde, naSpraveHub, naZakazkach, sprava.length, vSprave],
+    [cesta, naDashboarde, naDiktatore, naSpraveHub, naZakazkach, sprava.length, vSprave],
   )
 
   const viditelnePripnute = useMemo(

@@ -98,6 +98,15 @@ export const OBRAZOVKY_SPRAVY = [
     hladanie: 'harmonogram profesie etapy nadvaznosti kalendar stavbari elektrikari stolari',
   },
   {
+    kluc: 'diktator',
+    nazov: 'Diktátor',
+    popis: 'Zapnutie Diktátora podľa firiem, skladačka číslovania projektov, šablóny krokov a osoby.',
+    skupina: 'konfiguratory',
+    vidia: ['admin', 'rozpoctar'],
+    tag: 'DI',
+    hladanie: 'diktator terminovanie gantt kalendar cislovanie sablony kroky ulohy',
+  },
+  {
     kluc: 'firma',
     nazov: 'Firmy a ponuka',
     popis: 'Firmy, ktoré vystavujú ponuky: údaje a logo do PDF, úvod, záver a platnosť ponuky.',

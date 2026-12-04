@@ -52,6 +52,7 @@ export function zakladnePolozkyPalety({ novy = true }: { novy?: boolean } = {}):
   return [
     { id: 'dashboard', tag: '⌂', nazov: 'Dashboard', druh: 'Obrazovka', kluceHladania: 'domov prehľad', ciel: { href: TRASY.dashboard } },
     { id: 'zakazky', tag: '≡', nazov: 'Zákazky', druh: 'Obrazovka', ciel: { href: TRASY.zakazky } },
+    { id: 'diktator', tag: 'DI', nazov: 'Diktátor', druh: 'Obrazovka', kluceHladania: 'termínovanie gantt kalendár projekty úlohy', ciel: { href: TRASY.diktator } },
     ...(novy ? [{ id: 'novy', tag: '+', nazov: 'Nová zákazka', druh: 'Akcia', kluceHladania: 'založiť', ciel: { href: TRASY.novaZakazka } } as const] : []),
   ]
 }
