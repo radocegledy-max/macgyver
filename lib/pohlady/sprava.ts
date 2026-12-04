@@ -89,6 +89,15 @@ export const OBRAZOVKY_SPRAVY = [
     tag: '#',
   },
   {
+    kluc: 'harmonogram',
+    nazov: 'Harmonogram a profesie',
+    popis: 'Číselník profesií s farbami a predvolené nadväznosti etáp pre harmonogram prác.',
+    skupina: 'konfiguratory',
+    vidia: ['admin', 'rozpoctar'],
+    tag: 'HR',
+    hladanie: 'harmonogram profesie etapy nadvaznosti kalendar stavbari elektrikari stolari',
+  },
+  {
     kluc: 'firma',
     nazov: 'Firmy a ponuka',
     popis: 'Firmy, ktoré vystavujú ponuky: údaje a logo do PDF, úvod, záver a platnosť ponuky.',

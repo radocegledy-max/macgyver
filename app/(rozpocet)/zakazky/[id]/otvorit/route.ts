@@ -7,7 +7,7 @@ import { TRASY } from '@/lib/moduly'
  * Kam po aktivovaní (`?ciel=`): krok 1 (predvolene), Ponuka alebo Výmery – iné hodnoty sa ignorujú. Stará hodnota
  * `zhrnutie` (Zhrnutie zaniklo) vedie na Ponuku.
  */
-const CIELE = { ponuka: TRASY.ponuka, vymery: TRASY.vymery, zhrnutie: TRASY.ponuka } as const
+const CIELE = { ponuka: TRASY.ponuka, vymery: TRASY.vymery, harmonogram: TRASY.harmonogram, zhrnutie: TRASY.ponuka } as const
 
 /**
  * `/zakazky/[id]/otvorit` (R12, od Konceptu 2 namiesto `/zakazky/[id]`, kde je detail zákazky): aktivuje zákazku –

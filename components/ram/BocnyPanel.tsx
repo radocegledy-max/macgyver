@@ -407,7 +407,7 @@ function KrokyZakazky({ aktivny, cesta }: { aktivny: CisloKroku; cesta: string }
   const vybranych = useRozpocet((s) => s.rozpocet.moduly.filter((m) => m.zapnuty).length)
   const miestnosti = useRozpocet((s) => s.rozpocet.miestnosti.length)
   const vyplnenych = useRozpocet((s) => pocetVyplnenychVymer(s.rozpocet.vymery, s.vysledok.vymery.hodnoty))
-  const udaje: Record<CisloKroku, string> = { 1: textVybranych(vybranych), 2: textKrokuVymery(miestnosti, vyplnenych), 3: '', 4: '' }
+  const udaje: Record<CisloKroku, string> = { 1: textVybranych(vybranych), 2: textKrokuVymery(miestnosti, vyplnenych), 3: '', 4: '', 5: '' }
   return (
     <nav aria-label="Postup zákazky" data-rz="kroky-panela" className="-mx-1 mt-4 flex min-h-0 flex-1 flex-col px-1 pb-3 max-lg:min-h-fit">
       <ol className="flex min-h-0 flex-1 flex-col gap-0.5 max-lg:min-h-fit">

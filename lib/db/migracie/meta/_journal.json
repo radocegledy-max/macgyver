@@ -134,6 +134,13 @@
       "when": 1796137135624,
       "tag": "0018_zadanie_cien_s_dph",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0019_harmonogram",
+      "breakpoints": true
     }
   ]
 }

@@ -94,14 +94,16 @@ export const TRASY = {
   },
   /** ponuka pre klienta aktívnej zákazky a verzie (Koncept 2 §5) */
   ponuka: '/ponuka',
+  /** krok 5 zákazky – harmonogram prác a dodávok v nadväznostiach */
+  harmonogram: '/harmonogram',
   zakazky: '/zakazky',
   /** detail zákazky v evidencii (zákazku neaktivuje) */
   zakazka: (id: string) => `/zakazky/${id}`,
   /**
    * aktivuje zákazku (cookie) a otvorí krok 1 (Konfigurátory); s `verziaId` konkrétnu verziu (inak vždy poslednú),
-   * s `ciel` namiesto kroku 1 Ponuku alebo Výmery
+   * s `ciel` namiesto kroku 1 Ponuku, Výmery alebo Harmonogram
    */
-  otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' } = {}) => {
+  otvoritZakazku: (id: string, { verziaId, ciel }: { verziaId?: string | null; ciel?: 'ponuka' | 'vymery' | 'harmonogram' } = {}) => {
     const parametre = new URLSearchParams({ ...(verziaId ? { verzia: verziaId } : {}), ...(ciel ? { ciel } : {}) }).toString()
     return `/zakazky/${id}/otvorit${parametre ? `?${parametre}` : ''}`
   },

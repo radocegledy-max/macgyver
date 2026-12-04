@@ -3,6 +3,7 @@ import { bigint, boolean, check, integer, jsonb, numeric, pgTable, smallint, tex
 import { pouzivatel } from './auth.ts'
 import { PREDVOLENY_VYPOCET_MIESTNOSTI, type VypocetMiestnostiJson } from './rozpocet.ts'
 import { bytea, podiel, sadzbaDph, sledovanieZmienBezOdkazu, textPrazdny } from './spolocne.ts'
+import type { SablonaHarmonogramu } from '@/lib/harmonogram/typy'
 
 /**
  * Nastavenia aplikácie – vždy presne jeden riadok (`id = 1`, vloží ho migrácia 0001).
@@ -49,6 +50,8 @@ export const nastavenia = pgTable(
      * Predvolené `false` = dnešné správanie. Staršie vydanie stĺpec nečíta.
      */
     zadanieCienSDph: boolean('zadanie_cien_s_dph').notNull().default(false),
+    /** Číselník profesií s farbami a predvolené nadväznosti etáp harmonogramu (migrácia 0019); `null` = vstavaná šablóna. */
+    harmonogramSablona: jsonb('harmonogram_sablona').$type<SablonaHarmonogramu>(),
     ...sledovanieZmienBezOdkazu(),
     zmenilId: text('zmenil_id').references(() => pouzivatel.id, { onDelete: 'set null' }),
   },

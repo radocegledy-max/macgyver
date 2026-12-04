@@ -18,8 +18,8 @@ import {
 } from './kroky'
 
 describe('kroky zákazky', () => {
-  it('štyri kroky v poradí zadania', () => {
-    expect(KROKY.map((k) => `${k.cislo} ${k.nazov}`)).toEqual(['1 Konfigurátory', '2 Výmery', '3 Skladanie', '4 Ponuka'])
+  it('päť krokov v poradí zadania vrátane Harmonogramu', () => {
+    expect(KROKY.map((k) => `${k.cislo} ${k.nazov}`)).toEqual(['1 Konfigurátory', '2 Výmery', '3 Skladanie', '4 Ponuka', '5 Harmonogram'])
   })
 
   it('aktívny krok podľa trasy', () => {
@@ -27,12 +27,14 @@ describe('kroky zákazky', () => {
     expect(krokPodlaTrasy('/vymery')).toBe(2)
     expect(krokPodlaTrasy('/modul/dvere')).toBe(3)
     expect(krokPodlaTrasy('/ponuka')).toBe(4)
+    expect(krokPodlaTrasy('/harmonogram')).toBe(5)
     // / je Dashboard (mimo zákazky); /zhrnutie presmeruje na /ponuka ešte na serveri
     for (const mimo of ['/', '/zakazky', '/zakazky/abc', '/sprava/cennik', '/ucet', '/novy', '/vymeryx', '/modul', '/zhrnutie']) {
       expect(krokPodlaTrasy(mimo), mimo).toBeNull()
       expect(jeTrasaZakazky(mimo), mimo).toBe(false)
     }
     expect(jeTrasaZakazky('/modul/okna')).toBe(true)
+    expect(jeTrasaZakazky('/harmonogram')).toBe(true)
   })
 
   it('Skladanie vedie na prvý zapnutý konfigurátor v poradí, bez neho na krok 1', () => {
@@ -46,11 +48,11 @@ describe('kroky zákazky', () => {
     expect(prvyZapnutyKonfigurator([{ kod: 'okna', zapnuty: false }], ['okna'])).toBeNull()
     expect(adresaKroku(3, 'dvere')).toBe('/modul/dvere')
     expect(adresaKroku(3, null)).toBe('/konfiguratory')
-    expect([1, 2, 4].map((c) => adresaKroku(c as 1 | 2 | 4, 'dvere'))).toEqual(['/konfiguratory', '/vymery', '/ponuka'])
+    expect([1, 2, 4, 5].map((c) => adresaKroku(c as 1 | 2 | 4 | 5, 'dvere'))).toEqual(['/konfiguratory', '/vymery', '/ponuka', '/harmonogram'])
   })
 
   it('stav kroku: pred aktuálnym hotový, aktuálny, za ním ďalší', () => {
-    expect([1, 2, 3, 4].map((c) => stavKroku(c as 1 | 2 | 3 | 4, 3))).toEqual(['hotovy', 'hotovy', 'aktualny', 'dalsi'])
+    expect([1, 2, 3, 4, 5].map((c) => stavKroku(c as 1 | 2 | 3 | 4 | 5, 3))).toEqual(['hotovy', 'hotovy', 'aktualny', 'dalsi', 'dalsi'])
   })
 
   it('tiché údaje krokov v bočnom paneli: vybrané konfigurátory, miestnosti a vyplnené výmery so skloňovaním', () => {
@@ -81,9 +83,10 @@ describe('kroky zákazky', () => {
   })
 
   it('tichý kontext obrazovky podľa trasy', () => {
-    expect(kontextTrasy('/konfiguratory')).toBe('Konfigurátory · krok 1 zo 4')
-    expect(kontextTrasy('/vymery')).toBe('Výmery · krok 2 zo 4')
-    expect(kontextTrasy('/ponuka')).toBe('Ponuka · krok 4 zo 4')
+    expect(kontextTrasy('/konfiguratory')).toBe('Konfigurátory · krok 1 z 5')
+    expect(kontextTrasy('/vymery')).toBe('Výmery · krok 2 z 5')
+    expect(kontextTrasy('/ponuka')).toBe('Ponuka · krok 4 z 5')
+    expect(kontextTrasy('/harmonogram')).toBe('Harmonogram · krok 5 z 5')
     // kolo k22 C6: číslo konfigurátora ako bočný panel a poradie medzi zapnutými (radová číslovka)
     expect(kontextTrasy('/modul/dvere', { konfigurator: { poradie: 1, pocet: 3, cislo: 11, nazov: 'Dvere' } })).toBe('Skladanie · 11 Dvere · 1. z 3')
     expect(kontextTrasy('/modul/okna', { konfigurator: { poradie: 6, pocet: 17, cislo: 7, nazov: 'Okná' } })).toBe('Skladanie · 07 Okná · 6. zo 17')
